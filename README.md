@@ -64,6 +64,12 @@ make.cmd check        # C# style checks
 ```
 
 
+Set `OPENPW_UI_LOCALE=ru` before launching OpenPW to use Russian main-menu labels
+and selected in-game translations. For example, run
+`$env:OPENPW_UI_LOCALE = 'ru'` in PowerShell before `./launch-game.cmd`, or run
+`OPENPW_UI_LOCALE=ru ./launch-game.sh` on Linux or macOS. English is the default
+and supplies any messages missing from the Russian catalog.
+
 ## License
 
 GPLv3, see [COPYING](COPYING). Primitive Wars and its assets belong to their respective owners.
