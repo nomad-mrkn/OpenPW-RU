@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Linguini.Syntax.Ast;
+using Linguini.Syntax.Parser;
+using OpenRA;
+using FS = OpenRA.FileSystem.FileSystem;
+
+var modPath = Path.GetFullPath(args[0]);
+var enginePath = Path.GetFullPath(args[1]);
+Platform.OverrideEngineDir(enginePath);
+Platform.OverrideSupportDir(Directory.CreateDirectory(args[2]).FullName);
+
+var mods = new InstalledMods([Path.Combine(enginePath, "mods"), modPath], []);
+var manifest = mods["pw"];
+using var creator = new ObjectCreator(manifest, mods);
+try
+{
+	Equal("pw-ui|ui.ftl", manifest.FluentMessages.Last());
+	CheckLocale(null, false);
+	CheckLocale("en", false);
+	CheckLocale("fr", false);
+	CheckLocale("ru", true);
+	Console.WriteLine("OPW2_FORK_RU_UI_SMOKE PASS");
+	return 0;
+}
+catch (Exception error)
+{
+	Console.Error.WriteLine(error);
+	return 1;
+}
+
+void CheckLocale(string locale, bool russian)
+{
+	Environment.SetEnvironmentVariable("OPENPW_UI_LOCALE", locale);
+	var files = new FS(manifest.Id, mods, []);
+	try
+	{
+		var loader = creator.GetLoader<IFileSystemLoader>(manifest.FileSystem.Value, "filesystem");
+		FieldLoader.Load(loader, manifest.FileSystem);
+		loader.Mount(manifest, files, creator);
+		FluentProvider.Initialize(manifest, files);
+
+		Equal(russian ? "Вступление" : "Intro", FluentProvider.GetMessage("button-main-menu-intro"));
+		Equal(russian ? "Настройки" : "Settings", FluentProvider.GetMessage("button-settings-title"));
+		Equal(russian ? "Туман войны" : "Fog of War", FluentProvider.GetMessage("checkbox-fog-of-war.label"));
+		Equal(russian ? "Казармы (ягоды: 20)" : "Казармы (20 berries)",
+			FluentProvider.GetMessage("tooltip-slot", "name", "Казармы", "cost", 20));
+		Equal("Manage Content", FluentProvider.GetMessage("button-main-menu-content"));
+		Equal("OpenPW", FluentProvider.GetMessage("mod-title"));
+		Equal("opw2-smoke-unknown", FluentProvider.GetMessage("opw2-smoke-unknown"));
+
+		if (!russian)
+			return;
+
+		var english = new Dictionary<string, AstMessage>();
+		foreach (var path in manifest.FluentMessages.SkipLast(1))
+			foreach (var message in ReadCatalog(files, path))
+				english[message.Id.Name.ToString()] = message;
+
+		var translated = new HashSet<string>();
+		foreach (var message in ReadCatalog(files, manifest.FluentMessages.Last()))
+		{
+			var id = message.Id.Name.ToString();
+			if (!translated.Add(id) || !english.TryGetValue(id, out var original))
+				throw new InvalidDataException($"Unexpected Russian Fluent key {id}.");
+
+			Equal(Signature(original), Signature(message));
+		}
+
+		Console.WriteLine($"Checked {translated.Count} Russian messages against their English definitions.");
+	}
+	finally
+	{
+		files.UnmountAll();
+	}
+}
+
+static AstMessage[] ReadCatalog(FS files, string path)
+{
+	using var reader = new StreamReader(files.Open(path));
+	var resource = new LinguiniParser(reader).Parse();
+	if (resource.Errors.Count != 0)
+		throw new InvalidDataException($"Fluent parse error in {path}: {resource.Errors[0].Message}");
+
+	return resource.Entries.OfType<AstMessage>().ToArray();
+}
+
+static string Signature(AstMessage message)
+{
+	return $"{message.Id.Name}:{Variables(message.Value)}|" + string.Join("|", message.Attributes
+		.Select(attribute => $"{attribute.Id.Name}:{Variables(attribute.Value)}").Order(StringComparer.Ordinal));
+}
+
+static string Variables(Pattern pattern)
+{
+	if (pattern == null)
+		return "(no value)";
+
+	return string.Join(",", pattern.Elements.OfType<Placeable>()
+		.Select(element => element.Expression).OfType<VariableReference>()
+		.Select(variable => variable.Id.Name.ToString()).Distinct().Order(StringComparer.Ordinal));
+}
+
+static void Equal(string expected, string actual)
+{
+	if (expected != actual)
+		throw new InvalidDataException($"Expected '{expected}', got '{actual}'.");
+}

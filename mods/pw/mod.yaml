@@ -7,7 +7,7 @@ Metadata:
 # committed. The asset installer (OpenRA.Mods.Pw/AssetInstaller) writes it from an original installation: on first
 # launch the game finds it missing and opens the pw-content mod (PwContentLogic), which converts the player's copy;
 # developers can run install-assets.cmd instead.
-FileSystem: ContentInstallerFileSystem
+FileSystem: PwFileSystem
 	SystemPackages:
 		^EngineDir
 		$pw: pw
@@ -108,3 +108,4 @@ GameSpeeds:
 
 Include: mod.content.yaml
 Include: mod.chrome.yaml
+Include: mod.locale.yaml

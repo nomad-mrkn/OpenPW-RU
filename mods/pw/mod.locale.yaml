@@ -1,0 +1,4 @@
+# The locale package is selected by PwFileSystemLoader at startup.
+# Load it after the base catalogs so that missing Russian messages stay English.
+FluentMessages:
+	pw-ui|ui.ftl
