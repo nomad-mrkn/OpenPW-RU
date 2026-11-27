@@ -34,6 +34,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		public readonly byte[] Record;
 		public readonly byte[] Palette;
 		public readonly string Name;
+		public readonly bool HasAsciiName;
 		public readonly List<Frame>[] Frames = new List<Frame>[Groups];
 		public readonly List<byte[]>[] Sounds = new List<byte[]>[9];
 
@@ -45,6 +46,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			Record = data.AsSpan(0, RecordSize).ToArray();
 			Palette = data.AsSpan(RecordSize, 0x400).ToArray();
 			var nameLength = Array.IndexOf(Record, (byte)0, 0x10c, 0x40) is var end and >= 0 ? end - 0x10c : 0x40;
+			HasAsciiName = Array.FindIndex(Record, 0x10c, nameLength, b => b >= 0x80) < 0;
 			Name = Encoding.GetEncoding(949).GetString(Record, 0x10c, nameLength);
 
 			var at = RecordSize + 0x400;
