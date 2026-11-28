@@ -5,6 +5,8 @@ name: Windows release
 
 on:
   push:
+    branches:
+      - 'agent/codex-opw7-windows-validation-587'
     tags:
       - 'v*'
   workflow_dispatch:
