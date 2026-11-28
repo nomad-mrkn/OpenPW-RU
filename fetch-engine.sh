@@ -42,7 +42,7 @@ if [ -f "${ENGINE_DIRECTORY}/VERSION" ] && [ "${CURRENT_ENGINE_VERSION}" = "${EN
 fi
 
 if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
-	require_variables "AUTOMATIC_ENGINE_SOURCE" "AUTOMATIC_ENGINE_EXTRACT_DIRECTORY" "AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME"
+	require_variables "ENGINE_BASE_VERSION" "ENGINE_ARCHIVE_SHA256" "AUTOMATIC_ENGINE_SOURCE" "AUTOMATIC_ENGINE_EXTRACT_DIRECTORY" "AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME"
 
 	echo "OpenRA engine version ${ENGINE_VERSION} is required."
 
@@ -57,22 +57,25 @@ if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 	fi
 
 	echo "Downloading engine..."
+	mkdir -p "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}" || exit 3
+	archive="${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}/${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}"
 	if command -v curl > /dev/null 2>&1; then
-		curl -s -L -o "${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}" -O "${AUTOMATIC_ENGINE_SOURCE}" || exit 3
+		curl -fsSL -o "${archive}" "${AUTOMATIC_ENGINE_SOURCE}" || exit 3
 	else
-		wget -cq "${AUTOMATIC_ENGINE_SOURCE}" -O "${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}" || exit 3
+		wget -cq "${AUTOMATIC_ENGINE_SOURCE}" -O "${archive}" || exit 3
 	fi
 
-	# Github zipballs package code with a top level directory named based on the refspec
-	# Extract to a temporary directory and then move the subdir to our target location
-	REFNAME=$(unzip -qql "${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}" | head -n1 | tr -s ' ' | cut -d' ' -f5-)
-
-	rm -rf "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}"
-	mkdir "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}"
-	unzip -qq -d "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}" "${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}"
-	mv "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}/${REFNAME}" "${ENGINE_DIRECTORY}"
+	if ! ${PYTHON} -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])' "${archive}" "${ENGINE_ARCHIVE_SHA256}"; then
+		echo >&2 "Downloaded OpenRA archive does not match engine base ${ENGINE_BASE_VERSION}."
+		exit 3
+	fi
+	extracted="${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}/OpenRA-${ENGINE_BASE_VERSION}"
+	rm -rf "${extracted}"
+	unzip -qq -d "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}" "${archive}" || exit 3
+	git apply --directory="${extracted}" "${TEMPLATE_ROOT}/packaging/mp3sharp/openra-1.0.5-opw7.1.patch" || exit 3
+	mv "${extracted}" "${ENGINE_DIRECTORY}" || exit 3
+	rm "${archive}"
 	rmdir "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}"
-	rm "${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}"
 
 	# HACK: Remove bogus lint check that the Example mod can't possibly pass
 	# because to do so it would need to define a lot of excess things surrounding resources.

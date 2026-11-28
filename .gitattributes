@@ -8,3 +8,4 @@
 
 # Custom for Visual Studio
 *.cs     diff=csharp
+packaging/mp3sharp/mp3sharp-mono.patch -text

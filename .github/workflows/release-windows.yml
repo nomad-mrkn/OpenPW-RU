@@ -22,6 +22,19 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Stage MP3Sharp feed
+        shell: pwsh
+        env:
+          MP3SHARP_PACKAGE_URL: ${{ vars.MP3SHARP_PACKAGE_URL }}
+        run: |
+          if (-not $env:MP3SHARP_PACKAGE_URL) { throw 'Set MP3SHARP_PACKAGE_URL to the published MP3Sharp 1.0.5-opw7.1 nupkg asset.' }
+          $feed = New-Item -ItemType Directory -Force .runtime/nuget/feed
+          $package = Join-Path $feed.FullName 'MP3Sharp.1.0.5-opw7.1.nupkg'
+          Invoke-WebRequest -Uri $env:MP3SHARP_PACKAGE_URL -OutFile $package
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne 'bdaf3099f366bd4b49dc34dd8730e7d0f7338450e83431008d40fc84b19d5f83') {
+            throw 'MP3Sharp package SHA-256 mismatch.'
+          }
+
       - name: Fetch the engine and build
         shell: pwsh
         run: ./make.cmd all
@@ -43,6 +56,19 @@ jobs:
         run: |
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
           powershell -ExecutionPolicy Bypass -File packaging/windows/package-windows.ps1 -Tag $tag -OutputDir dist
+
+      - name: Include MP3Sharp corresponding source
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $package = (Resolve-Path .runtime/nuget/feed/MP3Sharp.1.0.5-opw7.1.nupkg).Path
+          $source = 'MP3Sharp-1.0.5-opw7.1-source.zip'
+          $zip = [IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($source), (Join-Path (Resolve-Path dist).Path $source), $true)
+          } finally {
+            $zip.Dispose()
+          }
 
       - uses: actions/upload-artifact@v4
         with:
