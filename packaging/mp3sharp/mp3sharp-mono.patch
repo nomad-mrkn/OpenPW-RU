@@ -1,0 +1,148 @@
+MP3Sharp PCM buffer fix (2026-11-28)
+Base: https://github.com/Nihlus/MP3Sharp at 8731947ded938eaf3645a27feac4dbd1c63bc97e
+MP3Sharp copyright (c) 2015 the authors (Robert Burke, Zane Dubya and contributors).
+This modification is distributed under the GNU Lesser General Public License
+version 3. See upstream license.txt and the original file notices.
+
+diff --git a/MP3Sharp/Buffer16BitStereo.cs b/MP3Sharp/Buffer16BitPcm.cs
+similarity index 84%
+rename from MP3Sharp/Buffer16BitStereo.cs
+rename to MP3Sharp/Buffer16BitPcm.cs
+index 8cfaf89..b4d59e4 100644
+--- a/MP3Sharp/Buffer16BitStereo.cs
++++ b/MP3Sharp/Buffer16BitPcm.cs
+@@ -1,5 +1,5 @@
+ ﻿// /***************************************************************************
+-//  * Buffer16BitStereo.cs
++//  * Buffer16BitPcm.cs
+ //  * Copyright (c) 2015 the authors.
+ //  * 
+ //  * All rights reserved. This program and the accompanying materials
+@@ -20,13 +20,11 @@
+ namespace MP3Sharp
+ {
+     /// <summary>
+-    ///     Internal class used to queue samples that are being obtained from an Mp3 stream. 
+-    ///     This class handles stereo 16-bit data! Switch it out if you want mono or something.
++    ///     Queues interleaved signed 16-bit PCM samples decoded from an MP3 stream.
+     /// </summary>
+-    internal class Buffer16BitStereo : ABuffer
++    internal class Buffer16BitPcm : ABuffer
+     {
+-        // This is stereo!
+-        private static readonly int CHANNELS = 2;
++        private readonly int m_FrameStride;
+         // Write offset used in append_bytes
+         private readonly byte[] m_Buffer = new byte[OBUFFERSIZE * 2]; // all channels interleaved
+         private readonly int[] m_Bufferp = new int[MAXCHANNELS]; // offset in each channel not same!
+@@ -36,8 +34,9 @@ internal class Buffer16BitStereo : ABuffer
+         // Read offset used to read from the stream, in bytes.
+         private int m_Offset;
+ 
+-        public Buffer16BitStereo()
++        public Buffer16BitPcm(int channels)
+         {
++            m_FrameStride = channels * 2;
+             // Initialize the buffer pointers
+             ClearBuffer();
+         }
+@@ -54,7 +53,7 @@ public Buffer16BitStereo()
+         /// <returns>
+         ///     The total number of bytes read in to the buffer. This can be less than the
+         ///     number of bytes requested if that many bytes are not currently available, or
+-        ///     zero if th eend of the buffer has been reached.
++        ///     zero if the end of the buffer has been reached.
+         /// </returns>
+         public int Read(byte[] bufferOut, int offset, int count)
+         {
+@@ -66,18 +65,7 @@ public int Read(byte[] bufferOut, int offset, int count)
+             {
+                 throw new ArgumentException("The sum of offset and count is larger than the buffer length");
+             }
+-            int remaining = BytesLeft;
+-            int copySize;
+-            if (count > remaining)
+-            {
+-                copySize = remaining;
+-            }
+-            else
+-            {
+-                // Copy an even number of sample frames
+-                int remainder = count % (2 * CHANNELS);
+-                copySize = count - remainder;
+-            }
++            int copySize = Math.Min(count, BytesLeft);
+ 
+             Array.Copy(m_Buffer, m_Offset, bufferOut, offset, copySize);
+ 
+@@ -95,7 +83,7 @@ public override void Append(int channel, short sampleValue)
+             m_Buffer[m_Bufferp[channel]] = (byte)(sampleValue & 0xff);
+             m_Buffer[m_Bufferp[channel] + 1] = (byte)(sampleValue >> 8);
+ 
+-            m_Bufferp[channel] += CHANNELS * 2;
++            m_Bufferp[channel] += m_FrameStride;
+         }
+ 
+         /// <summary>
+@@ -133,7 +121,7 @@ public override void AppendSamples(int channel, float[] samples)
+                 m_Buffer[pos] = (byte)(sample & 0xff);
+                 m_Buffer[pos + 1] = (byte)(sample >> 8);
+ 
+-                pos += CHANNELS * 2;
++                pos += m_FrameStride;
+             }
+ 
+             m_Bufferp[channel] = pos;
+@@ -147,7 +135,7 @@ public override sealed void ClearBuffer()
+             m_Offset = 0;
+             m_End = 0;
+ 
+-            for (int i = 0; i < CHANNELS; i++)
++            for (int i = 0; i < MAXCHANNELS; i++)
+                 m_Bufferp[i] = i * 2; // two bytes per channel
+         }
+ 
+diff --git a/MP3Sharp/MP3Stream.cs b/MP3Sharp/MP3Stream.cs
+index e5b2147..a6e52d2 100644
+--- a/MP3Sharp/MP3Stream.cs
++++ b/MP3Sharp/MP3Stream.cs
+@@ -30,7 +30,7 @@ public class MP3Stream : Stream
+         private readonly Bitstream m_BitStream;
+         private readonly Decoder m_Decoder = new Decoder(Decoder.DefaultParams);
+         // local variables.
+-        private readonly Buffer16BitStereo m_Buffer;
++        private Buffer16BitPcm m_Buffer;
+         private readonly Stream m_SourceStream;
+         private readonly int m_BackStreamByteCountRep = 0;
+         private short m_ChannelCountRep = -1;
+@@ -70,7 +70,6 @@ public MP3Stream(Stream sourceStream)
+         /// <summary>
+         ///     Creates a new stream instance using the provided stream as a source.
+         ///     Will also read the first frame of the MP3 into the internal buffer.
+-        ///     TODO: allow selecting stereo or mono in the constructor (note that this also requires "implementing" the stereo format).
+         /// </summary>
+         public MP3Stream(Stream sourceStream, int chunkSize)
+         {
+@@ -78,8 +77,6 @@ public MP3Stream(Stream sourceStream, int chunkSize)
+             FormatRep = SoundFormat.Pcm16BitStereo;
+             m_SourceStream = sourceStream;
+             m_BitStream = new Bitstream(new PushbackStream(m_SourceStream, chunkSize));
+-            m_Buffer = new Buffer16BitStereo();
+-            m_Decoder.OutputBuffer = m_Buffer;
+             // read the first frame. This will fill the initial buffer with data, and get our frequency!
+             if (!ReadFrame())
+                 IsEOF = true;
+@@ -250,6 +247,13 @@ private bool ReadFrame()
+ 
+                 m_FrequencyRep = header.frequency();
+ 
++                if (m_Buffer == null)
++                {
++                    FormatRep = m_ChannelCountRep == 1 ? SoundFormat.Pcm16BitMono : SoundFormat.Pcm16BitStereo;
++                    m_Buffer = new Buffer16BitPcm(m_ChannelCountRep);
++                    m_Decoder.OutputBuffer = m_Buffer;
++                }
++
+                 // Decode the frame.
+                 ABuffer decoderOutput = m_Decoder.DecodeFrame(header, m_BitStream);
+ 

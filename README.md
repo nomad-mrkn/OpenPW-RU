@@ -53,7 +53,10 @@ needed for the installer; `-NoInstaller` for the zip alone).
 
 ## Building and running
 
-Requires the .NET 10 SDK.
+Requires the .NET 10 SDK and Git. Before the first build, place
+`MP3Sharp.1.0.5-opw7.1.nupkg` from the OpenPW dependency distribution in
+`.runtime/nuget/feed/`. NuGet uses that feed for the downstream engine's
+exact MP3Sharp reference. See the [MP3Sharp distribution notes](packaging/mp3sharp/README.md).
 
 ```
 make.cmd all          # fetch the engine into ./engine and build (Linux/macOS: make)

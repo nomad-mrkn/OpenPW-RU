@@ -22,6 +22,7 @@ function All-Command
 	if ($lastexitcode -ne 0)
 	{
 		Write-Host "Build failed. If just the development tools failed to build, try installing Visual Studio. You may also still be able to run the game." -ForegroundColor Red
+		exit 1
 	}
 	else
 	{
@@ -199,7 +200,8 @@ function ReadConfigLine($line, $name)
 
 function ParseConfigFile($fileName)
 {
-	$names = @("MOD_ID", "ENGINE_VERSION", "AUTOMATIC_ENGINE_MANAGEMENT", "AUTOMATIC_ENGINE_SOURCE",
+	$names = @("MOD_ID", "ENGINE_VERSION", "ENGINE_BASE_VERSION", "ENGINE_ARCHIVE_SHA256",
+		"AUTOMATIC_ENGINE_MANAGEMENT", "AUTOMATIC_ENGINE_SOURCE",
 		"AUTOMATIC_ENGINE_EXTRACT_DIRECTORY", "AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME", "ENGINE_DIRECTORY")
 
 	$reader = [System.IO.File]::OpenText($fileName)
@@ -351,23 +353,31 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 		}
 
 		$url = $env:AUTOMATIC_ENGINE_SOURCE
-		$url = $url.Replace("$", "").Replace("{ENGINE_VERSION}", $env:ENGINE_VERSION)
+		$url = $url.Replace("$", "").Replace("{ENGINE_VERSION}", $env:ENGINE_VERSION).Replace("{ENGINE_BASE_VERSION}", $env:ENGINE_BASE_VERSION)
 
 		mkdir $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY > $null
-		$dlPath = Join-Path $pwd (Split-Path -leaf $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY)
+		$dlPath = Join-Path $pwd $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY
 		$dlPath = Join-Path $dlPath (Split-Path -leaf $env:AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME)
 
 		$client = new-object System.Net.WebClient
 		[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 		$client.DownloadFile($url, $dlPath)
+		if ((Get-FileHash -LiteralPath $dlPath -Algorithm SHA256).Hash -ne $env:ENGINE_ARCHIVE_SHA256)
+		{
+			throw "Downloaded OpenRA archive does not match engine base $env:ENGINE_BASE_VERSION."
+		}
 
 		Add-Type -assembly "system.io.compression.filesystem"
 		[io.compression.zipfile]::ExtractToDirectory($dlPath, $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY)
 		rm $dlPath
 
-		$extractedDir = Get-ChildItem $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY -Recurse | ?{ $_.PSIsContainer } | Select-Object -First 1
-		Move-Item $extractedDir.FullName -Destination $templateDir
-		Rename-Item $extractedDir.Name (Split-Path -leaf $env:ENGINE_DIRECTORY)
+		$extractedDir = Join-Path $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY "OpenRA-$env:ENGINE_BASE_VERSION"
+		git.exe apply "--directory=$($extractedDir.Replace('\', '/'))" packaging/mp3sharp/openra-1.0.5-opw7.1.patch
+		if ($LASTEXITCODE -ne 0)
+		{
+			throw "Could not apply OpenRA downstream pin $env:ENGINE_VERSION."
+		}
+		Move-Item -LiteralPath $extractedDir -Destination $env:ENGINE_DIRECTORY -ErrorAction Stop
 
 		rm $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY -r
 
