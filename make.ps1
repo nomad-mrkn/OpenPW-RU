@@ -361,8 +361,25 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 
 		$client = new-object System.Net.WebClient
 		[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-		$client.DownloadFile($url, $dlPath)
-		if ((Get-FileHash -LiteralPath $dlPath -Algorithm SHA256).Hash -ne $env:ENGINE_ARCHIVE_SHA256)
+		$archiveStream = $null
+		$sha256 = $null
+		try
+		{
+			$client.DownloadFile($url, $dlPath)
+			$archiveStream = [System.IO.File]::OpenRead($dlPath)
+			$sha256 = [System.Security.Cryptography.SHA256]::Create()
+			$archiveHash = [System.BitConverter]::ToString($sha256.ComputeHash($archiveStream)).Replace("-", "")
+		}
+		catch
+		{
+			throw
+		}
+		finally
+		{
+			if ($archiveStream) { $archiveStream.Dispose() }
+			if ($sha256) { $sha256.Dispose() }
+		}
+		if ($archiveHash -ne $env:ENGINE_ARCHIVE_SHA256)
 		{
 			throw "Downloaded OpenRA archive does not match engine base $env:ENGINE_BASE_VERSION."
 		}
