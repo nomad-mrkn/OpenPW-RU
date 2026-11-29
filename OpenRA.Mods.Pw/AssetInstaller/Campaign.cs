@@ -109,6 +109,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var archive = c.Game.Archive("Jw2_06.trc");
 			var image = Maps.ImageNames(c);
 			var scenarios = Scenarios(archive);
+			Encoding textEncoding = null;
 			foreach (var (prefix, folder) in Missions)
 			{
 				if (!scenarios.TryGetValue(prefix, out var entries))
@@ -126,7 +127,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					return archive.Read(entry.Index);
 				}
 
-				ExportMission(c, prefix, folder, Section, image);
+				var scenario = Section("P_SCENA");
+				textEncoding ??= CampaignTextEncoding(scenario);
+				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding);
 			}
 		}
 
@@ -146,10 +149,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return scenarios;
 		}
 
-		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image)
+		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image,
+			byte[] scenario, Encoding textEncoding)
 		{
 			var map = Maps.Read(section);
-			var scenario = section("P_SCENA");
 			var playe = section("P_PLAYE");
 			var availability = section("P_UB");
 			var script = section("P_SCRIP");
@@ -176,14 +179,15 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// Alliances: P_PLAYE 0x234, a bit mask per player.
 			bool Allied(int a, int b) => a != b && (BitConverter.ToInt32(playe, 0x234 + 4 * a) & (1 << b)) != 0;
 
-			var header = Text(scenario, 8, 0x800);
+			var header = Text(scenario, 8, 0x800, textEncoding);
 			var title = Field(header, "Title") ?? prefix;
 			var objective = Field(header, "Objective") ?? title;
 			var number = int.Parse(prefix[1..], CultureInfo.InvariantCulture);
 			var race = races[human];
 			var raceTitle = char.ToUpperInvariant(race[0]) + race[1..];
-			var briefing = $"{Lines(header).FirstOrDefault()}\nTitle: {title}\nObjective: {objective}\n\n{Story(Text(scenario, 0x808, 0x1000))}";
-			var ending = Story(Text(scenario, 0x1808, 0x1000));
+			var introText = Text(scenario, 0x808, 0x1000, textEncoding);
+			var briefing = $"{Lines(header).FirstOrDefault()}\nTitle: {title}\nObjective: {objective}\n\n{Story(introText)}";
+			var ending = Story(Text(scenario, 0x1808, 0x1000, textEncoding));
 
 			var s = new StringBuilder(Maps.Header(map, $"{raceTitle} {number}: {title}", "Wizard Soft", "MissionSelector", "Campaign"));
 
@@ -289,7 +293,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// narration plays.
 			// As the original shows it: one screen, the first page's picture (the map of the island) with the whole story;
 			// the second page's picture (a scene) isn't shown before the mission.
-			var story = Pages(Text(scenario, 0x808, 0x1000));
+			var story = Pages(introText);
 			var pages = story.Take(1).Select(p => (p.Picture, Text: string.Join("\n\n", story.Select(q => q.Text)))).ToList();
 			s.Append(CultureInfo.InvariantCulture,
 				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine($"{Lines(header).FirstOrDefault()}\nTitle: {title}\nObjective: {objective}")}\n");
@@ -329,7 +333,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 			var placed = units.Select(u => u.Slot).ToHashSet();
 			c.WriteText($"maps/{folder}/mission.lua", MissionLua(prefix, script, names, human, owners, playe, objective, ending,
-				camera, placed, image, messages));
+				camera, placed, image, textEncoding, messages));
 			c.WriteText($"maps/{folder}/map.ftl", messages.ToString());
 		}
 
@@ -478,7 +482,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		// The text it shows goes to messages (map.ftl); mission.lua names it by key, nil where there is none.
 		static string MissionLua(string prefix, byte[] script, Dictionary<int, string> names, int human, List<int> owners, byte[] playe,
-			string objective, string ending, (int X, int Y) camera, HashSet<int> placed, Func<int, string> image, StringBuilder messages)
+			string objective, string ending, (int X, int Y) camera, HashSet<int> placed, Func<int, string> image,
+			Encoding textEncoding, StringBuilder messages)
 		{
 			string Key(string id, string text) => AppendMessage(messages, id, text) ? Lua(id) : "nil";
 
@@ -548,7 +553,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				var conditionArgs = new[] { 8, 0x11c, 0x230, 0x344 }.Select(k => BitConverter.ToInt32(script, condition + k));
 				var actionArgs = new[] { 8, 0x25c, 0x4b0, 0x704, 0x958 }.Select(k => BitConverter.ToInt32(script, action + k));
 				var actionType = BitConverter.ToInt32(script, action);
-				s.Append(CultureInfo.InvariantCulture, $"\t\t[{Int(i)}] = {{ Name = {Lua(Text(script, t + 0x1b4a, 0x80))},\n");
+				s.Append(CultureInfo.InvariantCulture, $"\t\t[{Int(i)}] = {{ Name = {Lua(Text(script, t + 0x1b4a, 0x80, textEncoding))},\n");
 				s.Append(CultureInfo.InvariantCulture,
 					$"\t\t\tCondition = {{ Type = {Int(BitConverter.ToInt32(script, condition))}, {string.Join(", ", conditionArgs.Select(Int))} }},\n");
 				s.Append(CultureInfo.InvariantCulture, $"\t\t\tAction = {{ Type = {Int(actionType)}, {string.Join(", ", actionArgs.Select(Int))} }}");
@@ -556,7 +561,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				// Only these actions show their text; the others keep stale text from the editor.
 				if (actionType == TransmissionAction || actionType == ObjectivesAction)
 				{
-					var raw = Text(script, action + 0x58, 0x800);
+					var raw = Text(script, action + 0x58, 0x800, textEncoding);
 					var (speaker, message) = Transmission(raw);
 					s.Append(CultureInfo.InvariantCulture, $",\n\t\t\tSpeaker = {Key($"speaker-{i}", speaker)}, Text = {Key($"transmission-{i}", message)}, " +
 						$"Duration = {Int(raw.Length / 2 + 80)}");
@@ -569,11 +574,18 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return s.ToString();
 		}
 
-		// A null-ended CP949 string.
-		static string Text(byte[] data, int offset, int max)
+		// The Russian edition localizes the title field label in P_SCENA.
+		static Encoding CampaignTextEncoding(byte[] scenario)
+		{
+			var russian = Encoding.GetEncoding(1251);
+			return Field(Text(scenario, 8, 0x800, russian), "Название") != null ? russian : Encoding.GetEncoding(949);
+		}
+
+		// A null-ended string in the campaign's code page.
+		static string Text(byte[] data, int offset, int max, Encoding encoding)
 		{
 			var end = Array.IndexOf(data, (byte)0, offset, max);
-			return Encoding.GetEncoding(949).GetString(data, offset, (end < 0 ? offset + max : end) - offset);
+			return encoding.GetString(data, offset, (end < 0 ? offset + max : end) - offset);
 		}
 
 		static IEnumerable<string> Lines(string text) =>
