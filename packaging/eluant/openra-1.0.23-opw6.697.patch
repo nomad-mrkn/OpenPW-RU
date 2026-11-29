@@ -1,0 +1,6 @@
+diff --git a/OpenRA.Game/OpenRA.Game.csproj b/OpenRA.Game/OpenRA.Game.csproj
+--- a/OpenRA.Game/OpenRA.Game.csproj
++++ b/OpenRA.Game/OpenRA.Game.csproj
+@@ -8 +8 @@
+-		<PackageReference Include="OpenRA-Eluant" Version="1.0.23" />
++		<PackageReference Include="OpenRA-Eluant" Version="[1.0.23-opw6.697]" />
