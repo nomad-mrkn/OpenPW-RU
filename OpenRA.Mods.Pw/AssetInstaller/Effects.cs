@@ -71,6 +71,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// sequence is that animation.
 		static readonly HashSet<string> Trails = ["weapon-kingdemon-fire"];
 
+		// JW2_11 record IDs (0x148) are shared by EN and RU. Keep the asset names used by the mod's sequences and rules.
+		static readonly string[] SpellNames =
+		[
+			"fall-out", "thunder-bolt", "shield", "mass-temper", "teleport", "jump-portal", "drop-stone", "vanishing",
+			"fake", "meteo", "resurrect", "stone-curse", "suicide", "noxious-gas", "quake", "rise-death",
+			"berry-fly", "elf-build", "cure", "egg-mine", "mana-fill", "morale", "bline", "level-up"
+		];
+
 		static Color[] SmokePalette(Color[] palette) =>
 			palette.Select(c => c.A == 0 ? c : Color.FromArgb(c.R * c.A / 255, 0, 0, 0)).ToArray();
 
@@ -139,12 +147,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 			c.RepoYaml("sequences/weapons.yaml", sequences.ToString());
 
-			// Spells and abilities (JW2_11 .maz, same record): image spell-<name> with all its frames as "effect".
+			// Spells and abilities (JW2_11 .maz): share one asset name for sounds and each image's sequence parts.
 			var spells = new StringBuilder(Header);
 			foreach (var data in Records(c.Game.Archive("Jw2_11.trc")))
 			{
 				var (name, palette, frames, sounds) = ReadRecord(data);
-				var image = "spell-" + Image(name)["weapon-".Length..];
+				var id = BitConverter.ToInt32(data, 0x148);
+				// Keep name-based export for additional records, such as the later Korean release's extra spells.
+				var image = "spell-" + (id >= 0 && id < SpellNames.Length ? SpellNames[id] : Image(name)["weapon-".Length..]);
 				WriteSounds(c, image, sounds);
 				if (frames.Count == 0)
 					continue;
