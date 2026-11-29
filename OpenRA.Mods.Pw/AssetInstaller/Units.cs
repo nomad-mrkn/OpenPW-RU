@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -55,11 +56,32 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return type < 112 ? "primitive" : type < 128 ? "elf" : type < 144 ? "tyrano" : type < 160 ? "demon" : "wild";
 		}
 
-		public static string ImageName(int type, ChrFile chr)
+		public static string ImageName(TrcArchive.Entry entry, ChrFile chr)
 		{
-			var slug = Regex.Replace(chr.Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
-			return $"{Race(type)}-{slug}";
+			var slug = chr.HasAsciiName ? Slug(chr.Name) : ArchiveSlug(entry);
+			return $"{Race(entry.Index)}-{slug}";
 		}
+
+		static string Slug(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+
+		// Localized CHR display names can change the sprite IDs. Use the shared directory names,
+		// with shipped sequence IDs for slots whose 12-byte names are abbreviated or use another spelling.
+		static string ArchiveSlug(TrcArchive.Entry entry) => entry.Index switch
+		{
+			10 => "powerman-shield-of-peace",
+			11 => "soldier-fire-arrow",
+			12 => "soldier-venom-arrow",
+			13 => "knight-spear-of-justice",
+			67 => "pachycephalosaurus",
+			68 => "dilophosaurus",
+			70 => "brachiosaurus",
+			72 => "parasaurolophus",
+			74 => "protoceratops",
+			76 => "psittacosaurus",
+			78 => "rhamphorhynchus",
+			104 => "landincreaser",
+			_ => Slug(Path.GetFileNameWithoutExtension(entry.Name)),
+		};
 
 		public static void Export(InstallContext c)
 		{
@@ -77,7 +99,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				if (chr.Frames.All(g => g.Count == 0))
 					continue;
 
-				var image = ImageName(entry.Index, chr);
+				var image = ImageName(entry, chr);
 				var race = Race(entry.Index);
 				if (!sequences.TryGetValue(race, out var yaml))
 					sequences[race] = yaml = new StringBuilder();
