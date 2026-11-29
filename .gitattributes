@@ -8,3 +8,5 @@
 
 # Custom for Visual Studio
 *.cs     diff=csharp
+packaging/mp3sharp/mp3sharp-mono.patch -text
+packaging/mp3sharp/openra-1.0.5-opw7.1.patch eol=lf

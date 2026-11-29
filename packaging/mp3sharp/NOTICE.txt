@@ -1,0 +1,20 @@
+OpenPW uses MP3Sharp 1.0.5-opw7.1.
+
+MP3Sharp copyright (c) 2015 the authors, Robert Burke, Zane Dubya and
+contributors. See the original notices in the corresponding source.
+Upstream project: https://github.com/Nihlus/MP3Sharp
+Upstream source revision: 8731947ded938eaf3645a27feac4dbd1c63bc97e
+
+MP3Sharp is distributed under the GNU Lesser General Public License,
+version 3. See COPYING.LESSER.txt and COPYING.GPL.txt.
+
+OpenPW downstream change, 2026-11-28: the decoder's PCM buffer now uses
+the channel count of the first MPEG frame and returns byte-granular reads.
+This gives mono streams two-byte sample frames and retains the four-byte
+interleaved stereo layout. The patch is included in the corresponding
+source archive beside this notice and the full modified library source.
+
+OpenPW loads MP3Sharp as a separate managed DLL. Recipients may modify
+MP3Sharp and replace it with an interface-compatible build. This notice
+permits reverse engineering for debugging such modifications as provided
+by the LGPL.
