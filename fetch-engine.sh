@@ -73,6 +73,7 @@ if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 	rm -rf "${extracted}"
 	unzip -qq -d "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}" "${archive}" || exit 3
 	git apply --directory="${extracted}" "${TEMPLATE_ROOT}/packaging/mp3sharp/openra-1.0.5-opw7.1.patch" || exit 3
+	git apply --unidiff-zero --directory="${extracted}" "${TEMPLATE_ROOT}/packaging/eluant/openra-1.0.23-opw6.697.patch" || exit 3
 	mv "${extracted}" "${ENGINE_DIRECTORY}" || exit 3
 	rm "${archive}"
 	rmdir "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}"

@@ -394,6 +394,11 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 		{
 			throw "Could not apply OpenRA downstream pin $env:ENGINE_VERSION."
 		}
+		git.exe apply --unidiff-zero "--directory=$($extractedDir.Replace('\', '/'))" packaging/eluant/openra-1.0.23-opw6.697.patch
+		if ($LASTEXITCODE -ne 0)
+		{
+			throw "Could not apply OpenRA Eluant dependency pin $env:ENGINE_VERSION."
+		}
 		Move-Item -LiteralPath $extractedDir -Destination $env:ENGINE_DIRECTORY -ErrorAction Stop
 
 		rm $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY -r
