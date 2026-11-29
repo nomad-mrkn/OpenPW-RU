@@ -101,7 +101,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				{
 					var data = type < types.Entries.Count ? types.Read(type) : Array.Empty<byte>();
 					var chr = data.Length < ChrFile.RecordSize + 0x400 ? null : new ChrFile(data);
-					images[type] = image = chr == null || chr.Frames.All(g => g.Count == 0) ? null : Units.ImageName(type, chr);
+					images[type] = image = chr == null || chr.Frames.All(g => g.Count == 0) ? null : Units.ImageName(types.Entries[type], chr);
 				}
 
 				return image;
