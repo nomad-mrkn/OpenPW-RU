@@ -115,6 +115,13 @@ def traces(path):
     return [json.loads(line) for line in path.read_text().splitlines() if line.endswith("}")] if path.exists() else []
 
 
+def request_capture(trace):
+    # Publish a closed file. The game can consume the marker as soon as it sees it.
+    pending = trace.with_suffix(".pending")
+    pending.touch()
+    pending.replace(trace.with_suffix(".capture"))
+
+
 def verify(output):
     observations = json.loads((output / "observations.json").read_text())
     command = json.loads((output / "command.json").read_text())
@@ -283,7 +290,7 @@ def run(label, xy, game, capture_only, portable=None):
         def screenshot(name):
             before = set(screenshots.rglob("*.png"))
             start = traces(trace)[-1]
-            trace.with_suffix(".capture").touch()
+            request_capture(trace)
 
             def saved():
                 for path in set(screenshots.rglob("*.png")) - before:
