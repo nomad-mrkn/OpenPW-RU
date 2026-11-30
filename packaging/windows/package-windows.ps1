@@ -83,6 +83,14 @@ Step "Cleaning $build"
 if (Test-Path $build) { Remove-Item -Recurse -Force $build }
 New-Item -ItemType Directory $build | Out-Null
 
+Step 'Checking the engine viewport fix'
+$viewportPatch = Join-Path $root 'tools\patches\openra-viewport-edge-scroll.patch'
+$patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
+& git.exe @patchArgs --reverse --check --quiet $viewportPatch
+if ($LASTEXITCODE -ne 0) {
+	Invoke-Checked git.exe ($patchArgs + @($viewportPatch))
+}
+
 Step 'Building the engine (self-contained)'
 Push-Location $engine
 try {
@@ -211,6 +219,7 @@ $readme = @"
 $($config['PACKAGING_DISPLAY_NAME']) $Tag
 
 Run $launcherName.exe. Nothing needs installing: the game and its .NET runtime are in this folder.
+The portable launcher uses Russian by default.
 
 On first launch it asks for your copy of Primitive Wars and converts its art, sounds, music and maps into
 game\Support\Content: the folder the game is installed in, or a folder you copied the files of the CD into (the one
@@ -219,6 +228,13 @@ holding the Jw2_*.trc files). The original game files are not included.
 Settings, replays and logs are kept in game\Support too, so deleting this folder removes everything.
 If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 If the game crashes, please report it with the newest files from game\Support\Logs.
+
+Known Russian UI gaps from the OPW-10 operator review:
+- The first-run conversion dialog and its Browse, Install and Quit buttons are in English.
+- The mission browser shows Primitive Campaign and mission codes P01 through P12.
+- The P01 briefing shows literal \n and Title/Objective placeholders. The in-game campaign and objective rows also show codes.
+- Skirmish Game, Random, Easy AI, Conquest and map titles such as (4) Jurassic Legend v2.0 can appear in English.
+- Settings can show raw values such as None, Joystick and Modern, and debug keys such as Debug DisplayDeveloperSettings.
 "@
 
 # Entries written one by one: Compress-Archive and ZipFile.CreateFromDirectory both store backslashes in the paths

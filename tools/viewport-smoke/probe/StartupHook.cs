@@ -24,6 +24,9 @@ public static class StartupHook
 			if (world.Type != WorldType.Regular)
 				return;
 
+			var locale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE");
+			var introLabel = FluentProvider.GetMessage("button-main-menu-intro");
+			var settingsLabel = FluentProvider.GetMessage("button-settings-title");
 			var viewport = wr.Viewport;
 			var radar = Ui.Root.GetOrNull<RadarWidget>("RADAR");
 			var playlist = world.WorldActor.TraitOrDefault<MusicPlaylist>();
@@ -49,6 +52,10 @@ public static class StartupHook
 				var opening = TextNotificationsManager.Notifications.FirstOrDefault(n => n.Pool == TextNotificationPool.Mission);
 				File.AppendAllText(output, JsonSerializer.Serialize(new
 				{
+					pid = Environment.ProcessId,
+					locale,
+					introLabel,
+					settingsLabel,
 					utc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
 					tick,
 					map = world.Map.Title,
