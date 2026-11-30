@@ -3,7 +3,11 @@
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
 	</PropertyGroup>
-	<ItemGroup>
+	<ItemGroup Condition="'$(OpenRABin)' == ''">
 		<ProjectReference Include="$(OpenRAEngine)/OpenRA.Game/OpenRA.Game.csproj" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(OpenRABin)' != ''">
+		<Reference Include="$(OpenRABin)/OpenRA.Game.dll" />
+		<Reference Include="$(OpenRABin)/Linguini.Syntax.dll" />
 	</ItemGroup>
 </Project>

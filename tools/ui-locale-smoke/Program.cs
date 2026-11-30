@@ -5,7 +5,20 @@ using System.Linq;
 using Linguini.Syntax.Ast;
 using Linguini.Syntax.Parser;
 using OpenRA;
+using OpenRA.Support;
 using FS = OpenRA.FileSystem.FileSystem;
+
+if (args[0] == "--source-checksums")
+{
+	SourceChecksums.Print(args[1]);
+	return 0;
+}
+
+if (args[0] == "--content-fallback")
+{
+	ContentFallback.Check(args[1], args[2]);
+	return 0;
+}
 
 var modPath = Path.GetFullPath(args[0]);
 var enginePath = Path.GetFullPath(args[1]);
@@ -15,6 +28,12 @@ Platform.OverrideSupportDir(Directory.CreateDirectory(args[2]).FullName);
 var mods = new InstalledMods([Path.Combine(enginePath, "mods"), modPath], []);
 var manifest = mods["pw"];
 using var creator = new ObjectCreator(manifest, mods);
+var extended = args.Length == 6;
+var debugLog = Path.Combine(Platform.LogDir, "fluent-check.log");
+var logOpen = extended;
+if (logOpen)
+	Log.AddChannel("debug", "fluent-check.log");
+
 try
 {
 	Equal("pw-ui|ui.ftl", manifest.FluentMessages.Last());
@@ -22,11 +41,25 @@ try
 	CheckLocale("en", false);
 	CheckLocale("fr", false);
 	CheckLocale("ru", true);
+	if (extended)
+	{
+		logOpen = false;
+		Log.Dispose();
+		using var stream = new FileStream(debugLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+		using var reader = new StreamReader(stream);
+		var errors = reader.ReadToEnd();
+		if (errors.Length != 0)
+			throw new InvalidDataException(errors);
+	}
+
 	Console.WriteLine("OPW2_FORK_RU_UI_SMOKE PASS");
 	return 0;
 }
 catch (Exception error)
 {
+	if (logOpen)
+		Log.Dispose();
+
 	Console.Error.WriteLine(error);
 	return 1;
 }
@@ -70,6 +103,8 @@ void CheckLocale(string locale, bool russian)
 		}
 
 		Console.WriteLine($"Checked {translated.Count} Russian messages against their English definitions.");
+		if (extended)
+			EngineCoverage.Check(manifest, files, args[3], args[4], args[5]);
 	}
 	finally
 	{
