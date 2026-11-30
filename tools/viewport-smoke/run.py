@@ -62,10 +62,51 @@ def owned_window(pid):
     return windows[0] if windows else None
 
 
-def send(pid, hwnd, msg, key, data):
+def send(pid, hwnd, msg, key, data, events=None):
     assert hwnd == owned_window(pid), (pid, hwnd)
-    if not USER32.PostMessageW(hwnd, msg, key, data):
-        raise c.WinError(c.get_last_error())
+    posted_at = time.monotonic()
+    utc = time.time_ns() // 1_000_000
+    c.set_last_error(0)
+    queued = bool(USER32.PostMessageW(hwnd, msg, key, data))
+    error = c.get_last_error() if not queued else 0
+    event = {"message": hex(msg), "wparam": key, "lparam": data, "utc": utc,
+             "monotonic": posted_at, "queued": queued, "win32_error": error}
+    if events is not None:
+        events.append(event)
+    if not queued:
+        raise c.WinError(error)
+    return event
+
+
+def aim_at(pid, hwnd, xy, trace, before, motion):
+    x, y = xy
+    started = time.monotonic()
+    deadline = started + 3
+    target = f"{x},{y}"
+    for _ in range(8):
+        if time.monotonic() >= deadline:
+            break
+        send(pid, hwnd, 0x200, 0, (x - 1) | (y << 16), motion["posts"])
+        time.sleep(0.04)
+        post = send(pid, hwnd, 0x200, 0, x | (y << 16), motion["posts"])
+        observe_until = min(deadline, time.monotonic() + 0.26)
+        while time.monotonic() < observe_until:
+            latest = traces(trace)
+            if latest:
+                row = latest[-1]
+                motion["last_trace"] = row
+                if (row["utc"] >= post["utc"] and row["mouse"] == target
+                        and row["lastMouseMove"] != before["lastMouseMove"]):
+                    acknowledged_at = time.monotonic()
+                    motion.update(
+                        acknowledgment=row,
+                        elapsed_ms=round((acknowledged_at - started) * 1000, 3),
+                        target_post_to_ack_ms=round((acknowledged_at - post["monotonic"]) * 1000, 3),
+                    )
+                    return row
+            time.sleep(0.025)
+    motion["elapsed_ms"] = round((time.monotonic() - started) * 1000, 3)
+    raise RuntimeError(f"OpenRA did not acknowledge mouse position {target} within {motion['elapsed_ms']} ms")
 
 
 def traces(path):
@@ -107,6 +148,14 @@ def verify(output):
         fractions[name] = round(fraction, 4)
 
     click = observations["click"]
+    motion = observations["motion"]
+    acknowledgment = motion["acknowledgment"]
+    assert motion["target"] == click["target"]
+    assert acknowledgment["mouse"] == ",".join(map(str, click["target"]))
+    assert motion["posts"][-1]["queued"]
+    assert motion["posts"][-1]["utc"] <= acknowledgment["utc"] <= click["utc_down"]
+    assert [event["message"] for event in click["posts"][:2]] == ["0x201", "0x202"]
+    assert all(event["queued"] for event in click["posts"])
     before, after, settled = (click[key] for key in ("before", "after", "settled"))
     assert math.dist([2192, 2160], before["camera"]) < 1, "Camera drifted before any gameplay input"
     assert before["hasRadar"] and click["button"] == "Left" and before["action"] == "Right"
@@ -163,7 +212,8 @@ def run(label, xy, game, capture_only):
            "Graphics.Mode=PseudoFullscreen", "Graphics.FullscreenSize=0,0", "Graphics.GLProfile=Modern",
            "Launch.Map=primitive-01", "Launch.MaxTicks=1700", "Server.AdvertiseOnline=false"]
     write(output / "command.json", {"args": cmd, "cwd": str(game), "env": raw_env,
-                                   "settings_input_sha256": digest(support / "settings.yaml"),
+                                   "runner_sha256": digest(Path(__file__)),
+        "settings_input_sha256": digest(support / "settings.yaml"),
                                    "map_input_sha256": digest(P01 / "map.yaml"),
                                    "mission_input_sha256": digest(P01 / "mission.lua"),
                                    "hosted_manifest_sha256": digest(MANIFEST),
@@ -216,7 +266,7 @@ def run(label, xy, game, capture_only):
             rect = w.RECT()
             assert USER32.GetClientRect(hwnd, c.byref(rect))
             assert (rect.right, rect.bottom) == (1920, 1080), (rect.right, rect.bottom)
-            receipt.update(hwnd=hex(hwnd), client_size=[rect.right, rect.bottom])
+            receipt.update(hwnd=hex(hwnd), window_class="SDL_app", client_size=[rect.right, rect.bottom])
             for tick, name in (
                 (35, "opening"),
                 (548, "transition"),
@@ -232,28 +282,32 @@ def run(label, xy, game, capture_only):
             before = traces(trace)[-1]
             x, y = xy
             packed = x | (y << 16)
-            send(proc.pid, hwnd, 0x200, 0, packed)
-            wait(lambda: traces(trace)[-1]["mouse"] == f"{x},{y}")
-            start = time.time_ns() // 1_000_000
-            send(proc.pid, hwnd, 0x201, 1, packed)
+            motion = {"target": [x, y], "before": before, "posts": []}
+            receipt["motion"] = motion
+            acknowledgment = aim_at(proc.pid, hwnd, xy, trace, before, motion)
+            click = {"target": [x, y], "button": "Left", "before": before, "posts": []}
+            receipt["click"] = click
+            down = send(proc.pid, hwnd, 0x201, 1, packed, click["posts"])
+            click["utc_down"] = down["utc"]
             time.sleep(0.08)
-            send(proc.pid, hwnd, 0x202, 0, packed)
+            send(proc.pid, hwnd, 0x202, 0, packed, click["posts"])
             # SDL releases mouse capture on button-up and may report the
             # unchanged desktop pointer. Keep the target window's input at the
             # click position without moving the shared desktop pointer.
             for _ in range(3):
-                send(proc.pid, hwnd, 0x200, 0, packed)
+                send(proc.pid, hwnd, 0x200, 0, packed, click["posts"])
                 time.sleep(0.02)
-            after = state_at(before["tick"] + 30)
-            receipt["click"] = {"target": [x, y], "button": "Left", "utc_down": start,
-                                "before": before, "after": after,
-                                "settled": state_at(before["tick"] + 140)}
+            click["after"] = state_at(acknowledgment["tick"] + 30)
+            click["settled"] = state_at(acknowledgment["tick"] + 140)
             screenshot("after-minimap")
         finally:
             if proc.poll() is None:
                 hwnd = owned_window(proc.pid)
                 if hwnd:
-                    send(proc.pid, hwnd, 0x10, 0, 0)
+                    try:
+                        send(proc.pid, hwnd, 0x10, 0, 0, receipt.setdefault("close_posts", []))
+                    except OSError as error:
+                        receipt["close_error"] = str(error)
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
