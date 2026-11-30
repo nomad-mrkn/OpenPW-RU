@@ -1,0 +1,40 @@
+diff --git a/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs b/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs
+@@ -88,7 +88,9 @@ namespace OpenRA.Mods.Common.Widgets
+ 
+ 		readonly Lazy<TooltipContainerWidget> tooltipContainer;
+ 		readonly World world;
+ 		readonly WorldRenderer worldRenderer;
++		readonly int2 initialMousePosition;
++		bool mousePositionChanged;
+ 
+ 		int2? joystickScrollStart, joystickScrollEnd;
+ 		int2? standardScrollStart;
+@@ -139,6 +141,7 @@ namespace OpenRA.Mods.Common.Widgets
+ 			this.modData = modData;
+ 			this.world = world;
+ 			this.worldRenderer = worldRenderer;
++			initialMousePosition = Viewport.LastMousePos;
+ 			tooltipContainer = Exts.Lazy(() =>
+ 				Ui.Root.Get<TooltipContainerWidget>(TooltipContainer));
+ 
+@@ -184,6 +187,9 @@ namespace OpenRA.Mods.Common.Widgets
+ 
+ 		public void UpdateCameraTick()
+ 		{
++			// The pointer can already be on an edge when the world opens.
++			mousePositionChanged |= Viewport.LastMousePos != initialMousePosition;
++
+ 			if (IsJoystickScrolling)
+ 			{
+ 				// Base the JoystickScrolling speed on the Scroll Speed slider
+@@ -196,7 +202,7 @@ namespace OpenRA.Mods.Common.Widgets
+ 			else if (!isStandardScrolling)
+ 			{
+ 				edgeDirections = ScrollDirection.None;
+-				if (Game.Settings.Game.ViewportEdgeScroll && Game.Renderer.WindowHasInputFocus)
++				if (mousePositionChanged && Game.Settings.Game.ViewportEdgeScroll && Game.Renderer.WindowHasInputFocus)
+ 					edgeDirections = CheckForDirections();
+ 
+ 				if (Ui.KeyboardFocusWidget != null)
