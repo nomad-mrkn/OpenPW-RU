@@ -1,0 +1,24 @@
+diff --git a/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs b/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/ViewportControllerWidget.cs
+@@ -194,8 +194,10 @@
+ 		bool mousePositionChanged;
+ 
+ 		public void UpdateCameraTick()
+ 		{
++			mousePositionChanged |= Viewport.LastMousePos != initialMousePosition;
++
+ 			if (IsJoystickScrolling)
+ 			{
+ 				// Base the JoystickScrolling speed on the Scroll Speed slider
+ 				var rate = 0.01f * Game.Settings.Game.ViewportEdgeScrollStep;
+@@ -205,9 +207,8 @@
+ 			}
+ 			else if (!isStandardScrolling)
+ 			{
+ 				edgeDirections = ScrollDirection.None;
+-				mousePositionChanged |= Viewport.LastMousePos != initialMousePosition;
+ 				if (mousePositionChanged && Game.Settings.Game.ViewportEdgeScroll && Game.Renderer.WindowHasInputFocus)
+ 					edgeDirections = CheckForDirections();
+ 
+ 				if (Ui.KeyboardFocusWidget != null)
