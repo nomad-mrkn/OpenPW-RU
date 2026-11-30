@@ -1,0 +1,62 @@
+id	definition	reason
+button-command-bar-attack-move	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-command-bar-guard	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-command-bar-queue-orders	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-command-bar-scatter	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-command-bar-stop	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-main-menu-content	engine/mods/common/fluent/chrome.ftl	Stock main menu replaced by pw|chrome/layouts/mainmenu.yaml
+button-production-types-scroll-down-tooltip	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-production-types-scroll-up-tooltip	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-replay-fast	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-replay-maximum	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-replay-pause-tooltip	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-replay-play-tooltip	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-replay-regular	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-replay-slow	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-stance-bar-attackanything	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-stance-bar-defend	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-stance-bar-holdfire	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-stance-bar-returnfire	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+button-top-buttons-options-tooltip	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+checkbox-ally-build-radius	engine/mods/common/fluent/rules.ftl	Optional engine trait absent from shipped PW rules and maps
+checkbox-build-radius	engine/mods/common/fluent/rules.ftl	Optional engine trait absent from shipped PW rules and maps
+checkbox-crates	engine/mods/common/fluent/rules.ftl	Optional engine trait absent from shipped PW rules and maps
+dropdown-time-limit	engine/mods/common/fluent/rules.ftl	Optional engine trait absent from shipped PW rules and maps
+dropdownbutton-news-bg-button	engine/mods/common/fluent/chrome.ftl	Stock main menu replaced by pw|chrome/layouts/mainmenu.yaml
+label-army-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-army-player-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-actions-min-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-assets-destroyed-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-assets-lost-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-cash-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-deaths-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-experience-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-kills-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-player-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-basic-stats-power-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-army-value-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-assets-destroyed-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-assets-lost-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-buildings-dead-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-buildings-killed-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-player-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-units-dead-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-units-killed-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-combat-stats-vision-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-economy-stats-assets-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-economy-stats-cash-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-economy-stats-earned-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-economy-stats-income-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-economy-stats-player-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-economy-stats-spent-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-main-menu-title	engine/mods/common/fluent/chrome.ftl	Stock main menu replaced by pw|chrome/layouts/mainmenu.yaml
+label-production-stats-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-production-stats-player-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-support-powers-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-support-powers-player-header	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+label-update-notice-a	engine/mods/common/fluent/chrome.ftl	Stock main menu replaced by pw|chrome/layouts/mainmenu.yaml
+label-update-notice-b	engine/mods/common/fluent/chrome.ftl	Stock main menu replaced by pw|chrome/layouts/mainmenu.yaml
+notification-time-limit-expired	engine/mods/common/fluent/common.ftl	Optional engine trait absent from shipped PW rules and maps
+options-time-limit	engine/mods/common/fluent/common.ftl	Optional engine trait absent from shipped PW rules and maps
+productionpalette-sidebar-production-palette	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
+supportpowers-support-powers-palette	engine/mods/common/fluent/chrome.ftl	No reference in shipped PW layouts, hotkeys or engine logic used by them
