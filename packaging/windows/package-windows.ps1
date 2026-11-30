@@ -4,9 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\package-windows.ps1 [-Tag v0.1] [-OutputDir dist]
 #       [-NoInstaller] [-Makensis C:\path\to\makensis.exe]
 #
-# Needs the .NET 6 SDK (or newer) and, for the setup.exe, NSIS (winget install NSIS.NSIS). Only files under mods/ that
-# git does not ignore are packaged, so converted Primitive Wars assets in a working copy can never end up in a
-# release; the players convert their own copy on first launch (mods/pw-content).
+# Needs the .NET 10 SDK and, for the setup.exe, NSIS (winget install NSIS.NSIS). Only Git-tracked files under mods/
+# are eligible for packaging. Players convert their own copy on first launch (mods/pw-content).
 param(
 	[string]$Tag = "dev-$(Get-Date -Format yyyyMMdd)",
 	[string]$OutputDir,
@@ -162,11 +161,10 @@ foreach ($mod in 'common', 'common-content') {
 	Copy-Item -Recurse (Join-Path $engine "mods\$mod") (Join-Path $build "mods\$mod")
 }
 
-Step 'Copying the mod (files git does not ignore, without the test maps)'
+Step 'Copying the mod (tracked files, excluding development maps)'
 Push-Location $root
 try {
-	# Tracked and new files, never ignored ones (the converted game assets are gitignored).
-	$tracked = git ls-files --cached --others --exclude-standard -- mods
+	$tracked = git ls-files --cached -- mods
 	if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed' }
 }
 finally { Pop-Location }
@@ -175,6 +173,7 @@ $copied = 0
 foreach ($file in $tracked) {
 	# The automated test maps (start-test, combat-test, ...) need the test harness and would only clutter the map list;
 	# the Mod SDK's placeholder "Test Map" (maps/test) likewise.
+	# The asset installer embeds the Lua helper it needs to export test maps onto locally converted terrain.
 	if ($file -match '^mods/[^/]+/maps/([^/]+-test|test)/') { continue }
 	$target = Join-Path $build $file
 	New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null

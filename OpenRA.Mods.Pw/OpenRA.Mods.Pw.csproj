@@ -19,6 +19,8 @@
 	<ItemGroup>
 		<!-- Test map scripts the asset installer writes on converted maps (AssetInstaller/TestMaps.cs). -->
 		<EmbeddedResource Include="AssetInstaller/MapTemplates/**/*" LogicalName="MapTemplates/%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- The Windows portable package omits the loose development maps. Embed their shared Lua helper from its source. -->
+		<EmbeddedResource Include="../mods/pw/maps/economy-test/testlib.lua" LogicalName="MapTemplates/testlib.lua" />
 		<!-- The Menu buttons' fonts (AssetInstaller/MenuButtons.cs; SIL Open Font License, beside each font). -->
 		<EmbeddedResource Include="AssetInstaller/Fonts/*.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />
 	</ItemGroup>

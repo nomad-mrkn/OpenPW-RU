@@ -20,8 +20,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 {
 	// Test maps that play on a converted original map, so they can only be written by an install (after Maps.Export):
 	// the terrain, map objects and wild creatures come from the converted map, the players and starting bases from here,
-	// the script from an embedded template (AssetInstaller/MapTemplates/<map>), the shared test library from the
-	// repository's test maps. run_tests.py finds them in the content folder.
+	// the scripts and shared test library from embedded resources. run_tests.py finds them in the content folder.
 	public static class TestMaps
 	{
 		// The duels' map (Battles).
@@ -61,7 +60,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		public static void Export(InstallContext c)
 		{
 			var script = Encoding.UTF8.GetString(Template("MapTemplates/bot-test/test.lua")).Replace("\r\n", "\n");
-			var testlib = File.ReadAllBytes(Path.Combine(c.ModFolder, "maps/economy-test/testlib.lua"));
+			var testlib = Template("MapTemplates/testlib.lua");
 			foreach (var battle in Battles)
 			{
 				var baseFolder = c.OutputPath($"maps/{battle.BaseMap}");
