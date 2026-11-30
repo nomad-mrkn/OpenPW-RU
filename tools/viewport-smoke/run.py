@@ -122,6 +122,10 @@ def request_capture(trace):
     pending.replace(trace.with_suffix(".capture"))
 
 
+def uses_modern_renderer(log):
+    return b"OpenGL (Modern) renderer" in log.read_bytes()
+
+
 def verify(output):
     observations = json.loads((output / "observations.json").read_text())
     command = json.loads((output / "command.json").read_text())
@@ -143,7 +147,7 @@ def verify(output):
         assert command["env"]["OPENPW_UI_LOCALE"] == "ru"
     assert observations["client_size"] == [1920, 1080]
     assert observations["exit"] == 0, observations["exit"]
-    assert "OpenGL (Modern) renderer" in (output / "game.log").read_text(encoding="utf-8")
+    assert uses_modern_renderer(output / "game.log")
     frames = {frame["file"]: frame for frame in observations["frames"]}
     opening = frames["opening.png"]["before"]
     post = frames["post-intro.png"]["before"]
