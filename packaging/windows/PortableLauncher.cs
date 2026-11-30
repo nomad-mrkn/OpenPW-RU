@@ -22,7 +22,10 @@ static class PortableLauncher
 		}
 
 		var arguments = string.Join(" ", args.Select(a => "\"" + a + "\"").ToArray());
-		Process.Start(new ProcessStartInfo(game, arguments) { WorkingDirectory = folder, UseShellExecute = false });
+		var start = new ProcessStartInfo(game, arguments) { WorkingDirectory = folder, UseShellExecute = false };
+		if (start.EnvironmentVariables["OPENPW_UI_LOCALE"] == null)
+			start.EnvironmentVariables["OPENPW_UI_LOCALE"] = "ru";
+		Process.Start(start);
 		return 0;
 	}
 }

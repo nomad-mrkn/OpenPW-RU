@@ -20,6 +20,8 @@ MANIFEST = ROOT / "hosted-inputs.json"
 P01 = SUPPORT / "Content/pw/maps/primitive-01"
 MAP_HASH = "fe5646bea695e90cbae9c7f926dda679c76aeefad6dd5686f6a0dca641727875"
 SETTINGS_HASH = "f46c006014923da7ddf5bcfa1a1a10d6b272c8c35cf6b2a95c52a3ab8c99d905"
+PORTABLE_SETTINGS = b"Graphics:\n\tMode: PseudoFullscreen\n\tGLProfile: Modern\n"
+LOCALE = "OPENPW_UI_LOCALE"
 USER32 = c.WinDLL("user32", use_last_error=True)
 CALLBACK = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 for name, result, args in (
@@ -116,22 +118,41 @@ def traces(path):
 def verify(output):
     observations = json.loads((output / "observations.json").read_text())
     command = json.loads((output / "command.json").read_text())
-    assert command["settings_input_sha256"] == SETTINGS_HASH
+    p01 = P01
+    if command.get("portable"):
+        assert command["settings_input_sha256"] == hashlib.sha256(PORTABLE_SETTINGS).hexdigest()
+        assert LOCALE not in command["env"] and LOCALE in command["absent_env"]
+        top, relay, game = observations["processes"]
+        assert len({top["pid"], relay["pid"], game["pid"]}) == 3
+        assert relay["parent"] == top["pid"] and game["parent"] == relay["pid"]
+        assert game["pid"] == observations["pid"]
+        assert all(process["exit"] == 0 for process in (top, relay, game))
+        root = Path(command["cwd"])
+        assert Path(top["image"]) == Path(command["args"][0]) == root / "OpenPW.exe"
+        assert Path(relay["image"]) == Path(game["image"]) == root / "game/OpenPW.exe"
+        p01 = root / "game/Support/Content/pw/maps/primitive-01"
+    else:
+        assert command["settings_input_sha256"] == SETTINGS_HASH
+        assert command["env"]["OPENPW_UI_LOCALE"] == "ru"
     assert observations["client_size"] == [1920, 1080]
     assert observations["exit"] == 0, observations["exit"]
-    assert command["env"]["OPENPW_UI_LOCALE"] == "ru"
     assert "OpenGL (Modern) renderer" in (output / "game.log").read_text(encoding="utf-8")
     frames = {frame["file"]: frame for frame in observations["frames"]}
     opening = frames["opening.png"]["before"]
     post = frames["post-intro.png"]["before"]
+    if command.get("portable"):
+        for row in (opening, post):
+            assert row["pid"] == observations["pid"]
+            assert row["locale"] == "ru" and row["introLabel"] == "Вступление"
+            assert row["settingsLabel"] == "Настройки"
     assert post["map"] == "Primitive 1: P01"
     assert post["mode"] == "PseudoFullscreen" and post["gl"] == post["control"] == "Modern"
     assert post["edgeScroll"], "The hosted edge-scroll setting must be enabled"
     assert opening["music"] == "intro.mp3" and post["music"] == "primitive-start.mp3"
     assert post["tick"] >= 1080
-    match = re.search(r'Speaker = "([^"]+)", Text = "([^"]+)"', (P01 / "mission.lua").read_text(encoding="utf-8"))
+    match = re.search(r'Speaker = "([^"]+)", Text = "([^"]+)"', (p01 / "mission.lua").read_text(encoding="utf-8"))
     assert match and opening["opening"] == list(match.groups()), "Opening transmission changed"
-    assert digest(P01 / "map.yaml") == MAP_HASH
+    assert digest(p01 / "map.yaml") == MAP_HASH
 
     # A world-only crop excludes the minimap, HUD, tooltip, and chat. Require
     # appreciable textured terrain instead of counting a few nonblack pixels.
@@ -185,19 +206,24 @@ def verify(output):
     print(result["check"])
 
 
-def run(label, xy, game, capture_only):
+def run(label, xy, game, capture_only, portable=None):
     output = ROOT / label
     output.mkdir()
-    support = output / "support"
-    support.mkdir()
-    # OpenRA resolves the generated content relative to the private run's support root.
-    content = support / "Content"
-    subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(content), str(SUPPORT / "Content")],
-                   check=True, capture_output=True, timeout=10)
-    shutil.copy2(SUPPORT / "settings.yaml", support / "settings.yaml")
+    if portable:
+        game = portable / "game"
+        support = game / "Support"
+        assert (support / "settings.yaml").read_bytes() == PORTABLE_SETTINGS
+    else:
+        support = output / "support"
+        support.mkdir()
+        # OpenRA resolves the generated content relative to the private run's support root.
+        content = support / "Content"
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(content), str(SUPPORT / "Content")],
+                       check=True, capture_output=True, timeout=10)
+        shutil.copy2(SUPPORT / "settings.yaml", support / "settings.yaml")
+    p01 = (support / "Content/pw/maps/primitive-01") if portable else P01
     trace = output / "viewport.jsonl"
     raw_env = {
-        "OPENPW_UI_LOCALE": "ru",
         "OPW_VIEWPORT_TRACE": str(trace),
         "DOTNET_STARTUP_HOOKS": str(ROOT / "probe/bin/Release/net10.0/Probe.dll"),
     }
@@ -205,37 +231,51 @@ def run(label, xy, game, capture_only):
         path = output / "profile" / key.lower()
         path.mkdir(parents=True, exist_ok=True)
         raw_env[key] = str(path)
-    cmd = [str(game / "OpenPW.exe"), f"Engine.LaunchPath={game / 'OpenPW.exe'}",
-           "Game.Mod=pw", f"Engine.EngineDir={game}",
-           f"Engine.ModSearchPaths={game / 'mods'}", f"Engine.SupportDir={support}",
-           f"Engine.LogDir={output / 'logs'}", f"Engine.ReplayDir={output / 'replays'}",
-           "Graphics.Mode=PseudoFullscreen", "Graphics.FullscreenSize=0,0", "Graphics.GLProfile=Modern",
-           "Launch.Map=primitive-01", "Launch.MaxTicks=1700", "Server.AdvertiseOnline=false"]
-    write(output / "command.json", {"args": cmd, "cwd": str(game), "env": raw_env,
+    mission_args = ["Launch.Map=primitive-01", "Launch.MaxTicks=1700", "Server.AdvertiseOnline=false"]
+    if portable:
+        cwd = portable
+        cmd = [str(portable / "OpenPW.exe"), *mission_args]
+        absent = (LOCALE, "ENGINE_DIR", "MOD_SEARCH_PATHS")
+        launch_env = {key: value for key, value in os.environ.items() if key.upper() not in absent} | raw_env
+        details = {"portable": True, "absent_env": list(absent), "launcher_sha256": digest(Path(cmd[0]))}
+    else:
+        cwd = game
+        cmd = [str(game / "OpenPW.exe"), f"Engine.LaunchPath={game / 'OpenPW.exe'}",
+               "Game.Mod=pw", f"Engine.EngineDir={game}",
+               f"Engine.ModSearchPaths={game / 'mods'}", f"Engine.SupportDir={support}",
+               f"Engine.LogDir={output / 'logs'}", f"Engine.ReplayDir={output / 'replays'}",
+               "Graphics.Mode=PseudoFullscreen", "Graphics.FullscreenSize=0,0", "Graphics.GLProfile=Modern",
+               *mission_args]
+        raw_env[LOCALE] = "ru"
+        launch_env = os.environ | raw_env
+        details = {"hosted_manifest_sha256": digest(MANIFEST)}
+    write(output / "command.json", {"args": cmd, "cwd": str(cwd), "env": raw_env, **details,
                                    "runner_sha256": digest(Path(__file__)),
         "settings_input_sha256": digest(support / "settings.yaml"),
-                                   "map_input_sha256": digest(P01 / "map.yaml"),
-                                   "mission_input_sha256": digest(P01 / "mission.lua"),
-                                   "hosted_manifest_sha256": digest(MANIFEST),
+                                   "map_input_sha256": digest(p01 / "map.yaml"),
+                                   "mission_input_sha256": digest(p01 / "mission.lua"),
                                    "runtime_sha256": {name: digest(game / name) for name in (
                                        "OpenPW.exe", "OpenPW.dll", "OpenRA.Game.dll", "OpenRA.Mods.Common.dll",
                                        "OpenRA.Mods.Pw.dll", "OpenRA.Platforms.Default.dll", "VERSION")},
                                    "probe_sha256": digest(Path(raw_env["DOTNET_STARTUP_HOOKS"]))})
     USER32.SetProcessDpiAwarenessContext(c.c_void_p(-4))
     with (output / "game.log").open("wb") as log:
-        proc = subprocess.Popen(cmd, cwd=game, env=os.environ | raw_env, stdin=subprocess.DEVNULL,
-                                stdout=log, stderr=subprocess.STDOUT)
+        launch = subprocess.Popen(cmd, cwd=cwd, env=launch_env, stdin=subprocess.DEVNULL,
+                                  stdout=log, stderr=subprocess.STDOUT)
+        proc = None if portable else launch
+        relay = None
         screenshots = support / "Screenshots"
         deadline = time.monotonic() + 90
-        receipt = {"pid": proc.pid, "frames": []}
+        receipt = {"frames": []}
 
         def wait(predicate):
-            while time.monotonic() < deadline and proc.poll() is None:
+            while time.monotonic() < deadline and (proc is None or proc.poll() is None) and launch.poll() in (None, 0):
                 result = predicate()
                 if result:
                     return result
                 time.sleep(0.04)
-            raise RuntimeError(f"timed out or exited: code={proc.poll()}, trace={traces(trace)[-1:]}")
+            raise RuntimeError(f"timed out or exited: launcher={launch.poll()}, game={proc and proc.poll()}, "
+                               f"trace={traces(trace)[-1:]}")
 
         def state_at(tick):
             return wait(lambda: next((row for row in traces(trace)[-30:] if row["tick"] >= tick), None))
@@ -262,6 +302,12 @@ def run(label, xy, game, capture_only):
                                       "before": start, "after": traces(trace)[-1]})
 
         try:
+            if portable:
+                from windows_children import OwnedChild
+
+                relay = wait(lambda: OwnedChild.find(launch.pid, game / "OpenPW.exe"))
+                proc = wait(lambda: OwnedChild.find(relay.pid, game / "OpenPW.exe"))
+            receipt["pid"] = proc.pid
             hwnd = wait(lambda: owned_window(proc.pid))
             rect = w.RECT()
             assert USER32.GetClientRect(hwnd, c.byref(rect))
@@ -301,19 +347,32 @@ def run(label, xy, game, capture_only):
             click["settled"] = state_at(acknowledgment["tick"] + 140)
             screenshot("after-minimap")
         finally:
-            if proc.poll() is None:
+            if proc is not None and proc.poll() is None:
                 hwnd = owned_window(proc.pid)
                 if hwnd:
                     try:
                         send(proc.pid, hwnd, 0x10, 0, 0, receipt.setdefault("close_posts", []))
                     except OSError as error:
                         receipt["close_error"] = str(error)
+            processes = []
+            for child in (proc, relay, launch if portable else None):
+                if child is None:
+                    continue
                 try:
-                    proc.wait(timeout=5)
+                    exit_code = child.wait(timeout=5)
                 except subprocess.TimeoutExpired:
-                    proc.terminate()
-                    proc.wait(timeout=5)
-            receipt["exit"] = proc.returncode
+                    child.terminate()
+                    exit_code = child.wait(timeout=5)
+                if child is proc:
+                    receipt["exit"] = exit_code
+                if portable:
+                    row = {"pid": child.pid, "image": cmd[0], "exit": exit_code}
+                    if child is not launch:
+                        row.update(parent=child.parent, image=child.image)
+                        child.close()
+                    processes.insert(0, row)
+            if portable:
+                receipt["processes"] = processes
             write(output / "observations.json", receipt)
 
 
@@ -322,19 +381,21 @@ if __name__ == "__main__":
     parser.add_argument("label")
     parser.add_argument("--xy", type=int, nargs=2, default=(1003, 1038))
     parser.add_argument("--game", type=Path, default=GAME)
+    parser.add_argument("--portable", type=Path, help="launch an extracted Windows ZIP through its top-level OpenPW.exe")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--capture-only", action="store_true", help="capture opening and post-intro frames")
     mode.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
     if not args.verify_only:
-        assert digest(SUPPORT / "settings.yaml") == SETTINGS_HASH
-        assert digest(P01 / "map.yaml") == MAP_HASH
-        if not MANIFEST.exists():
-            hashes = {p.relative_to(GAME).as_posix(): digest(p) for p in sorted(GAME.rglob("*")) if p.is_file()}
-            write(MANIFEST, {"source": r"D:\PW\openpw-hosted-pilot\portable\OpenPW\game",
-                             "dispatch_settings_sha256":
-                                 "f46c006014923da7dff5bcfa1a1a10d6b272c8c35cf6b2a95c52a3ab8c99d905",
-                             "sha256": hashes})
-        run(args.label, args.xy, args.game.resolve(), args.capture_only)
+        if not args.portable:
+            assert digest(SUPPORT / "settings.yaml") == SETTINGS_HASH
+            assert digest(P01 / "map.yaml") == MAP_HASH
+            if not MANIFEST.exists():
+                hashes = {p.relative_to(GAME).as_posix(): digest(p) for p in sorted(GAME.rglob("*")) if p.is_file()}
+                write(MANIFEST, {"source": r"D:\PW\openpw-hosted-pilot\portable\OpenPW\game",
+                                 "dispatch_settings_sha256":
+                                     "f46c006014923da7dff5bcfa1a1a10d6b272c8c35cf6b2a95c52a3ab8c99d905",
+                                 "sha256": hashes})
+        run(args.label, args.xy, args.game.resolve(), args.capture_only, args.portable and args.portable.resolve())
     if not args.capture_only:
         verify(ROOT / args.label)
