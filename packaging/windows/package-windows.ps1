@@ -83,12 +83,14 @@ Step "Cleaning $build"
 if (Test-Path $build) { Remove-Item -Recurse -Force $build }
 New-Item -ItemType Directory $build | Out-Null
 
-Step 'Checking the engine viewport fix'
-$viewportPatch = Join-Path $root 'tools\patches\openra-viewport-edge-scroll.patch'
+Step 'Checking the Windows engine patches'
 $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
-& git.exe @patchArgs --reverse --check --quiet $viewportPatch
-if ($LASTEXITCODE -ne 0) {
-	Invoke-Checked git.exe ($patchArgs + @($viewportPatch))
+foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch')) {
+	$patch = Join-Path $root "tools\patches\$patchName"
+	& git.exe @patchArgs --reverse --check --quiet $patch
+	if ($LASTEXITCODE -ne 0) {
+		Invoke-Checked git.exe ($patchArgs + @($patch))
+	}
 }
 
 Step 'Building the engine (self-contained)'
