@@ -118,12 +118,20 @@ Container@MAINMENU:
 							Height: 30
 							Text: button-singleplayer-menu-skirmish
 							Font: Bold
+						# The engine's mission browser, hidden (PwMainMenuLogic): the campaign has its own button.
 						Button@MISSIONS_BUTTON:
 							X: PARENT_WIDTH / 2 + 10
 							Y: PARENT_HEIGHT / 2 - 55
 							Width: 140
 							Height: 30
 							Text: label-missions-title
+							Font: Bold
+						Button@CAMPAIGN_BUTTON:
+							X: PARENT_WIDTH / 2 + 10
+							Y: PARENT_HEIGHT / 2 - 55
+							Width: 140
+							Height: 30
+							Text: button-singleplayer-menu-campaign
 							Font: Bold
 						Button@LOAD_BUTTON:
 							X: PARENT_WIDTH / 2 - 150
@@ -229,6 +237,112 @@ Container@MAINMENU:
 							Key: escape
 							Text: button-back
 							Font: Bold
+		# The tribe selection before a campaign, as the original's Select.mnt (chrome campaign-select, PwMainMenuLogic
+		# places it on the 800x600 screen like the main menu): a tribe's picture shows while its button is hovered; a
+		# tribe chosen shows its missions over its picture.
+		Container@TRIBE_SELECT:
+			Visible: false
+			Children:
+				ColorBlock@TRIBE_SURROUND:
+					Color: 000000
+				StretchedImage@TRIBE_BACKGROUND:
+					ImageCollection: campaign-select
+					ImageName: background
+				StretchedImage@TRIBE_PICTURE:
+					ImageCollection: campaign-select
+				Button@TRIBE_PRI:
+					IgnoreChildMouseOver: true
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						StretchedImage@ART:
+							ImageCollection: campaign-select
+				Button@TRIBE_ELF:
+					IgnoreChildMouseOver: true
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						StretchedImage@ART:
+							ImageCollection: campaign-select
+				Button@TRIBE_TYR:
+					IgnoreChildMouseOver: true
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						StretchedImage@ART:
+							ImageCollection: campaign-select
+				Button@TRIBE_DEMON:
+					IgnoreChildMouseOver: true
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						StretchedImage@ART:
+							ImageCollection: campaign-select
+				Button@TRIBE_EXIT:
+					IgnoreChildMouseOver: true
+					Key: escape
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
+					Children:
+						StretchedImage@ART:
+							ImageCollection: campaign-select
+				Container@TRIBE_MISSIONS:
+					Children:
+						Background@TRIBE_MISSIONS_PANEL:
+							Background: dialog4
+						Label@TRIBE_MISSIONS_TITLE:
+							Height: 24
+							Align: Center
+							Font: MediumBold
+							Contrast: true
+						Button@MISSION_01:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_02:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_03:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_04:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_05:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_06:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_07:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_08:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_09:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_10:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_11:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+						Button@MISSION_12:
+							Height: 24
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
 		Container@PERFORMANCE_INFO:
 			Logic: PerfDebugLogic
 			Children:

@@ -16,6 +16,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenRA.FileFormats;
+using OpenRA.Graphics;
 
 namespace OpenRA.Mods.Pw.AssetInstaller
 {
@@ -60,6 +62,42 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			("P10", "primitive-10"),
 			("P11", "primitive-11"),
 			("P12", "primitive-12"),
+			("E01", "elf-01"),
+			("E02", "elf-02"),
+			("E03", "elf-03"),
+			("E04", "elf-04"),
+			("E05", "elf-05"),
+			("E06", "elf-06"),
+			("E07", "elf-07"),
+			("E08", "elf-08"),
+			("E09", "elf-09"),
+			("E10", "elf-10"),
+			("E11", "elf-11"),
+			("E12", "elf-12"),
+			("D01", "demon-01"),
+			("D02", "demon-02"),
+			("D03", "demon-03"),
+			("D04", "demon-04"),
+			("D05", "demon-05"),
+			("D06", "demon-06"),
+			("D07", "demon-07"),
+			("D08", "demon-08"),
+			("D09", "demon-09"),
+			("D10", "demon-10"),
+			("D11", "demon-11"),
+			("D12", "demon-12"),
+			("T01", "tyrano-01"),
+			("T02", "tyrano-02"),
+			("T03", "tyrano-03"),
+			("T04", "tyrano-04"),
+			("T05", "tyrano-05"),
+			("T06", "tyrano-06"),
+			("T07", "tyrano-07"),
+			("T08", "tyrano-08"),
+			("T09", "tyrano-09"),
+			("T10", "tyrano-10"),
+			("T11", "tyrano-11"),
+			("T12", "tyrano-12"),
 		};
 
 		// Unit types the mod has no actor for yet: Alien4 (.chr 164, which no scenario places).
@@ -109,7 +147,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			// The mission browser's campaign group, under the race's name in the source edition's own words.
-			c.WriteText("missions/pw.yaml", MissionsYaml(russian));
+			c.WriteText("missions/pw.yaml", MissionsYaml(russian, scenarios));
 		}
 
 		// The archive holds the scenarios one after another, each starting with its <prefix>_S.MP3 narration.
@@ -129,12 +167,13 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		static readonly int[] NarrationBitRates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+		static readonly int[] NarrationMpeg2BitRates = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 		static readonly int[] NarrationSampleRates = [44100, 48000, 32000];
 
 		static int NarrationFrameSize(ReadOnlySpan<byte> data)
 		{
-			// Raw MPEG-1 Layer III frame sync recognized by OpenRA's MP3 loader.
-			if (data.Length < 4 || data[0] != 0xff || data[1] != 0xfb)
+			// Raw Layer III without CRC: MPEG-1 for most tracks and MPEG-2 for the E02 ending.
+			if (data.Length < 4 || data[0] != 0xff || data[1] is not (0xfb or 0xf3))
 				return 0;
 
 			var bitRate = data[2] >> 4;
@@ -142,7 +181,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (bitRate == 0 || bitRate == 15 || sampleRate == 3 || (data[3] & 3) == 2)
 				return 0;
 
-			var size = 144000 * NarrationBitRates[bitRate] / NarrationSampleRates[sampleRate] + ((data[2] >> 1) & 1);
+			// MPEG-2 halves both the samples per frame and the sample rate.
+			var rates = data[1] == 0xf3 ? NarrationMpeg2BitRates : NarrationBitRates;
+			var size = 144000 * rates[bitRate] / NarrationSampleRates[sampleRate] + ((data[2] >> 1) & 1);
 			return size <= data.Length ? size : 0;
 		}
 
@@ -155,7 +196,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var firstFrame = NarrationFrameSize(mp3);
 
 			// Confirm the following frame boundary before discarding the slot.
-			if (firstFrame == 0 || (offset != 0 && NarrationFrameSize(mp3[firstFrame..]) == 0))
+			if (firstFrame == 0 || (offset != 0 && (mp3[1] != 0xfb || NarrationFrameSize(mp3[firstFrame..]) == 0)))
 				throw new InvalidDataException($"campaign: {name} has no valid MP3 frame at the expected boundary");
 
 			return offset == 0 ? data : mp3.ToArray();
@@ -202,9 +243,12 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var race = races[human];
 			var raceTitle = titleLabel == "Название" && RaceTitles.TryGetValue(race, out var raceName) ? raceName
 				: char.ToUpperInvariant(race[0]) + race[1..];
-			var story = StoryParagraphs(Text(scenario, 0x808, 0x1000, textEncoding));
-			var briefing = BriefingFtl(prefix, Lines(header).FirstOrDefault(), titleLabel ?? "Title", title,
-				objectiveLabel ?? "Objective", objective, story);
+			var introText = Text(scenario, 0x808, 0x1000, textEncoding);
+			var story = StoryParagraphs(introText);
+			var heading = Lines(header).FirstOrDefault();
+			var titleLine = $"{titleLabel ?? "Title"}: {title}";
+			var objectiveLine = $"{objectiveLabel ?? "Objective"}: {objective}";
+			var briefing = BriefingFtl(prefix, heading, titleLine, objectiveLine, story);
 			var ending = Story(Text(scenario, 0x1808, 0x1000, textEncoding));
 
 			var s = new StringBuilder(Maps.Header(map, $"{raceTitle} {number}: {title}", "Wizard Soft", "MissionSelector", "Campaign"));
@@ -239,11 +283,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append("\nActors:\n");
 			s.Append(CultureInfo.InvariantCulture, $"\tSpawn0: mpspawn\n\t\tOwner: Neutral\n\t\tLocation: {camera.X},{camera.Y}\n");
 			Maps.AppendObjects(s, map);
+			var types = c.Game.Archive("Jw2_09.trc");
 			foreach (var u in units)
 			{
 				s.Append(CultureInfo.InvariantCulture, $"\tUnit{u.Slot}: {u.Actor}\n\t\tOwner: {names[u.Owner]}\n\t\tLocation: {u.X},{u.Y}\n");
 				if (u.Type < 96 || u.Type >= 160)
 					s.Append(CultureInfo.InvariantCulture, $"\t\tFacing: {u.Facing}\n");
+
+				AppendStats(s, u, new ChrFile(types.Read(u.Type)).Record);
 			}
 
 			// Unit availability, P_UB: a byte per player and type. A type nobody of its race may build is taken off the build
@@ -293,10 +340,33 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// Every unit counts towards losing, not only the buildings (the short game): some missions start with an army
 			// and no base (P07, P09), and would otherwise be lost on the first tick.
 			s.Append("\t\tMapOptions:\n\t\t\tShortGameCheckboxEnabled: False\n\t\t\tShortGameCheckboxLocked: True\n\t\t\tShortGameCheckboxVisible: False\n");
-
-			// The briefing is the map's own Fluent message (map.ftl): a MiniYaml value cannot hold a line break, and
-			// the engine resolves this reference through the map's bundle on every briefing surface.
+			// The engine's briefing panels resolve the map-local Fluent message.
 			s.Append("\t\tMissionData:\n\t\t\tBriefing: pw-campaign-briefing\n");
+
+			// Before play, show the full story over the first illustration, as Brief.mnt does.
+			var firstPicture = Regex.Match(introText, @"^\s*#(\d+)\s*$", RegexOptions.Multiline);
+			if (firstPicture.Success)
+			{
+				var pictureNumber = int.Parse(firstPicture.Groups[1].Value, CultureInfo.InvariantCulture);
+				var picture = FormattableString.Invariant($"briefing-{pictureNumber}.png");
+				var jpg = section(FormattableString.Invariant($"{prefix}_{pictureNumber}.JPG"));
+				if (jpg.Length > 1)
+				{
+					// At the top left of a 1024x1024 sheet: textures are a power of two on a side.
+					const int Sheet = 1024;
+					var (rgba, width, height) = Jpeg.Decode(jpg);
+					var sheet = new byte[4 * Sheet * Sheet];
+					for (var y = 0; y < Math.Min(height, Sheet); y++)
+						Array.Copy(rgba, 4 * y * width, sheet, 4 * y * Sheet, 4 * Math.Min(width, Sheet));
+
+					c.WriteFile($"maps/{folder}/{picture}", new Png(sheet, SpriteFrameType.Rgba32, Sheet, Sheet).Save());
+				}
+
+				var briefingHeader = YamlLine(string.Join("\n", new[] { heading, titleLine, objectiveLine }.Where(l => l != null)));
+				var briefingStory = YamlLine(string.Join("\n\n", story));
+				s.Append(CultureInfo.InvariantCulture,
+					$"\t\tPwBriefing:\n\t\t\tHeader: {briefingHeader}\n\t\t\tPages:\n\t\t\t\t0: {picture}|{briefingStory}\n");
+			}
 			s.Append("\t\tObjectivesPanel:\n\t\t\tPanelName: MISSION_OBJECTIVES\n");
 			foreach (var actor in disabled)
 				s.Append(CultureInfo.InvariantCulture, $"\t{actor}:\n\t\tBuildable:\n\t\t\tPrerequisites: ~disabled\n");
@@ -322,6 +392,32 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var placed = units.Select(u => u.Slot).ToHashSet();
 			c.WriteText($"maps/{folder}/mission.lua", MissionLua(prefix, script, names, human, owners, playe, objective, ending,
 				camera, placed, image, textEncoding));
+		}
+
+		// A placed unit's own stats where they differ from its type's (.chr 0x154 hit points, 0x158 attack, 0x15c armour):
+		// story units have their own (D01's A-tamantar, a Wizard with 800 hit points, attack 100, armour 30), and the
+		// original plays them (seen: D01's Giant and Powerman beat Deca's undead). The mod's type stats stay the
+		// baseline: the differences are added to them (PwPlacedStats), and the hit points become a share of the damage
+		// taken. A unit placed hurt starts so (Health, a percentage).
+		static void AppendStats(StringBuilder s, Maps.Placed u, byte[] type)
+		{
+			var hp = BitConverter.ToInt32(type, 0x154);
+			var attack = u.Attack - BitConverter.ToInt32(type, 0x158);
+			var armor = u.Armor - BitConverter.ToInt32(type, 0x15c);
+			var damage = u.MaxHp > 0 && hp > 0 ? (int)Math.Round(hp * 100.0 / u.MaxHp) : 100;
+			if (attack != 0 || armor != 0 || damage != 100)
+			{
+				s.Append("\t\tPwStats:\n");
+				if (attack != 0)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tAttack: {attack}\n");
+				if (armor != 0)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tArmor: {armor}\n");
+				if (damage != 100)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tDamage: {Math.Max(1, damage)}\n");
+			}
+
+			if (u.MaxHp > 0 && u.Hp > 0 && u.Hp < u.MaxHp)
+				s.Append(CultureInfo.InvariantCulture, $"\t\tHealth: {Math.Max(1, u.Hp * 100 / u.MaxHp)}\n");
 		}
 
 		// The unit tiers SET_NO_BASE_UNIT, _MIDDLE_ and _HIGH_ set, by race (Pw.exe tables 0x5476f4, 0x547734, 0x547794).
@@ -569,6 +665,15 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return (null, null);
 		}
 
+		// A line of text inside a Fluent message: braces as literals, and a "[", "*" or "." that would open the line
+		// as a literal too (Fluent reads those as syntax).
+		static string FluentText(string line)
+		{
+			var text = Regex.Replace(line, "[{}]", m => $"{{\"{m.Value}\"}}");
+			return text.Length > 0 && "[*.".Contains(text[0]) ? $"{{\"{text[0]}\"}}{text[1..]}" : text;
+		}
+
+
 		// The intro and ending stories: lines wrapped by hand, paragraphs split by blank lines, "#..." and "@" marker lines.
 		static List<string> StoryParagraphs(string text)
 		{
@@ -593,16 +698,28 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		static string Story(string text) => string.Join("\n\n", StoryParagraphs(text));
 
-		// The mission browser's campaign group: the map folders in order under the race's name in the source edition's
-		// own words («Кампания Первобытных» names it as the Russian scenarios' headings do). The browser reads this
-		// list from the content folder (mods/pw/mod.content.yaml, Missions).
-		static string MissionsYaml(bool russian)
+		// Keep the upstream race groups and mission order, using the source edition's language.
+		static string MissionsYaml(bool russian, Dictionary<string, List<TrcArchive.Entry>> scenarios)
 		{
+			var groups = new Dictionary<char, (string English, string Russian)>
+			{
+				{ 'P', ("Primitive Campaign", "Кампания Первобытных") },
+				{ 'E', ("Elf Campaign", "Кампания Эльфов") },
+				{ 'D', ("Demon Campaign", "Кампания Демонов") },
+				{ 'T', ("Tyrano Campaign", "Кампания Тираносов") },
+			};
 			var s = new StringBuilder("# The campaign missions by race, in order: map folders the installer converts from JW2_06.TRC\n" +
 				"# (OpenRA.Mods.Pw/AssetInstaller/Campaign.cs) into this content folder.\n");
-			s.Append(russian ? "Кампания Первобытных:\n" : "Primitive Campaign:\n");
-			foreach (var (_, folder) in Missions)
-				s.Append(CultureInfo.InvariantCulture, $"\t{folder}:\n");
+			foreach (var race in Missions.GroupBy(m => m.Prefix[0]))
+			{
+				if (race.Key != 'P' && !race.Any(m => scenarios.ContainsKey(m.Prefix)))
+					continue;
+
+				var group = groups[race.Key];
+				s.Append(russian ? group.Russian : group.English).Append(":\n");
+				foreach (var (_, folder) in race)
+					s.Append(CultureInfo.InvariantCulture, $"\t{folder}:\n");
+			}
 
 			return s.ToString();
 		}
@@ -611,22 +728,21 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// MiniYaml value cannot hold a line break, while the engine resolves MissionData.Briefing through the map's
 		// bundle on every briefing surface (mission browser, lobby, in-game info) and renders an indented line as one
 		// line and a blank line as a paragraph break.
-		static string BriefingFtl(string prefix, string heading, string titleLabel, string title,
-			string objectiveLabel, string objective, List<string> story)
+		static string BriefingFtl(string prefix, string heading, string titleLine, string objectiveLine, List<string> story)
 		{
 			var s = new StringBuilder("# Generated by install-assets (OpenRA.Mods.Pw/AssetInstaller/Campaign.cs) from JW2_06.TRC\n" +
 				$"# scenario {prefix}'s P_SCENA (docs/formats/campaign.md); map.yaml's MissionData.Briefing is this message.\n");
 			s.Append("pw-campaign-briefing =\n");
 			if (heading != null)
-				s.Append(CultureInfo.InvariantCulture, $"    {heading}\n");
-			s.Append(CultureInfo.InvariantCulture, $"    {titleLabel}: {title}\n");
-			s.Append(CultureInfo.InvariantCulture, $"    {objectiveLabel}: {objective}\n");
+				s.Append(CultureInfo.InvariantCulture, $"    {FluentText(heading)}\n");
+			s.Append(CultureInfo.InvariantCulture, $"    {FluentText(titleLine)}\n");
+			s.Append(CultureInfo.InvariantCulture, $"    {FluentText(objectiveLine)}\n");
 			if (story.Count > 0)
 			{
 				s.Append('\n');
 				for (var i = 0; i < story.Count; i++)
 				{
-					s.Append(CultureInfo.InvariantCulture, $"    {story[i]}\n");
+					s.Append(CultureInfo.InvariantCulture, $"    {FluentText(story[i])}\n");
 					if (i < story.Count - 1)
 						s.Append('\n');
 				}
@@ -644,6 +760,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		static string Clean(string text) => Regex.Replace(text.Replace("[", "").Replace("]", ""), @"\s+", " ").Trim();
+
+		static string YamlLine(string text) => text.Replace("#", "").Replace("\n", "\\n").Trim();
 
 		static string Lua(string text)
 		{

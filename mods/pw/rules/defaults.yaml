@@ -16,6 +16,8 @@
 	HandicapFirepowerMultiplier:
 	HandicapDamageMultiplier:
 	HandicapProductionTimeMultiplier:
+	# A campaign unit's own attack, armour and hit points (PwStatsInit, written by the installer).
+	PwPlacedStats:
 
 # Drawn from the converted .chr art (sequences/<race>.yaml).
 ^SpriteActor:
@@ -44,6 +46,8 @@
 	PwArmor:
 	RevealsShroud:
 	AttackMove:
+	# The Attack command goes on to the enemies at the place, for a unit whose walk there ended blocked by others.
+	PwAttackMoveFinish:
 	# Back and forth between two places, attack-moving (the command panel's Patrol).
 	PwPatrol:
 	Guard:
@@ -144,11 +148,11 @@
 	Builder:
 	BerryGatherer:
 	GatherAtRallyPoint:
-	# One body at a time: gathering, carrying a basket of berries, or the plain infantry body.
+	# One body at a time: gathering, repairing, carrying a basket of berries, or the plain infantry body.
 	WithInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
-		RequiresCondition: !gathering && !carrying
+		RequiresCondition: !gathering && !carrying && !repairing
 	WithInfantryBody@CARRY:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
@@ -156,11 +160,17 @@
 		StandSequences: stand-carry-b
 		MoveSequence: walk-carry-b
 		DefaultAttackSequence: attack
-		RequiresCondition: carrying && !gathering
+		RequiresCondition: carrying && !gathering && !repairing
 	WithFacingSpriteBody@GATHER:
 		Name: gather
 		Sequence: gather
 		RequiresCondition: gathering
+	# Repairing a building (Builder.RepairCondition, RepairBuildingActivity): the worker's build sequence, which the
+	# original's workers play at a building (they build from inside it, so only repairs show it).
+	WithFacingSpriteBody@REPAIR:
+		Name: repair
+		Sequence: build
+		RequiresCondition: repairing && !gathering
 
 # Living creatures that are not people: dinosaurs. Not crushable.
 ^Beast:
@@ -181,6 +191,7 @@
 	-Buildable:
 	-MustBeDestroyed:
 	-AttackMove:
+	-PwAttackMoveFinish:
 	-PwPatrol:
 	-Guard:
 	# Hit, a plant-eater runs off and sometimes roars (predators fight back instead).
@@ -453,8 +464,8 @@
 	AutoTarget:
 		MinimumScanTimeInterval: 6
 		MaximumScanTimeInterval: 16
-		# Units scan 5 cells and go for enemies they see, as OpenSYW's infantry do.
-		ScanRadius: 5
+		# Units scan 6 cells and go for enemies they see (OpenSYW's infantry scan 5).
+		ScanRadius: 6
 		InitialStance: AttackAnything
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: Ground

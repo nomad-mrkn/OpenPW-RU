@@ -11,5 +11,571 @@ player:
 		Bots: campaign
 	PwCampaignBotModule@campaign:
 		RequiresCondition: enable-campaign-ai
+		# Whatever its script, the original's AI trains detectors against invisible MudMen (one per 4, and one more) and
+		# siege units against towers (35 % of them, 60 % for the Demons, plus UNIT_BY_ENEMY): Pw.exe 0x5477e4, 0x549328.
+		DetectorsAgainst: demon-mudman
+		Detectors:
+			primitive: primitive-revolver
+			elf: elf-pixie
+			tyrano: tyrano-twinrhamphos
+			demon: demon-deatheye
+		SiegeAgainst: primitive-stonetower, elf-bubble, tyrano-ascomoid, demon-volcano
+		Siege:
+			primitive:
+				primitive-bowmachine: 35
+			elf:
+				elf-dragon: 35
+			tyrano:
+				tyrano-eggthrower: 35
+			demon:
+				demon-gargoyle: 60
+		# The original's counter table (Pw.exe 0x547b28), written by research/tools/counter_table.py: by the AI's race, the
+		# units it trains against each enemy unit type while its script's UNIT_BY_ENEMY is above 0, and the percent of
+		# the enemy's count it wants of each.
+		Counters:
+			primitive:
+				primitive-powerman:
+					primitive-powerman: 100
+					primitive-knight: 30
+					primitive-giant: 30
+				primitive-giant:
+					primitive-powerman: 100
+					primitive-bowmachine: 50
+				primitive-soldier:
+					primitive-giant: 100
+					primitive-bowmachine: 50
+					primitive-knight: 30
+				primitive-knight:
+					primitive-giant: 100
+					primitive-soldier: 200
+					primitive-bowmachine: 50
+				primitive-revolver:
+					primitive-revolver: 100
+					primitive-squadron: 30
+				primitive-bowmachine:
+					primitive-powerman: 200
+					primitive-giant: 50
+				primitive-squadron:
+					primitive-soldier: 100
+					primitive-squadron: 100
+				primitive-flattop:
+					primitive-flattop: 100
+					primitive-soldier: 100
+				primitive-chief:
+					primitive-chief: 100
+				primitive-powerman-shield-of-peace:
+					primitive-knight: 100
+					primitive-giant: 50
+				primitive-soldier-fire-arrow:
+					primitive-knight-spear-of-justice: 100
+					primitive-bowmachine: 50
+				primitive-soldier-venom-arrow:
+					primitive-bowmachine: 100
+					primitive-squadron: 50
+				primitive-knight-spear-of-justice:
+					primitive-squadron: 100
+					primitive-flattop: 30
+				elf-redelf:
+					primitive-knight: 100
+					primitive-powerman: 50
+				elf-whiteelf:
+					primitive-knight: 100
+					primitive-soldier: 100
+					primitive-giant: 50
+				elf-ranger:
+					primitive-powerman: 100
+					primitive-giant: 50
+				elf-blueelf:
+					primitive-giant: 100
+					primitive-knight: 50
+				elf-unicorn:
+					primitive-bowmachine: 50
+					primitive-knight: 50
+				elf-manaspread:
+					primitive-bowmachine: 50
+					primitive-powerman: 50
+				elf-elfring:
+					primitive-revolver: 100
+				elf-dragon:
+					primitive-squadron: 300
+					primitive-soldier: 100
+				elf-phoenix:
+					primitive-soldier: 200
+					primitive-flattop: 30
+				elf-angelelf:
+					primitive-flattop: 500
+				tyrano-masos:
+					primitive-knight: 30
+					primitive-giant: 50
+				tyrano-velocis:
+					primitive-powerman: 200
+					primitive-giant: 50
+					primitive-knight: 30
+				tyrano-twinvelocis:
+					primitive-knight: 100
+					primitive-powerman: 100
+					primitive-soldier: 100
+				tyrano-dilophos:
+					primitive-bowmachine: 50
+					primitive-soldier: 100
+					primitive-knight: 30
+				tyrano-rhamphos:
+					primitive-soldier: 100
+					primitive-bowmachine: 30
+				tyrano-pteras:
+					primitive-soldier: 200
+					primitive-squadron: 50
+				tyrano-trices:
+					primitive-knight: 100
+					primitive-flattop: 30
+				tyrano-dsunguri:
+					primitive-revolver: 100
+				tyrano-eggthrower:
+					primitive-powerman: 200
+					primitive-soldier: 200
+				tyrano-mutant:
+					primitive-flattop: 150
+				tyrano-tyranos:
+					primitive-chief: 100
+				demon-skeleton:
+					primitive-powerman: 100
+					primitive-giant: 30
+				demon-mudman:
+					primitive-knight-spear-of-justice: 50
+					primitive-bowmachine: 30
+				demon-phantom:
+					primitive-revolver: 100
+				demon-gargoyle:
+					primitive-flattop: 100
+				demon-kelpa:
+					primitive-knight: 70
+					primitive-giant: 50
+				demon-warlock:
+					primitive-bowmachine: 100
+					primitive-soldier: 50
+				demon-kingdemon:
+					primitive-soldier: 400
+					primitive-bowmachine: 50
+				demon-darkbat:
+					primitive-soldier: 150
+					primitive-squadron: 50
+				demon-devil:
+					primitive-chief: 100
+				demon-risezombie1:
+					primitive-powerman: 50
+				demon-risezombie2:
+					primitive-powerman: 50
+			elf:
+				primitive-powerman:
+					elf-redelf: 100
+					elf-whiteelf: 50
+				primitive-giant:
+					elf-redelf: 100
+					elf-blueelf: 100
+					elf-unicorn: 50
+				primitive-soldier:
+					elf-whiteelf: 50
+					elf-blueelf: 30
+					elf-unicorn: 30
+				primitive-knight:
+					elf-whiteelf: 100
+					elf-unicorn: 50
+					elf-dragon: 30
+				primitive-revolver:
+					elf-elfring: 60
+					elf-pixie: 100
+				primitive-bowmachine:
+					elf-whiteelf: 100
+					elf-dragon: 30
+					elf-unicorn: 30
+				primitive-squadron:
+					elf-phoenix: 100
+					elf-whiteelf: 50
+				primitive-flattop:
+					elf-phoenix: 300
+					elf-manaspread: 100
+					elf-unicorn: 100
+				primitive-chief:
+					elf-angelelf: 100
+					elf-manaspread: 200
+				primitive-powerman-shield-of-peace:
+					elf-blueelf: 100
+					elf-unicorn: 50
+				primitive-soldier-fire-arrow:
+					elf-whiteelf: 80
+					elf-unicorn: 50
+				primitive-soldier-venom-arrow:
+					elf-whiteelf: 80
+					elf-unicorn: 50
+				primitive-knight-spear-of-justice:
+					elf-dragon: 100
+					elf-unicorn: 50
+				primitive-kalma:
+					elf-unicorn: 50
+				elf-redelf:
+					elf-redelf: 100
+					elf-unicorn: 30
+					elf-whiteelf: 20
+				elf-whiteelf:
+					elf-whiteelf: 100
+					elf-unicorn: 30
+					elf-blueelf: 20
+				elf-ranger:
+					elf-redelf: 100
+					elf-ranger: 50
+					elf-unicorn: 20
+				elf-blueelf:
+					elf-blueelf: 100
+					elf-dragon: 30
+				elf-unicorn:
+					elf-unicorn: 100
+				elf-pixie:
+					elf-pixie: 100
+				elf-manaspread:
+					elf-manaspread: 100
+				elf-elfring:
+					elf-elfring: 100
+				elf-dragon:
+					elf-whiteelf: 100
+					elf-phoenix: 100
+					elf-unicorn: 100
+				elf-phoenix:
+					elf-phoenix: 100
+					elf-whiteelf: 100
+				elf-angelelf:
+					elf-angelelf: 60
+					elf-manaspread: 300
+				tyrano-masos:
+					elf-redelf: 100
+					elf-unicorn: 20
+				tyrano-velocis:
+					elf-whiteelf: 70
+					elf-ranger: 50
+					elf-blueelf: 50
+				tyrano-twinvelocis:
+					elf-blueelf: 100
+					elf-dragon: 30
+					elf-unicorn: 100
+				tyrano-dilophos:
+					elf-redelf: 100
+					elf-whiteelf: 50
+					elf-unicorn: 30
+				tyrano-rhamphos:
+					elf-whiteelf: 70
+					elf-unicorn: 30
+				tyrano-twinrhamphos:
+					elf-pixie: 100
+				tyrano-pteras:
+					elf-phoenix: 100
+				tyrano-trices:
+					elf-whiteelf: 100
+					elf-manaspread: 50
+					elf-unicorn: 50
+				tyrano-dsunguri:
+					elf-elfring: 60
+				tyrano-eggthrower:
+					elf-dragon: 100
+					elf-blueelf: 30
+				tyrano-mutant:
+					elf-phoenix: 300
+					elf-manaspread: 200
+					elf-unicorn: 200
+				tyrano-tyranos:
+					elf-angelelf: 100
+				demon-skeleton:
+					elf-redelf: 100
+					elf-unicorn: 20
+				demon-mudman:
+					elf-whiteelf: 50
+					elf-blueelf: 50
+					elf-unicorn: 50
+				demon-deatheye:
+					elf-pixie: 100
+				demon-phantom:
+					elf-elfring: 100
+				demon-gargoyle:
+					elf-phoenix: 200
+					elf-whiteelf: 50
+				demon-kelpa:
+					elf-blueelf: 100
+					elf-ranger: 30
+					elf-unicorn: 30
+				demon-warlock:
+					elf-whiteelf: 100
+					elf-dragon: 50
+					elf-unicorn: 30
+				demon-kingdemon:
+					elf-dragon: 100
+					elf-manaspread: 100
+					elf-unicorn: 100
+				demon-darkbat:
+					elf-phoenix: 100
+					elf-unicorn: 50
+				demon-devil:
+					elf-angelelf: 100
+				demon-risezombie1:
+					elf-redelf: 50
+				demon-risezombie2:
+					elf-redelf: 50
+			tyrano:
+				primitive-powerman:
+					tyrano-masos: 200
+					tyrano-velocis: 50
+				primitive-giant:
+					tyrano-twinvelocis: 100
+					tyrano-dilophos: 30
+				primitive-soldier:
+					tyrano-dilophos: 100
+				primitive-knight:
+					tyrano-rhamphos: 200
+					tyrano-twinvelocis: 50
+				primitive-revolver:
+					tyrano-dsunguri: 60
+				primitive-bowmachine:
+					tyrano-masos: 100
+					tyrano-twinvelocis: 50
+				primitive-squadron:
+					tyrano-pteras: 100
+				primitive-flattop:
+					tyrano-pteras: 200
+					tyrano-trices: 100
+					tyrano-mutant: 20
+				primitive-chief:
+					tyrano-tyranos: 100
+					tyrano-mutant: 100
+				primitive-powerman-shield-of-peace:
+					tyrano-twinvelocis: 100
+				primitive-soldier-fire-arrow:
+					tyrano-trices: 30
+				primitive-soldier-venom-arrow:
+					tyrano-trices: 30
+				primitive-knight-spear-of-justice:
+					tyrano-eggthrower: 50
+					tyrano-pteras: 50
+				elf-redelf:
+					tyrano-masos: 200
+					tyrano-velocis: 20
+				elf-whiteelf:
+					tyrano-dilophos: 200
+					tyrano-twinvelocis: 30
+					tyrano-eggthrower: 10
+				elf-ranger:
+					tyrano-masos: 200
+					tyrano-velocis: 30
+				elf-blueelf:
+					tyrano-twinvelocis: 100
+					tyrano-dilophos: 50
+					tyrano-trices: 20
+				elf-unicorn:
+					tyrano-dilophos: 50
+				elf-pixie:
+					tyrano-rhamphos: 100
+				elf-manaspread:
+					tyrano-trices: 50
+				elf-elfring:
+					tyrano-dsunguri: 100
+				elf-dragon:
+					tyrano-pteras: 100
+					tyrano-rhamphos: 100
+					tyrano-trices: 30
+				elf-phoenix:
+					tyrano-rhamphos: 100
+					tyrano-pteras: 50
+					tyrano-mutant: 20
+				elf-angelelf:
+					tyrano-tyranos: 100
+				tyrano-masos:
+					tyrano-masos: 100
+					tyrano-velocis: 20
+				tyrano-velocis:
+					tyrano-masos: 300
+					tyrano-velocis: 30
+					tyrano-eggthrower: 10
+				tyrano-twinvelocis:
+					tyrano-twinvelocis: 100
+					tyrano-dilophos: 30
+				tyrano-dilophos:
+					tyrano-dilophos: 100
+					tyrano-trices: 20
+				tyrano-rhamphos:
+					tyrano-rhamphos: 100
+				tyrano-twinrhamphos:
+					tyrano-twinrhamphos: 50
+				tyrano-pteras:
+					tyrano-pteras: 100
+				tyrano-trices:
+					tyrano-trices: 100
+					tyrano-eggthrower: 10
+				tyrano-dsunguri:
+					tyrano-dsunguri: 100
+				tyrano-eggthrower:
+					tyrano-velocis: 100
+					tyrano-pteras: 50
+				tyrano-mutant:
+					tyrano-mutant: 100
+					tyrano-trices: 100
+				tyrano-tyranos:
+					tyrano-tyranos: 100
+				demon-skeleton:
+					tyrano-masos: 150
+					tyrano-velocis: 20
+				demon-mudman:
+					tyrano-twinrhamphos: 100
+					tyrano-dilophos: 100
+				demon-deatheye:
+					tyrano-twinrhamphos: 50
+				demon-phantom:
+					tyrano-dsunguri: 100
+				demon-gargoyle:
+					tyrano-pteras: 200
+					tyrano-mutant: 30
+				demon-kelpa:
+					tyrano-dilophos: 100
+					tyrano-twinvelocis: 30
+				demon-warlock:
+					tyrano-rhamphos: 200
+				demon-kingdemon:
+					tyrano-eggthrower: 50
+					tyrano-pteras: 100
+				demon-darkbat:
+					tyrano-pteras: 100
+				demon-devil:
+					tyrano-tyranos: 100
+					tyrano-mutant: 30
+				demon-risezombie1:
+					tyrano-masos: 50
+				demon-risezombie2:
+					tyrano-masos: 50
+			demon:
+				primitive-powerman:
+					demon-skeleton: 100
+					demon-kelpa: 30
+				primitive-giant:
+					demon-kelpa: 50
+					demon-mudman: 50
+				primitive-soldier:
+					demon-skeleton: 100
+					demon-mudman: 20
+					demon-kelpa: 30
+				primitive-knight:
+					demon-darkbat: 150
+					demon-kingdemon: 50
+					demon-warlock: 30
+				primitive-revolver:
+					demon-phantom: 60
+				primitive-bowmachine:
+					demon-kelpa: 50
+					demon-darkbat: 50
+				primitive-squadron:
+					demon-darkbat: 100
+					demon-gargoyle: 20
+				primitive-flattop:
+					demon-gargoyle: 100
+				primitive-chief:
+					demon-devil: 100
+				primitive-powerman-shield-of-peace:
+					demon-kingdemon: 50
+				primitive-soldier-fire-arrow:
+					demon-warlock: 50
+					demon-gargoyle: 20
+				primitive-soldier-venom-arrow:
+					demon-warlock: 50
+					demon-gargoyle: 20
+				primitive-knight-spear-of-justice:
+					demon-kingdemon: 100
+					demon-gargoyle: 40
+				elf-redelf:
+					demon-skeleton: 100
+					demon-mudman: 30
+				elf-whiteelf:
+					demon-skeleton: 300
+					demon-warlock: 20
+					demon-kingdemon: 20
+				elf-ranger:
+					demon-kelpa: 100
+				elf-blueelf:
+					demon-kelpa: 100
+					demon-warlock: 20
+				elf-unicorn:
+					demon-skeleton: 100
+					demon-darkbat: 30
+				elf-pixie:
+					demon-deatheye: 100
+				elf-manaspread:
+					demon-kingdemon: 50
+				elf-elfring:
+					demon-phantom: 100
+				elf-dragon:
+					demon-darkbat: 200
+					demon-gargoyle: 30
+				elf-phoenix:
+					demon-darkbat: 100
+					demon-skeleton: 50
+				elf-angelelf:
+					demon-devil: 100
+					demon-gargoyle: 200
+				tyrano-masos:
+					demon-skeleton: 100
+					demon-kelpa: 20
+				tyrano-velocis:
+					demon-skeleton: 100
+					demon-mudman: 30
+				tyrano-twinvelocis:
+					demon-kelpa: 100
+					demon-mudman: 50
+				tyrano-dilophos:
+					demon-skeleton: 200
+					demon-kingdemon: 30
+					demon-warlock: 20
+				tyrano-rhamphos:
+					demon-skeleton: 100
+					demon-darkbat: 70
+				tyrano-twinrhamphos:
+					demon-deatheye: 50
+				tyrano-pteras:
+					demon-darkbat: 100
+					demon-warlock: 30
+				tyrano-trices:
+					demon-kingdemon: 100
+					demon-gargoyle: 30
+				tyrano-dsunguri:
+					demon-phantom: 60
+				tyrano-eggthrower:
+					demon-darkbat: 200
+				tyrano-mutant:
+					demon-gargoyle: 200
+					demon-warlock: 100
+				tyrano-tyranos:
+					demon-devil: 100
+				demon-skeleton:
+					demon-skeleton: 100
+					demon-mudman: 20
+				demon-mudman:
+					demon-kelpa: 100
+				demon-deatheye:
+					demon-deatheye: 50
+				demon-phantom:
+					demon-phantom: 100
+				demon-gargoyle:
+					demon-gargoyle: 100
+					demon-warlock: 30
+				demon-kelpa:
+					demon-kelpa: 100
+					demon-darkbat: 30
+				demon-warlock:
+					demon-kingdemon: 100
+					demon-warlock: 30
+				demon-kingdemon:
+					demon-kingdemon: 50
+					demon-darkbat: 50
+				demon-darkbat:
+					demon-darkbat: 100
+					demon-gargoyle: 30
+				demon-devil:
+					demon-devil: 60
+				demon-risezombie1:
+					demon-skeleton: 50
+				demon-risezombie2:
+					demon-skeleton: 50
 	PwGathererBotModule@campaign:
 		RequiresCondition: enable-campaign-ai

@@ -54,6 +54,11 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Condition granted while working from range (the Elf Wizard's casting body); none by default.")]
 		public readonly string WorkCondition = null;
 
+		[GrantedConditionReference]
+		[Desc("Condition granted while it repairs a building, in reach and working: its work animation (the Buildman's",
+			"and Dinos' build sequence, the Elf Wizard's casting).")]
+		public readonly string RepairCondition = "repairing";
+
 		public override object Create(ActorInitializer init) { return new Builder(this); }
 	}
 

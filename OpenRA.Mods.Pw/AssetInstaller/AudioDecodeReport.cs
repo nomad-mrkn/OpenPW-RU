@@ -16,6 +16,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OpenRA.Mods.Common.AudioLoaders;
+using OpenRA.Mods.Pw.AudioLoaders;
 
 namespace OpenRA.Mods.Pw.AssetInstaller
 {
@@ -28,7 +29,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		sealed record Result(string Path, string Sha256, long PcmBytes, string Error);
 
 		static readonly ISoundLoader Wav = new WavLoader();
-		static readonly ISoundLoader Mp3 = new Mp3Loader();
+		static readonly ISoundLoader Mp3 = new PwMp3Loader();
 
 		public static void Validate(string output, IReadOnlyCollection<string> inventory, byte[] manifest)
 		{

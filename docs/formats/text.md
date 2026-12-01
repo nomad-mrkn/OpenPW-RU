@@ -45,7 +45,8 @@ one `case` per command number. Each setting is a per-player variable; `FUN_00419
 | `SET_ATTACK_INTERVAL <n>` | also attack every n × 22 ticks (`0xebc4f0`) | 0 = off | `FUN_0041c470` |
 | `SET_ATTACK_WINABLE <p>` | also attack when its army's strength is p % of the enemy's whole army (`0xebc530`) | 120 | `FUN_0041c470` |
 | `SET_ATTACK_BACK <p>` | also attack when its army is p % of the enemy units near the enemy's base (`0xebc570`) | 120 | `FUN_0041c470` |
-| `SET_ATTACK_BY_ENEMY <p>`, `ADD_UNIT_BY_ENEMY` | train against the enemy's units (counters table `0x547b28`) | 0 | `FUN_0041c470`, `FUN_0041e670` |
+| `SET_UNIT_BY_ENEMY <p>`, `ADD_UNIT_BY_ENEMY <n> <max>` | train counters of the enemy's units, and attack once it has them (`0xeb9870`; below) | 0 | `FUN_0041e670`, `FUN_0041c470` |
+| `SET_ATTACK_BY_ENEMY <p>`, `ADD_ATTACK_BY_ENEMY` | nothing: they set `0xebc550`, which no code reads (only the script runner and the defaults touch it) | 0 | |
 | `SET_ATTACK_UNIT <n>`, `SET_ATTACK_UNIT_PS <p>` | an attack takes the larger of n units and p % of the army home (`0xebc590`, `0xebc5b0`) | all, 100 % | `FUN_00421b00` |
 | `SET_ATTACK_MOVE <p>` | the attack first gathers p % of the way along the path to its target (`0xec2a10`) | 70 | `FUN_0041cde0` |
 | `SET_DEFENSE_POS <p>` | where defenders stand: p % of the way towards the enemy (`0xec2bb0`) | 20 | `FUN_0041df80` |
@@ -86,7 +87,34 @@ The mod's campaign AI (`PwCampaignBotModule`, settings written by `AssetInstalle
 units and tiers, the building of their trainers and prerequisites, houses and workers, the four attack triggers,
 the units sent, the gathering point, hunting, the teams kept back, a later phase after `GO_IF_OVER_ATTCNT` and
 `UNUSE_SCRIPT`. Not yet: defence (alarm points, towers, `SET_DEFENSE_POS`), research, new bases, the by-enemy
-settings, the original's 128-tick turn (it checks every 30 original ticks and trains one unit a check).
+settings, the original's 128-tick turn (it checks every 30 original ticks and trains one unit a check). It plays
+`UNIT_BY_ENEMY`, the detectors and the siege units (below) since 2026-11-29.
+
+### Training against the enemy (D, 2026-11-29)
+
+The production manager (`FUN_0041e670`) adds to the units a computer player wants, each AI turn, on top of its
+script's (`0xeb9970`), from the units of the enemy it has chosen (`0xebc3f0`):
+
+- **Counters**, while `UNIT_BY_ENEMY` (*p*) is above 0: for each enemy unit type 0-63 (every race's units, no
+  buildings) the table at `0x547b28` (by the AI's race, 0x600 bytes; 0x18 bytes a type: three counter types and
+  percents, −1 for none) gives up to three of its own race's units; it wants, of each, the enemy's count ×
+  (percent + *p*) / 100. An Elf AI answers Powermen with Red Elves 100 % and White Elves 50 %, Flattops with Phoenixes
+  300 %. `research/tools/counter_table.py` prints the table as the mod's rules (`rules/campaign-ai.yaml`).
+- **Detectors**, always: against the enemy's MudMen (type 50, the invisible unit) one of its race's detector (table
+  `0x5477e4`: Revolver, Pixie, TwinRhamphos, DeathEye) for every 4, and one more.
+- **Siege units**, always: against the enemy's towers (StoneTower, Bubble, Ascomoid, Volcano: types 99, 115, 131,
+  147, summed) its race's siege unit (table `0x549328`: Bowmachine, Dragon, Eggthrower 35 %, Gargoyle 60 %), the
+  towers × (percent + *p*) / 100.
+
+The attack decision (`FUN_0041c470`) has a fourth trigger, between the winable share and attack back: while *p* is
+above 0, it sums the counters the enemy's units call for and the AI's units of those counter types (a counter
+counted again for each enemy type it answers), and attacks when it has at least that many and more than 3. Here it
+takes the second counter's percent for the third (`local_40[3]`, where production reads `[5]`); the mod uses the
+third's own.
+
+The Elf scripts are the first to use it: 9 of them (E07, E08, E10, E11, E12) have `ADD_UNIT_BY_ENEMY 10 200` in
+their block after 3 attacks, so *p* grows by 10 an attack up to 200. Their `SET_ATTACK_BY_ENEMY 50` and
+`ADD_ATTACK_BY_ENEMY 20 200` do nothing. No campaign script sets `SET_UNIT_BY_ENEMY`.
 
 The Primitive and Demon scripts name the player with two digits (`P01_02.txt`), the Elf and Tyrano ones with one
 (`E01_2.txt`).

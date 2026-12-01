@@ -101,7 +101,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		}
 
 		static bool IsInstalled() => File.Exists(Path.Combine(PwContent.Folder, PwContent.ManifestFile)) &&
-			File.Exists(Path.Combine(PwContent.Folder, "missions", "pw.yaml"));
+			File.Exists(Path.Combine(PwContent.Folder, "missions", "pw.yaml")) &&
+			File.Exists(Path.Combine(PwContent.Folder, "chrome", "campaign-select.png")) &&
+			File.Exists(Path.Combine(PwContent.Folder, "chrome", "campaign-select.yaml")) &&
+			File.Exists(Path.Combine(PwContent.Folder, "chrome", "briefing.png"));
 
 		public static void LoadUiLocale(IReadOnlyFileSystem fileSystem)
 		{

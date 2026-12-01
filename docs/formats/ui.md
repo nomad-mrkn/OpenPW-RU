@@ -59,6 +59,20 @@ own lettered Menu buttons on each race's plaque (`MenuButtons.cs`, with open-lic
   - 4: a Bink video (`BIKi`): the animated backgrounds of `Main.mnt` and `Single.mnt`. `Main.mnt`'s is 668x277,
     15 fps, 20 s: a slideshow of the races' artwork in the panel.
 
+`Brief.mnt`, the campaign's briefing screen: three widgets, the header text (99, 25 - 700, 100), the story text
+(99, 120 - 700, 510) and `button` (336, 532 - 465, 563), CONTINUE, whose normal and hover images are the file's two
+frames; no background (the page's picture fills the screen). The installer exports the button and the areas as the
+chrome collection `briefing` (Chrome.cs); PwBriefingWidget draws the screen.
+
+`Select.mnt`, the tribe selection before a campaign ("TRIBE SELECTION"): 7 records of 0x2a4 bytes (the last cut short
+at the resource chain): `bg`; the buttons `pri` (577, 147 - 719, 211), `elf`, `tyr`, `demon`, `exit` (613, 495 - 697,
+529), four states each (frames 1-20; their normal frames are the dark text the background shows); and `pic` (73, 144
+- 531, 528), no frames of its own: the five frames after the buttons are its pictures, 459x385, in order the
+Primitive Man (the Chief), the Elf (an AngelElf), the Tyrano, the Demon and a landscape. The background shows a
+dinosaur skull there. In the original, hovering a tribe shows its picture. The installer exports it as the chrome
+collection `campaign-select` (Chrome.cs); the mod's Campaign button opens it (PwMainMenuLogic), with the chosen tribe's
+missions on a panel over its picture.
+
 `Credit.mnt` is a stub ("this is null data").
 
 ## Cursors: `Mouse100.mcs`

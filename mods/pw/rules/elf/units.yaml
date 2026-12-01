@@ -62,22 +62,25 @@ elf-wizard:
 		Sequence: cast
 		Palette: effect
 		RequiresCondition: gathering
+	# Building and repairing look the same: the Elf Build spell over it, its casting body and the lightning
+	# (ConstructBuilding, RepairBuildingActivity). It has no build sequence of its own.
+	-WithFacingSpriteBody@REPAIR:
 	WithIdleOverlay@BUILDING:
 		Image: spell-elf-build
 		Sequence: cast
 		Palette: effect
-		RequiresCondition: building
+		RequiresCondition: building || repairing
 	WithInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
-		RequiresCondition: !gathering && !carrying && !building
+		RequiresCondition: !gathering && !carrying && !building && !repairing
 	WithFacingSpriteBody@GATHER:
 		Sequence: gather
 		RequiresCondition: gathering && !berry-flight
 	WithFacingSpriteBody@BUILDING:
 		Name: building
 		Sequence: attack
-		RequiresCondition: building
+		RequiresCondition: building || repairing
 	WithFacingSpriteBody@BERRYFLIGHT:
 		Sequence: gather-flight
 		RequiresCondition: berry-flight

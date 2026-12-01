@@ -26,7 +26,7 @@ Players:
 		Name: Creeps
 		NonCombatant: True
 		Faction: Random
-		Enemies: Raider, Target, Passive
+		Enemies: Raider, Target, Passive, Counter, Sieger, Fort
 	PlayerReference@Multi0:
 		Name: Multi0
 		Playable: True
@@ -43,13 +43,30 @@ Players:
 		Name: Target
 		Faction: primitive
 		LockFaction: True
-		Enemies: Raider, Passive, Creeps
+		Enemies: Raider, Passive, Counter, Creeps
 	PlayerReference@Passive:
 		Name: Passive
 		Bot: campaign
 		Faction: demon
 		LockFaction: True
 		Enemies: Target, Creeps
+	PlayerReference@Counter:
+		Name: Counter
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: Target, Creeps
+	PlayerReference@Sieger:
+		Name: Sieger
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: Fort, Creeps
+	PlayerReference@Fort:
+		Name: Fort
+		Faction: primitive
+		LockFaction: True
+		Enemies: Sieger, Creeps
 
 Actors:
 	Spawn0: mpspawn
@@ -76,6 +93,60 @@ Actors:
 	PassiveInsect: demon-insect
 		Owner: Passive
 		Location: 16,94
+	CounterHeaven: elf-heaven
+		Owner: Counter
+		Location: 10,125
+	CounterWizard0: elf-wizard
+		Owner: Counter
+		Location: 16,129
+	CounterWizard1: elf-wizard
+		Owner: Counter
+		Location: 17,129
+	CounterWhiteElf0: elf-whiteelf
+		Owner: Counter
+		Location: 14,133
+	CounterWhiteElf1: elf-whiteelf
+		Owner: Counter
+		Location: 15,133
+	CounterWhiteElf2: elf-whiteelf
+		Owner: Counter
+		Location: 16,133
+	CounterWhiteElf3: elf-whiteelf
+		Owner: Counter
+		Location: 17,133
+	SiegerHeaven: elf-heaven
+		Owner: Sieger
+		Location: 40,58
+	SiegerWizard0: elf-wizard
+		Owner: Sieger
+		Location: 46,62
+	SiegerWizard1: elf-wizard
+		Owner: Sieger
+		Location: 47,62
+	FortMudman: demon-mudman
+		Owner: Fort
+		Location: 78,66
+	FortTower0: primitive-stonetower
+		Owner: Fort
+		Location: 72,56
+	FortTower1: primitive-stonetower
+		Owner: Fort
+		Location: 76,56
+	FortTower2: primitive-stonetower
+		Owner: Fort
+		Location: 80,56
+	TargetPowerman0: primitive-powerman
+		Owner: Target
+		Location: 70,125
+	TargetPowerman1: primitive-powerman
+		Owner: Target
+		Location: 71,125
+	TargetPowerman2: primitive-powerman
+		Owner: Target
+		Location: 72,125
+	TargetPowerman3: primitive-powerman
+		Owner: Target
+		Location: 73,125
 
 Rules: pw|rules/campaign-ai.yaml
 	player:
@@ -87,13 +158,16 @@ Rules: pw|rules/campaign-ai.yaml
 			ExploredMapCheckboxLocked: True
 		-ConquestVictoryConditions:
 		# As a mission's rules (AssetInstaller/Campaign.cs): Raider wants 3 Skeletons and has no Death Den, attacks at 3
-		# (the strength shares off), and keeps KeptSkeleton out of it; Passive's script is UNUSE_SCRIPT.
+		# (the strength shares off), and keeps KeptSkeleton out of it; Passive's script is UNUSE_SCRIPT; Counter, an Elf,
+		# trains against Target's units (UNIT_BY_ENEMY) and attacks only through that; Sieger, an Elf, faces Fort's
+		# invisible MudMan and towers.
 		PwCampaignBotModule@campaign:
 			Train:
 				Raider:
 					demon-skeleton: 4
 				Passive:
 					demon-skeleton: 3
+				# Counter wants nothing of its own: what it trains is the counters of Target's 4 Powermen.
 			Settings:
 				Raider:
 					ATTACK_COUNTER: 3
@@ -103,6 +177,17 @@ Rules: pw|rules/campaign-ai.yaml
 					HUNT: 0
 				Passive:
 					PASSIVE: 1
+				# Sieger: no script settings but no attacks; what it trains comes from Fort's MudMan and towers.
+				Sieger:
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					HUNT: 0
+				# UNIT_BY_ENEMY 50 (SET_UNIT_BY_ENEMY), and no other way to attack.
+				Counter:
+					UNIT_BY_ENEMY: 50
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					HUNT: 0
 			Kept:
 				Raider: KeptSkeleton
 	world:

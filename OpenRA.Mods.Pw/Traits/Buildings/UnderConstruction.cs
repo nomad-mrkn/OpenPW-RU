@@ -22,7 +22,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 	[Desc("A building placed by a worker (Builder) starts at low HP. The worker walks up and goes inside it ",
 		"(ConstructBuilding removes it from the world), unless Builder.WorksFromRange is enabled; the building grows ",
-		"while the worker is assigned and is finished after Duration ticks (.chr 0x18c). An inside worker comes out ",
+		"while the worker is assigned and is finished after Duration ticks (.chr 0x18c), gaining its HP a share each tick. ",
+		"Damage to the site is kept: it doesn't slow the work, and the building is finished as damaged. An inside worker comes out ",
 		"beside it. If the site is destroyed meanwhile, an inside worker is lost with it. Map and editor placed buildings ",
 		"start finished. Ported from OpenSYW.")]
 	public class UnderConstructionInfo : TraitInfo, Requires<HealthInfo>
@@ -96,22 +97,24 @@ namespace OpenRA.Mods.Pw.Traits
 			if (IsComplete || !HasBuilder)
 				return;
 
+			// Each tick of work adds its share of the HP, on the 1 % it was placed with (Builder): damage taken meanwhile stays
+			// (the site isn't healed up to its progress, which made it impossible to destroy faster than it was built).
+			var before = HpAt(worked);
 			worked++;
-
-			// Grow HP with the work done: from the 1 HP it was placed with to full.
-			var targetHp = (int)((long)health.MaxHP * worked / Info.Duration);
-			if (targetHp > health.HP)
-				self.InflictDamage(self, new Damage(health.HP - targetHp));
+			var gain = HpAt(worked) - before;
+			if (gain > 0)
+				self.InflictDamage(self, new Damage(-gain));
 
 			if (worked >= Info.Duration)
 				Complete(self);
 		}
 
+		int HpAt(int work) => (int)((long)health.MaxHP * work / Info.Duration);
+
+		// Finished with the HP it has: a site damaged while it was built is a damaged building (a worker can repair it).
 		void Complete(Actor self)
 		{
 			IsComplete = true;
-			if (health.HP < health.MaxHP)
-				self.InflictDamage(self, new Damage(health.HP - health.MaxHP));
 
 			if (conditionToken != Actor.InvalidConditionToken)
 				conditionToken = self.RevokeCondition(conditionToken);

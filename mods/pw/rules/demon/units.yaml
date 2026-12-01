@@ -24,6 +24,8 @@ demon-insect:
 	Builder:
 		Types: demon-demonden, demon-tomb, demon-deathden, demon-flyden, demon-magicden, demon-hell, demon-dirtyportal, demon-highportal, demon-volcano
 		Repairs: false
+	# It doesn't repair, and has no build sequence.
+	-WithFacingSpriteBody@REPAIR:
 	Buildable:
 		Description: description-demon-insect
 		Queue: demon-demonden
@@ -326,6 +328,40 @@ demon-risezombie2:
 	Mobile:
 		TurnSpeed: 256
 		Speed: 80
+
+# The Imp (.chr 61): only placed by the campaign (Elf 1), never trained. Its type record has no weapon file: a plain
+# blow of its attack, 30, that its levels don't raise (30 at level 9).
+demon-imp:
+	Inherits: ^Fiend
+	Inherits@move: ^FootMovement
+	Inherits@race: ^Demon
+	Inherits@attack: ^Melee
+	-Buildable:
+	Passenger:
+		Weight: 1
+	PwLevels:
+		AttackDelay: 40
+	UsesPopulation:
+		Amount: 1
+	RenderSprites:
+		Image: demon-imp
+	Tooltip:
+		Name: actor-demon-imp.name
+	Valued:
+		Cost: 0
+	Health:
+		HP: 150
+	PwArmor:
+		Value: 5
+	Mobile:
+		TurnSpeed: 256
+		Speed: 96
+	RevealsShroud:
+		Range: 9c0
+	Armament:
+		# Strikes on step 6 of its attack animation (.chr 0x247c).
+		FireDelay: 12
+		Weapon: ImpHit
 
 # Flyers. The DeathEye scouts: unarmed, invisible and a detector (.chr 0x1f8 0x3: ^Invisible), seeing invisible units
 # over its sight, which Learn DeathEye Sight widens by 128 px. It doesn't gain levels.

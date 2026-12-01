@@ -162,6 +162,12 @@ local function Win()
 
 	Ended = true
 
+	-- The campaign's progress opens the next mission now: the player may leave during the ending story. Not for a
+	-- headless run of the mission.
+	if not (Test and Test.Headless) then
+		PwCampaign.Won()
+	end
+
 	-- The ending story, read out by the map's "outro" music track; the mission is won when it has been told (or after
 	-- two minutes, should the music not play).
 	local won = false

@@ -26,7 +26,9 @@ namespace OpenRA.Mods.Pw.Traits
 		"prerequisites) when it has none, houses for its population and workers for its berries. It attacks when the",
 		"attack interval has passed, when its army reaches the attack counter, or when its army's strength (HP, attack",
 		"and armour) is a share of the enemy's whole army (winable) or of the enemy units at the enemy's base (attack",
-		"back). An attack takes some of the units at home, gathers part of the way to the enemy, then goes for it. A",
+		"back), or, with UNIT_BY_ENEMY, when it has the units that counter the enemy's (Counters). With UNIT_BY_ENEMY it",
+		"also trains those counters, on top of its own wanted units. An attack takes some of the units at home, gathers",
+		"part of the way to the enemy, then goes for it. A",
 		"share of the units at home hunts. The placed army is home army like any (in the original P01 the first attack",
 		"is the 3 placed Skeletons and 2 Zombies with 4 trained ones); units in the mission script's teams can be kept",
 		"out of all this (ON_EXCEPT_TRIGGER_TEAM). Settings",
@@ -42,7 +44,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly Dictionary<string, Dictionary<string, int>> Train = [];
 
 		[Desc("By player: its script's settings, by command without SET_ (ATTACK_COUNTER, ATTACK_INTERVAL, ATTACK_WINABLE,",
-			"ATTACK_BACK, ATTACK_UNIT, ATTACK_UNIT_PS, ATTACK_MOVE, HUNT, NO_SUPPLY_BY_UNIT, NO_BUILDER_BERY; PASSIVE 1",
+			"ATTACK_BACK, ATTACK_UNIT, ATTACK_UNIT_PS, ATTACK_MOVE, HUNT, NO_SUPPLY_BY_UNIT, NO_BUILDER_BERY, UNIT_BY_ENEMY; PASSIVE 1",
 			"for UNUSE_SCRIPT, no AI at all; others are kept but not played). Settings left out take the original's",
 			"defaults.")]
 		public readonly Dictionary<string, Dictionary<string, int>> Settings = [];
@@ -56,6 +58,25 @@ namespace OpenRA.Mods.Pw.Traits
 
 		[Desc("By player: the wanted units after LaterAfter attacks.")]
 		public readonly Dictionary<string, Dictionary<string, int>> LaterTrain = [];
+
+		[Desc("By the AI's race (faction): for each enemy unit type, the units of its own race that counter it, each with",
+			"the percent of the enemy's count it wants (Pw.exe table 0x547b28, research/tools/counter_table.py). With",
+			"UNIT_BY_ENEMY above 0 it wants, of each counter, the enemy's count x (percent + UNIT_BY_ENEMY) / 100.")]
+		public readonly Dictionary<string, Dictionary<string, Dictionary<string, int>>> Counters = [];
+
+		[Desc("Whatever its script, it wants its race's detector (Detectors) against the enemy's invisible units of these",
+			"types: one for every 4 of them, and one more (Pw.exe FUN_0041e670, table 0x5477e4).")]
+		public readonly HashSet<string> DetectorsAgainst = [];
+
+		[Desc("By the AI's race: its detector.")]
+		public readonly Dictionary<string, string> Detectors = [];
+
+		[Desc("Whatever its script, it wants its race's siege unit (Siege) against the enemy's towers of these types.")]
+		public readonly HashSet<string> SiegeAgainst = [];
+
+		[Desc("By the AI's race: its siege unit and the percent of the enemy's towers it wants of it, to which",
+			"UNIT_BY_ENEMY is added (Pw.exe table 0x549328).")]
+		public readonly Dictionary<string, Dictionary<string, int>> Siege = [];
 
 		[Desc("By player: placed units (map actor names) the mission script moves itself; they never join attacks",
 			"or hunt (ON_EXCEPT_TRIGGER_TEAM).")]
@@ -102,7 +123,7 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			{ "ATTACK_COUNTER", 0 }, { "ATTACK_INTERVAL", 0 }, { "ATTACK_WINABLE", 120 }, { "ATTACK_BACK", 120 },
 			{ "ATTACK_UNIT", -1 }, { "ATTACK_UNIT_PS", 100 }, { "ATTACK_MOVE", 70 }, { "HUNT", 20 },
-			{ "NO_SUPPLY_BY_UNIT", 125 }, { "NO_BUILDER_BERY", 0 }, { "PASSIVE", 0 },
+			{ "NO_SUPPLY_BY_UNIT", 125 }, { "NO_BUILDER_BERY", 0 }, { "UNIT_BY_ENEMY", 0 }, { "PASSIVE", 0 },
 		};
 
 		// ATTACK_INTERVAL counts in steps of 22 original ticks.
@@ -154,11 +175,49 @@ namespace OpenRA.Mods.Pw.Traits
 			return value;
 		}
 
-		Dictionary<string, int> Wanted()
+		// The script's wanted units, and with UNIT_BY_ENEMY the counters of the enemy's units on top (FUN_0041e670).
+		Dictionary<string, int> Wanted(Player enemy)
 		{
 			var train = InLaterPhase && Info.LaterTrain.TryGetValue(Name, out var later) ? later
 				: Info.Train.TryGetValue(Name, out var t) ? t : [];
-			return new Dictionary<string, int>(train);
+			var wanted = new Dictionary<string, int>(train);
+			var extra = new Dictionary<string, int>();
+			foreach (var (counter, count) in CounterWants(enemy))
+				extra[counter] = extra.GetValueOrDefault(counter) + count;
+
+			// Against invisible units and towers, as the original's production does for every computer player.
+			var race = player.Faction.InternalName;
+			var enemyUnits = enemy == null ? [] : PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld).ToList();
+			var invisible = enemyUnits.Count(a => Info.DetectorsAgainst.Contains(a.Info.Name));
+			if (invisible > 0 && Info.Detectors.TryGetValue(race, out var detector))
+				extra[detector] = invisible / 4 + 1;
+
+			var towers = enemyUnits.Count(a => Info.SiegeAgainst.Contains(a.Info.Name));
+			if (towers > 0 && Info.Siege.TryGetValue(race, out var siege))
+				foreach (var (unit, percent) in siege)
+					extra[unit] = extra.GetValueOrDefault(unit) + towers * (percent + Setting("UNIT_BY_ENEMY")) / 100;
+
+			foreach (var (type, count) in extra)
+				wanted[type] = wanted.GetValueOrDefault(type) + count;
+
+			return wanted;
+		}
+
+		// UNIT_BY_ENEMY (Pw.exe FUN_0041e670, FUN_0041c470): for each of the enemy's unit types with counters, each
+		// counter and how many of it the enemy's count calls for, its count x (percent + UNIT_BY_ENEMY) / 100.
+		List<(string Counter, int Count)> CounterWants(Player enemy)
+		{
+			var byEnemy = Setting("UNIT_BY_ENEMY");
+			if (byEnemy <= 0 || enemy == null || !Info.Counters.TryGetValue(player.Faction.InternalName, out var table))
+				return [];
+
+			var wants = new List<(string, int)>();
+			foreach (var type in PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld).GroupBy(a => a.Info.Name))
+				if (table.TryGetValue(type.Key, out var counters))
+					foreach (var (counter, percent) in counters)
+						wants.Add((counter, type.Count() * (percent + byEnemy) / 100));
+
+			return wants;
 		}
 
 		void IBotTick.BotTick(IBot bot)
@@ -183,7 +242,8 @@ namespace OpenRA.Mods.Pw.Traits
 			var army = owned.Where(a => PwBotUtils.IsArmy(a.Info) && !kept.Contains(a)).ToList();
 			var home = army.Where(a => !attacking.Contains(a) && (squad == null || !squad.Contains(a))).ToList();
 
-			var wanted = Wanted();
+			var enemy = EnemyPlayer(owned);
+			var wanted = Wanted(enemy);
 			AddWorkers(owned, wanted);
 			Train(bot, owned, wanted);
 			Build(bot, owned, wanted);
@@ -196,7 +256,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			if (squad != null)
 				Gather(bot);
-			else if (home.Count > 0 && ShouldAttack(owned, army))
+			else if (home.Count > 0 && ShouldAttack(owned, army, enemy))
 				Launch(bot, owned, home);
 		}
 
@@ -413,8 +473,9 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 		}
 
-		// Pw.exe FUN_0041c470: the interval, the counter (or a full population), then the strength shares.
-		bool ShouldAttack(List<Actor> owned, List<Actor> army)
+		// Pw.exe FUN_0041c470: the interval, the counter (or a full population), the strength share of the enemy's army,
+		// the counters of its units, then the strength share of its base's defenders.
+		bool ShouldAttack(List<Actor> owned, List<Actor> army, Player enemy)
 		{
 			var interval = Setting("ATTACK_INTERVAL");
 			if (interval > 0 && world.WorldTick - lastInterval >= interval * IntervalStep)
@@ -428,13 +489,19 @@ namespace OpenRA.Mods.Pw.Traits
 				return true;
 
 			var strength = army.Sum(Strength);
-			var enemy = EnemyPlayer(owned);
 			if (enemy == null)
 				return false;
 
 			var enemyArmy = PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info)).ToList();
 			var winable = Setting("ATTACK_WINABLE");
 			if (winable > 0 && strength * 100 / (enemyArmy.Sum(Strength) + 1) >= winable)
+				return true;
+
+			// UNIT_BY_ENEMY: it has, of the counters, at least what the enemy's units call for, and more than 3 (a counter
+			// counts once for each enemy type it answers, as in the original).
+			var wants = CounterWants(enemy);
+			var have = wants.Sum(w => owned.Count(a => a.Info.Name == w.Counter));
+			if (wants.Count > 0 && have > 3 && have >= wants.Sum(w => w.Count))
 				return true;
 
 			var back = Setting("ATTACK_BACK");

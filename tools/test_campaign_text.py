@@ -72,6 +72,7 @@ def make_campaign(
     objective=None,
     objective_field=None,
     story=(),
+    pictures=False,
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
@@ -98,6 +99,8 @@ def make_campaign(
     script[text : text + len(opening)] = opening
     script[text + len(opening) + 1] = ord("x")
     if story:
+        if pictures:
+            story = tuple(f"#{number}\n{page}" for number, page in enumerate(story, 1))
         intro_text = "\r\n\r\n".join("\r\n".join(p.split("\n")) for p in story)
         intro_text += "\r\n"
         raw = intro_text.encode(encoding)
@@ -116,6 +119,7 @@ def make_campaign(
             "MAP1": bytes(4),
             "MAP2": bytes(4),
             "MAP3": bytes(4),
+            **({"P01_1.JPG": b"\x00", "P01_2.JPG": b"\x00"} if pictures else {}),
             "P01_E.MP3": outro,
         },
     )
@@ -186,6 +190,51 @@ def test_campaign_mp3_strips_only_the_reserved_prefix(tmp_path):
     mission = output / "maps/primitive-01"
     assert (mission / "intro.mp3").read_bytes() == MP3
     assert (mission / "outro.mp3").read_bytes() == MP3
+
+
+def test_campaign_decodes_raw_mpeg2_ending(tmp_path):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    # 24 kbps, 16 kHz, mono MPEG-2 Layer III with zero side information and payload.
+    outro = (bytes.fromhex("fff338c0") + bytes(104)) * 5
+    make_campaign(source, "cp949", "Title", "Scout", "Sample line.", outro=outro)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (output / "maps/primitive-01/outro.mp3").read_bytes() == outro
+    receipt = json.loads(
+        (output / "audio-decode-receipt.json").read_text(encoding="utf-8")
+    )
+    audio = {entry["path"]: entry for entry in receipt["files"]}
+    assert audio["maps/primitive-01/outro.mp3"]["error"] is None
+    assert audio["maps/primitive-01/outro.mp3"]["pcmBytes"] == 5 * 576 * 2
+
+
+def test_campaign_illustrated_briefing_uses_source_labels_and_all_paragraphs(tmp_path):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    make_campaign(
+        source,
+        "cp1251",
+        "Название",
+        "Разведчик",
+        "Вперёд.",
+        heading="Первобытные Этап 1",
+        title="Сельбарос",
+        objective="Защитить деревню",
+        objective_field="Цель",
+        story=("Первая часть.", "Вторая часть."),
+        pictures=True,
+    )
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    yaml = (output / "maps/primitive-01/map.yaml").read_text(encoding="utf-8")
+    assert "Briefing: pw-campaign-briefing\n" in yaml
+    assert (
+        r"Header: Первобытные Этап 1\nНазвание: Сельбарос\nЦель: Защитить деревню"
+        in yaml
+    )
+    assert r"0: briefing-1.png|Первая часть.\n\nВторая часть." in yaml
+    assert "briefing-2.png" not in yaml
 
 
 @pytest.mark.parametrize(

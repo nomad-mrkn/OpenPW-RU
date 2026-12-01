@@ -132,6 +132,13 @@ ZombieHit:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 30
 
+# The Imp's blow: no weapon file in its type record, so no sound or impact art.
+ImpHit:
+	Inherits: ^Melee
+	ReloadDelay: 56
+	Warhead@1Dam: SubtractArmorDamage
+		Damage: 30
+
 # Volcano: the Demon tower's lava shot at ground or air (20 px per tick).
 VolcanoShot:
 	Inherits: ^Thrown

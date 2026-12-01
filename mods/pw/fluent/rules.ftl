@@ -299,6 +299,9 @@ actor-demon-devil =
 actor-demon-risezombie =
     .name = Zombie
 
+actor-demon-imp =
+    .name = Imp
+
 actor-demon-demonden =
     .name = DemonDen
 

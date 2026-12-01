@@ -152,6 +152,8 @@ do
     -- 1. Units and queued units count; the limit is the finished buildings' sum.
     -- 2. A Powerman that would go past the limit isn't started.
     -- 3. A House under construction provides nothing; finished, it adds 10 and training can go on.
+    -- 4. Damage to the site stays (UnderConstruction): a quarter of its HP knocked off once it is past half, it is
+    --    finished as damaged by that much, not healed up to its progress.
     WorldLoaded = function()
         me = Player.GetPlayer("Population")
         me.Cash = 20000
@@ -187,9 +189,27 @@ do
             Check(house ~= nil, "a Buildman starts a House")
             if house == nil then return end
             Check(PwTest.PopulationLimit(me) == limit, "a House under construction provides nothing")
-            WaitFor("the Buildman goes inside the House to build it", 300, function() return not builder.IsInWorld end)
-            WaitFor("the House is finished", 2000, function() return PwTest.Finished(house) end, function(ok)
+            local damage
+            WaitFor("the Buildman goes inside the House to build it", 300, function() return not builder.IsInWorld end, function(ok)
                 if not ok then return end
+                -- Past half its HP: early on, a quarter would destroy the site.
+                WaitFor("the House under construction grows past half its HP", 2000, function()
+                    return house.IsDead or house.Health * 2 >= house.MaxHealth
+                end, function(grown)
+                    if not grown or house.IsDead then return end
+                    damage = math.floor(house.MaxHealth / 4)
+                    house.Health = house.Health - damage
+                end)
+            end)
+            WaitFor("the House is finished", 2000, function() return house.IsDead or PwTest.Finished(house) end, function(ok)
+                if not ok or house.IsDead then
+                    Check(false, "the House damaged while built survives to be finished")
+                    return
+                end
+                -- Placed at 1 % of its HP (Builder), it gains its full HP over the work: what was knocked off stays off.
+                local expected = house.MaxHealth + math.floor(house.MaxHealth / 100) - (damage or 0)
+                Check(damage ~= nil and house.Health == expected,
+                    "the House damaged while built is finished damaged (" .. house.Health .. " of " .. house.MaxHealth .. ", expected " .. expected .. ")")
                 Check(PwTest.PopulationLimit(me) == limit + houseAdds, "a finished House adds " .. houseAdds .. " (" .. PwTest.PopulationLimit(me) .. ")")
                 Later(2, function() Check(builder.IsInWorld and not builder.IsDead, "the Buildman comes out of the finished House") end)
                 PwTest.Train(powerhouse, "primitive-powerman")

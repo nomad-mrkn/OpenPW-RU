@@ -59,7 +59,8 @@ Hunting 119 live of 193, Dino Legend 124 of 144, Clover 118 of 120, Jurassic Wor
 | 0x0c | Low byte: the AI squad (0 none; [text.md](text.md)) |
 | 0xa0 | Flags: bit 2 dead |
 | 0x10, 0x18 | Hit points, maximum |
-| 0x1c, 0x20 | Attack, armour (copied from the type; the AI's strength is HP + attack + armour) |
+| 0x1c, 0x20 | Attack, armour (the AI's strength is HP + attack + armour). Copied from the type when a unit is made, but the campaign's placed units have their own, and the original plays them: D01's A-tamantar is a Wizard with 800 hit points, attack 100, armour 30, and the Giant (700, 90, 30) and Powerman (300, 50, 25) beside her beat Deca's six undead (seen in the original, 2026-11-29). Most placed units differ a little from their type (P03's Powermen 150, 30, 5 against 160, 25, 3: likely the stats when the map was made). The installer writes the difference (`PwStats`, `AssetInstaller/Campaign.cs`) |
+| 0x54 | Set on a few placed units (0-8; D01's Giant 5, Powerman 3, A-tamantar 5); maybe a level, not confirmed. Not converted |
 | 0x58 | The type's flags (`.chr` 0x1ec), copied |
 | 0x60 | Activity: 1 idle (D: `FUN_004178a0`; the AI orders only idle units). Not a live flag: deleted units keep it |
 | 0x84–0x90 | The current order: kind (4 move, 5 attack-move, 6 build), target unit, x, y (D: `FUN_00417ab0`, `FUN_00417b70`) |

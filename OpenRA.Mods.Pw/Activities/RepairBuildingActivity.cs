@@ -11,6 +11,7 @@
 
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Effects;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
 
@@ -18,7 +19,9 @@ namespace OpenRA.Mods.Pw.Activities
 {
 	// A worker repairs a damaged friendly building (Builder's repair order): it walks within RepairRange, then every
 	// RepairInterval ticks restores up to RepairStep HP for its share of RepairPercent of the building's value. It
-	// stops when the building is whole, gone, or the owner can't pay for the next step.
+	// stops when the building is whole, gone, or the owner can't pay for the next step. While it works it faces the
+	// building and has Builder.RepairCondition (its work animation); a worker that builds from range (the Elf Wizard)
+	// also casts its lightning at the building, as when building.
 	public class RepairBuildingActivity : Activity
 	{
 		const int MaxMoveAttempts = 3;
@@ -27,6 +30,8 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly Builder builder;
 		int moveAttempts;
 		int remainingTicks;
+		int repairToken = Actor.InvalidConditionToken;
+		ElfLightningBeam lightning;
 
 		public RepairBuildingActivity(Actor building, Builder builder)
 		{
@@ -42,6 +47,7 @@ namespace OpenRA.Mods.Pw.Activities
 			var target = Target.FromActor(building);
 			if (!target.IsInRange(self.CenterPosition, builder.Info.RepairRange))
 			{
+				StopWorking(self);
 				if (moveAttempts++ >= MaxMoveAttempts)
 					return true;
 
@@ -49,6 +55,7 @@ namespace OpenRA.Mods.Pw.Activities
 				return false;
 			}
 
+			StartWorking(self);
 			if (remainingTicks > 0)
 			{
 				remainingTicks--;
@@ -68,6 +75,41 @@ namespace OpenRA.Mods.Pw.Activities
 			health.InflictDamage(building, self, new Damage(-hpToRepair), true);
 			remainingTicks = builder.Info.RepairInterval;
 			return false;
+		}
+
+		// In reach: face the building and show the work.
+		void StartWorking(Actor self)
+		{
+			if (repairToken != Actor.InvalidConditionToken)
+				return;
+
+			var facing = self.TraitOrDefault<IFacing>();
+			if (facing != null)
+				facing.Facing = (building.CenterPosition - self.CenterPosition).Yaw;
+
+			if (!string.IsNullOrEmpty(builder.Info.RepairCondition))
+				repairToken = self.GrantCondition(builder.Info.RepairCondition);
+
+			if (builder.Info.WorksFromRange)
+			{
+				lightning = new ElfLightningBeam(self.World, self, building);
+				var beam = lightning;
+				self.World.AddFrameEndTask(w => w.Add(beam));
+			}
+		}
+
+		void StopWorking(Actor self)
+		{
+			if (repairToken != Actor.InvalidConditionToken)
+				repairToken = self.RevokeCondition(repairToken);
+
+			lightning?.Stop();
+			lightning = null;
+		}
+
+		protected override void OnLastRun(Actor self)
+		{
+			StopWorking(self);
 		}
 	}
 }

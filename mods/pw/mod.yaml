@@ -22,6 +22,9 @@ FileSystem: PwFileSystem
 		# Written last by the installer: present only once a conversion has finished.
 		content|install-manifest.txt
 		content|missions/pw.yaml
+		content|chrome/campaign-select.png
+		content|chrome/campaign-select.yaml
+		content|chrome/briefing.png
 	ContentInstallerMod: pw-content
 
 MapFolders:
@@ -50,7 +53,7 @@ MapGrid:
 
 SpriteFormats: PngSheet
 
-SoundFormats: Wav, Mp3
+SoundFormats: Wav, PwMp3
 
 TerrainFormat: DefaultTerrain
 

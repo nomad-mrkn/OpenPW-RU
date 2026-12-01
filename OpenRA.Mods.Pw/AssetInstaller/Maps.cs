@@ -56,7 +56,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		// A live slot of the OBC unit table: a placed unit, building or creature, at its OpenRA cell.
-		public sealed record Placed(int Slot, int Type, int Owner, string Actor, int X, int Y, int Facing);
+		// Hp, MaxHp, Attack, Armor: the unit's own, which the campaign sets apart from its type's (OBC +0x10, +0x18, +0x1c,
+		// +0x20).
+		public sealed record Placed(int Slot, int Type, int Owner, string Actor, int X, int Y, int Facing, int Hp = 0, int MaxHp = 0,
+			int Attack = 0, int Armor = 0);
 
 		// Original maps that also get a fixed copy (FixedCopy): the original's folder, the copy's folder and title.
 		static readonly Dictionary<string, (string Slug, string Title)> FixedCopies = new()
@@ -427,7 +430,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				units.Add(new Placed(slot, type, BitConverter.ToInt32(obc, o + 4), actor,
 					BitConverter.ToInt32(obc, o + 0xb8) / 32 + Border,
 					BitConverter.ToInt32(obc, o + 0xbc) / 32 + Border,
-					(1024 - (facing - 1) * 128) % 1024));
+					(1024 - (facing - 1) * 128) % 1024,
+					BitConverter.ToInt32(obc, o + 0x10), BitConverter.ToInt32(obc, o + 0x18),
+					BitConverter.ToInt32(obc, o + 0x1c), BitConverter.ToInt32(obc, o + 0x20)));
 			}
 
 			return units;
