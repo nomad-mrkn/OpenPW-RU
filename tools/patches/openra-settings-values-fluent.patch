@@ -1,0 +1,106 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs
+@@ -39,6 +39,15 @@
+ 		[FluentReference]
+ 		const string Joystick = "options-mouse-scroll-type.joystick";
+ 
++		[FluentReference(OpenRA.Traits.LintDictionaryReference.Values)]
++		public static readonly IReadOnlyDictionary<MouseScrollType, string> MouseScrollFluentKeys = new Dictionary<MouseScrollType, string>()
++		{
++			{ MouseScrollType.Disabled, Disabled },
++			{ MouseScrollType.Standard, Standard },
++			{ MouseScrollType.Inverted, Inverted },
++			{ MouseScrollType.Joystick, Joystick },
++		};
++
+ 		readonly GameSettings gameSettings;
+ 
+ 		readonly Dictionary<MouseControlStyle, string> controlTypes;
+@@ -76,9 +85,7 @@
+ 			mouseScrollDropdown.OnMouseDown = _ => ShowMouseScrollDropdown(mouseScrollDropdown, gameSettings);
+ 
+ 			// MouseScroll can change, must display latest value.
+-#pragma warning disable IDE0200 // Remove unnecessary lambda expression
+-			mouseScrollDropdown.GetText = () => gameSettings.MouseScroll.ToString();
+-#pragma warning restore IDE0200
++			mouseScrollDropdown.GetText = () => FluentProvider.GetMessage(MouseScrollFluentKeys[gameSettings.MouseScroll]);
+ 
+ 			var mouseControlDescClassic = panel.Get("MOUSE_CONTROL_DESC_CLASSIC");
+ 			mouseControlDescClassic.IsVisible = () => gameSettings.MouseControlStyle == MouseControlStyle.Classic;
+@@ -128,9 +135,7 @@
+ 			zoomModifierDropdown.OnMouseDown = _ => ShowZoomModifierDropdown(zoomModifierDropdown, gameSettings);
+ 
+ 			// ZoomModifier can change, must display latest value.
+-#pragma warning disable IDE0200 // Remove unnecessary lambda expression
+-			zoomModifierDropdown.GetText = () => gameSettings.ZoomModifier.ToString();
+-#pragma warning restore IDE0200
++			zoomModifierDropdown.GetText = () => ModifiersExts.DisplayString(gameSettings.ZoomModifier);
+ 
+ 			SettingsUtils.AdjustSettingsScrollPanelLayout(scrollPanel);
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+@@ -71,6 +71,27 @@
+ 		[FluentReference("fps")]
+ 		const string FrameLimiter = "checkbox-frame-limiter";
+ 
++		[FluentReference]
++		const string GlAutomatic = "options-gl-profile.automatic";
++
++		[FluentReference]
++		const string GlAngle = "options-gl-profile.angle";
++
++		[FluentReference]
++		const string GlModern = "options-gl-profile.modern";
++
++		[FluentReference]
++		const string GlEmbedded = "options-gl-profile.embedded";
++
++		[FluentReference(OpenRA.Traits.LintDictionaryReference.Values)]
++		public static readonly IReadOnlyDictionary<GLProfile, string> GLProfileFluentKeys = new Dictionary<GLProfile, string>()
++		{
++			{ GLProfile.Automatic, GlAutomatic },
++			{ GLProfile.ANGLE, GlAngle },
++			{ GLProfile.Modern, GlModern },
++			{ GLProfile.Embedded, GlEmbedded },
++		};
++
+ 		static readonly FrozenSet<Size> CommonResolutions = new Size[]
+ 		{
+ 			new(1024, 720),   // OpenRA minimum
+@@ -178,7 +199,7 @@
+ 			displaySelectionDropDown.GetText = () => displaySelectionLabel.Update(graphicSettings.VideoDisplay);
+ 			displaySelectionDropDown.IsDisabled = () => Game.Renderer.DisplayCount < 2;
+ 
+-			var glProfileLabel = new CachedTransform<GLProfile, string>(p => p.ToString());
++			var glProfileLabel = new CachedTransform<GLProfile, string>(p => FluentProvider.GetMessage(GLProfileFluentKeys[p]));
+ 			var glProfileDropdown = panel.Get<DropDownButtonWidget>("GL_PROFILE_DROPDOWN");
+ 			var disableProfile = Game.Renderer.SupportedGLProfiles.Length < 2 && graphicSettings.GLProfile == GLProfile.Automatic;
+ 			glProfileDropdown.OnMouseDown = _ => ShowGLProfileDropdown(glProfileDropdown, graphicSettings);
+@@ -437,7 +458,7 @@
+ 					() => graphicSettings.GLProfile == o,
+ 					() => graphicSettings.GLProfile = o);
+ 
+-				var label = o.ToString();
++				var label = FluentProvider.GetMessage(GLProfileFluentKeys[o]);
+ 				item.Get<LabelWidget>("LABEL").GetText = () => label;
+ 				return item;
+ 			}
+diff --git a/mods/common/fluent/common.ftl b/mods/common/fluent/common.ftl
+--- a/mods/common/fluent/common.ftl
++++ b/mods/common/fluent/common.ftl
+@@ -356,6 +356,12 @@
+     .windowed = Windowed
+     .legacy-fullscreen = Fullscreen (Legacy)
+     .fullscreen = Fullscreen
++
++options-gl-profile =
++    .automatic = Automatic
++    .angle = ANGLE
++    .modern = Modern
++    .embedded = Embedded
+ 
+ label-video-display-index = Display { $number }
+ 

@@ -10,9 +10,11 @@
 #endregion
 
 using System;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using OpenRA.FileSystem;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.AssetInstaller;
 using OpenRA.Primitives;
@@ -40,12 +42,20 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		volatile string currentStage;
 		Task install;
 
+		// The Russian dialog catalog (pwcontent|fluent/ru/content.ftl). This screen opens before the game mod's
+		// locale catalogs load, so PwContentLogic reads the launcher's OPENPW_UI_LOCALE itself and layers the
+		// Russian messages over the English base; any other locale leaves the base catalogs alone.
+		static FluentBundle uiLocale;
+
 		[ObjectCreator.UseCtor]
 		public PwContentLogic(Widget widget)
 		{
+			LoadUiLocale(Game.ModData.DefaultFileSystem);
 			modFolder = Game.Mods[GameMod].Package.Name;
 			var panel = widget.Get("PANEL");
 
+			// Text-bound widgets resolve their key through FluentProvider; rebind them so the overlay applies too.
+			panel.Get<LabelWidget>("TITLE").GetText = () => GetMessage("label-pw-content-title");
 			panel.Get<LabelWidget>("MESSAGE").GetText = Message;
 			panel.Get<LabelWidget>("PATH").GetText = () => gamePath ?? "";
 
@@ -55,27 +65,28 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			var status = panel.Get<LabelWidget>("STATUS");
 			status.GetText = () => state == State.Installing
-				? FluentProvider.GetMessage("pw-content-converting", "stage", currentStage ?? "")
+				? GetMessage("pw-content-converting", "stage", currentStage ?? "")
 				: state == State.Failed ? error : "";
 			status.GetColor = () => state == State.Failed ? Color.FromArgb(0xFF, 0x60, 0x60) : status.TextColor;
 
 			var browse = panel.Get<ButtonWidget>("BROWSE_BUTTON");
+			browse.GetText = () => GetMessage("button-pw-content-browse");
 			browse.IsVisible = OperatingSystem.IsWindows;
 			browse.IsDisabled = () => state == State.Installing || picker != null;
 			browse.OnClick = () =>
 			{
 				if (OperatingSystem.IsWindows())
-					picker = new FolderPicker(FluentProvider.GetMessage("pw-content-browse-title"));
+					picker = new FolderPicker(GetMessage("pw-content-browse-title"));
 			};
 
 			var installButton = panel.Get<ButtonWidget>("INSTALL_BUTTON");
-			installButton.GetText = () => FluentProvider.GetMessage(state == State.Installed ? "button-pw-content-reinstall" : "button-pw-content-install");
+			installButton.GetText = () => GetMessage(state == State.Installed ? "button-pw-content-reinstall" : "button-pw-content-install");
 			installButton.IsDisabled = () => gamePath == null || state == State.Installing || picker != null;
 			installButton.OnClick = StartInstall;
 
 			// Back to the game when the content is there, otherwise the only way out is to quit.
 			var back = panel.Get<ButtonWidget>("BACK_BUTTON");
-			back.GetText = () => FluentProvider.GetMessage(IsInstalled() ? "button-pw-content-play" : "button-pw-content-quit");
+			back.GetText = () => GetMessage(IsInstalled() ? "button-pw-content-play" : "button-pw-content-quit");
 			back.IsDisabled = () => state == State.Installing;
 			back.OnClick = () =>
 			{
@@ -92,15 +103,34 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		static bool IsInstalled() => File.Exists(Path.Combine(PwContent.Folder, PwContent.ManifestFile)) &&
 			File.Exists(Path.Combine(PwContent.Folder, "missions", "pw.yaml"));
 
+		public static void LoadUiLocale(IReadOnlyFileSystem fileSystem)
+		{
+			uiLocale = null;
+			var requestedLocale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE");
+			if (!string.Equals(requestedLocale, "ru", StringComparison.OrdinalIgnoreCase))
+				return;
+
+			// The base catalogs resolve with the manifest's default culture, and so does the overlay.
+			uiLocale = new FluentBundle("en", ImmutableArray.Create("pwcontent|fluent/ru/content.ftl"), fileSystem);
+		}
+
+		public static string GetMessage(string key, params object[] args)
+		{
+			if (uiLocale != null && uiLocale.TryGetMessage(key, out var message, args))
+				return message;
+
+			return FluentProvider.GetMessage(key, args);
+		}
+
 		string Message()
 		{
 			switch (state)
 			{
-				case State.Installed: return FluentProvider.GetMessage("pw-content-installed");
-				case State.Found: return FluentProvider.GetMessage("pw-content-found");
-				case State.Installing: return FluentProvider.GetMessage("pw-content-installing");
-				case State.Failed: return FluentProvider.GetMessage("pw-content-failed");
-				default: return FluentProvider.GetMessage("pw-content-not-found");
+				case State.Installed: return GetMessage("pw-content-installed");
+				case State.Found: return GetMessage("pw-content-found");
+				case State.Installing: return GetMessage("pw-content-installing");
+				case State.Failed: return GetMessage("pw-content-failed");
+				default: return GetMessage("pw-content-not-found");
 			}
 		}
 
@@ -144,7 +174,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					}
 					else
 					{
-						error = FluentProvider.GetMessage("pw-content-not-game-folder", "folder", chosen,
+						error = GetMessage("pw-content-not-game-folder", "folder", chosen,
 							"missing", string.Join(", ", GameFolder.MissingArchives(chosen)));
 						state = State.Failed;
 					}
