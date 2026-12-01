@@ -24,7 +24,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 	// The campaign scenarios of JW2_06.TRC (docs/formats/campaign.md), each into maps/<folder>/ of the content folder: the
 	// map as Maps.cs converts it, every placed unit and building with its owner, the players, the briefing, the
 	// narration MP3s, and mission.lua with the scenario script (players, teams, locations, triggers), which
-	// mods/pw/scripts/campaign.lua runs. The missions are listed in mods/pw/missions/pw.yaml.
+	// mods/pw/scripts/campaign.lua runs. The missions are listed in missions/pw.yaml of the content folder: the
+	// mission browser shows that group header in the source edition's own words.
 	public static class Campaign
 	{
 		const int Players = 8;
@@ -102,6 +103,17 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// Unit types the mod has no actor for yet: Alien4 (.chr 164, which no scenario places).
 		static readonly HashSet<int> Unsupported = [164];
 
+		// The races as the Russian edition's scenario headings name them (JW2_06.TRC: «Первобытные Этап 1» P01,
+		// «Эльфы Этап 1» E01, «Тиранос Этап 1» T01, «Демоны Этап 1» D01). The English edition's headings have no race
+		// name of their own; those conversions keep titling the race with its id.
+		static readonly Dictionary<string, string> RaceTitles = new()
+		{
+			{ "primitive", "Первобытные" },
+			{ "elf", "Эльфы" },
+			{ "tyrano", "Тиранос" },
+			{ "demon", "Демоны" },
+		};
+
 		static readonly string[] Colors = { "E02020", "2050E0", "20C020", "E0C020", "20C0C0", "C020C0", "E08020", "A0A0A0" };
 
 		public static void Export(InstallContext c)
@@ -110,6 +122,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var image = Maps.ImageNames(c);
 			var scenarios = Scenarios(archive);
 			Encoding textEncoding = null;
+			var russian = false;
 			foreach (var (prefix, folder) in Missions)
 			{
 				if (!scenarios.TryGetValue(prefix, out var entries))
@@ -129,8 +142,12 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 				var scenario = Section("P_SCENA");
 				textEncoding ??= CampaignTextEncoding(scenario);
+				russian = textEncoding.CodePage == 1251;
 				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding);
 			}
+
+			// The mission browser's campaign group, under the race's name in the source edition's own words.
+			c.WriteText("missions/pw.yaml", MissionsYaml(russian));
 		}
 
 		// The archive holds the scenarios one after another, each starting with its <prefix>_S.MP3 narration.
@@ -212,14 +229,19 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// Alliances: P_PLAYE 0x234, a bit mask per player.
 			bool Allied(int a, int b) => a != b && (BitConverter.ToInt32(playe, 0x234 + 4 * a) & (1 << b)) != 0;
 
+			// The header's fields: the English edition labels them "Title"/"Objective", the Russian one
+			// «Название»/«Цель» or «Цели» (docs/formats/campaign.md). The matched label stays with the briefing.
 			var header = Text(scenario, 8, 0x800, textEncoding);
-			var title = Field(header, "Title") ?? prefix;
-			var objective = Field(header, "Objective") ?? title;
+			var (titleLabel, title) = Field(header, "Title", "Название");
+			title ??= prefix;
+			var (objectiveLabel, objective) = Field(header, "Objective", "Цель", "Цели");
+			objective ??= title;
 			var number = int.Parse(prefix[1..], CultureInfo.InvariantCulture);
 			var race = races[human];
-			var raceTitle = char.ToUpperInvariant(race[0]) + race[1..];
+			var raceTitle = titleLabel == "Название" && RaceTitles.TryGetValue(race, out var raceName) ? raceName
+				: char.ToUpperInvariant(race[0]) + race[1..];
 			var introText = Text(scenario, 0x808, 0x1000, textEncoding);
-			var briefing = $"{Lines(header).FirstOrDefault()}\nTitle: {title}\nObjective: {objective}\n\n{Story(introText)}";
+			var briefingHeader = $"{Lines(header).FirstOrDefault()}\n{titleLabel ?? "Title"}: {title}\n{objectiveLabel ?? "Objective"}: {objective}".TrimStart('\n');
 			var ending = Story(Text(scenario, 0x1808, 0x1000, textEncoding));
 
 			var s = new StringBuilder(Maps.Header(map, $"{raceTitle} {number}: {title}", "Wizard Soft", "MissionSelector", "Campaign"));
@@ -229,8 +251,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// mission.lua shows (its objective, ending and transmissions, by key: the engine loads Lua scripts without
 			// UTF-8, so text in them loses every character outside ASCII; a Fluent file keeps it, and can be translated).
 			s.Append("FluentMessages: map.ftl\n\n");
-			var messages = new StringBuilder();
-			AppendMessage(messages, "briefing", briefing);
+			var messages = BriefingFtl(prefix, briefingHeader, StoryParagraphs(introText));
 			s.Append("Players:\n");
 			s.Append("\tPlayerReference@Neutral:\n\t\tName: Neutral\n\t\tOwnsWorld: True\n\t\tNonCombatant: True\n\t\tFaction: Random\n");
 			s.Append("\tPlayerReference@Creeps:\n\t\tName: Creeps\n\t\tNonCombatant: True\n\t\tFaction: Random\n");
@@ -319,7 +340,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// Every unit counts towards losing, not only the buildings (the short game): some missions start with an army
 			// and no base (P07, P09), and would otherwise be lost on the first tick.
 			s.Append("\t\tMapOptions:\n\t\t\tShortGameCheckboxEnabled: False\n\t\t\tShortGameCheckboxLocked: True\n\t\t\tShortGameCheckboxVisible: False\n");
-			s.Append("\t\tMissionData:\n\t\t\tBriefing: briefing\n");
+			s.Append("\t\tMissionData:\n\t\t\tBriefing: pw-campaign-briefing\n");
 
 			// The briefing screen before the mission (Brief.mnt; PwBriefing): the header, then each page of the intro story
 			// over its picture (the story's "#<n>" lines: <prefix>_<n>.JPG, converted to briefing-<n>.png), while the
@@ -329,7 +350,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var story = Pages(introText);
 			var pages = story.Take(1).Select(p => (p.Picture, Text: string.Join("\n\n", story.Select(q => q.Text)))).ToList();
 			s.Append(CultureInfo.InvariantCulture,
-				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine($"{Lines(header).FirstOrDefault()}\nTitle: {title}\nObjective: {objective}")}\n");
+				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine(briefingHeader)}\n");
 			s.Append("\t\t\tPages:\n");
 			for (var p = 0; p < pages.Count; p++)
 			{
@@ -359,6 +380,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append("\nMusic:\n");
 			s.Append("\tintro:\n\t\tTitle: Briefing\n\t\tExtension: mp3\n\t\tHidden: true\n");
 			s.Append("\toutro:\n\t\tTitle: Ending\n\t\tExtension: mp3\n\t\tHidden: true\n");
+
 			var introName = $"{prefix}_S.MP3";
 			var outroName = $"{prefix}_E.MP3";
 			var intro = NormalizeNarration(section(introName), introName);
@@ -615,7 +637,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		static Encoding CampaignTextEncoding(byte[] scenario)
 		{
 			var russian = Encoding.GetEncoding(1251);
-			return Field(Text(scenario, 8, 0x800, russian), "Название") != null ? russian : Encoding.GetEncoding(949);
+			return Field(Text(scenario, 8, 0x800, russian), "Название").Value != null ? russian : Encoding.GetEncoding(949);
 		}
 
 		// A null-ended string in the campaign's code page.
@@ -628,22 +650,28 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		static IEnumerable<string> Lines(string text) =>
 			text.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
 
-		// "Objective : Obstruct the Skeletons and" with its continuation lines, up to the next field or blank line.
-		static string Field(string header, string name)
+		// "Objective : Obstruct the Skeletons and" with its continuation lines, up to the next field or blank line:
+		// the first of the candidate labels the header uses ("Title"/"Objective" in the English edition, «Название»/
+		// «Цель» or «Цели» in the Russian one), with the label it was found under.
+		static (string Label, string Value) Field(string header, params string[] names)
 		{
 			var lines = header.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).ToList();
-			var i = lines.FindIndex(l => l.StartsWith(name, StringComparison.OrdinalIgnoreCase) && l.Contains(':'));
-			if (i < 0)
-				return null;
+			foreach (var name in names)
+			{
+				var i = lines.FindIndex(l => l.StartsWith(name, StringComparison.OrdinalIgnoreCase) && l.Contains(':'));
+				if (i < 0)
+					continue;
 
-			var parts = new List<string> { lines[i][(lines[i].IndexOf(':') + 1)..].Trim() };
-			for (var j = i + 1; j < lines.Count && lines[j].Length > 0 && !Regex.IsMatch(lines[j], @"^\w+\s*:"); j++)
-				parts.Add(lines[j]);
+				var parts = new List<string> { lines[i][(lines[i].IndexOf(':') + 1)..].Trim() };
+				for (var j = i + 1; j < lines.Count && lines[j].Length > 0 && !Regex.IsMatch(lines[j], @"^\w+\s*:"); j++)
+					parts.Add(lines[j]);
 
-			return Clean(string.Join(" ", parts));
+				return (name, Clean(string.Join(" ", parts)));
+			}
+
+			return (null, null);
 		}
 
-		// The intro and ending stories: lines wrapped by hand, paragraphs split by blank lines, "#..." and "@" marker lines.
 		// A Fluent message of the text, one line per line; false (and nothing written) for empty text, which a Fluent
 		// message can't be.
 		static bool AppendMessage(StringBuilder messages, string id, string text)
@@ -697,7 +725,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return pages;
 		}
 
-		static string Story(string text)
+		static string YamlLine(string text) => text.Replace("#", "").Replace("\n", "\\n").Trim();
+
+		// The intro and ending stories: lines wrapped by hand, paragraphs split by blank lines, "#..." and "@" marker lines.
+		static List<string> StoryParagraphs(string text)
 		{
 			var paragraphs = new List<string>();
 			var current = new List<string>();
@@ -715,7 +746,59 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				}
 			}
 
-			return string.Join("\n\n", paragraphs);
+			return paragraphs;
+		}
+
+		static string Story(string text) => string.Join("\n\n", StoryParagraphs(text));
+
+		// The mission browser's campaign group: the map folders in order under the race's name in the source edition's
+		// own words («Кампания Первобытных» names it as the Russian scenarios' headings do). The browser reads this
+		// list from the content folder (mods/pw/mod.content.yaml, Missions).
+		static string MissionsYaml(bool russian)
+		{
+			var s = new StringBuilder("# The campaign missions by race, in order: map folders the installer converts from JW2_06.TRC\n" +
+				"# (OpenRA.Mods.Pw/AssetInstaller/Campaign.cs) into this content folder.\n");
+			foreach (var group in Missions.GroupBy(mission => mission.Prefix[0]))
+			{
+				var name = group.Key switch
+				{
+					'P' => russian ? "Кампания Первобытных" : "Primitive Campaign",
+					'E' => "Elf Campaign",
+					'D' => "Demon Campaign",
+					'T' => "Tyrano Campaign",
+					_ => throw new InvalidOperationException($"Unknown campaign: {group.Key}"),
+				};
+				s.Append(name).Append(":\n");
+				foreach (var (_, folder) in group)
+					s.Append(CultureInfo.InvariantCulture, $"\t{folder}:\n");
+			}
+
+			return s.ToString();
+		}
+
+		// The briefing as a Fluent message of the map's own catalog (map.ftl, named by map.yaml's FluentMessages): a
+		// MiniYaml value cannot hold a line break, while the engine resolves MissionData.Briefing through the map's
+		// bundle on every briefing surface (mission browser, lobby, in-game info) and renders an indented line as one
+		// line and a blank line as a paragraph break.
+		static StringBuilder BriefingFtl(string prefix, string header, List<string> story)
+		{
+			var s = new StringBuilder("# Generated by install-assets (OpenRA.Mods.Pw/AssetInstaller/Campaign.cs) from JW2_06.TRC\n" +
+				$"# scenario {prefix}'s P_SCENA (docs/formats/campaign.md); map.yaml's MissionData.Briefing is this message.\n");
+			s.Append("pw-campaign-briefing =\n");
+			foreach (var line in header.Split('\n'))
+				s.Append("    ").Append(FluentText(line)).Append('\n');
+			if (story.Count > 0)
+			{
+				s.Append('\n');
+				for (var i = 0; i < story.Count; i++)
+				{
+				s.Append("    ").Append(FluentText(story[i])).Append('\n');
+					if (i < story.Count - 1)
+						s.Append('\n');
+				}
+			}
+
+			return s.Append('\n');
 		}
 
 		// "Powerman - Chief [Jarrmyn], We cannot ...": the speaker and the message, the names unbracketed.
@@ -727,9 +810,6 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		static string Clean(string text) => Regex.Replace(text.Replace("[", "").Replace("]", ""), @"\s+", " ").Trim();
-
-		// One MiniYaml line: line breaks as \n (MissionData turns them back), no comment marks.
-		static string YamlLine(string text) => text.Replace("#", "").Replace("\n", "\\n").Trim();
 
 		static string Lua(string text)
 		{
