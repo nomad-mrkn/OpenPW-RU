@@ -29,13 +29,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			bool writeYaml, bool mergeManifest, Action<Stage> progress = null, bool testMaps = true)
 		{
 			var context = new InstallContext(new GameFolder(gamePath), output, modFolder, writeYaml, testMaps);
+			context.BeginInstall(mergeManifest);
 			foreach (var stage in stages)
 			{
 				progress?.Invoke(stage);
 				stage.Run(context);
 			}
 
-			context.WriteManifest(mergeManifest);
+			context.CompleteInstall();
 			return context.Warnings;
 		}
 

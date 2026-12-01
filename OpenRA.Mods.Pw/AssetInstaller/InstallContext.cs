@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace OpenRA.Mods.Pw.AssetInstaller
 {
@@ -30,6 +31,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		public readonly bool TestMaps;
 		public readonly SortedSet<string> Written = new(StringComparer.Ordinal);
 		public readonly List<string> Warnings = [];
+		readonly HashSet<string> pending = new(StringComparer.Ordinal);
+		string PendingManifest => Path.Combine(Output, PwContent.ManifestFile + ".pending");
 
 		public InstallContext(GameFolder game, string output, string modFolder, bool writeYaml, bool testMaps = true)
 		{
@@ -42,13 +45,22 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		public void WriteFile(string relative, byte[] data)
 		{
+			TrackWrite(relative);
 			File.WriteAllBytes(OutputPath(relative), data);
-			Written.Add(relative);
 		}
 
 		public void WriteText(string relative, string text)
 		{
+			TrackWrite(relative);
 			File.WriteAllText(OutputPath(relative), text.Replace("\r\n", "\n"));
+		}
+
+		void TrackWrite(string relative)
+		{
+			// Record the path before writing so even interrupted writes are checked on a partial retry.
+			if (pending.Add(relative))
+				File.AppendAllText(PendingManifest, "\n" + relative);
+
 			Written.Add(relative);
 		}
 
@@ -81,17 +93,34 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				Warnings.Add($"{relative} differs from what the game data gives (run with --write-yaml to update it)");
 		}
 
-		// Written last: the mod treats the content as installed once this exists.
-		public void WriteManifest(bool merge)
+		internal void BeginInstall(bool merge)
 		{
+			Directory.CreateDirectory(Output);
 			var path = Path.Combine(Output, PwContent.ManifestFile);
-			if (merge && File.Exists(path))
-				foreach (var line in File.ReadAllLines(path).Where(l => !l.StartsWith('#') && l.Length > 0))
-					Written.Add(line);
+			// Retire the success marker and preserve its inventory in one move.
+			if (File.Exists(path))
+				File.Move(path, PendingManifest, overwrite: true);
+			if (File.Exists(PendingManifest))
+				pending.UnionWith(File.ReadLines(PendingManifest).Where(l => !l.StartsWith('#') && l.Length > 0));
+			if (merge)
+				Written.UnionWith(pending);
 
+			File.Delete(Path.Combine(Output, AudioDecodeReport.FileName));
+		}
+
+		// Written last: the mod treats the content as installed once this exists.
+		internal void CompleteInstall()
+		{
+			Written.Add(AudioDecodeReport.FileName);
 			var lines = new List<string> { $"# OpenPW content {PwContent.Version}, converted from {Game.Path}" };
 			lines.AddRange(Written);
-			File.WriteAllText(path, string.Join("\n", lines) + "\n");
+			var manifest = Encoding.UTF8.GetBytes(string.Join("\n", lines) + "\n");
+			AudioDecodeReport.Validate(Output, Written, manifest);
+			var path = Path.Combine(Output, PwContent.ManifestFile);
+			var candidate = path + ".new";
+			File.WriteAllBytes(candidate, manifest);
+			File.Move(candidate, path);
+			File.Delete(PendingManifest);
 		}
 	}
 }

@@ -63,13 +63,23 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					Console.WriteLine($"  {running,-12} {watch.ElapsedMilliseconds,6} ms");
 			}
 
-			var warnings = PwContent.Run(gamePath, output, modFolder, Stages.All.Where(s => only == null || only.Contains(s.Name)),
-				writeYaml, mergeManifest: only != null, stage =>
-				{
-					Report();
-					running = stage.Name;
-					watch.Restart();
-				});
+			IReadOnlyList<string> warnings;
+			try
+			{
+				warnings = PwContent.Run(gamePath, output, modFolder, Stages.All.Where(s => only == null || only.Contains(s.Name)),
+					writeYaml, mergeManifest: only != null, stage =>
+					{
+						Report();
+						running = stage.Name;
+						watch.Restart();
+					});
+			}
+			catch (AudioDecodeReport.ValidationException e)
+			{
+				Console.Error.WriteLine(e.Message);
+				Environment.ExitCode = 1;
+				return;
+			}
 			Report();
 
 			foreach (var warning in warnings)
