@@ -184,6 +184,7 @@ def test_clean_portable_conversion(portable, tmp_path, edition):
     manifest = content / "install-manifest.txt"
     manifest_lines = manifest.read_text(encoding="utf-8").splitlines()
     outputs = set(manifest_lines[1:])
+    assert "missions/pw.yaml" in outputs
     assert outputs == {
         path.relative_to(content).as_posix() for path in content.rglob("*") if path.is_file() and path != manifest
     }
