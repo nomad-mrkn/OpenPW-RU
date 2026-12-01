@@ -188,3 +188,29 @@ label-end-continue = Click to continue
 
 ## hotkeys.yaml
 hotkey-description-patrol = Patrol
+
+## Skirmish lobby display names (OPW-15). label-skirmish-game names the local server that
+## Game.CreateLocalServer opens for a skirmish (the lobby title). map-title-<slug> and
+## map-category-<slug> are the display names of converted map metadata (Title and Categories):
+## the slug is the converter's map folder name (AssetInstaller/Maps.cs Slug). The patched
+## engine resolves these keys and falls back to the raw metadata when a catalog omits them.
+label-skirmish-game = Skirmish Game
+map-category-conquest = Conquest
+map-title-2-east-west = (2) East-West
+map-title-2-last-war = (2) Last War
+map-title-2-one-vs-one = (2) One VS One
+map-title-2-three-bridge = (2) Three Bridge
+map-title-3-dangerous-land = (3) Dangerous Land
+map-title-4-clover = (4) Clover
+map-title-4-dino-legend = (4) Dino Legend
+map-title-4-four-ways = (4) Four Ways
+map-title-4-go-over = (4) Go over
+map-title-4-green-hill = (4) Green Hill
+map-title-4-jurassic-legend-v2-0 = (4) Jurassic Legend v2.0
+map-title-4-jurassic-war = (4) Jurassic War
+map-title-4-the-x-cross = (4) The X Cross
+map-title-6-diamond = (6) Diamond
+map-title-6-dino-hunting = (6) Dino Hunting
+map-title-6-dino-hunting-fixed = (6) Dino Hunting Fixed
+map-title-6-hexa-war = (6) Hexa War
+map-title-8-jurassic-world = (8) Jurassic World
