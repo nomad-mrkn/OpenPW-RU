@@ -89,7 +89,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			state = IsInstalled() ? State.Installed : gamePath != null ? State.Found : State.NotFound;
 		}
 
-		static bool IsInstalled() => File.Exists(Path.Combine(PwContent.Folder, PwContent.ManifestFile));
+		static bool IsInstalled() => File.Exists(Path.Combine(PwContent.Folder, PwContent.ManifestFile)) &&
+			File.Exists(Path.Combine(PwContent.Folder, "missions", "pw.yaml"));
 
 		string Message()
 		{

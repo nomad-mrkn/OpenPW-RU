@@ -21,6 +21,7 @@ FileSystem: PwFileSystem
 	RequiredContentFiles:
 		# Written last by the installer: present only once a conversion has finished.
 		content|install-manifest.txt
+		content|missions/pw.yaml
 	ContentInstallerMod: pw-content
 
 MapFolders:
