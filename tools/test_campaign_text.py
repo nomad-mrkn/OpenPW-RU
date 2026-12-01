@@ -4,7 +4,9 @@ Set OPENPW_CAMPAIGN_CONVERTER_ROOT to the built tree with engine/bin and mods,
 and DOTNET_ROOT to the .NET SDK directory. Run pytest tools/test_campaign_text.py.
 """
 
+import json
 import os
+import shutil
 import struct
 import subprocess
 from pathlib import Path
@@ -58,7 +60,18 @@ def write_trc(path, sections):
 
 
 def make_campaign(
-    source, encoding, title_field, speaker, message, intro=MP3, outro=MP3
+    source,
+    encoding,
+    title_field,
+    speaker,
+    message,
+    intro=MP3,
+    outro=MP3,
+    heading=None,
+    title="Sample",
+    objective=None,
+    objective_field=None,
+    story=(),
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
@@ -69,7 +82,11 @@ def make_campaign(
     p_map = bytearray(0x16C)
     struct.pack_into("<III", p_map, 0x160, 0, 1, 1)
     scenario = bytearray(0x2808)
-    header = f"{title_field}: Sample\r\n".encode(encoding)
+    header = f"{title_field}: {title}\r\n".encode(encoding)
+    if objective is not None:
+        header += f"{objective_field}: {objective}\r\n".encode(encoding)
+    if heading is not None:
+        header = f"  {heading}\r\n".encode(encoding) + header
     scenario[8 : 8 + len(header)] = header
     script = bytearray(0x92A99C - 0x8EC420)
     trigger = 4
@@ -80,6 +97,11 @@ def make_campaign(
     text = action + 0x58
     script[text : text + len(opening)] = opening
     script[text + len(opening) + 1] = ord("x")
+    if story:
+        intro_text = "\r\n\r\n".join("\r\n".join(p.split("\n")) for p in story)
+        intro_text += "\r\n"
+        raw = intro_text.encode(encoding)
+        scenario[0x808 : 0x808 + len(raw)] = raw
     write_trc(
         source / "Jw2_06.trc",
         {
@@ -201,3 +223,229 @@ def test_campaign_mp3_rejects_malformed_narration(tmp_path, track):
     mission = output / "maps/primitive-01"
     assert not (mission / "intro.mp3").exists()
     assert not (mission / "outro.mp3").exists()
+
+
+# A conversion output laid out as the game's support folder, so the production
+# content mount (~^SupportDir|Content/pw/: content) reaches it.
+SUPPORT_CONTENT = "game/Support/Content/pw"
+
+
+def convert_into_support(tmp_path, source):
+    content = tmp_path / SUPPORT_CONTENT
+    result = convert_campaign(source, content)
+    assert result.returncode == 0, result.stdout + result.stderr
+    return content
+
+
+_SMOKE_BUILD = {}
+
+
+@pytest.fixture(scope="session")
+def smoke_bin(tmp_path_factory):
+    """tools/campaign-smoke built once against the built tree's engine."""
+    if "OPENPW_CAMPAIGN_CONVERTER_ROOT" not in os.environ:
+        return None
+    root = Path(os.environ["OPENPW_CAMPAIGN_CONVERTER_ROOT"]).resolve()
+    engine = root / "engine"
+    dotnet = Path(os.environ["DOTNET_ROOT"]) / (
+        "dotnet.exe" if os.name == "nt" else "dotnet"
+    )
+    key = (root, dotnet)
+    if key not in _SMOKE_BUILD:
+        build = tmp_path_factory.mktemp("smoke") / "bin"
+        result = subprocess.run(
+            [
+                dotnet,
+                "build",
+                Path(__file__).parent / "campaign-smoke/CampaignSmoke.csproj",
+                "-c",
+                "Release",
+                f"-p:OpenRAEngine={engine}",
+                "-o",
+                build,
+                "--nologo",
+                "-v",
+                "q",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=300,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+
+        # The mod assemblies ObjectCreator loads from Platform.BinDir.
+        for path in engine.joinpath("bin").iterdir():
+            if path.name.endswith((".dll", ".deps.json", ".runtimeconfig.json")):
+                shutil.copy2(path, build / path.name)
+        _SMOKE_BUILD[key] = build
+
+    return _SMOKE_BUILD[key]
+
+
+def run_campaign_smoke(smoke_bin, content, expectations):
+    """Run the built campaign smoke on a conversion output."""
+    root = Path(os.environ["OPENPW_CAMPAIGN_CONVERTER_ROOT"]).resolve()
+    engine = root / "engine"
+    dotnet = Path(os.environ["DOTNET_ROOT"]) / (
+        "dotnet.exe" if os.name == "nt" else "dotnet"
+    )
+    expectations_file = smoke_bin.parent / "expectations.json"
+    expectations_file.write_text(
+        json.dumps(expectations, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run(
+        [
+            dotnet,
+            smoke_bin / "CampaignSmoke.dll",
+            engine,
+            root / "mods",
+            content.parent.parent,
+            content,
+            expectations_file,
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=False,
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+    for check in ("check13", "check14"):
+        assert f"{expectations[check]} PASS" in run.stdout.splitlines(), (
+            run.stdout + run.stderr
+        )
+
+
+def test_campaign_russian_names_briefing_and_group(tmp_path, smoke_bin):
+    source = tmp_path / "source"
+    make_campaign(
+        source,
+        "cp1251",
+        "Название",
+        "Тест",
+        "Пробная фраза.",
+        heading="Первобытные Этап 1",
+        title="Битва в Сельбаросе",
+        objective="Уничтожить зомби в Сельбаросе",
+        objective_field="Цели",
+        story=("Первая строка истории.", "Вторая часть истории."),
+    )
+    content = convert_into_support(tmp_path, source)
+    mission = content / "maps/primitive-01"
+
+    # The browser list and the in-game info (objectives) window header.
+    map_yaml = (mission / "map.yaml").read_text(encoding="utf-8")
+    assert "Title: Первобытные 1: Битва в Сельбаросе\n" in map_yaml
+    # The briefing reference and the map's own catalog.
+    assert "FluentMessages: map.ftl\n" in map_yaml
+    assert "Briefing: pw-campaign-briefing\n" in map_yaml
+    ftl = (mission / "map.ftl").read_text(encoding="utf-8")
+    assert ftl.startswith("# Generated by install-assets")
+    assert "pw-campaign-briefing =\n" in ftl
+    assert "    Первобытные Этап 1\n" in ftl
+    assert "    Название: Битва в Сельбаросе\n" in ftl
+    assert "    Цели: Уничтожить зомби в Сельбаросе\n" in ftl
+    # One blank line between the fields and the story, and between its paragraphs.
+    assert (
+        "    Цели: Уничтожить зомби в Сельбаросе\n\n    Первая строка истории.\n" in ftl
+    )
+    assert "    Первая строка истории.\n\n    Вторая часть истории.\n" in ftl
+    assert "\\n" not in ftl
+    # The objectives panel gets the source edition's objective.
+    assert 'Objective = "Уничтожить зомби в Сельбаросе"' in (
+        mission / "mission.lua"
+    ).read_text(encoding="utf-8")
+    # The mission browser group, in the content folder.
+    missions = (content / "missions/pw.yaml").read_text(encoding="utf-8")
+    assert "Кампания Первобытных:\n" in missions
+    assert "\tprimitive-01:\n" in missions
+    assert "\tprimitive-12:\n" in missions
+
+    run_campaign_smoke(
+        smoke_bin,
+        content,
+        {
+            "check13": "OPW13_RU_MISSION_NAMES",
+            "check14": "OPW14_RU_BRIEFING",
+            "missionsGroup": "Кампания Первобытных",
+            "missionFolders": [f"primitive-{n:02d}" for n in range(1, 13)],
+            "maps": [
+                {
+                    "folder": "primitive-01",
+                    "title": "Первобытные 1: Битва в Сельбаросе",
+                    "briefingLines": [
+                        "Первобытные Этап 1",
+                        "Название: Битва в Сельбаросе",
+                        "Цели: Уничтожить зомби в Сельбаросе",
+                        "",
+                        "Первая строка истории.",
+                        "",
+                        "Вторая часть истории.",
+                    ],
+                }
+            ],
+        },
+    )
+
+
+def test_campaign_english_names_briefing_and_group(tmp_path, smoke_bin):
+    source = tmp_path / "source"
+    make_campaign(
+        source,
+        "cp949",
+        "Title",
+        "Scout",
+        "Sample line.",
+        heading="The Primitives Stage 1",
+        title="Battle at Sellbaros",
+        objective="Obstruct the Skeletons",
+        objective_field="Objective",
+        story=("First story paragraph.", "Second story paragraph."),
+    )
+    content = convert_into_support(tmp_path, source)
+    mission = content / "maps/primitive-01"
+
+    # The English control keeps its names and group.
+    map_yaml = (mission / "map.yaml").read_text(encoding="utf-8")
+    assert "Title: Primitive 1: Battle at Sellbaros\n" in map_yaml
+    assert "FluentMessages: map.ftl\n" in map_yaml
+    assert "Briefing: pw-campaign-briefing\n" in map_yaml
+    ftl = (mission / "map.ftl").read_text(encoding="utf-8")
+    assert "    The Primitives Stage 1\n" in ftl
+    assert "    Title: Battle at Sellbaros\n" in ftl
+    assert "    Objective: Obstruct the Skeletons\n" in ftl
+    assert "\\n" not in ftl
+    assert 'Objective = "Obstruct the Skeletons"' in (
+        mission / "mission.lua"
+    ).read_text(encoding="utf-8")
+    missions = (content / "missions/pw.yaml").read_text(encoding="utf-8")
+    assert "Primitive Campaign:\n" in missions
+
+    run_campaign_smoke(
+        smoke_bin,
+        content,
+        {
+            "check13": "OPW13_RU_MISSION_NAMES",
+            "check14": "OPW14_RU_BRIEFING",
+            "missionsGroup": "Primitive Campaign",
+            "missionFolders": [f"primitive-{n:02d}" for n in range(1, 13)],
+            "maps": [
+                {
+                    "folder": "primitive-01",
+                    "title": "Primitive 1: Battle at Sellbaros",
+                    "briefingLines": [
+                        "The Primitives Stage 1",
+                        "Title: Battle at Sellbaros",
+                        "Objective: Obstruct the Skeletons",
+                        "",
+                        "First story paragraph.",
+                        "",
+                        "Second story paragraph.",
+                    ],
+                }
+            ],
+        },
+    )

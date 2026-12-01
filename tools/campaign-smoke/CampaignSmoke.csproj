@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>disable</Nullable>
+		<AssemblyName>CampaignSmoke</AssemblyName>
+		<RootNamespace>CampaignSmoke</RootNamespace>
+	</PropertyGroup>
+	<PropertyGroup>
+		<OpenRAEngine Condition="'$(OpenRAEngine)' == ''">../engine</OpenRAEngine>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(OpenRABin)' == ''">
+		<ProjectReference Include="$(OpenRAEngine)/OpenRA.Game/OpenRA.Game.csproj" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(OpenRABin)' != ''">
+		<Reference Include="$(OpenRABin)/OpenRA.Game.dll" />
+		<Reference Include="$(OpenRABin)/Linguini.Bundle.dll" />
+		<Reference Include="$(OpenRABin)/Linguini.Shared.dll" />
+		<Reference Include="$(OpenRABin)/Linguini.Syntax.dll" />
+	</ItemGroup>
+</Project>

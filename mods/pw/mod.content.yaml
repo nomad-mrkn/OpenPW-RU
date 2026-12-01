@@ -2,7 +2,7 @@ Cursors:
 	pw|cursors/default.yaml
 
 Missions:
-	pw|missions/pw.yaml
+	content|missions/pw.yaml
 
 Music:
 	pw|music/pw.yaml
