@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<UseAppHost>false</UseAppHost>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="OpenRA.Game;OpenRA.Mods.Common;OpenRA.Mods.Pw">
+			<HintPath>$(EngineBin)/%(Identity).dll</HintPath>
+		</Reference>
+	</ItemGroup>
+</Project>
