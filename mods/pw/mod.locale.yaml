@@ -1,5 +1,8 @@
 # The locale package is selected by PwFileSystemLoader at startup.
 # Load it after the base catalogs so that missing Russian messages stay English.
+# settings.ftl covers the settings values localized by the engine settings patch;
+# ui.ftl stays last because the locale replay pins it as the overlay catalog.
 FluentMessages:
 	common|fluent/ingame-debug.ftl
+	pw-ui|settings.ftl
 	pw-ui|ui.ftl
