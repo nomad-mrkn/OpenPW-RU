@@ -5,9 +5,11 @@
 	</PropertyGroup>
 	<ItemGroup Condition="'$(OpenRABin)' == ''">
 		<ProjectReference Include="$(OpenRAEngine)/OpenRA.Game/OpenRA.Game.csproj" />
+		<ProjectReference Include="$(OpenRAEngine)/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(OpenRABin)' != ''">
 		<Reference Include="$(OpenRABin)/OpenRA.Game.dll" />
+		<Reference Include="$(OpenRABin)/OpenRA.Mods.Common.dll" />
 		<Reference Include="$(OpenRABin)/Linguini.Syntax.dll" />
 	</ItemGroup>
 </Project>

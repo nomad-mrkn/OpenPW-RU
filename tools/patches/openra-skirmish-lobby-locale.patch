@@ -1,0 +1,118 @@
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+index 123c983..1ceaad2 100644
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -1070,7 +1070,11 @@ public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = f
+ 		{
+ 			var settings = new ServerSettings()
+ 			{
+-				Name = "Skirmish Game",
++				// The local server's name becomes the lobby title (SERVER_NAME label). Mods localize
++				// it with the label-skirmish-game Fluent message; the stock English name is the fallback.
++				Name = FluentProvider.TryGetMessage("label-skirmish-game", out var skirmishName)
++					? skirmishName
++					: "Skirmish Game",
+ 				Map = map,
+ 				AdvertiseOnline = false,
+ 				AdvertiseOnLocalNetwork = !isSkirmish
+diff --git a/OpenRA.Mods.Common/Widgets/MapDisplayNames.cs b/OpenRA.Mods.Common/Widgets/MapDisplayNames.cs
+new file mode 100644
+index 0000000..6d10bc1
+--- /dev/null
++++ b/OpenRA.Mods.Common/Widgets/MapDisplayNames.cs
+@@ -0,0 +1,42 @@
++#region Copyright & License Information
++/*
++ * Copyright (c) The OpenRA Developers and Contributors
++ * This file is part of OpenRA, which is free software. It is made
++ * available to you under the terms of the GNU General Public License
++ * as published by the Free Software Foundation, either version 3 of
++ * the License, or (at your option) any later version. For more
++ * information, see COPYING.
++ */
++#endregion
++
++using System.Text.RegularExpressions;
++
++namespace OpenRA.Mods.Common.Widgets
++{
++	/// <summary>
++	/// Localized display names for map metadata: the lobby's map title and map type, and the
++	/// map chooser's titles, game type filter and details line. A mod overrides a value by
++	/// defining the map-title-&lt;slug&gt; or map-category-&lt;slug&gt; Fluent message, where the slug is
++	/// derived exactly as the OpenPW converter derives its map folder names: lower-case, runs
++	/// of non-alphanumeric characters collapsed to '-', trimmed at both ends. Metadata itself
++	/// is never modified, so map identities and untranslated names are preserved: a catalog
++	/// without the key shows the raw title or category.
++	/// </summary>
++	public static class MapDisplayNames
++	{
++		public static string Title(string title)
++		{
++			return FluentProvider.TryGetMessage(Key("map-title", title), out var localized) ? localized : title;
++		}
++
++		public static string Category(string category)
++		{
++			return FluentProvider.TryGetMessage(Key("map-category", category), out var localized) ? localized : category;
++		}
++
++		static string Key(string prefix, string value)
++		{
++			return $"{prefix}-{Regex.Replace(value.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-')}";
++		}
++	}
++}
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/MapPreviewLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Lobby/MapPreviewLogic.cs
+index ab63956..bb081dc 100644
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/MapPreviewLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/MapPreviewLogic.cs
+@@ -103,7 +103,7 @@ Widget SetupMapPreview(Widget parent)
+ 					return truncatedText;
+ 				});
+ 
+-				titleLabel.GetText = () => titleCache.Update(getMap().Map.Title);
++				titleLabel.GetText = () => titleCache.Update(MapDisplayNames.Title(getMap().Map.Title));
+ 
+ 				return parent;
+ 			}
+@@ -114,7 +114,7 @@ Widget SetupMapPreview(Widget parent)
+ 			Widget SetupAuthorAndMapType(Widget parent)
+ 			{
+ 				var typeLabel = parent.Get<LabelWidget>("MAP_TYPE");
+-				var typeCache = new CachedTransform<ImmutableArray<string>, string>(c => c.FirstOrDefault() ?? "");
++				var typeCache = new CachedTransform<ImmutableArray<string>, string>(c => MapDisplayNames.Category(c.FirstOrDefault() ?? ""));
+ 
+ 				typeLabel.GetText = () => typeCache.Update(getMap().Map.Categories);
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/MapChooserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/MapChooserLogic.cs
+index 22584cf..3e0b4b0 100644
+--- a/OpenRA.Mods.Common/Widgets/Logic/MapChooserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/MapChooserLogic.cs
+@@ -450,7 +450,7 @@ void SetupGameModeDropdown(MapClassification tab, DropDownButtonWidget gameModeD
+ 				// 'all game types' extra item
+ 				categories.Insert(0, (null, tabMaps[tab].Length));
+ 
+-				string ShowItem((string Category, int Count) x) => (x.Category ?? allMaps) + $" ({x.Count})";
++				string ShowItem((string Category, int Count) x) => (x.Category != null ? MapDisplayNames.Category(x.Category) : allMaps) + $" ({x.Count})";
+ 
+ 				ScrollItemWidget SetupItem((string Category, int Count) ii, ScrollItemWidget template)
+ 				{
+@@ -556,7 +556,7 @@ void DblClick()
+ 				var titleLabel = item.Get<LabelWithTooltipWidget>("TITLE");
+ 				if (titleLabel != null)
+ 				{
+-					WidgetUtils.TruncateLabelToTooltip(titleLabel, preview.Title);
++					WidgetUtils.TruncateLabelToTooltip(titleLabel, MapDisplayNames.Title(preview.Title));
+ 				}
+ 
+ 				var previewWidget = item.Get<MapPreviewWidget>("PREVIEW");
+@@ -568,7 +568,7 @@ void DblClick()
+ 					var type = preview.Categories.FirstOrDefault();
+ 					var details = "";
+ 					if (type != null)
+-						details = type + " ";
++						details = MapDisplayNames.Category(type) + " ";
+ 
+ 					details += FluentProvider.GetMessage(Players, "players", preview.PlayerCount);
+ 					detailsWidget.GetText = () => details;

@@ -14,6 +14,12 @@ if (args[0] == "--source-checksums")
 	return 0;
 }
 
+if (args[0] == "--skirmish-lobby")
+{
+	SkirmishLobbySmoke.Check(args[1], args[2], args[3]);
+	return 0;
+}
+
 if (args[0] == "--content-fallback")
 {
 	ContentFallback.Check(args[1], args[2]);

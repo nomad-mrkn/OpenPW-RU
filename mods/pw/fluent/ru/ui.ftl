@@ -1676,3 +1676,36 @@ hotkey-description-editortogglegridoverlay = Показать или скрыт�
 hotkey-description-editortogglemarkeroverlay = Показать или скрыть маркеры
 hotkey-description-editortoolstab = Открыть вкладку инструментов
 hotkey-description-editorundo = Отменить последнее действие
+
+## Схватка: значения лобби (OPW-15)
+
+label-skirmish-game = Схватка
+faction-random =
+    .name = Случайная
+    .description = Случайная сторона
+     При начале игры будет выбрана случайная сторона.
+bot-easy =
+    .name = Лёгкий бот
+bot-medium =
+    .name = Средний бот
+bot-campaign =
+    .name = Бот кампании
+map-category-conquest = Завоевание
+map-title-2-east-west = (2) Восток-Запад
+map-title-2-last-war = (2) Последняя война
+map-title-2-one-vs-one = (2) Один на один
+map-title-2-three-bridge = (2) Три моста
+map-title-3-dangerous-land = (3) Опасная земля
+map-title-4-clover = (4) Клевер
+map-title-4-dino-legend = (4) Легенда динозавров
+map-title-4-four-ways = (4) Четыре пути
+map-title-4-go-over = (4) Переправа
+map-title-4-green-hill = (4) Зелёный холм
+map-title-4-jurassic-legend-v2-0 = (4) Юрасская легенда v2.0
+map-title-4-jurassic-war = (4) Юрасская война
+map-title-4-the-x-cross = (4) X-перекрёсток
+map-title-6-diamond = (6) Алмаз
+map-title-6-dino-hunting = (6) Охота на динозавров
+map-title-6-dino-hunting-fixed = (6) Охота на динозавров (исправленная)
+map-title-6-hexa-war = (6) Шестиугольная война
+map-title-8-jurassic-world = (8) Юрасский мир
