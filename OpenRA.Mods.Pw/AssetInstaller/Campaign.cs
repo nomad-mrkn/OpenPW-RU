@@ -149,6 +149,39 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return scenarios;
 		}
 
+		static readonly int[] NarrationBitRates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+		static readonly int[] NarrationSampleRates = [44100, 48000, 32000];
+
+		static int NarrationFrameSize(ReadOnlySpan<byte> data)
+		{
+			// Raw MPEG-1 Layer III frame sync recognized by OpenRA's MP3 loader.
+			if (data.Length < 4 || data[0] != 0xff || data[1] != 0xfb)
+				return 0;
+
+			var bitRate = data[2] >> 4;
+			var sampleRate = (data[2] >> 2) & 3;
+			if (bitRate == 0 || bitRate == 15 || sampleRate == 3 || (data[3] & 3) == 2)
+				return 0;
+
+			var size = 144000 * NarrationBitRates[bitRate] / NarrationSampleRates[sampleRate] + ((data[2] >> 1) & 1);
+			return size <= data.Length ? size : 0;
+		}
+
+		static byte[] NormalizeNarration(byte[] data, string name)
+		{
+			// Some RU entries begin with a zero-filled 417-byte frame slot inside the TRC payload.
+			const int PrefixSize = 417;
+			var offset = data.Length >= PrefixSize && !data.AsSpan(0, PrefixSize).ContainsAnyExcept((byte)0) ? PrefixSize : 0;
+			var mp3 = data.AsSpan(offset);
+			var firstFrame = NarrationFrameSize(mp3);
+
+			// Confirm the following frame boundary before discarding the slot.
+			if (firstFrame == 0 || (offset != 0 && NarrationFrameSize(mp3[firstFrame..]) == 0))
+				throw new InvalidDataException($"campaign: {name} has no valid MP3 frame at the expected boundary");
+
+			return offset == 0 ? data : mp3.ToArray();
+		}
+
 		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image,
 			byte[] scenario, Encoding textEncoding)
 		{
@@ -326,8 +359,12 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append("\nMusic:\n");
 			s.Append("\tintro:\n\t\tTitle: Briefing\n\t\tExtension: mp3\n\t\tHidden: true\n");
 			s.Append("\toutro:\n\t\tTitle: Ending\n\t\tExtension: mp3\n\t\tHidden: true\n");
-			c.WriteFile($"maps/{folder}/intro.mp3", section($"{prefix}_S.MP3"));
-			c.WriteFile($"maps/{folder}/outro.mp3", section($"{prefix}_E.MP3"));
+			var introName = $"{prefix}_S.MP3";
+			var outroName = $"{prefix}_E.MP3";
+			var intro = NormalizeNarration(section(introName), introName);
+			var outro = NormalizeNarration(section(outroName), outroName);
+			c.WriteFile($"maps/{folder}/intro.mp3", intro);
+			c.WriteFile($"maps/{folder}/outro.mp3", outro);
 			Maps.WriteTerrain(c, $"maps/{folder}", map);
 			c.WriteText($"maps/{folder}/map.yaml", s.ToString());
 
