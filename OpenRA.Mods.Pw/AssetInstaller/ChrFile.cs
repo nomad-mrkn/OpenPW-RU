@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -70,13 +71,45 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 						throw new InvalidDataException($"{Name}: sound {g}.{i} is not a WAV");
 
 					var size = BitConverter.ToInt32(data, at + 4) + 8;
-					Sounds[g].Add(data.AsSpan(at, size).ToArray());
+					Sounds[g].Add(ReadSound(data.AsSpan(at, size)));
 					at += size;
 				}
 			}
 		}
 
 		public int Int(int offset) { return BitConverter.ToInt32(Record, offset); }
+
+		static byte[] ReadSound(ReadOnlySpan<byte> wav)
+		{
+			if (wav.Length < 12 || !wav[8..12].SequenceEqual("WAVE"u8))
+				return wav.ToArray();
+
+			// Some RU replacements leave zero fill after the final WAVE chunk inside the original CHR slot.
+			// Trim on chunk boundaries so PCM and metadata stay intact. The caller advances by the slot size.
+			var hasData = false;
+			for (var at = 12; at < wav.Length;)
+			{
+				var remaining = wav[at..];
+				if (hasData && remaining[0] == 0 && remaining.IndexOfAnyExcept((byte)0) < 0)
+				{
+					var sound = wav[..at].ToArray();
+					BinaryPrimitives.WriteInt32LittleEndian(sound.AsSpan(4), sound.Length - 8);
+					return sound;
+				}
+
+				if (remaining.Length < 8)
+					break;
+
+				var size = BinaryPrimitives.ReadUInt32LittleEndian(remaining[4..]);
+				if (size > remaining.Length - 8)
+					break;
+
+				hasData |= remaining[..4].SequenceEqual("data"u8);
+				at += 8 + (int)size + ((int)size & 1);
+			}
+
+			return wav.ToArray();
+		}
 
 		// Rows of a u16 byte length, then codes: 00 n skips n transparent pixels, any other byte is one pixel.
 		// One frame (32-byte header, then the rows), as in .chr, .doo and .spz files; at moves past it.
