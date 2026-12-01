@@ -161,12 +161,13 @@ pinned portable, and prints:
   English fallback patterns unchanged, none of the OPW-15 keys
   resolves identical to English in RU.
 
-Focused tests (synthetic fixtures only): 13 pass — the six existing
-locale-tool tests plus seven for this lane (pin reader, EN/RU key
-parity, slug rule against the converter source, patch/helper regex
-equality, attribute shape, no-BOM CRLF catalogs, frozen paths
-unchanged). `ruff check` and `ruff format --check` pass on the two
-new Python files and on the whole `tools/ui-locale-smoke/` folder.
+Focused tests (synthetic fixtures only): 13 pass — the four existing
+locale-tool tests plus nine for this lane (the pin reader over three
+inputs, EN/RU key parity, the slug rule against the converter source,
+patch/helper regex equality, the override attribute shape, no-BOM CRLF
+catalogs, frozen paths unchanged). `ruff check` and
+`ruff format --check` pass on the two new Python files and on the whole
+`tools/ui-locale-smoke/` folder.
 
 Evidence of the run on this lane:
 `.runtime/opw15-skirmish-locale-763/check/{commands.json,inputs.json,result.txt}`
