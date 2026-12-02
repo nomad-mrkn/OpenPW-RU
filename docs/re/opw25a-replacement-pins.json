@@ -1,0 +1,141 @@
+{
+  "engine": "a539bcd57def6eab4319c2a34c46635d46a57fd3-opw7.1-opw6.697",
+  "fork": "d8735328075a873ec023be93a895b8865e3b8ef1",
+  "installed_inputs": {
+    "Jw2_01.trc": {
+      "bytes": 1685871,
+      "sha256": "ebfbf183b89331e90da9cd58e5d3bd97d26b54e266b45b34602ade2e7c852bde"
+    },
+    "Jw2_02.trc": {
+      "bytes": 24683211,
+      "sha256": "fccbee9b7ce12f4970c592974dcc3d0ba54a9fd7fdae457e156d510196cf2224"
+    },
+    "Jw2_03.trc": {
+      "bytes": 22938634,
+      "sha256": "8089d191c489e01adadcf7378771fc90bd147ed525e0f377fc4c96f210838888"
+    },
+    "Jw2_05.trc": {
+      "bytes": 2786312,
+      "sha256": "709b62bc931d78ceae6acf9d3be7e1bb3e0d5a3a95499c966061c64f352c6bb3"
+    },
+    "Jw2_06.trc": {
+      "bytes": 110696445,
+      "sha256": "8c102e86e6c8611b4600207ee78b9a686f8302433546e9063799cd73f52d733b"
+    },
+    "Jw2_07.trc": {
+      "bytes": 4591144,
+      "sha256": "bd81c5f961a6f4d7247610e13df462ab861f171b1dfb81a59d710fa99aa5f45e"
+    },
+    "Jw2_09.trc": {
+      "bytes": 80620639,
+      "sha256": "0d808f18f620fcc8a17eacc77bb5984e86084cd21af0c1d7ab74d88a6fc5fd90"
+    },
+    "Jw2_11.trc": {
+      "bytes": 5669139,
+      "sha256": "4be0f4640820bc78ba4268375c2b0ea8dd644d409312b36b6ae35235b1877d11"
+    },
+    "Jw2_12.trc": {
+      "bytes": 2801888,
+      "sha256": "5095d080657b0aafe8c79cb1383a30689c6e08b1600b90d0505fe6d999cfa889"
+    },
+    "Jw2_15.trc": {
+      "bytes": 48748261,
+      "sha256": "b7bc1f66e7336230c0590e3805099844a9e2ec71addf39c2d0bd5080a979f738"
+    },
+    "Jw2_16.trc": {
+      "bytes": 67329,
+      "sha256": "997ba2a0e55fabfc573034f6cca87c02897c4f5c6d739f718fb163063074069e"
+    },
+    "Maps/(2) One VS One.jw2": {
+      "bytes": 36568,
+      "sha256": "2314d62000f92de0acd4480286f145fa4e02c97762549a2339d3943adf984a70"
+    },
+    "Maps/(3) Dangerous Land.jw2": {
+      "bytes": 51995,
+      "sha256": "f901bc787d10667a3f2f75de79d2791607a106b8aedfa4b3f1eaf1f212a940b5"
+    },
+    "Maps/(4) Clover.JW2": {
+      "bytes": 82506,
+      "sha256": "3db15111c8f5b399b588d71132f8d8e71039819c31a23ea82b044f2418727cca"
+    },
+    "Maps/(4) Dino Legend.jw2": {
+      "bytes": 95750,
+      "sha256": "1228f91c171009bf64a06149febc4768ba69d7d379b9bc2cf061ad245569380c"
+    },
+    "Maps/(4) Go over.jw2": {
+      "bytes": 84287,
+      "sha256": "aee0eadfa843e9039bbd4ae5e763610b4a2d977f4fe4882816d5790a25f0eb45"
+    },
+    "Maps/(4) Jurassic War.jw2": {
+      "bytes": 68911,
+      "sha256": "732f65c5eecd9d66a29ffc1bc6c06e100396152fb9a6b2b6d6938a8f8d100d35"
+    },
+    "Maps/(4) The X Cross.jw2": {
+      "bytes": 50447,
+      "sha256": "4403dfbece74c858b1019addc849e409760934785763bc14b259fdf87b729368"
+    },
+    "Maps/(6) Diamond.jw2": {
+      "bytes": 74728,
+      "sha256": "4977f648fdf59ff9cdd834f92f2c08405f5f651f20f0db242d4345eae4406126"
+    },
+    "Maps/(6) Dino Hunting.jw2": {
+      "bytes": 81833,
+      "sha256": "901262464f53fae1cbce5fe353646e870efa0e1a3d68c66c355a4f4a11cc0706"
+    },
+    "Maps/(8) Jurassic World.jw2": {
+      "bytes": 132923,
+      "sha256": "5b02ea51678b2568f2fcb527af52d4195aed635ad0c931a5109b22727b1e719e"
+    },
+    "Maps/Rank/(2) East-West.jw2": {
+      "bytes": 53796,
+      "sha256": "25471b36fdea55b9f885f8bbda2683587725df55d303653a716559aab3da6298"
+    },
+    "Maps/Rank/(2) Last War.jw2": {
+      "bytes": 69144,
+      "sha256": "a71703a9512e37a04171b6c52708a0628babf152c651728874479dae5e05295f"
+    },
+    "Maps/Rank/(2) Three Bridge.jw2": {
+      "bytes": 56965,
+      "sha256": "bb026c8bd3610313a7562e197a18dfe5c50826cd48cd31a40cdbd09fc772b2ac"
+    },
+    "Maps/Rank/(4) Four Ways.jw2": {
+      "bytes": 73784,
+      "sha256": "2ba8826a1b7b962c1330569bc7bf4ee5fa40960ee2ab9530a309730f6fc4f6ba"
+    },
+    "Maps/Rank/(4) Green Hill.jw2": {
+      "bytes": 50365,
+      "sha256": "9b2d6cdc16c6b74d8611521cdd8ac893526a7465e74f39978d159a12c2b92741"
+    },
+    "Maps/Rank/(4) Jurassic Legend v2.0.jw2": {
+      "bytes": 85831,
+      "sha256": "ab12bdacecc429251eefd5876445b82489991e1d463f43a46593f888085bc0b8"
+    },
+    "Maps/Rank/(6) Hexa War.JW2": {
+      "bytes": 79139,
+      "sha256": "8938fccf0589cfd60b76d3896d541e3a4ef78cd720400d8116c01d3c3fa09a59"
+    }
+  },
+  "inventory_tool_lf_sha256": "41b7c816c9fcf218a3b2d3dae9362f3702966ac2d47fa6b1312957b1475bc8a6",
+  "modes": {
+    "cli": {
+      "audio": "24f0209a4da5bd8f3be083d3f51652904d20d5129fc961ecd52e27991324a504",
+      "comparison": "76bcd2d598f5b3693fb1bd2e10df5077f9f691b8afe7ed6752b329cec713d200",
+      "inventory": "dc2bb207740a45ea5f700fd1762c2f4166c30c25c04cc3f5234c5e916751e496",
+      "manifest": "07212f87c5231223451128eae227d26f3e798ffeb5a07ec203d0d96a59ab3d63",
+      "opw24_png_inputs": "303b08bbd681d60b4d526bb0cf8888cbdc593729826f59e000d7e9942b657851",
+      "png_count": 378,
+      "previous_inventory": "66c520c87e0a9fbdff8c93f89cdb2365d82961e84f7d0d7da8189dd3dcbead9c",
+      "previous_manifest": "07212f87c5231223451128eae227d26f3e798ffeb5a07ec203d0d96a59ab3d63"
+    },
+    "player": {
+      "audio": "dd57d6e1b28fd02bd86fef5dcb057a8ab3f723ca6aa0096e43b28991634410b9",
+      "comparison": "605b91078e9faa9a63530a4cdb9dd12c05492a783c0bc815c69a6e825791a1f9",
+      "inventory": "150fc80d32137cfee3bbb880b5930836d190e5b88119276340b579be0d0e9ae5",
+      "manifest": "c3c25fd56d6fafda8c7f8dce59d5119db738c88402e3bf7fe2863d3fa43c84b4",
+      "opw24_png_inputs": "5aeacb479424da81f20a1aba822e0de9a9a47fe7863026a6163f4fe3adee5937",
+      "png_count": 369,
+      "previous_inventory": "c316f4f56cb0def78ff47e4216e31fbbb0de6267187ada105a1ecfae454f0225",
+      "previous_manifest": "c3c25fd56d6fafda8c7f8dce59d5119db738c88402e3bf7fe2863d3fa43c84b4"
+    }
+  }
+}
