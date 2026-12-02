@@ -1724,3 +1724,7 @@ map-title-6-dino-hunting = (6) Охота на динозавров
 map-title-6-dino-hunting-fixed = (6) Охота на динозавров (исправленная)
 map-title-6-hexa-war = (6) Шестиугольная война
 map-title-8-jurassic-world = (8) Юрасский мир
+
+actor-berry-bush =
+    .name = Ягодный куст
+    .remaining = Ягоды: { $amount }
