@@ -345,7 +345,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return colors;
 		}
 
-		// Shelf-packed frames with a one pixel gap; Frame[i] = region;offset from the sprite centre. Chrome images need a
+		// Shelf-packed frames with a one pixel gap; Frame[i] = region;anchor (below). Chrome images need a
 		// power-of-two sheet (powerOfTwo pads the height; the width already is one).
 		public static byte[] Sheet(List<(ChrFile.Frame Frame, bool Mirrored)> frames, Color[] palette, bool powerOfTwo = false)
 		{
@@ -390,9 +390,15 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					}
 				}
 
+				// The anchor as the engine takes it back: it draws a sprite's top-left at the position plus this offset minus
+				// half its size truncated to whole pixels (SpriteRenderable, (int)(size / 2)). Half the size rounded down here
+				// cancels that exactly, so every frame lands on its original pixel (the .chr offset). Half the size as a
+				// fraction left frames of odd height or width half a pixel off, drawn a pixel apart from their neighbours:
+				// animations shook as their frame sizes changed. Exact at scale 1 (units, buildings, objects, spells); the
+				// impacts drawn at half size can still be half a pixel off.
 				var left = mirrored ? f.MirroredOffsetX : f.OffsetX;
-				var centreX = left + f.Width / 2f;
-				var centreY = f.OffsetY + f.Height / 2f;
+				var centreX = left + f.Width / 2;
+				var centreY = f.OffsetY + f.Height / 2;
 				meta[$"Frame[{i}]"] = FormattableString.Invariant($"{r.X},{r.Y},{r.Width},{r.Height};{centreX},{centreY}");
 			}
 

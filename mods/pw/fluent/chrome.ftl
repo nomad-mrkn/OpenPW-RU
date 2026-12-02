@@ -158,6 +158,10 @@ label-stat-armor = Armour { $armor }
 tooltip-stat-armor = Taken off every hit it receives (each hit does at least 1).
 label-stat-meat-amount = { $meat }
 tooltip-stat-meat = Meat carried: eaten while hurt, 1 HP per meat.
+tooltip-drop-meat = { $meat ->
+    [0] No meat to drop.
+   *[other] Drop the { $meat } meat it carries.
+}
 label-stat-mana = Mana { $mana }/{ $max }
 tooltip-stat-mana = Mana for abilities; it refills over time.
 label-stat-construction = Building { $percent }%

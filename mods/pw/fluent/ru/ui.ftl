@@ -73,6 +73,10 @@ tooltip-stat-hp = Запас здоровья. Живые отряды леча�
 label-stat-level = Уровень { $level } (опыт { $xp }/{ $next })
 label-stat-attack = Атака { $attack }
 label-stat-armor = Броня { $armor }
+tooltip-drop-meat = { $meat ->
+    [0] Нет мяса, которое можно бросить.
+   *[other] Бросить всё мясо ({ $meat }).
+}
 label-stat-mana = Мана { $mana }/{ $max }
 label-stat-construction = Строительство { $percent }%
 label-end-elapsed = Прошло времени: { $time }

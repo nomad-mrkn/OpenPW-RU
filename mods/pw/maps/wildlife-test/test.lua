@@ -292,6 +292,8 @@ do
     -- 1. The meat eaters meet: they end up next to each other.
     -- 2. The meat is split evenly, nothing lost: 100 among 3 is 34, 33, 33.
     -- 3. The Bowmachine isn't part of it, and a Powerman given another order on the way leaves the share.
+    -- 4. Drop meat (the selection panel's meat icon, order PwDropMeat): that Powerman, alone where it was sent, drops the
+    --    50 meat it is given: it carries none, a piece of 50 lies where it stands, and it doesn't fetch it back.
     WorldLoaded = function()
         carrier = Map.NamedActor("ShareMeatCarrier")
         second = Map.NamedActor("ShareMeatSecond")
@@ -335,7 +337,29 @@ do
             Check(PwTest.CarriedMeat(leaver) == 0, "the Powerman ordered away left the share")
             Check(machine.Location == machineStart, "the Bowmachine (no meat eater) stayed out of it")
         end)
-        FinishWhenDone("SHARE MEAT", 1000)
+
+        WaitFor("the Powerman sent away arrives", 800, function() return leaver.IsIdle and leaver.Location == At(2, 30) end, function(ok)
+            if not ok then return end
+            PwTest.SetMeat(leaver, 50)
+            PwTest.DropMeat(leaver)
+            local function Dropped()
+                for _, a in ipairs(Map.ActorsInCircle(leaver.CenterPosition, WDist.FromCells(1))) do
+                    if PwTest.MeatAmount(a) > 0 then return a end
+                end
+            end
+
+            Later(2, function()
+                local piece = Dropped()
+                Check(PwTest.CarriedMeat(leaver) == 0, "a unit that drops its meat carries none (" .. PwTest.CarriedMeat(leaver) .. ")")
+                Check(piece ~= nil and PwTest.MeatAmount(piece) == 50,
+                    "its meat lies where it stands, all 50 (" .. (piece and PwTest.MeatAmount(piece) or "none") .. ")")
+                -- Twice its idle search for meat (PwMeatEater, every 32 ticks within 6 cells).
+                Later(70, function()
+                    Check(PwTest.CarriedMeat(leaver) == 0 and Dropped() ~= nil, "it doesn't fetch the meat it dropped")
+                end)
+            end)
+        end)
+        FinishWhenDone("SHARE MEAT", 1500)
     end
     Sections[#Sections + 1] = WorldLoaded
 end

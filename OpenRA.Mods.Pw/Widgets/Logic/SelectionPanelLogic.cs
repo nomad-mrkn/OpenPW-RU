@@ -44,6 +44,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly LabelWithTooltipWidget tags;
 		readonly LabelWithTooltipWidget[] lines;
 		readonly StretchedImageWidget meatIcon;
+		readonly ButtonWidget meatButton;
 		readonly ButtonWidget[] icons;
 		Actor[] shown = Array.Empty<Actor>();
 
@@ -60,6 +61,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			name = widget.Get<LabelWithTooltipWidget>("NAME");
 			tags = widget.Get<LabelWithTooltipWidget>("TAGS");
 			meatIcon = widget.Get<StretchedImageWidget>("MEAT_ICON");
+			meatButton = widget.Get<ButtonWidget>("MEAT_BUTTON");
 			lines = Enumerable.Range(0, 6).Select(i => widget.Get<LabelWithTooltipWidget>($"LINE_{i}")).ToArray();
 			icons = Enumerable.Range(0, MaxIcons).Select(i => widget.Get<ButtonWidget>($"UNIT_{i}")).ToArray();
 			for (var i = 0; i < icons.Length; i++)
@@ -118,7 +120,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (selected.Length == 0)
 			{
 				portrait.Visible = name.Visible = tags.Visible = healthBack.Visible = healthFill.Visible = false;
-				meatIcon.Visible = false;
+				meatIcon.Visible = meatButton.Visible = false;
 				Hide(lines);
 				Hide(icons);
 				return;
@@ -141,7 +143,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		void ShowOne(Actor actor, int width, int height, float k)
 		{
 			Hide(icons);
-			meatIcon.Visible = false;
+			meatIcon.Visible = meatButton.Visible = false;
 			shown = Array.Empty<Actor>();
 
 			var size = (int)(50 * k);
@@ -238,6 +240,17 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					meatIcon.Visible = true;
 					meatIcon.Bounds = new WidgetBounds(lineX, lineY + (lineHeight - iconSize) / 2, iconSize, iconSize);
 					meatIcon.GetTooltipText = () => tooltip;
+
+					// One's own unit drops its meat with a click on the icon.
+					if (actor.Owner == world.LocalPlayer)
+					{
+						meatButton.Visible = true;
+						meatButton.Bounds = meatIcon.Bounds;
+						meatButton.IsDisabled = () => meat.Meat <= 0;
+						meatButton.GetTooltipText = () => FluentProvider.GetMessage("tooltip-drop-meat", "meat", meat.Meat);
+						meatButton.OnClick = () => world.IssueOrder(new Order(PwMeatEater.DropOrderID, actor, false));
+					}
+
 					lineX += iconSize + pad;
 					lineWidth -= iconSize + pad;
 				}
@@ -273,7 +286,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		void ShowMany(Actor[] selected, int width, int height, float k)
 		{
 			portrait.Visible = name.Visible = tags.Visible = healthBack.Visible = healthFill.Visible = false;
-			meatIcon.Visible = false;
+			meatIcon.Visible = meatButton.Visible = false;
 			Hide(lines);
 
 			shown = selected.Take(MaxIcons).ToArray();

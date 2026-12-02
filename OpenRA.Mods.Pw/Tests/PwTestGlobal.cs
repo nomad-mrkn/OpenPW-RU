@@ -216,6 +216,9 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Sets the meat a unit carries.")]
 		public void SetMeat(Actor actor, int amount) => actor.TraitOrDefault<PwMeatEater>()?.SetMeat(amount);
 
+		[Desc("Drop the meat a unit carries, as its meat icon in the selection panel does (the real order).")]
+		public void DropMeat(Actor actor) => Resolve(actor, new Order(PwMeatEater.DropOrderID, actor, false));
+
 		[Desc("Makes the units meet and share their meat, as the Share meat button does (the first takes the order).")]
 		public void ShareMeat(Actor[] units) => Resolve(units[0], PwMeatEater.Share(units));
 

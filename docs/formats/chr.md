@@ -93,6 +93,12 @@ equips a Blacksmith item.
 | 0x18 | `i32` data size |
 | 0x1c | `i32` zero |
 
+The original draws a frame's top-left at the unit's position plus its offset, so frames of different sizes line up.
+The installer stores each frame's anchor for OpenRA as offset + size / 2 rounded down (`Units.Sheet`): the engine
+draws the top-left at the anchor minus half the size truncated to whole pixels, which gives back the offset exactly.
+With half the size as a fraction, frames of odd height or width were drawn a pixel apart from their neighbours, and
+animations shook as their frame sizes changed (reported by a tester, 2026-12-01).
+
 ### Frame data
 
 Row by row, `height` rows. Each row is a `u16` byte length followed by codes:

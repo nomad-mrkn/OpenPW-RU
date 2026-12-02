@@ -523,6 +523,13 @@
 # Buildings (§3.1): Building needs the world's BuildingInfluence.
 ^Building:
 	Inherits: ^SpriteActor
+	# Placing it (BuildAtCellOrderGenerator) shows it see-through under the cursor, its footprint red over it where it
+	# can't go (after OpenWBC). The footprint cells are sequences/mapeditor.yaml's overlay, RGBA (the chrome palette).
+	ActorPreviewPlaceBuildingPreview:
+		PreviewAlpha: 0.6
+		FootprintUnderPreview: None
+		FootprintOverPreview: Invalid
+		Palette: chrome
 	-QuantizeFacingsFromSequence:
 	BodyOrientation:
 		QuantizedFacings: 1

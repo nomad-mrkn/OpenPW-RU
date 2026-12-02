@@ -98,7 +98,9 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly int Amount = 0;
 
 		[Desc("Meat actor by amount: below 500, 1000, 2500 and above (the four Food sprites).")]
-		public readonly string[] Actors = { "meat-small", "meat-middle", "meat-large", "meat-big" };
+		public readonly string[] Actors = DefaultActors;
+
+		public static readonly string[] DefaultActors = { "meat-small", "meat-middle", "meat-large", "meat-big" };
 
 		public override object Create(ActorInitializer init) { return new PwDropsMeat(this); }
 	}
@@ -118,15 +120,25 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			var amount = info.Amount * 3 / 4 + self.World.SharedRandom.Next(info.Amount / 4 + 1);
-			var actor = info.Actors[amount < 500 ? 0 : amount < 1000 ? 1 : amount < 2500 ? 2 : 3];
-			var cell = self.Location;
-			var owner = self.World.WorldActor.Owner;
-			self.World.AddFrameEndTask(w => w.CreateActor(actor,
-			[
-				new LocationInit(cell),
-				new OwnerInit(owner),
-				new PwMeatAmountInit(amount),
-			]));
+			Spawn(self.World, self.Location, amount, info.Actors);
+		}
+
+		// A piece of meat on the ground at a cell: the Food sprite for its amount. The created actor goes to created, at the
+		// end of the frame.
+		public static void Spawn(World world, CPos cell, int amount, string[] actors, Action<Actor> created = null)
+		{
+			var actor = actors[amount < 500 ? 0 : amount < 1000 ? 1 : amount < 2500 ? 2 : 3];
+			var owner = world.WorldActor.Owner;
+			world.AddFrameEndTask(w =>
+			{
+				var meat = w.CreateActor(actor,
+				[
+					new LocationInit(cell),
+					new OwnerInit(owner),
+					new PwMeatAmountInit(amount),
+				]);
+				created?.Invoke(meat);
+			});
 		}
 	}
 
@@ -152,6 +164,9 @@ namespace OpenRA.Mods.Pw.Traits
 		// Share meat (the command panel's button): sent to one member, the others in ExtraActors.
 		public const string ShareOrderID = "PwShareMeat";
 
+		// Drop the meat it carries where it stands (the meat icon of the selection panel).
+		public const string DropOrderID = "PwDropMeat";
+
 		// Ticks the members have to meet before the meat is shared among those who made it.
 		const int ShareTimeout = 400 * PwTime.TicksPerOriginal;
 
@@ -162,6 +177,9 @@ namespace OpenRA.Mods.Pw.Traits
 		readonly IHealth health;
 		int searchTicks;
 		int healingTicks;
+
+		// The meat it last dropped, which it doesn't fetch again on its own.
+		Actor dropped;
 
 		public int Meat { get; private set; }
 
@@ -204,7 +222,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			searchTicks = 0;
 			var meat = self.World.FindActorsInCircle(self.CenterPosition, info.SearchRange)
-				.Where(IsMeat)
+				.Where(a => IsMeat(a) && a != dropped)
 				.OrderBy(a => (a.CenterPosition - self.CenterPosition).LengthSquared)
 				.FirstOrDefault();
 
@@ -229,6 +247,17 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
+			if (order.OrderString == DropOrderID)
+			{
+				// All of it, in one piece where it stands; another unit (or an order) can pick it up.
+				if (Meat <= 0)
+					return;
+
+				PwDropsMeat.Spawn(self.World, self.Location, Meat, PwDropsMeatInfo.DefaultActors, m => dropped = m);
+				Meat = 0;
+				return;
+			}
+
 			if (order.OrderString == ShareOrderID)
 			{
 				// The living meat eaters of the owner, meeting at the one nearest their middle.

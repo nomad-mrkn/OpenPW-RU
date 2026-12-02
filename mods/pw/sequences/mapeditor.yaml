@@ -1,4 +1,8 @@
+# The engine's footprint cells (the map editor, and a building being placed: ActorPreviewPlaceBuildingPreview needs
+# both): green where it fits, red where it doesn't.
 overlay:
+	build-valid:
+		Filename: sequences/assets/mapeditor.png
 	build-invalid:
 		Filename: sequences/assets/mapeditor.png
 		Start: 1

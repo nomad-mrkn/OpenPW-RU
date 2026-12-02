@@ -131,6 +131,11 @@ Container@PLAYER_WIDGETS:
 					ImageName: food
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
+				# Over the meat icon of one's own unit: a click drops the meat it carries (PwMeatEater's drop order).
+				Button@MEAT_BUTTON:
+					Visible: false
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
 				LabelWithTooltip@NAME:
 					Width: 200
 					Height: 18
