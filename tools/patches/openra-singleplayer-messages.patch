@@ -1,0 +1,40 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+@@ -44,6 +44,7 @@
+ 		readonly IObjectivesPanel iop;
+ 		IngameInfoPanel activePanel;
+ 		readonly bool hasError;
++		readonly bool hasNetworkChat;
+ 
+ 		[ObjectCreator.UseCtor]
+ 		public GameInfoLogic(Widget widget, ModData modData, World world, IngameInfoPanel initialPanel, Action<bool> hideMenu, Action closeMenu)
+@@ -90,7 +91,9 @@
+ 			if (world.LocalPlayer != null && developerEnabled)
+ 				visiblePanels.Add(IngameInfoPanel.Debug);
+ 
+-			if (world.LobbyInfo.NonBotClients.Count() > 1)
++			hasNetworkChat = world.LobbyInfo.NonBotClients.Count() > 1;
++			// A single-player Messages button can explicitly open the mission history.
++			if (hasNetworkChat || initialPanel == IngameInfoPanel.Chat)
+ 				visiblePanels.Add(IngameInfoPanel.Chat);
+ 
+ 			var numTabs = visiblePanels.Count;
+@@ -175,7 +178,7 @@
+ 
+ 		void SetupChatPanel(ButtonWidget chatTabButton, Widget chatPanelContainer)
+ 		{
+-			if (chatTabButton != null)
++			if (chatTabButton != null && hasNetworkChat)
+ 			{
+ 				var lastOnClick = chatTabButton.OnClick;
+ 				chatTabButton.OnClick = () =>
+@@ -186,6 +189,8 @@
+ 			}
+ 
+ 			Game.LoadWidget(world, "CHAT_CONTAINER", chatPanelContainer, new WidgetArgs() { { "isMenuChat", true } });
++			if (!hasNetworkChat)
++				chatPanelContainer.Get<TextFieldWidget>("CHAT_TEXTFIELD").IsDisabled = () => true;
+ 		}
+ 
+ 		static void LeaveChatPanel(Widget chatPanelContainer)

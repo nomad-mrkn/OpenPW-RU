@@ -176,17 +176,20 @@ function CheckForDotnet
 	return 0
 }
 
-function Apply-CampaignSettingsPatch($directory)
+function Apply-EngineUiPatches($directory)
 {
-	$patch = "tools/patches/openra-campaign-settings-ui.patch"
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
-	git.exe apply $patchDirectory --reverse --check --quiet $patch
-	if ($LASTEXITCODE -ne 0)
+	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch')
 	{
-		git.exe apply $patchDirectory $patch
+		$patch = "tools/patches/$name"
+		git.exe apply $patchDirectory --reverse --check --quiet $patch
 		if ($LASTEXITCODE -ne 0)
 		{
-			throw "Could not apply the OpenPW campaign and settings UI patch."
+			git.exe apply $patchDirectory $patch
+			if ($LASTEXITCODE -ne 0)
+			{
+				throw "Could not apply $patch."
+			}
 		}
 	}
 }
@@ -331,7 +334,7 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 
 	if ($currentEngine -ne "" -and $currentEngine -eq $env:ENGINE_VERSION)
 	{
-		if ($command -ne "clean") { Apply-CampaignSettingsPatch $env:ENGINE_DIRECTORY }
+		if ($command -ne "clean") { Apply-EngineUiPatches $env:ENGINE_DIRECTORY }
 		cd $env:ENGINE_DIRECTORY
 		Invoke-Expression ".\make.cmd $command"
 		Write-Host ""
@@ -415,7 +418,7 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 		{
 			throw "Could not apply OpenRA Eluant dependency pin $env:ENGINE_VERSION."
 		}
-		Apply-CampaignSettingsPatch $extractedDir
+		Apply-EngineUiPatches $extractedDir
 		Move-Item -LiteralPath $extractedDir -Destination $env:ENGINE_DIRECTORY -ErrorAction Stop
 
 		rm $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY -r
