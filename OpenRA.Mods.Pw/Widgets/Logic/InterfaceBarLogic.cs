@@ -146,7 +146,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			menuRoot = Ui.Root.Get("MENU_ROOT");
 			chatRoot = widget.GetOrNull("CHAT_ROOT");
 			buttons[1].Button.OnClick = () => OpenMenuPanel(IngameInfoPanel.Objectives);
-			buttons[2].Button.OnClick = () => OpenMenuPanel(IngameInfoPanel.Chat);
+			// The engine registers the Chat tab only in lobbies with multiple human clients.
+			var hasNetworkChat = world.LobbyInfo.NonBotClients.Count() > 1;
+			var messages = buttons[2].Button;
+			messages.IsDisabled = () => !hasNetworkChat;
+			if (hasNetworkChat)
+				messages.OnClick = () => OpenMenuPanel(IngameInfoPanel.Chat);
 
 			Layout();
 		}
