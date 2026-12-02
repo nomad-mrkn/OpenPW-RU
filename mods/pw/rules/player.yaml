@@ -19,6 +19,7 @@ player:
 	# Berries, the one resource (docs/game/rules.md): every player starts with 400 (P_PLAYE 0x144).
 	PlayerResources:
 		DefaultCash: 400
+	PwReleaseCheats:
 	MissionObjectives:
 		WinNotification: Win
 		LoseNotification: Lose
