@@ -1713,3 +1713,8 @@ map-title-8-jurassic-world = (8) Юрасский мир
 actor-berry-bush =
     .name = Ягодный куст
     .remaining = Ягоды: { $amount }
+
+dropdown-berry-bush-amount =
+    .label = Ягод на куст
+    .description = Начальное количество ягод на кусте и предел их восстановления
+    .map-default = По карте

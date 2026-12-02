@@ -16,8 +16,7 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.World)]
-	[Desc("Adds a lobby option to override the starting stock and regrowth cap of every berry bush (skirmish and ",
-		"multiplayer: the campaign maps remove it, rules/campaign.yaml, so their bushes keep their stocks).")]
+	[Desc("Adds a lobby option to override the starting stock and regrowth cap of every berry bush.")]
 	public class PwBerryStockInfo : TraitInfo, ILobbyOptions
 	{
 		const string OptionId = "berrybushamount";

@@ -1,10 +1,5 @@
 # Rules only the campaign missions use; their maps load this file (AssetInstaller/Campaign.cs).
 
-# A mission is played as designed: no lobby option overrides its berry bushes' stocks (PwBerryStock is for skirmish
-# and multiplayer).
-world:
-	-PwBerryStock:
-
 # Story items (Item.itm records 10-22: the Dragon's Pearl, the Sword of Jurrasic, ...): placed by a mission's script
 # (action 2, scripts/campaign.lua) on the ground, as JW2_07 I<nn>.spz. Nobody equips them: the human's units take
 # one by walking onto it, and the script goes on when they reach its place.
