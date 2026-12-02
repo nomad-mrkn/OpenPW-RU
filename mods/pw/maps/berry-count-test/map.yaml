@@ -1,0 +1,74 @@
+MapFormat: 12
+RequiresMod: pw
+Title: Test: Berry counts
+Author: OpenPW
+Tileset: TEST
+MapSize: 20,20
+Bounds: 1,1,18,18
+Visibility: MissionSelector
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		NonCombatant: True
+		Faction: primitive
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 8,8
+	Worker: primitive-buildman
+		Owner: Multi0
+		Location: 7,9
+	Sanctuary: primitive-sanctuary
+		Owner: Multi0
+		Location: 6,12
+	# Stocks from P01 MAP3 lead cells (60,82), (77,95), and (25,1).
+	SouthBush: berry-bush-0
+		Owner: Neutral
+		Location: 8,6
+		PwBerryAmount: 1500
+	EastBush: berry-bush-0
+		Owner: Neutral
+		Location: 16,2
+		PwBerryAmount: 3500
+	NorthBush: berry-bush-3
+		Owner: Neutral
+		Location: 8,3
+		PwBerryAmount: 5000
+	AuthoredBush: berry-bush-0
+		Owner: Neutral
+		Location: 3,9
+
+Rules:
+	primitive-buildman:
+		RevealsShroud:
+			Range: 4c0
+	primitive-sanctuary:
+		RevealsShroud:
+			Range: 4c0
+	^BerryBush:
+		BerryBush:
+			RegrowAmount: 0
+	player:
+		Shroud:
+			FogCheckboxEnabled: True
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true

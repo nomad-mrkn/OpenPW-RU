@@ -338,6 +338,7 @@ actor-story-item-22 =
     .name = The Sorcerous of the Neuully
 actor-berry-bush =
     .name = Berry bush
+    .remaining = Berries: { $amount }
 
 ## Wild creatures (names as in the original)
 actor-wild-tyranosaurus =

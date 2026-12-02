@@ -149,7 +149,7 @@ table at `0x53471c`; variants 2–3 are the second art set at +200).
 | 2–3 | Variant 0–3 (bushes); for doodads bits 0–7 are the code below |
 | 8–10 | Kind: 1 berry bush, 3 doodad, 0 none |
 | 11 | Second cell of a two-cell object (bushes take the cell to their right, value `0x900`) |
-| 12–27 | Berry bush: amount left (4,000 in the shipped maps) |
+| 12–27 | Berry bush lead cell: unsigned stock. In a shipped map this is the starting stock. |
 | 28 | Run time: being harvested |
 
 - **Doodad** (kind 3): code = bits 0–7; draws `JW2_03.TRC` entry `tileset × 15 + 1 + (code >> 2)`, variant

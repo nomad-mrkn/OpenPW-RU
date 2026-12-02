@@ -23,7 +23,8 @@ in docs/game keep the original's ticks.
 ## Resources
 
 - **Berries** are the resource. Every player starts with 400 (`P_PLAYE` 0x144).
-- Berry bushes hold 4,000 and change art at 1,500, 1,000 and 500 left (C, `FUN_0045bb14`).
+- [Each berry bush starts with its own map stock](../re/berry-counts.md). Hovering over either of its cells
+  shows the remaining stock. The art changes at 1,500, 1,000 and 500 left (C, `FUN_0045bb14`).
   **Mod change (balance):** an empty bush stays on the map and slowly grows back (1 berry every 60 ticks,
   `BerryBush.RegrowAmount/RegrowInterval`; it was 1 every 30 until testers found it too fast), instead of being used
   up for good.

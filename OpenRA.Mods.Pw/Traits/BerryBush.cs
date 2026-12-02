@@ -11,24 +11,32 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
+	public class PwBerryAmountInit : ValueActorInit<int>, ISingleInstanceInit
+	{
+		public PwBerryAmountInit(int value)
+			: base(value) { }
+	}
+
 	[Desc("A berry bush: workers gather from it (BerryGatherer). Its art shows how much is left: the frames of Sequence ",
 		"stand for at least 1,500, 1,000, 500 and less (Pw.exe FUN_0045bb14). As in the original, only MaxGatherers ",
 		"workers gather it at a time (each holds it for its gather animation). Unlike the original, an empty bush stays ",
 		"and slowly grows its berries back.")]
 	public class BerryBushInfo : TraitInfo, Requires<WithSpriteBodyInfo>
 	{
-		[Desc("Berries in a full bush (4,000 in the original maps).")]
+		[Desc("Berries in a full bush when the map does not specify PwBerryAmount.")]
 		public readonly int Amount = 4000;
 
 		[Desc("Amounts at which the art moves on to the next frame, from full to almost empty.")]
 		public readonly int[] Stages = { 1500, 1000, 500 };
 
-		[Desc("Berries grown back every RegrowInterval ticks, up to Amount.")]
+		[Desc("Berries grown back every RegrowInterval ticks, up to this bush's initial amount.")]
 		public readonly int RegrowAmount = 1;
 
 		[Desc("Ticks between regrowths (60 ticks: about 4 seconds at the default speed, a worker's 12 berries in 50 ",
@@ -42,22 +50,35 @@ namespace OpenRA.Mods.Pw.Traits
 		[SequenceReference]
 		public readonly string Sequence = "idle";
 
-		public override object Create(ActorInitializer init) { return new BerryBush(this); }
+		public override object Create(ActorInitializer init) { return new BerryBush(init, this); }
 	}
 
-	public class BerryBush : INotifyCreated, ITick
+	public class BerryBush : INotifyCreated, ITick, IProvideTooltipInfo
 	{
+		[FluentReference("amount")]
+		const string TooltipKey = "actor-berry-bush.remaining";
+
+		readonly Actor self;
 		readonly BerryBushInfo info;
+		readonly int capacity;
 		readonly List<Actor> gatherers = [];
 		int regrowTicks;
 
 		public int Remaining { get; private set; }
 
-		public BerryBush(BerryBushInfo info)
+		public BerryBush(ActorInitializer init, BerryBushInfo info)
 		{
+			self = init.Self;
 			this.info = info;
-			Remaining = info.Amount;
+			capacity = init.GetValue<PwBerryAmountInit, int>(info.Amount);
+			Remaining = capacity;
 		}
+
+		bool IProvideTooltipInfo.IsTooltipVisible(Player forPlayer) =>
+			forPlayer == null || self.OccupiesSpace.OccupiedCells().Any(c => forPlayer.Shroud.IsVisible(c.Cell));
+
+		string IProvideTooltipInfo.TooltipText =>
+			FluentProvider.GetMessage(TooltipKey, "amount", Remaining.ToString(CultureInfo.InvariantCulture));
 
 		void INotifyCreated.Created(Actor self)
 		{
@@ -76,16 +97,16 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public void SetRemaining(int amount)
 		{
-			Remaining = Math.Clamp(amount, 0, info.Amount);
+			Remaining = Math.Clamp(amount, 0, capacity);
 		}
 
 		void ITick.Tick(Actor self)
 		{
-			if (Remaining >= info.Amount || --regrowTicks > 0)
+			if (Remaining >= capacity || --regrowTicks > 0)
 				return;
 
 			regrowTicks = info.RegrowInterval;
-			Remaining = Math.Min(info.Amount, Remaining + info.RegrowAmount);
+			Remaining = Math.Min(capacity, Remaining + info.RegrowAmount);
 		}
 
 		// Whether the worker may gather now: it holds the bush already, or there is room. Workers that died or left the

@@ -52,7 +52,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			public string Title;
 			public int Tileset, Width, Height;
 			public byte[] Map1, Map2;
-			public List<(string Actor, int X, int Y)> Objects;
+			public List<(string Actor, int X, int Y, int? BerryAmount)> Objects;
 		}
 
 		// A live slot of the OBC unit table: a placed unit, building or creature, at its OpenRA cell.
@@ -366,7 +366,12 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		public static void AppendObjects(StringBuilder s, Source map)
 		{
 			for (var i = 0; i < map.Objects.Count; i++)
-				s.Append(CultureInfo.InvariantCulture, $"\tObject{i}: {map.Objects[i].Actor}\n\t\tOwner: Neutral\n\t\tLocation: {map.Objects[i].X},{map.Objects[i].Y}\n");
+			{
+				var (actor, x, y, berryAmount) = map.Objects[i];
+				s.Append(CultureInfo.InvariantCulture, $"\tObject{i}: {actor}\n\t\tOwner: Neutral\n\t\tLocation: {x},{y}\n");
+				if (berryAmount.HasValue)
+					s.Append(CultureInfo.InvariantCulture, $"\t\tPwBerryAmount: {berryAmount.Value}\n");
+			}
 		}
 
 		// MAP1 bits 29-31: walkable, water, buildable (docs/formats/map.md).
@@ -383,10 +388,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		// MAP3 objects (docs/formats/map.md): kind 3 doodads (code bits 0-7: doodad code >> 2, variant code & 3) and kind 1
-		// berry bushes (variant bits 2-3; the second cell, bit 11, belongs to the same bush). Actors from Objects.cs.
-		static List<(string Actor, int X, int Y)> MapObjects(byte[] map3, string tileset, int width, int height)
+		// berry bushes (variant bits 2-3, stock bits 12-27; the second cell, bit 11, belongs to the same bush).
+		static List<(string Actor, int X, int Y, int? BerryAmount)> MapObjects(byte[] map3, string tileset, int width, int height)
 		{
-			var objects = new List<(string Actor, int X, int Y)>();
+			var objects = new List<(string Actor, int X, int Y, int? BerryAmount)>();
 			for (var y = 0; y < height; y++)
 			{
 				for (var x = 0; x < width; x++)
@@ -394,9 +399,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					var value = BitConverter.ToUInt32(map3, 4 * (y * GridSize + x));
 					var kind = (value >> 8) & 7;
 					if (kind == 3 && (value & 0xff) >> 2 < Objects.Doodads)
-						objects.Add((Objects.DoodadActor(tileset, (int)(value & 0xff) >> 2, (int)value & 3), x + Border, y + Border));
+						objects.Add((Objects.DoodadActor(tileset, (int)(value & 0xff) >> 2, (int)value & 3), x + Border, y + Border, null));
 					else if (kind == 1 && (value & 0x800) == 0)
-						objects.Add((Objects.BushActor((int)(value >> 2) & 3), x + Border, y + Border));
+						objects.Add((Objects.BushActor((int)(value >> 2) & 3), x + Border, y + Border, (int)(value >> 12) & 0xffff));
 				}
 			}
 
@@ -441,7 +446,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// Each creature of the given types closer than distance cells to a start goes to the nearest walkable free cell
 		// that is at least that far from every start (and 3 cells from the other moved ones), or stays if there is none.
 		static List<(string Actor, int X, int Y, int Facing)> MoveAway(List<(string Actor, int X, int Y, int Facing)> creatures,
-			string[] types, int distance, List<(int X, int Y)> starts, List<(string Actor, int X, int Y)> objects, byte[] map1,
+			string[] types, int distance, List<(int X, int Y)> starts, List<(string Actor, int X, int Y, int? BerryAmount)> objects, byte[] map1,
 			int width, int height)
 		{
 			static int Squared(int x, int y, (int X, int Y) p) => (x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y);

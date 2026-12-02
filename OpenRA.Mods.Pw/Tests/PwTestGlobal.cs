@@ -78,6 +78,9 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Berries left in a bush, or -1 for anything else.")]
 		public int Berries(Actor bush) => bush.TraitOrDefault<BerryBush>()?.Remaining ?? -1;
 
+		[Desc("The berry count shown by the world tooltip for a visible bush.")]
+		public string BerryTooltip(Actor bush) => ((IProvideTooltipInfo)bush.Trait<BerryBush>()).TooltipText;
+
 		[Desc("Set the berries left in a bush (to test emptying and regrowth quickly).")]
 		public void SetBerries(Actor bush, int amount) => bush.Trait<BerryBush>().SetRemaining(amount);
 
