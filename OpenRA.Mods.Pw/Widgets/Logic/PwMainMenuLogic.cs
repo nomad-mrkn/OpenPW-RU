@@ -14,7 +14,6 @@ using System.IO;
 using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
-using OpenRA.Network;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
 
@@ -114,7 +113,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			// Mod change: the Single Player menu's Missions (the engine's mission browser) gives way to Campaign, which
 			// opens the tribe selection as the original's (Select.mnt): a tribe's picture while its button is hovered, and
 			// a tribe chosen shows its missions over its picture: the first, and each after one won (PwCampaignProgress,
-			// kept between games). A mission starts with its briefing (PwBriefing).
+			// kept between games). The mission browser configures the selected mission before PwBriefing plays.
 			var singleplayer = menus.Get("SINGLEPLAYER_MENU");
 			var singleplayerShown = singleplayer.IsVisible;
 			singleplayer.IsVisible = () => singleplayerShown() && !tribeOpen;
@@ -179,7 +178,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				button.GetTooltipText = () => button.IsDisabled()
 					? FluentProvider.GetMessage("tooltip-campaign-mission-locked", "previous", number - 1)
 					: Map()?.Title;
-				button.OnClick = () => StartMission(PwCampaignProgress.Folder(race, number));
+				button.OnClick = () =>
+				{
+					if (Map() is { } map && !button.IsDisabled())
+						OpenMissionOptions(map);
+				};
 			}
 
 			// Mod change: Exit stays on the submenus too (Single Player, Extras, Map Editor), not only on the main
@@ -200,12 +203,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			Game.ModData.MapCache.FirstOrDefault(m => m.Status == MapStatus.Available && m.Path != null
 				&& string.Equals(Path.GetFileName(m.Path.TrimEnd('/', '\\')), folder, StringComparison.OrdinalIgnoreCase));
 
-		// As the mission browser starts one: a local server with the map, the player ready.
-		static void StartMission(string folder)
+		static void OpenMissionOptions(MapPreview map)
 		{
-			var map = CampaignMap(folder);
-			if (map != null)
-				Game.CreateAndStartLocalServer(map.Uid, [Order.Command($"state {Session.ClientState.Ready}")]);
+			Game.OpenWindow("MISSIONBROWSER_PANEL", new WidgetArgs
+			{
+				{ "initialMap", map.Uid },
+				{ "restrictToInitialMap", true },
+				{ "onExit", () => { } },
+				{ "onStart", () => { } },
+			});
 		}
 
 		void Layout()

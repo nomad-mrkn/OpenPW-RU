@@ -63,7 +63,8 @@ namespace OpenRA.Mods.Pw.Traits
 		IEnumerable<LobbyOption> ILobbyOptions.LobbyOptions(MapPreview map)
 		{
 			yield return new LobbyBooleanOption(map, "nohqreveal", CheckboxLabel, CheckboxDescription,
-				CheckboxVisible, CheckboxDisplayOrder, CheckboxEnabled, CheckboxLocked);
+				CheckboxVisible && (InMissions || !map.Visibility.HasFlag(MapVisibility.MissionSelector)),
+				CheckboxDisplayOrder, CheckboxEnabled, CheckboxLocked);
 		}
 
 		public override object Create(ActorInitializer init) { return new PwExposure(init.Self, this); }

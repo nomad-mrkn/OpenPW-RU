@@ -399,7 +399,7 @@ function WorldLoaded()
 	Human = Player.GetPlayer(Mission.Human)
 	Objective = Human.AddPrimaryObjective(Mission.Objective)
 	for name, cash in pairs(Mission.Cash) do
-		Player.GetPlayer(name).Cash = cash
+		Player.GetPlayer(name).Cash = name == Mission.Human and PwCampaign.StartingBerries(cash) or cash
 	end
 
 	for _, trigger in pairs(Mission.Triggers) do

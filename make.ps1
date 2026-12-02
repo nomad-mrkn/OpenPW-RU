@@ -176,6 +176,21 @@ function CheckForDotnet
 	return 0
 }
 
+function Apply-CampaignSettingsPatch($directory)
+{
+	$patch = "tools/patches/openra-campaign-settings-ui.patch"
+	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
+	git.exe apply $patchDirectory --reverse --check --quiet $patch
+	if ($LASTEXITCODE -ne 0)
+	{
+		git.exe apply $patchDirectory $patch
+		if ($LASTEXITCODE -ne 0)
+		{
+			throw "Could not apply the OpenPW campaign and settings UI patch."
+		}
+	}
+}
+
 function WaitForInput
 {
 	Write-Host "Press enter to continue."
@@ -316,6 +331,7 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 
 	if ($currentEngine -ne "" -and $currentEngine -eq $env:ENGINE_VERSION)
 	{
+		if ($command -ne "clean") { Apply-CampaignSettingsPatch $env:ENGINE_DIRECTORY }
 		cd $env:ENGINE_DIRECTORY
 		Invoke-Expression ".\make.cmd $command"
 		Write-Host ""
@@ -399,6 +415,7 @@ if ($command -eq "all" -or $command -eq "clean" -or $command -eq "check")
 		{
 			throw "Could not apply OpenRA Eluant dependency pin $env:ENGINE_VERSION."
 		}
+		Apply-CampaignSettingsPatch $extractedDir
 		Move-Item -LiteralPath $extractedDir -Destination $env:ENGINE_DIRECTORY -ErrorAction Stop
 
 		rm $env:AUTOMATIC_ENGINE_EXTRACT_DIRECTORY -r
