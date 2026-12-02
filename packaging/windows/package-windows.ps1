@@ -85,7 +85,8 @@ New-Item -ItemType Directory $build | Out-Null
 
 Step 'Checking the Windows engine patches'
 $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
-foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch')) {
+foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
+        'openra-campaign-settings-ui.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
 	& git.exe @patchArgs --reverse --check --quiet $patch
 	if ($LASTEXITCODE -ne 0) {
@@ -221,7 +222,7 @@ $readme = @"
 $($config['PACKAGING_DISPLAY_NAME']) $Tag
 
 Run $launcherName.exe. Nothing needs installing: the game and its .NET runtime are in this folder.
-The portable launcher uses Russian by default.
+OpenPW uses Russian by default. Set OPENPW_UI_LOCALE=en to launch in English.
 
 On first launch it asks for your copy of Primitive Wars and converts its art, sounds, music and maps into
 game\Support\Content: the folder the game is installed in, or a folder you copied the files of the CD into (the one
@@ -236,7 +237,7 @@ Known Russian UI gaps from the OPW-10 operator review:
 - The mission browser shows Primitive Campaign and mission codes P01 through P12.
 - The P01 briefing shows literal \n and Title/Objective placeholders. The in-game campaign and objective rows also show codes.
 - Skirmish Game, Random, Easy AI, Conquest and map titles such as (4) Jurassic Legend v2.0 can appear in English.
-- Settings can show raw values such as None, Joystick and Modern, and debug keys such as Debug DisplayDeveloperSettings.
+- Advanced settings shows the configuration key Debug.DisplayDeveloperSettings.
 "@
 
 # Entries written one by one: Compress-Archive and ZipFile.CreateFromDirectory both store backslashes in the paths

@@ -1,0 +1,371 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/MissionBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/MissionBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/MissionBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/MissionBrowserLogic.cs
+@@ -46,10 +46,17 @@
+ 		const string CantPlayCancel = "dialog-cant-play-video.cancel";
+ 
+ 		[FluentReference]
++		const string MissionGroup = "label-missions-title";
++
++		[FluentReference]
++		const string CampaignDefaultStartingCash = "label-campaign-default-starting-cash";
++
++		[FluentReference]
+ 		const string NotAvailable = "label-not-available";
+ 
+ 		readonly ModData modData;
+ 		readonly Action onStart;
++		readonly bool restrictToInitialMap;
+ 		readonly Widget missionDetail;
+ 		readonly Widget optionsContainer;
+ 		readonly Widget checkboxRowTemplate;
+@@ -86,10 +93,11 @@
+ 		PanelType panel = PanelType.MissionInfo;
+ 
+ 		[ObjectCreator.UseCtor]
+-		public MissionBrowserLogic(Widget widget, ModData modData, World world, Action onStart, Action onExit, string initialMap)
++		public MissionBrowserLogic(Widget widget, ModData modData, World world, Action onStart, Action onExit, string initialMap, bool restrictToInitialMap)
+ 		{
+ 			this.modData = modData;
+ 			this.onStart = onStart;
++			this.restrictToInitialMap = restrictToInitialMap;
+ 			Game.BeforeGameStart += OnGameStart;
+ 
+ 			missionList = widget.Get<ScrollPanelWidget>("MISSION_LIST");
+@@ -150,6 +158,64 @@
+ 			var allPreviews = new List<MapPreview>();
+ 			missionList.RemoveChildren();
+ 
++			var uid = modData.MapCache.GetUpdatedMap(initialMap);
++			var map = uid == null ? null : modData.MapCache[uid];
++			var validInitialMap = map != null && map.Visibility.HasFlag(MapVisibility.MissionSelector);
++			if (restrictToInitialMap)
++			{
++				// The mod's campaign picker has already checked progression for this mission.
++				if (validInitialMap)
++				{
++					allPreviews.Add(map);
++					CreateMissionGroup(FluentProvider.GetMessage(MissionGroup), allPreviews, onExit);
++				}
++			}
++			else
++				PopulateMissionList(allPreviews, onExit);
++
++			if (allPreviews.Count > 0)
++			{
++				if (validInitialMap)
++				{
++					SelectMap(map);
++					missionList.ScrollToSelectedItem();
++				}
++				else
++					SelectMap(allPreviews[0]);
++			}
++
++			// Preload map preview to reduce jank
++			new Thread(() =>
++			{
++				foreach (var p in allPreviews)
++					p.GetMinimap();
++			}).Start();
++
++			var startButton = widget.Get<ButtonWidget>("STARTGAME_BUTTON");
++			startButton.OnClick = () => StartMissionClicked(onExit);
++			startButton.IsDisabled = () => selectedMap == null;
++
++			widget.Get<ButtonWidget>("BACK_BUTTON").OnClick = () =>
++			{
++				StopVideo(videoPlayer);
++				Ui.CloseWindow();
++				onExit();
++			};
++
++			var tabContainer = widget.Get("MISSION_TABS");
++			tabContainer.IsVisible = () => !minifiedOptions;
++
++			var optionsTab = tabContainer.Get<ButtonWidget>("OPTIONS_TAB");
++			optionsTab.IsHighlighted = () => panel == PanelType.Options;
++			optionsTab.OnClick = () => panel = PanelType.Options;
++
++			var missionTab = tabContainer.Get<ButtonWidget>("MISSIONINFO_TAB");
++			missionTab.IsHighlighted = () => panel == PanelType.MissionInfo;
++			missionTab.OnClick = () => panel = PanelType.MissionInfo;
++		}
++
++		void PopulateMissionList(List<MapPreview> allPreviews, Action onExit)
++		{
+ 			// Add a group for each campaign
+ 			if (modData.Manifest.Missions.Length > 0)
+ 			{
+@@ -193,48 +259,6 @@
+ 				CreateMissionGroup("Missions", loosePreviews, onExit);
+ 				allPreviews.AddRange(loosePreviews);
+ 			}
+-
+-			if (allPreviews.Count > 0)
+-			{
+-				var uid = modData.MapCache.GetUpdatedMap(initialMap);
+-				var map = uid == null ? null : modData.MapCache[uid];
+-				if (map != null && map.Visibility.HasFlag(MapVisibility.MissionSelector))
+-				{
+-					SelectMap(map);
+-					missionList.ScrollToSelectedItem();
+-				}
+-				else
+-					SelectMap(allPreviews[0]);
+-			}
+-
+-			// Preload map preview to reduce jank
+-			new Thread(() =>
+-			{
+-				foreach (var p in allPreviews)
+-					p.GetMinimap();
+-			}).Start();
+-
+-			var startButton = widget.Get<ButtonWidget>("STARTGAME_BUTTON");
+-			startButton.OnClick = () => StartMissionClicked(onExit);
+-			startButton.IsDisabled = () => selectedMap == null;
+-
+-			widget.Get<ButtonWidget>("BACK_BUTTON").OnClick = () =>
+-			{
+-				StopVideo(videoPlayer);
+-				Ui.CloseWindow();
+-				onExit();
+-			};
+-
+-			var tabContainer = widget.Get("MISSION_TABS");
+-			tabContainer.IsVisible = () => !minifiedOptions;
+-
+-			var optionsTab = tabContainer.Get<ButtonWidget>("OPTIONS_TAB");
+-			optionsTab.IsHighlighted = () => panel == PanelType.Options;
+-			optionsTab.OnClick = () => panel = PanelType.Options;
+-
+-			var missionTab = tabContainer.Get<ButtonWidget>("MISSIONINFO_TAB");
+-			missionTab.IsHighlighted = () => panel == PanelType.MissionInfo;
+-			missionTab.OnClick = () => panel = PanelType.MissionInfo;
+ 		}
+ 
+ 		void OnGameStart()
+@@ -269,7 +293,7 @@
+ 				var item = ScrollItemWidget.Setup(template,
+ 					() => selectedMap != null && selectedMap.Uid == preview.Uid,
+ 					() => SelectMap(preview),
+-					() => StartMissionClicked(onExit));
++					restrictToInitialMap ? null : () => StartMissionClicked(onExit));
+ 
+ 				var label = item.Get<LabelWithTooltipWidget>("TITLE");
+ 				WidgetUtils.TruncateLabelToTooltip(label, preview.Title);
+@@ -309,7 +333,6 @@
+ 							description.GetText = () => wrapped;
+ 							description.Bounds.Height = height;
+ 							descriptionPanel.Layout.AdjustChildren();
+-							panel = PanelType.MissionInfo;
+ 						}
+ 					});
+ 				}
+@@ -324,6 +347,7 @@
+ 			descriptionPanel.ScrollToTop();
+ 
+ 			RebuildOptions();
++			panel = restrictToInitialMap && !minifiedOptions ? PanelType.Options : PanelType.MissionInfo;
+ 		}
+ 
+ 		void RebuildOptions()
+@@ -337,7 +361,7 @@
+ 			var allOptions = selectedMap.PlayerActorInfo.TraitInfos<ILobbyOptions>()
+ 					.Concat(selectedMap.WorldActorInfo.TraitInfos<ILobbyOptions>())
+ 					.SelectMany(t => t.LobbyOptions(selectedMap))
+-					.Where(o => o.IsVisible)
++					.Where(o => o.IsVisible && (!restrictToInitialMap || o.Id != "separateteamspawns" || !selectedMap.SpawnPoints.IsEmpty))
+ 					.OrderBy(o => o.DisplayOrder).ToArray();
+ 
+ 			minifiedOptions = allOptions.All(o => o.Id == "difficulty" || o.Id == "gamespeed");
+@@ -490,10 +514,15 @@
+ 
+ 		void SetupDropdown(DropDownButtonWidget dropdown, LobbyOption option)
+ 		{
++			string OptionText(string key, string value) =>
++				restrictToInitialMap && option.Id == "startingcash" && key == option.DefaultValue
++					? FluentProvider.GetMessage(CampaignDefaultStartingCash)
++					: value;
++
+ 			dropdown.GetText = () =>
+ 			{
+ 				if (option.Values.TryGetValue(missionOptions[option.Id], out var value))
+-					return value;
++					return OptionText(missionOptions[option.Id], value);
+ 
+ 				return FluentProvider.GetMessage(NotAvailable);
+ 			};
+@@ -516,7 +545,7 @@
+ 					void OnClick() => OnOptionSelected(option.Id, c.Key);
+ 
+ 					var item = ScrollItemWidget.Setup(template, IsSelected, OnClick);
+-					item.Get<LabelWidget>("LABEL").GetText = () => c.Value;
++					item.Get<LabelWidget>("LABEL").GetText = () => OptionText(c.Key, c.Value);
+ 					return item;
+ 				}
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
+@@ -464,7 +464,8 @@
+ 			{
+ 				{ "onExit", () => { Game.Disconnect(); SwitchMenu(MenuType.Singleplayer); } },
+ 				{ "onStart", () => { RemoveShellmapUI(); lastGameState = MenuPanel.Missions; } },
+-				{ "initialMap", map }
++				{ "initialMap", map },
++				{ "restrictToInitialMap", false }
+ 			});
+ 		}
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/IngameMenuLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/IngameMenuLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/IngameMenuLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/IngameMenuLogic.cs
+@@ -570,7 +570,8 @@
+ 							{
+ 								{ "onExit", CloseMenu },
+ 								{ "onStart", () => { } },
+-								{ "initialMap", uid }
++								{ "initialMap", uid },
++								{ "restrictToInitialMap", false }
+ 							});
+ 						}
+ 					});
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Settings/AudioSettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/AudioSettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/AudioSettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/AudioSettingsLogic.cs
+@@ -20,6 +20,12 @@
+ {
+ 	public class AudioSettingsLogic : ChromeLogic
+ 	{
++		[FluentReference]
++		const string DefaultAudioOutput = "label-settings-default-audio-output";
++
++		[FluentReference]
++		const string NoAudioOutput = "label-no-audio-device-container";
++
+ 		readonly WorldRenderer worldRenderer;
+ 		readonly SoundSettings soundSettings;
+ 		static SoundSettings originalSoundSettings;
+@@ -106,7 +112,7 @@
+ 
+ 			var deviceFont = Game.Renderer.Fonts[audioDeviceDropdown.Font];
+ 			var deviceLabel = new CachedTransform<SoundDevice, string>(
+-				s => WidgetUtils.TruncateText(s.Label, audioDeviceDropdown.UsableWidth, deviceFont));
++				s => WidgetUtils.TruncateText(DeviceLabel(s), audioDeviceDropdown.UsableWidth, deviceFont));
+ 			audioDeviceDropdown.GetText = () => deviceLabel.Update(soundDevice);
+ 
+ 			var restartDesc = panel.Get("AUDIO_RESTART_REQUIRED_DESC");
+@@ -145,6 +151,10 @@
+ 			};
+ 		}
+ 
++		string DeviceLabel(SoundDevice device) => device.Device == null
++			? FluentProvider.GetMessage(Game.Sound.DummyEngine ? NoAudioOutput : DefaultAudioOutput)
++			: device.Label;
++
+ 		void ShowAudioDeviceDropdown(DropDownButtonWidget dropdown, SoundDevice[] devices, ScrollPanelWidget scrollPanel)
+ 		{
+ 			var i = 0;
+@@ -162,7 +172,7 @@
+ 
+ 				var deviceLabel = item.Get<LabelWidget>("LABEL");
+ 				var font = Game.Renderer.Fonts[deviceLabel.Font];
+-				var label = WidgetUtils.TruncateText(options[o].Label, deviceLabel.Bounds.Width, font);
++				var label = WidgetUtils.TruncateText(DeviceLabel(options[o]), deviceLabel.Bounds.Width, font);
+ 				deviceLabel.GetText = () => label;
+ 				return item;
+ 			}
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs
+@@ -105,7 +105,7 @@
+ 
+ 				var zoomDescModifierTemplate = zoomDescModifier.GetText();
+ 				var zoomDescModifierLabel = new CachedTransform<Modifiers, string>(
+-					mod => zoomDescModifierTemplate.Replace("MODIFIER", mod.ToString()));
++					mod => zoomDescModifierTemplate.Replace("MODIFIER", ModifiersExts.DisplayString(mod), StringComparison.Ordinal));
+ 				zoomDescModifier.GetText = () => zoomDescModifierLabel.Update(gameSettings.ZoomModifier);
+ 
+ 				var edgescrollDesc = container.Get<LabelWidget>("DESC_EDGESCROLL");
+diff --git a/OpenRA.Mods.Common/Traits/Player/PlayerResources.cs b/OpenRA.Mods.Common/Traits/Player/PlayerResources.cs
+--- a/OpenRA.Mods.Common/Traits/Player/PlayerResources.cs
++++ b/OpenRA.Mods.Common/Traits/Player/PlayerResources.cs
+@@ -23,10 +23,12 @@
+ 	public class PlayerResourcesInfo : TraitInfo, ILobbyOptions
+ 	{
+ 		[Desc("Descriptive label for the starting cash option in the lobby.")]
+-		public readonly string DefaultCashDropdownLabel = "Starting Cash";
++		[FluentReference]
++		public readonly string DefaultCashDropdownLabel = "dropdown-settings-starting-cash.label";
+ 
+ 		[Desc("Tooltip description for the starting cash option in the lobby.")]
+-		public readonly string DefaultCashDropdownDescription = "The amount of cash that players start with";
++		[FluentReference]
++		public readonly string DefaultCashDropdownDescription = "dropdown-settings-starting-cash.description";
+ 
+ 		[Desc("Starting cash options that are available in the lobby options. DefaultCash will be included if not specified.")]
+ 		public readonly ImmutableArray<int> SelectableCash = [2500, 5000, 10000, 20000];
+@@ -63,11 +65,14 @@
+ 		[Desc("Monetary value of each resource type.", "Dictionary of [resource type]: [value per unit].")]
+ 		public readonly FrozenDictionary<string, int> ResourceValues = FrozenDictionary<string, int>.Empty;
+ 
++		[FluentReference("amount")]
++		const string StartingCashValue = "label-starting-cash-value";
++
+ 		IEnumerable<LobbyOption> ILobbyOptions.LobbyOptions(MapPreview map)
+ 		{
+ 			// Make sure that DefaultCash is included in the available options
+ 			var startingCash = SelectableCash.Append(DefaultCash).ToHashSet()
+-				.ToDictionary(c => c.ToStringInvariant(), c => "$" + c.ToString(NumberFormatInfo.CurrentInfo));
++				.ToDictionary(c => c.ToStringInvariant(), c => FluentProvider.GetMessage(StartingCashValue, "amount", c.ToString(NumberFormatInfo.CurrentInfo)));
+ 
+ 			if (startingCash.Count > 0)
+ 				yield return new LobbyOption(map, "startingcash",
+diff --git a/mods/common/fluent/chrome.ftl b/mods/common/fluent/chrome.ftl
+--- a/mods/common/fluent/chrome.ftl
++++ b/mods/common/fluent/chrome.ftl
+@@ -480,6 +480,7 @@
+ 
+ ## mainmenu.yaml, settings.yaml
+ button-settings-title = Settings
++label-settings-default-audio-output = Default Output
+ 
+ ## map-chooser.yaml
+ label-mapchooser-panel-title = Choose Map
+diff --git a/mods/common/fluent/rules.ftl b/mods/common/fluent/rules.ftl
+--- a/mods/common/fluent/rules.ftl
++++ b/mods/common/fluent/rules.ftl
+@@ -59,3 +59,9 @@
+ label-tooltip-prefix =
+     .ally = Ally
+     .enemy = Enemy
++
++dropdown-settings-starting-cash =
++    .label = Starting Cash
++    .description = The amount of cash that players start with
++label-starting-cash-value = ${ $amount }
++label-campaign-default-starting-cash = Scenario Default
+diff --git a/OpenRA.WindowsLauncher/Program.cs b/OpenRA.WindowsLauncher/Program.cs
+--- a/OpenRA.WindowsLauncher/Program.cs
++++ b/OpenRA.WindowsLauncher/Program.cs
+@@ -52,10 +52,18 @@
+ 				}
+ 			}
+ 
++			ConfigureUiLocale(modID);
++
+ 			if (Array.Exists(args, x => x.StartsWith("Engine.LaunchPath=", StringComparison.Ordinal)))
+ 				return RunGame(args);
+ 
+ 			return RunInnerLauncher(args);
++		}
++
++		internal static void ConfigureUiLocale(string id)
++		{
++			if (id == "pw" && Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE") == null)
++				Environment.SetEnvironmentVariable("OPENPW_UI_LOCALE", "ru");
+ 		}
+ 
+ 		static int RunGame(string[] args)

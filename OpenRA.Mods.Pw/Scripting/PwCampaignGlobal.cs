@@ -10,6 +10,7 @@
 #endregion
 
 using System.IO;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Scripting;
 
 namespace OpenRA.Mods.Pw.Scripting
@@ -19,6 +20,15 @@ namespace OpenRA.Mods.Pw.Scripting
 	{
 		public PwCampaignGlobal(ScriptContext context)
 			: base(context) { }
+
+		[Desc("Return the starting berries selected for the human player, or the scenario's starting amount.")]
+		public int StartingBerries(int scenarioAmount)
+		{
+			var world = Context.World;
+			var defaultCash = world.Map.Rules.Actors[SystemActors.Player].TraitInfo<PlayerResourcesInfo>().DefaultCash;
+			var selected = world.LobbyInfo.GlobalSettings.OptionOrDefault("startingcash", defaultCash.ToStringInvariant());
+			return int.TryParse(selected, out var cash) && cash != defaultCash ? cash : scenarioAmount;
+		}
 
 		[Desc("Record this campaign mission as won (PwCampaignProgress), which opens the next one in the campaign menu.",
 			"Not in a replay.")]
