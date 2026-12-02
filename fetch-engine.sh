@@ -36,11 +36,16 @@ fi
 require_variables "MOD_ID" "ENGINE_VERSION" "ENGINE_DIRECTORY"
 
 CURRENT_ENGINE_VERSION=$(cat "${ENGINE_DIRECTORY}/VERSION" 2> /dev/null)
-CAMPAIGN_SETTINGS_PATCH="${TEMPLATE_ROOT}/tools/patches/openra-campaign-settings-ui.patch"
+
+apply_engine_ui_patches() {
+	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch; do
+		git apply --directory="$1" --reverse --check --quiet "${TEMPLATE_ROOT}/tools/patches/${patch}" ||
+			git apply --directory="$1" "${TEMPLATE_ROOT}/tools/patches/${patch}" || exit 3
+	done
+}
 
 if [ -f "${ENGINE_DIRECTORY}/VERSION" ] && [ "${CURRENT_ENGINE_VERSION}" = "${ENGINE_VERSION}" ]; then
-	git apply --directory="${ENGINE_DIRECTORY}" --reverse --check --quiet "${CAMPAIGN_SETTINGS_PATCH}" ||
-		git apply --directory="${ENGINE_DIRECTORY}" "${CAMPAIGN_SETTINGS_PATCH}" || exit 3
+	apply_engine_ui_patches "${ENGINE_DIRECTORY}"
 	exit 0
 fi
 
@@ -77,7 +82,7 @@ if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 	unzip -qq -d "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}" "${archive}" || exit 3
 	git apply --directory="${extracted}" "${TEMPLATE_ROOT}/packaging/mp3sharp/openra-1.0.5-opw7.1.patch" || exit 3
 	git apply --unidiff-zero --directory="${extracted}" "${TEMPLATE_ROOT}/packaging/eluant/openra-1.0.23-opw6.697.patch" || exit 3
-	git apply --directory="${extracted}" "${CAMPAIGN_SETTINGS_PATCH}" || exit 3
+	apply_engine_ui_patches "${extracted}"
 	mv "${extracted}" "${ENGINE_DIRECTORY}" || exit 3
 	rm "${archive}"
 	rmdir "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}"
