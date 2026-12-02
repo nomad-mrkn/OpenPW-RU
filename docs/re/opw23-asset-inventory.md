@@ -6,6 +6,18 @@ inventory. All 438 graphics inputs match the fresh Stage 2 conversion by
 relative identity and SHA-256. The fresh conversion also includes nine
 developer test maps.
 
+## Post-sync conversion baseline
+
+For fresh Stage 3A conversions from `d8735328`, use the per-mode
+manifest and inventory digests in the replacement pins. The OPW-24
+pipeline takes its PNG inputs from the matching mode's input list,
+identified by `modes.<mode>.opw24_png_inputs` in the same file.
+Coordinator replay in tick 834 matched both modes, including the
+inventory and PNG input-list digests. The inventory and commands
+below document the earlier OPW-23 baseline.
+[Replacement pins](opw25a-replacement-pins.json)
+[Converter provenance](opw25a-converter-repin.md)
+
 ## Provenance and assumptions
 
 The shared input was `C:/Users/user/AppData/Roaming/OpenRA/Content/pw`.
