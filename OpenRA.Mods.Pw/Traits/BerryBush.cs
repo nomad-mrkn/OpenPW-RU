@@ -70,7 +70,8 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			self = init.Self;
 			this.info = info;
-			capacity = init.GetValue<PwBerryAmountInit, int>(info.Amount);
+			capacity = self.World.WorldActor.TraitOrDefault<PwBerryStock>()?.Amount
+				?? init.GetValue<PwBerryAmountInit, int>(info.Amount);
 			Remaining = capacity;
 		}
 

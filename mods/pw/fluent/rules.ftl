@@ -477,3 +477,8 @@ description-elf-elfring = Air Transport
 description-elf-phoenix = Air Ranged Unit
 description-elf-dragon = Air Ranged Unit, heavy
 description-elf-angelelf = Air Ranged Hero, Spellcaster
+
+dropdown-berry-bush-amount =
+    .label = Berries per Bush
+    .description = Starting stock and regrowth cap for each berry bush
+    .map-default = Map Default

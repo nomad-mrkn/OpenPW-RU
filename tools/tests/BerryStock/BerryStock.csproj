@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<EngineRootPath Condition="'$(EngineRootPath)' == ''">../../../engine</EngineRootPath>
+		<OutputPath>$(EngineRootPath)/bin</OutputPath>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="../../../OpenRA.Mods.Pw/OpenRA.Mods.Pw.csproj" ReferenceOutputAssembly="false" />
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Game/OpenRA.Game.csproj" />
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Platforms.Null/OpenRA.Platforms.Null.csproj" ReferenceOutputAssembly="false" />
+	</ItemGroup>
+</Project>
