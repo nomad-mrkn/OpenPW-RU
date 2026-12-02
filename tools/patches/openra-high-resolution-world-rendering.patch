@@ -1,0 +1,127 @@
+--- a/OpenRA.Game/Settings.cs
++++ b/OpenRA.Game/Settings.cs
+@@ -251,6 +251,9 @@
+ 		public bool CursorDouble = false;
+ 		public WorldViewport ViewportDistance = WorldViewport.Medium;
+ 		public float UIScale = 1;
++
++		[Desc("Render the sprite world at output resolution at 2x camera zoom.")]
++		public bool HighResolutionWorldRendering = false;
+ 
+ 		[Desc("Add a frame rate limiter.")]
+ 		public bool CapFramerate = false;
+--- a/OpenRA.Game/Renderer.cs
++++ b/OpenRA.Game/Renderer.cs
+@@ -57,6 +57,8 @@
+ 		Sprite worldSprite;
+ 		Size lastMaximumViewportSize;
+ 		Size lastWorldViewportSize;
++		readonly bool highResolutionWorldRendering;
++		int worldSamplesPerPixel = 1;
+ 
+ 		public Size WorldFrameBufferSize => worldSheet.Size;
+ 		public int WorldDownscaleFactor { get; private set; } = 1;
+@@ -88,6 +90,7 @@
+ 		public Renderer(IPlatform platform, GraphicSettings graphicSettings, int vertexBatchSize)
+ 		{
+ 			this.platform = platform;
++			highResolutionWorldRendering = graphicSettings.HighResolutionWorldRendering;
+ 			var resolution = GetResolution(graphicSettings);
+ 
+ 			TempVertexBufferSize = vertexBatchSize - vertexBatchSize % 4;
+@@ -244,6 +247,19 @@
+ 			if (worldSheet == null)
+ 				throw new InvalidOperationException("BeginWorld called before SetMaximumViewportSize has been set.");
+ 
++			// At 2x zoom, rasterize at output density if it fits the existing framebuffer.
++			// Depth and custom world renderers keep their existing sampling.
++			var surfaceSize = Window.SurfaceSize;
++			var samples = highResolutionWorldRendering && depthMargin == 0 && WorldRenderers.Length == 0
++				&& 2 * viewportSize.Width == surfaceSize.Width && 2 * viewportSize.Height == surfaceSize.Height
++				&& surfaceSize.Width <= worldSheet.Size.Width && surfaceSize.Height <= worldSheet.Size.Height ? 2 : 1;
++			if (samples != worldSamplesPerPixel)
++			{
++				worldSamplesPerPixel = samples;
++				worldSprite = null;
++				lastWorldViewport = Rectangle.Empty;
++			}
++
+ 			var centerLocation = int2.FromVector(viewportLocation);
+ 			if (worldSprite == null || viewportSize != lastWorldViewportSize || viewportLocation != lastViewportLocation)
+ 			{
+@@ -269,7 +285,9 @@
+ 				if (float.IsInteger(renderScale))
+ 					fractionalOffset = Vector2.Round(fractionalOffset * renderScale) / renderScale;
+ 
+-				worldSprite = new Sprite(worldSheet, new Rectangle(int2.Zero, s), 0, fractionalOffset.AsVector3(), TextureChannel.RGBA);
++				var sampleSize = new Size((s.Width - 1) * samples + 1, (s.Height - 1) * samples + 1);
++				worldSprite = new Sprite(worldSheet, new Rectangle(int2.Zero, sampleSize), 0,
++					(samples * fractionalOffset).AsVector3(), TextureChannel.RGBA);
+ 			}
+ 
+ 			worldBuffer.Bind();
+@@ -277,7 +295,8 @@
+ 			if (lastWorldViewport != rect)
+ 			{
+ 				var topLeft = centerLocation - viewportSize.ToInt2() / 2;
+-				WorldSpriteRenderer.SetViewportParams(worldSheet.Size, WorldDownscaleFactor, depthMargin, topLeft);
++				var projectionSize = new Size(worldSheet.Size.Width / samples, worldSheet.Size.Height / samples);
++				WorldSpriteRenderer.SetViewportParams(projectionSize, WorldDownscaleFactor, depthMargin, topLeft);
+ 				lastWorldViewport = rect;
+ 			}
+ 
+@@ -297,7 +316,7 @@
+ 
+ 				var scale = Window.EffectiveWindowScale;
+ 
+-				// We added 1 to worldSprite now we need to subtract.
++				// Exclude the extra framebuffer sample reserved for fractional camera movement.
+ 				var bufferScale = new Vector3(
+ 					(int)(screenSprite.Bounds.Width / scale) / (worldSprite.Size.X - 1),
+ 					(int)(-screenSprite.Bounds.Height / scale) / (worldSprite.Size.Y - 1),
+@@ -421,6 +440,12 @@
+ 			return Context.CreateVertexBuffer(data, dynamic);
+ 		}
+ 
++		Rectangle WorldScissor(Rectangle rect) => Rectangle.FromLTRB(
++			rect.Left * worldSamplesPerPixel / WorldDownscaleFactor,
++			rect.Top * worldSamplesPerPixel / WorldDownscaleFactor,
++			(rect.Right * worldSamplesPerPixel + WorldDownscaleFactor - 1) / WorldDownscaleFactor,
++			(rect.Bottom * worldSamplesPerPixel + WorldDownscaleFactor - 1) / WorldDownscaleFactor);
++
+ 		public void EnableScissor(Rectangle rect)
+ 		{
+ 			// Must remain inside the current scissor rect
+@@ -430,14 +455,7 @@
+ 			Flush();
+ 
+ 			if (renderType == RenderType.World)
+-			{
+-				var r = Rectangle.FromLTRB(
+-					rect.Left / WorldDownscaleFactor,
+-					rect.Top / WorldDownscaleFactor,
+-					(rect.Right + WorldDownscaleFactor - 1) / WorldDownscaleFactor,
+-					(rect.Bottom + WorldDownscaleFactor - 1) / WorldDownscaleFactor);
+-				worldBuffer.EnableScissor(r);
+-			}
++				worldBuffer.EnableScissor(WorldScissor(rect));
+ 			else
+ 				Context.EnableScissor(rect.X, rect.Y, rect.Width, rect.Height);
+ 
+@@ -453,15 +471,7 @@
+ 			{
+ 				// Restore previous scissor rect
+ 				if (scissorState.Count > 0)
+-				{
+-					var rect = scissorState.Peek();
+-					var r = Rectangle.FromLTRB(
+-						rect.Left / WorldDownscaleFactor,
+-						rect.Top / WorldDownscaleFactor,
+-						(rect.Right + WorldDownscaleFactor - 1) / WorldDownscaleFactor,
+-						(rect.Bottom + WorldDownscaleFactor - 1) / WorldDownscaleFactor);
+-					worldBuffer.EnableScissor(r);
+-				}
++					worldBuffer.EnableScissor(WorldScissor(scissorState.Peek()));
+ 				else
+ 					worldBuffer.DisableScissor();
+ 			}
