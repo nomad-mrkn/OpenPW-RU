@@ -1,0 +1,191 @@
+{
+  "base": "b243578ab2ac19408b755fe9579da5816981114a",
+  "release": "Real-ESRGAN v0.2.5.0 (ncnn Vulkan 20220424 Windows)",
+  "archive": "realesrgan-ncnn-vulkan-20220424-windows.zip",
+  "archive_sha256": "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d",
+  "tool_sha256": {
+    "realesrgan-ncnn-vulkan.exe": "07e49f7cbb4ede01ae4dd4c399d3a7e5846e3d2085c3128eff881e55cb7b1a0c",
+    "vcomp140.dll": "8f72ef2e483465444b2059fc6744d6cb22cd8d8a27f6fa56befd2a42dcd0f78b",
+    "models/realesrgan-x4plus.param": "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86",
+    "models/realesrgan-x4plus.bin": "713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf",
+    "models/realesrgan-x4plus-anime.param": "2b8fb6e0ae4d2d85704ca08c119a2f5ea40add4f2ecd512eb7f4cd44b6127ed4",
+    "models/realesrgan-x4plus-anime.bin": "fe01c269cfd10cdef8e018ab66ebe750cf79c7af4d1f9c16c737e1295229bacc"
+  },
+  "pillow": "13.0.0",
+  "review_examples": [
+    "gravel",
+    "canal",
+    "scout",
+    "moth",
+    "ripple",
+    "storehouse"
+  ],
+  "samples": [
+    {
+      "id": "sdk-test-tile",
+      "group": "terrain",
+      "size": [
+        32,
+        32
+      ],
+      "coverage": "Authored SDK test tile with contrasting marks",
+      "path": "mods/pw/tilesets/test/test.png",
+      "alpha_0_partial_255": [
+        0,
+        0,
+        1024
+      ],
+      "sha256": "fddb83208f3d25c4cd255d838cda7d46cb289d5300334f7774bfcf28599ed426"
+    },
+    {
+      "id": "mosaic",
+      "group": "terrain",
+      "size": [
+        48,
+        40
+      ],
+      "coverage": "Staggered seams and low-amplitude texture",
+      "alpha_0_partial_255": [
+        0,
+        0,
+        1920
+      ],
+      "sha256": "e789ed2087733cb519192501795a75a3a028206894824aeae08cce86742ffc42"
+    },
+    {
+      "id": "gravel",
+      "group": "terrain",
+      "size": [
+        48,
+        40
+      ],
+      "coverage": "High-frequency irregular texture",
+      "alpha_0_partial_255": [
+        0,
+        0,
+        1920
+      ],
+      "sha256": "30e9c54479b260fca3354692873dd0e372cfacdc22274627e02be49dcf73892c"
+    },
+    {
+      "id": "canal",
+      "group": "terrain",
+      "size": [
+        144,
+        48
+      ],
+      "coverage": "Ripple bands and a bank across the tile boundary",
+      "alpha_0_partial_255": [
+        0,
+        0,
+        6912
+      ],
+      "sha256": "37626b11725458ea1d0d27fb7b5022d54395137899c312211c9b3fecbda7812f"
+    },
+    {
+      "id": "scout",
+      "group": "sprite",
+      "size": [
+        28,
+        26
+      ],
+      "coverage": "Single-pixel highlights, a diagonal tool and hard alpha",
+      "alpha_0_partial_255": [
+        453,
+        0,
+        275
+      ],
+      "sha256": "6f15d673004244c2dd72f305889efceb8582f8c24aeb517236afcb41c6350331"
+    },
+    {
+      "id": "pennant",
+      "group": "sprite",
+      "size": [
+        30,
+        30
+      ],
+      "coverage": "Thin pole, strong contrasting interior marks and hard alpha",
+      "alpha_0_partial_255": [
+        672,
+        0,
+        228
+      ],
+      "sha256": "301772b16359c3ef96302b4cc76f3055fb3d8ffe794a13bf13b994b3c2370f4a"
+    },
+    {
+      "id": "moth",
+      "group": "sprite",
+      "size": [
+        40,
+        28
+      ],
+      "coverage": "Nested semitransparent regions around opaque strokes",
+      "alpha_0_partial_255": [
+        644,
+        421,
+        55
+      ],
+      "sha256": "1e0c8baeb31bda45f4a3ac87f4de1273143fa9b549c957cba6601e1be289d4d7"
+    },
+    {
+      "id": "ripple",
+      "group": "sprite",
+      "size": [
+        32,
+        32
+      ],
+      "coverage": "Many intermediate alpha values and isolated pixels",
+      "alpha_0_partial_255": [
+        705,
+        306,
+        13
+      ],
+      "sha256": "7a3bdaf57b0b0903202e6f539b1450c77c10fd6d9d22e5aadc67e94a5bbec2ee"
+    },
+    {
+      "id": "beacon",
+      "group": "structure",
+      "size": [
+        48,
+        52
+      ],
+      "coverage": "Small bright window and a translucent ground shadow",
+      "alpha_0_partial_255": [
+        1766,
+        203,
+        527
+      ],
+      "sha256": "6c758d5338e9ffac8c23b535d939dbd815bf2d160587d6bff5ca6c172c5d4115"
+    },
+    {
+      "id": "storehouse",
+      "group": "structure",
+      "size": [
+        68,
+        60
+      ],
+      "coverage": "Long roof diagonals, striped detail and a doorway",
+      "alpha_0_partial_255": [
+        2312,
+        0,
+        1768
+      ],
+      "sha256": "63d7543629cd66c88e10b53710f8165cf62d6fba6b1039bb3d5b3dd59d7b35f5"
+    },
+    {
+      "id": "arch",
+      "group": "structure",
+      "size": [
+        72,
+        58
+      ],
+      "coverage": "Open silhouette, sloped supports and narrow joints",
+      "alpha_0_partial_255": [
+        2931,
+        0,
+        1245
+      ],
+      "sha256": "09896719087d19d86b2101cbfeb8d80f4006c7bc505e8974200eee68a5757059"
+    }
+  ]
+}
