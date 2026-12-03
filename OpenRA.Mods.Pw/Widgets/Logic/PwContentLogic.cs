@@ -122,6 +122,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			return FluentProvider.GetMessage(key, args);
 		}
 
+		public static string GetStageDescription(Stage stage)
+		{
+			if (uiLocale != null && uiLocale.TryGetMessage($"pw-content-stage-{stage.Name}", out var description))
+				return description;
+
+			return stage.Description;
+		}
+
 		string Message()
 		{
 			switch (state)
@@ -151,7 +159,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				var index = 0;
 				PwContent.Run(source, PwContent.Folder, modFolder, stages, writeYaml: false, mergeManifest: false, stage =>
 				{
-					currentStage = stage.Description;
+					currentStage = GetStageDescription(stage);
 					progress = 100 * index++ / stages.Count;
 				}, testMaps: false);
 

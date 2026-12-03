@@ -1,0 +1,239 @@
+diff --git a/OpenRA.Game/FluentProvider.cs b/OpenRA.Game/FluentProvider.cs
+--- a/OpenRA.Game/FluentProvider.cs
++++ b/OpenRA.Game/FluentProvider.cs
+@@ -83,12 +83,13 @@
+ 			}
+ 		}
+ 
+-		/// <summary>Should only be used by <see cref="MapPreview"/>.</summary>
++		/// <summary>Looks up a mod message without consulting the current map.</summary>
+ 		internal static bool TryGetModMessage(string key, out string message, params object[] args)
+ 		{
+ 			lock (SyncObject)
+ 			{
+-				return modFluentBundle.TryGetMessage(key, out message, args);
++				message = null;
++				return modFluentBundle != null && modFluentBundle.TryGetMessage(key, out message, args);
+ 			}
+ 		}
+ 	}
+diff --git a/OpenRA.Game/Settings.cs b/OpenRA.Game/Settings.cs
+--- a/OpenRA.Game/Settings.cs
++++ b/OpenRA.Game/Settings.cs
+@@ -309,7 +309,7 @@
+ 	public class PlayerSettings : SettingsModule
+ 	{
+ 		[Desc("Sets the player nickname.")]
+-		public string Name = "Commander";
++		public string Name; // An unset nickname uses the current mod's localized default.
+ 		public Color Color = Color.FromArgb(200, 32, 32);
+ 		public string LastServer = "localhost:1234";
+ 		public ImmutableArray<Color> CustomColors = [];
+@@ -534,7 +534,7 @@
+ 			var clean = SanitizedName(dirty);
+ 
+ 			if (string.IsNullOrWhiteSpace(clean) || forbiddenNames.Contains(clean))
+-				clean = new PlayerSettings().Name;
++				clean = FluentProvider.TryGetModMessage("pw-default-player-name", out var defaultName) ? defaultName : "Commander";
+ 
+ 			// avoid UI glitches
+ 			if (clean.Length > 16)
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -126,7 +126,7 @@
+ 			OrderManager.LobbyInfo.Clients.Add(new Session.Client
+ 			{
+ 				Index = OrderManager.Connection.LocalClientId,
+-				Name = Settings.Player.Name,
++				Name = OpenRA.Settings.SanitizedPlayerName(Settings.Player.Name),
+ 				PreferredColor = Settings.Player.Color,
+ 				Color = Settings.Player.Color,
+ 				Faction = "Random",
+diff --git a/OpenRA.Game/Network/SyncReport.cs b/OpenRA.Game/Network/SyncReport.cs
+--- a/OpenRA.Game/Network/SyncReport.cs
++++ b/OpenRA.Game/Network/SyncReport.cs
+@@ -121,7 +121,7 @@
+ 				{
+ 					desyncFrameFound = true;
+ 					var mod = Game.ModData.Manifest.Metadata;
+-					Log.Write("sync", $"Player: {Game.Settings.Player.Name} ({Platform.CurrentPlatform} {Environment.OSVersion} {Platform.RuntimeVersion})");
++					Log.Write("sync", $"Player: {Settings.SanitizedPlayerName(Game.Settings.Player.Name)} ({Platform.CurrentPlatform} {Environment.OSVersion} {Platform.RuntimeVersion})");
+ 					if (Game.IsHost)
+ 						Log.Write("sync", "Player is host.");
+ 					Log.Write("sync", $"Game ID: {orderManager.LobbyInfo.GlobalSettings.GameUid} (Mod: {mod.TitleTranslated} at Version {mod.Version})");
+diff --git a/OpenRA.Game/Network/UnitOrders.cs b/OpenRA.Game/Network/UnitOrders.cs
+--- a/OpenRA.Game/Network/UnitOrders.cs
++++ b/OpenRA.Game/Network/UnitOrders.cs
+@@ -251,13 +251,16 @@
+ 						break;
+ 					}
+ 
+-					Game.Settings.Player.Name = Settings.SanitizedPlayerName(Game.Settings.Player.Name);
++					var playerName = Settings.SanitizedPlayerName(Game.Settings.Player.Name);
++					if (Game.Settings.Player.Name != null)
++						Game.Settings.Player.Name = playerName;
++
+ 					Game.Settings.Save();
+ 
+ 					// Otherwise send the handshake with our current settings and let the server reject us
+ 					var info = new Session.Client()
+ 					{
+-						Name = Game.Settings.Player.Name,
++						Name = playerName,
+ 						PreferredColor = Game.Settings.Player.Color,
+ 						Color = Game.Settings.Player.Color,
+ 						Faction = "Random",
+diff --git a/OpenRA.Game/TextNotificationsManager.cs b/OpenRA.Game/TextNotificationsManager.cs
+--- a/OpenRA.Game/TextNotificationsManager.cs
++++ b/OpenRA.Game/TextNotificationsManager.cs
+@@ -18,7 +18,6 @@
+ 	public static class TextNotificationsManager
+ 	{
+ 		public const int SystemClientId = -1;
+-		static readonly string SystemMessageLabel;
+ 
+ 		public static long ChatDisabledUntil { get; internal set; }
+ 		public static readonly Dictionary<int, bool> MutedPlayers = [];
+@@ -26,10 +25,12 @@
+ 		static readonly List<TextNotification> NotificationsCache = [];
+ 		public static IReadOnlyList<TextNotification> Notifications => NotificationsCache;
+ 
+-		static TextNotificationsManager()
++		static string GetSystemMessageLabel()
+ 		{
+-			if (!ChromeMetrics.TryGet("SystemMessageLabel", out SystemMessageLabel))
+-				SystemMessageLabel = "Battlefield Control";
++			if (ChromeMetrics.TryGet<string>("SystemMessageLabel", out var label))
++				return label;
++
++			return FluentProvider.TryGetModMessage("pw-system-message-label", out label) ? label : "Battlefield Control";
+ 		}
+ 
+ 		public static void AddTransientLine(Player player, string text)
+@@ -38,12 +39,12 @@
+ 				return;
+ 
+ 			if (player == null || player == player.World.LocalPlayer)
+-				AddTextNotification(TextNotificationPool.Transients, SystemClientId, SystemMessageLabel, FluentProvider.GetMessage(text));
++				AddTextNotification(TextNotificationPool.Transients, SystemClientId, GetSystemMessageLabel(), FluentProvider.GetMessage(text));
+ 		}
+ 
+ 		public static void AddFeedbackLine(string text, params object[] args)
+ 		{
+-			AddTextNotification(TextNotificationPool.Feedback, SystemClientId, SystemMessageLabel, FluentProvider.GetMessage(text, args));
++			AddTextNotification(TextNotificationPool.Feedback, SystemClientId, GetSystemMessageLabel(), FluentProvider.GetMessage(text, args));
+ 		}
+ 
+ 		public static void AddMissionLine(string prefix, string text, Color? prefixColor = null)
+@@ -53,17 +54,17 @@
+ 
+ 		public static void AddPlayerJoinedLine(string text, params object[] args)
+ 		{
+-			AddTextNotification(TextNotificationPool.Join, SystemClientId, SystemMessageLabel, FluentProvider.GetMessage(text, args));
++			AddTextNotification(TextNotificationPool.Join, SystemClientId, GetSystemMessageLabel(), FluentProvider.GetMessage(text, args));
+ 		}
+ 
+ 		public static void AddPlayerLeftLine(string text, params object[] args)
+ 		{
+-			AddTextNotification(TextNotificationPool.Leave, SystemClientId, SystemMessageLabel, FluentProvider.GetMessage(text, args));
++			AddTextNotification(TextNotificationPool.Leave, SystemClientId, GetSystemMessageLabel(), FluentProvider.GetMessage(text, args));
+ 		}
+ 
+ 		public static void AddSystemLine(string text, params object[] args)
+ 		{
+-			AddSystemLine(SystemMessageLabel, FluentProvider.GetMessage(text, args));
++			AddSystemLine(GetSystemMessageLabel(), FluentProvider.GetMessage(text, args));
+ 		}
+ 
+ 		public static void AddSystemLine(string prefix, string text)
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+@@ -135,6 +135,9 @@
+ 
+ 			var mapTitle = world.Map.Title;
+ 			var firstCategory = world.Map.Categories.FirstOrDefault();
++			if (firstCategory == "Campaign" && FluentProvider.TryGetMessage("pw-map-category-campaign", out var category))
++				firstCategory = category;
++
+ 			if (firstCategory != null)
+ 				mapTitle = firstCategory + ": " + mapTitle;
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs
+@@ -78,7 +78,8 @@
+ 			{
+ 				var widget = template.Clone();
+ 				var label = widget.Get<LabelWidget>("OBJECTIVE_TYPE");
+-				label.GetText = () => objective.Type;
++				label.GetText = () => objective.Type == "Primary" && FluentProvider.TryGetMessage("pw-mission-objective-primary", out var primary)
++					? primary : objective.Type;
+ 
+ 				var checkbox = widget.Get<CheckboxWidget>("OBJECTIVE_STATUS");
+ 				checkbox.IsChecked = () => objective.State != ObjectiveState.Incomplete;
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/IntroductionPromptLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/IntroductionPromptLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/IntroductionPromptLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/IntroductionPromptLogic.cs
+@@ -84,7 +84,8 @@
+ 				else
+ 				{
+ 					nameTextfield.Text = Settings.SanitizedPlayerName(nameTextfield.Text);
+-					playerSettings.Name = nameTextfield.Text;
++					if (nameTextfield.Text != Settings.SanitizedPlayerName(playerSettings.Name))
++						playerSettings.Name = nameTextfield.Text;
+ 				}
+ 			};
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Settings/GamePlaySettingsLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Settings/GamePlaySettingsLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/GamePlaySettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/GamePlaySettingsLogic.cs
+@@ -106,7 +106,8 @@
+ 				else
+ 				{
+ 					nameTextfield.Text = Settings.SanitizedPlayerName(nameTextfield.Text);
+-					playerSettings.Name = nameTextfield.Text;
++					if (nameTextfield.Text != Settings.SanitizedPlayerName(playerSettings.Name))
++						playerSettings.Name = nameTextfield.Text;
+ 				}
+ 			};
+ 
+@@ -208,6 +209,15 @@
+ 			autoSaveNoDropDown.GetText = () => FluentProvider.GetMessage(AutoSaveMaxFileNumber, "saves", autoSaveSettings.AutoSaveMaxFileCount);
+ 			autoSaveNoDropDown.IsDisabled = () => autoSaveSettings.AutoSaveInterval <= 0;
+ 
++			var description = scrollPanel.GetOrNull<LabelWidget>("FORUM_PROFILE_DESCRIPTION");
++			if (description != null && Game.Renderer.Fonts[description.Font].Measure(description.GetText()).X > description.Bounds.Width)
++			{
++				var height = description.Bounds.Height;
++				description.WordWrap = true;
++				description.IncreaseHeightToFitCurrentText();
++				description.Parent.Bounds.Height += description.Bounds.Height - height;
++			}
++
+ 			SettingsUtils.AdjustSettingsScrollPanelLayout(scrollPanel);
+ 
+ 			return () =>
+@@ -224,7 +234,8 @@
+ 			var defaultPlayerSettings = new PlayerSettings();
+ 			return () =>
+ 			{
+-				nameTextfield.Text = playerSettings.Name = defaultPlayerSettings.Name;
++				playerSettings.Name = defaultPlayerSettings.Name;
++				nameTextfield.Text = Settings.SanitizedPlayerName(playerSettings.Name);
+ 				playerSettings.Color = defaultPlayerSettings.Color;
+ 				autoSaveSettings.AutoSaveInterval = defaultAutoSaveSettings.AutoSaveInterval;
+ 				autoSaveSettings.AutoSaveMaxFileCount = defaultAutoSaveSettings.AutoSaveMaxFileCount;
+diff --git a/mods/common/chrome/settings-gameplay.yaml b/mods/common/chrome/settings-gameplay.yaml
+--- a/mods/common/chrome/settings-gameplay.yaml
++++ b/mods/common/chrome/settings-gameplay.yaml
+@@ -81,7 +81,7 @@
+ 					Width: PARENT_WIDTH - 24
+ 					Height: 10
+ 					Children:
+-						Label@DESC:
++						Label@FORUM_PROFILE_DESCRIPTION:
+ 							X: 10
+ 							Width: PARENT_WIDTH - 20
+ 							Height: 10

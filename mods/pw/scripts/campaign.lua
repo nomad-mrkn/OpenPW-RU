@@ -300,7 +300,9 @@ local Actions = {
 		end
 	end,
 	[10] = function(a) Command(Team(a[2]), a[3]) end,
-	[13] = function(a, trigger) Media.DisplayMessage(Message(trigger.Text), "Objective") end,
+	[13] = function(a, trigger)
+		Media.DisplayMessage(Message(trigger.Text), UserInterface.GetFluentMessage("pw-mission-objective-speaker"))
+	end,
 	[15] = function(a)
 		local player = GetPlayer(a[1])
 		if player then

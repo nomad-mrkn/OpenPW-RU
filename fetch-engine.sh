@@ -38,7 +38,7 @@ require_variables "MOD_ID" "ENGINE_VERSION" "ENGINE_DIRECTORY"
 CURRENT_ENGINE_VERSION=$(cat "${ENGINE_DIRECTORY}/VERSION" 2> /dev/null)
 
 apply_engine_ui_patches() {
-	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch; do
+	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch openra-ru-ui-polish.patch; do
 		git apply --directory="$1" --reverse --check --quiet "${TEMPLATE_ROOT}/tools/patches/${patch}" ||
 			git apply --directory="$1" "${TEMPLATE_ROOT}/tools/patches/${patch}" || exit 3
 	done
