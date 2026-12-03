@@ -199,3 +199,67 @@ three bindings and verify audible research and construction completion across
 one mission per campaign race. For attack audio, verify a unit and a building
 can each trigger the warning, and that rejected or cooldown-limited markers
 produce no warning.
+
+## Tick 901 training completion
+
+Tick 882's `delivery-authentication.json` authenticates the retained Russian
+P01 training observation. At tick 271, BuildMan finished training at the
+Sanctuary, marker 2 was admitted, and sample 43 played from the live CHR group
+7 of type 0. Tick 900's `integration.json` identifies the implementation
+baseline `e5f3a888f353b0629c1e0c2dd2c11464dc8854aa` and authenticates the
+OPW-30 marker replay. Both receipts use the engine revision above. The
+description of group 7 as unplayed in `docs/formats/chr.md` conflicts with
+the retained training observation. The converter follows that observation.
+
+`ProductionQueue.BuildUnit` reports success when a producer accepts the
+spawn and the queue item ends. In the pinned engine, `Production.DoProduction`
+enqueues a frame-end action that creates and adds the actor, then notifies
+`INotifyProduction` on the producer if it is alive. Scripted production also
+raises this notification. `PwProductionQueue` brackets its base call's
+spawn action using the engine's FIFO frame-end actions so only that queue's
+successful spawn can announce. Upgrade and item completion follow their
+existing branches. The handler uses the produced actor's ownership and
+`Trained` voice pool. It plays through the same head-relative world sound
+path as the construction completion cue.
+
+The Russian and English unit conversions produced the same voice mappings
+and 51 group 7 WAV stems. Eleven of those clips have different PCM between
+editions. The Russian BuildMan clip contains 31,866 PCM bytes, with SHA-256
+`4c157be453ceb13b87b3e9108549eebea563a3049b7ad73a8140ac52daf4c59e`,
+matching group 7 of entry 0 from `Jw2_09.trc`. Run the installer `units` stage
+again on previously converted content to generate the new WAVs.
+
+The focused probe runs `Units.Export`, compares the WAV inventory and voice
+mappings, and checks Russian BuildMan's PCM against the archive. It drives
+training orders in a minimal OpenRA world and captures playback through the
+engine WAV loader. A blocked exit stays quiet until training successfully
+retries, when exactly one head-relative cue plays. A scripted spawn on the
+same frame, standalone scripted production, a separate queue on the same
+factory, remote training, and a voice set without `Trained` stay quiet.
+
+From the worktree root, build the overlay and probe with .NET SDK 10.0.100.
+The lane's overlay project compiles every overlay C# source against the
+engine assemblies from the tick 872 release stage. The paths in this check
+refer to the retained lane artifacts.
+
+```powershell
+$lane = '.runtime/opw29-training-cue-901'
+$sdk = 'D:/PW/primitive-wars-goal/.runtime/coordinator/tick868-20261202/sdk/dotnet.exe'
+$bin = 'D:/PW/primitive-wars-goal/.runtime/coordinator/tick872-20261203/stage'
+$python = 'D:/PW/primitive-wars-goal/.venv/Scripts/python.exe'
+$test = 'tools/tests/EventAnnouncements/test_training_cue.py'
+& $sdk build "$lane/overlay/OpenRA.Mods.Pw.csproj" -c Release -m:1 --disable-build-servers "-p:EngineBin=$bin" -p:NuGetAudit=false
+$overlay = (Resolve-Path "$lane/overlay/bin/Release/net10.0").Path
+& $sdk build tools/tests/TrainingCue/TrainingCue.csproj -c Release -m:1 --disable-build-servers --artifacts-path "$lane/recheck" "-p:EngineBin=$bin" "-p:OverlayBin=$overlay" -p:NuGetAudit=false
+$env:OPW29_RU_SOURCE = 'D:/Primitive Wars'
+$env:OPW29_DOTNET = $sdk
+$env:OPW29_TRAINING_PROBE = (Resolve-Path "$lane/recheck/bin/TrainingCue/release/TrainingCue.dll").Path
+$env:OPW29_TRAINING_OUTPUT = Join-Path (Resolve-Path "$lane/recheck").Path 'converted'
+& $python -B -m pytest -q -s -p no:cacheprovider $test
+& $python -B -m ruff check --no-cache $test
+& $python -B -m ruff format --check --no-cache $test
+```
+
+Tick 901 returned `OPW29_TRAINING_CUE_FOCUSED PASS`. The Release overlay
+and probe builds, archive cross-check, and both Ruff checks passed. The
+local receipt is `.runtime/opw29-training-cue-901/delivery.json`.
