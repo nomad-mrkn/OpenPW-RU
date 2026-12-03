@@ -5,6 +5,7 @@
 *.csproj eol=lf
 *.sln eol=lf
 * text=lf
+mods/pw-content/fluent/ru/content.ftl eol=lf
 
 # Custom for Visual Studio
 *.cs     diff=csharp
@@ -14,4 +15,6 @@ packaging/eluant/openra-1.0.23-opw6.697.patch eol=lf
 tools/patches/openra-viewport-edge-scroll.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-skirmish-lobby-locale.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-settings-values-fluent.patch eol=lf whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
+tools/patches/openra-campaign-settings-ui.patch eol=lf
 tools/patches/openra-singleplayer-messages.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-ru-ui-polish.patch eol=lf whitespace=-blank-at-eol,-space-before-tab

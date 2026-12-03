@@ -179,7 +179,7 @@ function CheckForDotnet
 function Apply-EngineUiPatches($directory)
 {
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
-	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch')
+	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch')
 	{
 		$patch = "tools/patches/$name"
 		git.exe apply $patchDirectory --reverse --check --quiet $patch

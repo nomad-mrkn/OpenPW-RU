@@ -119,5 +119,6 @@ FluentMessages:
 	pw|fluent/rules.ftl
 	pw|fluent/upgrades.ftl
 	pw|fluent/items.ftl
+	pw-ui|polish.ftl
 
 AllowUnusedFluentMessagesInExternalPackages: true

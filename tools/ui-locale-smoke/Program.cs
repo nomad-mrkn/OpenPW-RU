@@ -35,6 +35,7 @@ var mods = new InstalledMods([Path.Combine(enginePath, "mods"), modPath], []);
 var manifest = mods["pw"];
 using var creator = new ObjectCreator(manifest, mods);
 var extended = args.Length == 6;
+var polish = args.Length == 4 && args[3] == "--ru-ui-polish";
 var debugLog = Path.Combine(Platform.LogDir, "fluent-check.log");
 var logOpen = extended;
 if (logOpen)
@@ -47,6 +48,8 @@ try
 	CheckLocale("en", false);
 	CheckLocale("fr", false);
 	CheckLocale("ru", true);
+	if (polish)
+		RuUiPolishSmoke.CheckContent(modPath, enginePath);
 	if (extended)
 	{
 		logOpen = false;
@@ -59,6 +62,8 @@ try
 	}
 
 	Console.WriteLine("OPW2_FORK_RU_UI_SMOKE PASS");
+	if (polish)
+		Console.WriteLine("OPW25D_RU_UI_LOCALE_FOCUSED PASS");
 	return 0;
 }
 catch (Exception error)
@@ -90,7 +95,9 @@ void CheckLocale(string locale, bool russian)
 		Equal("OpenPW", FluentProvider.GetMessage("mod-title"));
 		Equal("opw2-smoke-unknown", FluentProvider.GetMessage("opw2-smoke-unknown"));
 
-		if (!russian)
+	if (polish)
+		RuUiPolishSmoke.CheckGame(files, russian);
+	if (!russian)
 			return;
 
 		var english = new Dictionary<string, AstMessage>();
