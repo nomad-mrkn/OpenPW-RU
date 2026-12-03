@@ -92,6 +92,7 @@ tyrano-velocis:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
 	Inherits@disguise: ^Disguisable
+	-PwAttackVoice:
 	Passenger:
 		Weight: 2
 	PwLevels:
@@ -419,6 +420,7 @@ tyrano-twinrhamphos:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Tyrano
 	Inherits@disguise: ^DisguisableFlyer
+	-PwAttackVoice:
 	DetectCloaked:
 		Range: 10c0
 		DetectionTypes: Invisible

@@ -94,10 +94,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		// The .chr sound groups the game plays, by OpenRA voice: 0 select, 1 acknowledge, 2 attack (on attack frames),
-		// 4 die, 5 work (gathering, building), 8 construction finished. Groups 3, 6 and 7 are never played.
+		// 4 die, 5 work (gathering, building), 7 training finished, 8 construction finished.
 		static readonly (int Group, string Voice)[] VoiceGroups =
 		{
-			(0, "Select"), (1, "Action"), (2, "Attack"), (4, "Die"), (5, "Work"), (8, "Built"),
+			(0, "Select"), (1, "Action"), (2, "Attack"), (4, "Die"), (5, "Work"), (7, "Trained"), (8, "Built"),
 		};
 
 		static string ExportSounds(InstallContext c, ChrFile chr, string image)

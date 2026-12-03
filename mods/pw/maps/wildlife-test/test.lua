@@ -17,6 +17,7 @@ do
     --    player's Soldier 4 cells from a predator attacks it on its own.
     -- 3. A flyer wanders too, and melee can't reach it.
     -- 4. A plant-eater that is hit runs off.
+    -- 5. Tyrannosaurus, Dilophosaurus and Picatyrano use the original one-in-three attack voice chance.
     WorldLoaded = function()
         me = Player.GetPlayer("Wild")
         creeps = Player.GetPlayer("Creeps")
@@ -39,6 +40,11 @@ do
     end
 
     Predator = function()
+        for _, actorType in ipairs({ "wild-tyranosaurus", "wild-dilophosaurus", "wild-picatyrano" }) do
+            Check(PwTest.Rule(actorType, "PwAttackVoice", "OneIn") == 3,
+                actorType .. " uses the one-in-three attack voice chance")
+        end
+
         local raptor = Actor.Create("wild-velociraptor", true, { Owner = creeps, Location = At(16, 16) })
         local near = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(18, 16) })
         local far = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(16, 28) })

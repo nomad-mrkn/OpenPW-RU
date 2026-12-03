@@ -175,6 +175,7 @@ primitive-knight:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
 	Inherits@morale: ^Morale
+	-PwAttackVoice:
 	Passenger:
 		Weight: 4
 	PwLevels:
@@ -330,6 +331,7 @@ primitive-powerman-shield-of-peace:
 
 primitive-soldier-fire-arrow:
 	Inherits: primitive-soldier
+	-PwAttackVoice:
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 36
@@ -359,6 +361,7 @@ primitive-soldier-fire-arrow:
 
 primitive-soldier-venom-arrow:
 	Inherits: primitive-soldier
+	-PwAttackVoice:
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 36

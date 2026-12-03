@@ -34,6 +34,12 @@ the animation is deduced (D). It deals 2 damage per hit, ground and air units al
 | 26 | phoenix (air) | 200 | 30→75 | 0→27 | 0 | 320 | 25 | 7.0 | 400 | 480 (34 s) | 4 | 12 | Phonixfire.w | – | range +160 px |
 | 27 | AngelElf (air) | 700 | 140→194 | 35→53 | 224 | 384 | 26 | 5.0 | 5000 | 2880 (204 s) | 30 | 30 | Angelring.wp | RedHall, BlueHall, ManaHall, SkyHall, ElfLibrary, SkyLibrary, ManaLibrary | range +160 px |
 
+### Action sounds
+
+Wizard's group 5 berry work cue is scheduled at animation step 5 (CHR
+`0x245c`, C). OpenPW plays its `Work` cue when gathering starts, as for
+[BuildMan](primitive.md#action-sounds).
+
 ## Buildings
 
 | # | Building | HP | Armour | Cost | Time | Size | Pop | Needs | Trains | Researches | Sells |

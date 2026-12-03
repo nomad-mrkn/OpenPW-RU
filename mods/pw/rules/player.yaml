@@ -23,11 +23,7 @@ player:
 	MissionObjectives:
 		WinNotification: Win
 		LoseNotification: Lose
-	# Buildings under attack: the race's spoken warning (notifications/pw.yaml). Buildings are the Structure target
-	# type (^Building).
-	DamageNotifier:
-		ValidTargets: Structure
-		Notification: BaseAttack
+	PwAttackAnnouncement:
 	ConquestVictoryConditions:
 
 editorplayer:

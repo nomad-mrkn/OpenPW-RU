@@ -315,6 +315,7 @@ demon-devil:
 
 demon-risezombie1:
 	Inherits: ^Zombie
+	-PwAttackVoice:
 	RenderSprites:
 		Image: demon-risezombie1
 	Mobile:
@@ -323,6 +324,7 @@ demon-risezombie1:
 
 demon-risezombie2:
 	Inherits: ^Zombie
+	-PwAttackVoice:
 	RenderSprites:
 		Image: demon-risezombie2
 	Mobile:

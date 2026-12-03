@@ -35,8 +35,8 @@ in docs/game keep the original's ticks.
   stock, instead of being used up for good. The count shows only while the bush is in sight ("Berries: 1500"); the
   original shows the count from when the player last saw it.
   **Mod change:** in skirmish and multiplayer the lobby's "Berries per Bush" can give every bush the same stock and
-  regrowth cap instead: 1,000, 4,000 or 8,000 (`PwBerryStock`; Map Default keeps each bush's own). Campaign missions
-  don't offer it: their bushes keep the stocks they were designed with.
+  regrowth cap instead: 1,000, 4,000, 8,000, 12,000, 16,000 or 20,000 (`PwBerryStock`; Map Default keeps each bush's
+  own). Campaign missions don't offer it: their bushes keep the stocks they were designed with.
 - **One worker gathers a bush at a time** (C, hand-written assembly in `Pw.exe`): a worker holds the bush for its
   gather animation (a "taken" bit in its `MAP3` word, `0x10000000`, set at `0x45bb89` with a table of holders at
   `0x54cb5c`/`0x54cb60`, freed at `0x45bc0b` when the animation ends, or at `0x45bc58` when it stops gathering).

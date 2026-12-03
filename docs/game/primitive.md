@@ -30,6 +30,33 @@ flyer, without the summoning yet.
 | 13 | Knight (Spear of Justice) | 300 | 45→86 | 5→23 | 224 | 288 | 36 | 6.5 | 600 | 400 (28 s) | 5 | 18 | Shoot sword  | Blacksmith | range +0 px |
 | 14 | Kalma (air) | 300 | 0→0 | 0→0 | 32 | 356 | 0 | 9.0 | 0 | 0 (0 s) | 1 | 10 | – | – | – |
 
+### Action sounds
+
+The original uses CHR group 0 for selection and group 1 for order acknowledgements.
+In English Primitive Stage I, selecting BuildMan queued sound 33. A right-click
+move queued sound 35 on tick 26 through `0x462561`, with the queue write at
+`0x46234f`. OpenPW routes these cues through `Select` and `Action`.
+
+The attack voice comes from CHR group 2. Weapon fire and impact have separate
+sound records. The handler at `0x4626c7` compares the current animation step to
+the list at CHR `0x249c` and stops at the first `-1` (D). The records for Knight,
+Fire Arrow Soldier, Venom Arrow Soldier, and Spear of Justice Knight (4, 11,
+12, and 13) each contain group 2 clips and start the list with `-1` (C).
+OpenPW keeps the clips available and omits the `PwAttackVoice` callback on
+those units.
+
+The berry work handler at `0x4627e1` uses group 5 and the animation step at
+CHR `0x245c` (D). BuildMan's step is 14 (C). **Mod change:** `GatherBerries`
+requests `Work` when the worker reserves the bush and starts gathering.
+
+In English Primitive Stage I, PowerMan's fourth Hunt kill took XP from 12 to 16
+against a threshold of 14. On tick 1191 the displayed level advanced from 1 to 2
+and he kept 2 XP. The level write at `0x458b79` led to effect 23 at `0x458c13`
+and queued sound 609 on the same thread and tick. The victim's sound 527
+followed one tick later. `PwLevels` plays `spell-level-up-0.wav` when a visible
+unit gains a level. The converter reads the single WAV from `Jw2_11.trc`
+member 23, `Level up.maz` (C).
+
 ## Buildings
 
 | # | Building | HP | Armour | Cost | Time | Size | Pop | Needs | Trains | Researches | Sells |

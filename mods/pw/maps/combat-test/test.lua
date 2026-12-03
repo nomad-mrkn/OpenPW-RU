@@ -37,6 +37,7 @@ do
     -- 11. A group sent with Attack at one of an enemy group spreads over it: six Powermen 12 cells away all hit within
     --    135 ticks. Right-clicked onto one, they stay on it: none of its neighbours is hit before it dies; then each hits
     --    one of them within 50 ticks (automatic targeting).
+    -- 12. Knight keeps its Attack clip, and units with no original attack sound step have no voice callback.
     WorldLoaded = function()
         me = Player.GetPlayer("Combat")
         enemy = Player.GetPlayer("Creeps")
@@ -382,6 +383,17 @@ do
     -- 5. Units have their original voices (voices/units.yaml): a Buildman can be selected, ordered, work, finish a
     --    building and die with its own sounds; a Knight has attack sounds.
     Voices = function()
+        -- Group 2 clips can exist even when the original has no attack sound step.
+        local noAttackCallback = {
+            "primitive-knight", "primitive-knight-spear-of-justice",
+            "primitive-soldier-fire-arrow", "primitive-soldier-venom-arrow",
+            "tyrano-velocis", "tyrano-twinrhamphos", "demon-risezombie1", "demon-risezombie2"
+        }
+        for _, actorType in ipairs(noAttackCallback) do
+            Check(PwTest.RuleOr(actorType, "PwAttackVoice", "OneIn", -1) == -1,
+                actorType .. " has no attack voice callback")
+        end
+
         local man = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(28, 4) })
         local knight = Actor.Create("primitive-knight", true, { Owner = me, Location = At(28, 8) })
         Later(1, function()

@@ -41,6 +41,9 @@ namespace OpenRA.Mods.Pw.Traits
 			{ "1000", "1000" },
 			{ "4000", "4000" },
 			{ "8000", "8000" },
+			{ "12000", "12000" },
+			{ "16000", "16000" },
+			{ "20000", "20000" },
 		};
 
 		IEnumerable<LobbyOption> ILobbyOptions.LobbyOptions(MapPreview map)

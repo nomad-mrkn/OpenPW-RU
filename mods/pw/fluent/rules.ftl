@@ -480,5 +480,5 @@ description-elf-angelelf = Air Ranged Hero, Spellcaster
 
 dropdown-berry-bush-amount =
     .label = Berries per Bush
-    .description = Starting stock and regrowth cap for each berry bush
+    .description = Starting stock and regrowth cap for each berry bush, up to 20,000
     .map-default = Map Default

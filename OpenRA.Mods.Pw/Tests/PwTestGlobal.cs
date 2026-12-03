@@ -24,8 +24,30 @@ namespace OpenRA.Mods.Pw.Tests
 	[ScriptGlobal("PwTest")]
 	public class PwTestGlobal : ScriptGlobal
 	{
+		PwTestSoundCapture soundCapture;
+
 		public PwTestGlobal(ScriptContext context)
 			: base(context) { }
+
+		[Desc("Record sound playback for a test map until EndSoundCapture is called.")]
+		public void BeginSoundCapture() => soundCapture = new PwTestSoundCapture(Context.World.Map);
+
+		[Desc("Count head-relative plays of any of the named WAV files since BeginSoundCapture.")]
+		public int SoundCount(string[] files) => soundCapture.Count(files);
+
+		[Desc("Stop recording sound playback and restore the usual sound engine.")]
+		public void EndSoundCapture()
+		{
+			soundCapture?.Restore();
+			soundCapture = null;
+		}
+
+		[Desc("Elapsed wall-clock milliseconds, for testing real-time effects such as attack warning cooldowns.")]
+		public double WallTime => Game.RunTime;
+
+		[Desc("Apply damage from a specified attacker, or the world if no attacker is given.")]
+		public void Damage(Actor victim, int amount, Actor attacker = null) =>
+			victim.InflictDamage(attacker ?? victim.World.WorldActor, new Damage(amount));
 
 		static void Resolve(Actor actor, Order order)
 		{
@@ -83,6 +105,19 @@ namespace OpenRA.Mods.Pw.Tests
 
 		[Desc("Set the berries left in a bush (to test emptying and regrowth quickly).")]
 		public void SetBerries(Actor bush, int amount) => bush.Trait<BerryBush>().SetRemaining(amount);
+
+		[Desc("A lobby option's value and label pairs, in dropdown order, comma separated.")]
+		public string LobbyOptionChoices(string id)
+		{
+			var map = Game.ModData.MapCache[Context.World.Map.Uid];
+			var option = map.PlayerActorInfo.TraitInfos<ILobbyOptions>()
+				.Concat(map.WorldActorInfo.TraitInfos<ILobbyOptions>())
+				.SelectMany(t => t.LobbyOptions(map)).Single(o => o.Id == id && o.IsVisible);
+			return string.Join(",", option.Values.Select(v => $"{v.Key}={v.Value}"));
+		}
+
+		[Desc("The value selected in the lobby for an option.")]
+		public string LobbyOptionValue(string id) => Context.World.LobbyInfo.GlobalSettings.OptionOrDefault(id, "");
 
 		[Desc("Every unit a building's own training queue offers, prerequisites aside, comma separated.")]
 		public string Trainable(Actor producer) =>
@@ -166,6 +201,10 @@ namespace OpenRA.Mods.Pw.Tests
 
 		[Desc("How many items a building's queues hold.")]
 		public int QueueLength(Actor producer) => producer.TraitsImplementing<ProductionQueue>().Sum(q => q.AllQueued().Count());
+
+		[Desc("Whether the specified unit has finished its queue time and is waiting to spawn.")]
+		public bool TrainingReady(Actor producer, string unit) =>
+			producer.TraitsImplementing<ProductionQueue>().Any(q => q.CurrentItem() is { Done: true } item && item.Item == unit);
 
 		[Desc("Order a unit to pick up an item (the real pick-up order).")]
 		public void PickUp(Actor unit, Actor item) => OrderOn(unit, PwItemUser.OrderID, item);

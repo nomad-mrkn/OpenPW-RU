@@ -1,0 +1,93 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Event Announcements
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 34,34
+
+Bounds: 1,1,32,32
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		Faction: primitive
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		LockFaction: True
+		Faction: primitive
+		Enemies: Multi0
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Multi0
+		Location: 28,28
+	Sanctuary: primitive-sanctuary
+		Owner: Multi0
+		Location: 6,5
+	EnemySanctuary: primitive-sanctuary
+		Owner: Enemy
+		Location: 17,5
+
+Rules:
+	player:
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: testlib.lua, test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
+	^AnnouncementExit:
+		Exit:
+			ExitCell: 2,4
+			RequiresCondition: open-exit
+	primitive-sanctuary:
+		Inherits@exits: ^AnnouncementExit
+		ExternalCondition@exit:
+			Condition: open-exit
+		Production:
+			Produces: primitive-sanctuary, announcement-other
+		ProductionQueue@other:
+			Type: announcement-other
+	primitive-buildman:
+		Buildable:
+			# Four original ticks keep training well separated from the order.
+			BuildDuration: 8
+	announcement-silent:
+		Inherits: primitive-buildman
+		PwVoiced:
+			VoiceSet: primitive-sanctuary
+	announcement-other:
+		Inherits: primitive-buildman
+		Buildable:
+			Queue: announcement-other
+	primitive-upgrade-gathering-amount-1:
+		Buildable:
+			BuildDuration: 8

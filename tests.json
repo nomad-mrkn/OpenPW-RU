@@ -11,6 +11,7 @@
     "battle-demon-elf": 310000
   },
   "timeout_seconds": {
+    "event-announcements-test": 90,
     "bot-test": 900,
     "battle-four-ways": 3600,
     "battle-primitive-tyrano": 3600,

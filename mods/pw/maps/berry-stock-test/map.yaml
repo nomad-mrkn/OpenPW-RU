@@ -66,9 +66,9 @@ Rules:
 			ExploredMapCheckboxLocked: True
 		-ConquestVictoryConditions:
 	world:
-		# The lobby's "Berries per Bush" set to 1,000 (PwBerryStock.Default stands in for the lobby).
+		# The lobby's "Berries per Bush" set to 20,000 (PwBerryStock.Default stands in for the lobby).
 		PwBerryStock:
-			Default: 1000
+			Default: 20000
 		-SpawnStartingUnits:
 		LuaScript:
 			Scripts: testlib.lua, test.lua

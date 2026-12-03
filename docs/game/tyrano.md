@@ -32,6 +32,17 @@ Merged units (TwinVelocis, TwinRhamphos, Mutant) cost nothing; they come from me
 The Dilophos's poison spit stuns the unit it hits for a moment, as poison does in the original (see
 [rules.md](rules.md#combat)).
 
+### Action sounds
+
+Velocis and Twinrhamphos (records 34 and 38) have group 2 clips and `-1` as
+their first attack sound step (CHR `0x249c`, C). The step 7 later in the
+Velocis list follows that terminator, so the original's
+[attack-step lookup](primitive.md#action-sounds) never reaches it. OpenPW
+omits the `PwAttackVoice` callback on both units.
+
+Dinos uses group 5 for berry work at step 21 (CHR `0x245c`, C). OpenPW plays
+`Work` when gathering starts.
+
 ## Buildings
 
 | # | Building | HP | Armour | Cost | Time | Size | Pop | Needs | Trains | Researches | Sells |
