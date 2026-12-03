@@ -36,6 +36,7 @@ namespace OpenRA.Mods.Pw.Traits
 		readonly Actor self;
 		readonly PwManaInfo info;
 		int ticks;
+		int powerBonus;
 
 		public PwMana(Actor self, PwManaInfo info)
 		{
@@ -45,9 +46,18 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		public int Mana { get; private set; }
-		public int Max => info.Max + PwUpgrades.Bonus(self, u => u.Mana);
+		public int Max => info.Max + PwUpgrades.Bonus(self, u => u.Mana) + powerBonus;
 
 		public void Give(int amount) => Mana = Math.Min(Max, Mana + amount);
+
+		internal void ApplyPowerCheat()
+		{
+			if (Max == 0)
+				return;
+
+			powerBonus += 100;
+			Mana += 100;
+		}
 
 		// A share of its most, in percent (a unit Resurrect raises), and an amount besides (the tests).
 		public void SetShare(int percent, int extra = 0) => Mana = Math.Min(Max, Max * percent / 100 + extra);

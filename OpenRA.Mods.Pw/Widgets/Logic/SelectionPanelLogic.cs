@@ -195,7 +195,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			var levels = actor.TraitOrDefault<PwLevels>();
 			if (levels != null)
-				entries.Add((FluentProvider.GetMessage("label-stat-level", "level", levels.Level, "xp", levels.Experience, "next", levels.ExperiencePerLevel),
+				entries.Add((FluentProvider.GetMessage("label-stat-level", "level", levels.DisplayLevel, "xp", levels.Experience, "next", levels.ExperiencePerLevel),
 					FluentProvider.GetMessage("tooltip-stat-level")));
 
 			if (actor.TraitsImplementing<Armament>().Any())

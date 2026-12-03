@@ -1,0 +1,86 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenPW Developers and Contributors
+ * This file is part of OpenPW, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Linq;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common.Orders;
+using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.Traits;
+using OpenRA.Traits;
+using OpenRA.Widgets;
+
+namespace OpenRA.Mods.Pw.Widgets
+{
+	public sealed class PwWorldInteractionControllerWidget : WorldInteractionControllerWidget
+	{
+		readonly WorldRenderer worldRenderer;
+		int2 down;
+
+		[ObjectCreator.UseCtor]
+		public PwWorldInteractionControllerWidget(World world, WorldRenderer worldRenderer) : base(world, worldRenderer)
+		{
+			this.worldRenderer = worldRenderer;
+		}
+
+		public override void Initialize(WidgetArgs args)
+		{
+			// Use the original world input slot so the viewport and HUD keep their input priority.
+			var playerWidgets = Parent;
+			var stock = playerWidgets.Parent.Parent.Get("INTERACTION_CONTROLLER");
+			var worldWidgets = stock.Parent;
+			playerWidgets.RemoveChild(this);
+			stock.Removed();
+			worldWidgets.Children[worldWidgets.Children.IndexOf(stock)] = this;
+			Parent = worldWidgets;
+			Id = stock.Id;
+			base.Initialize(args);
+			Bounds = stock.Bounds;
+		}
+
+		public override bool HandleMouseInput(MouseInput mi)
+		{
+			if (mi.Button != MouseButton.Left)
+				return base.HandleMouseInput(mi);
+
+			var pixel = worldRenderer.Viewport.ViewToWorldPx(mi.Location);
+			if (mi.Event == MouseInputEvent.Down)
+				down = pixel;
+
+			if (mi.Event != MouseInputEvent.Up || !HasMouseFocus)
+				return base.HandleMouseInput(mi);
+
+			var selection = (PwPrimarySelection)World.Selection;
+			var isClick = (down - pixel).Length <= Game.Settings.Game.SelectionDeadzone;
+			var clicked = isClick ? SelectionUtils.SelectHighestPriorityActorAtPoint(World, pixel, mi.Modifiers).FirstOrDefault() : null;
+			selection.FromMouse = true;
+			selection.Clicked = clicked;
+			if (mi.Modifiers == Modifiers.Ctrl && clicked != null && clicked.Owner == World.LocalPlayer
+				&& World.OrderGenerator is UnitOrderGenerator)
+			{
+				selection.SameType = SelectionUtils.SelectActorsOnScreen(World, worldRenderer, null, [clicked.Owner])
+					.Where(a => a.Info == clicked.Info).Append(clicked).Distinct();
+				// Use the engine's same-type branch, including its classic-mouse order bypass.
+				mi = mi with { MultiTapCount = 2 };
+			}
+
+			try
+			{
+				return base.HandleMouseInput(mi);
+			}
+			finally
+			{
+				selection.FromMouse = false;
+				selection.Clicked = null;
+				selection.SameType = null;
+			}
+		}
+	}
+}

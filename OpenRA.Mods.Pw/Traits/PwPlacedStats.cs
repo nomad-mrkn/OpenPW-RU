@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System;
+using System.Reflection;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
@@ -36,9 +38,15 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwPlacedStats(init.GetOrDefault<PwStatsInit>()); }
 	}
 
-	public class PwPlacedStats : IPwStatBonus, IDamageModifier
+	public class PwPlacedStats : IPwStatBonus, IDamageModifier, ISync
 	{
+		// The pinned Health trait exposes no setter for the ceiling used by healing and repair.
+		static readonly FieldInfo MaxHP = typeof(Health).GetField("<MaxHP>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)
+			?? throw new InvalidOperationException("Health.MaxHP backing field not found. Update PwPlacedStats for this engine.");
+
 		readonly int attack, armor, damage;
+		[VerifySync] int powerAttack;
+		[VerifySync] int powerArmor;
 
 		public PwPlacedStats(PwStatsInit init)
 		{
@@ -53,9 +61,26 @@ namespace OpenRA.Mods.Pw.Traits
 			damage = init.Damage > 0 ? init.Damage : 100;
 		}
 
-		int IPwStatBonus.AttackBonus => attack;
+		internal void ApplyPowerCheat(Actor actor)
+		{
+			var levels = actor.TraitOrDefault<PwLevels>();
+			var oldAttack = levels?.AttackBonus ?? 0;
+			var oldArmor = levels?.ArmorBonus ?? 0;
+			levels?.ApplyPowerCheat();
+			powerAttack += 100 + oldAttack - (levels?.AttackBonus ?? 0);
+			powerArmor += 100 + oldArmor - (levels?.ArmorBonus ?? 0);
+			if (actor.TraitOrDefault<Health>() is { } health)
+			{
+				MaxHP.SetValue(health, health.MaxHP + 100);
+				health.InflictDamage(actor, actor, new Damage(-100), true);
+			}
 
-		int IPwStatBonus.ArmorBonus => armor;
+			actor.TraitOrDefault<PwMana>()?.ApplyPowerCheat();
+		}
+
+		int IPwStatBonus.AttackBonus => attack + powerAttack;
+
+		int IPwStatBonus.ArmorBonus => armor + powerArmor;
 
 		int IDamageModifier.GetDamageModifier(Actor attacker, Damage damage) => this.damage;
 	}
