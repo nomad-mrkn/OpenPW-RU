@@ -57,6 +57,7 @@ demon-skeleton:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
+	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -237,6 +238,7 @@ demon-devil:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
+	PwPositionMode:
 	-Crushable:
 	Passenger:
 		Weight: 12
@@ -315,6 +317,7 @@ demon-devil:
 
 demon-risezombie1:
 	Inherits: ^Zombie
+	PwPositionMode:
 	RenderSprites:
 		Image: demon-risezombie1
 	Mobile:

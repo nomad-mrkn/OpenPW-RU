@@ -12,10 +12,13 @@
 using System.Linq;
 using Eluant;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Scripting;
 using OpenRA.Traits;
+using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Tests
 {
@@ -90,6 +93,109 @@ namespace OpenRA.Mods.Pw.Tests
 
 		[Desc("Select one actor, as a click would.")]
 		public void Select(Actor actor) => actor.World.Selection.Combine(actor.World, new[] { actor }, false, true);
+
+		[Desc("Give a real move order, which can release Hold Position.")]
+		public void MoveOrder(Actor unit, CPos cell) =>
+			Resolve(unit, new Order("Move", unit, Target.FromCell(unit.World, cell), false));
+
+		[Desc("Whether the unit is holding its position.")]
+		public bool Holding(Actor actor) => actor.TraitOrDefault<PwPositionMode>()?.Holding ?? false;
+
+		[Desc("The unit's automatic targeting stance.")]
+		public string Stance(Actor actor) => actor.Trait<AutoTarget>().Stance.ToString();
+
+		[Desc("Run the normal widget update after a scripted change to the selection.")]
+		public void RefreshSelectionPanels() => Ui.Tick();
+
+		[Desc("The visible command in a grid cell, including its enabled state.")]
+		public string CommandCell(int index)
+		{
+			var button = CommandButton(index);
+			if (button == null)
+				return "";
+
+			var text = button.GetTooltipText();
+			return button.IsDisabled() ? $"Locked: {text}" : text;
+		}
+
+		[Desc("Whether the position controls occupy their assigned cells without covering another command.")]
+		public bool PositionControlsAligned()
+		{
+			var panel = Ui.Root.Get("COMMAND_PANEL");
+			return new[] { CommandPanelLogic.GuardSlot, CommandPanelLogic.HoldSlot }.All(index =>
+			{
+				var slot = panel.Get($"SLOT_{index}");
+				var button = CommandButton(index);
+				return button != null && !slot.IsVisible() && button.RenderBounds == slot.RenderBounds && button.RenderBounds.Width > 0;
+			});
+		}
+
+		[Desc("Click the visible command in a grid cell through the normal widget input path.")]
+		public bool ClickCommandCell(int index)
+		{
+			var button = CommandButton(index);
+			if (button == null || button.IsDisabled())
+				return false;
+
+			var input = new DefaultInputHandler(Context.World);
+			var bounds = button.RenderBounds;
+			var point = new int2(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+			input.OnMouseInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, point, default, Modifiers.None, 1));
+			var focused = button.HasMouseFocus;
+			input.OnMouseInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, point, default, Modifiers.None, 1));
+			return focused;
+		}
+
+		static ButtonWidget CommandButton(int index)
+		{
+			var panel = Ui.Root.Get("COMMAND_PANEL");
+			var modes = panel.Get("UNIT_POSITION_COMMANDS");
+			if (modes.IsVisible())
+			{
+				if (index == CommandPanelLogic.GuardSlot)
+					return modes.Get<ButtonWidget>("GUARD_POSITION");
+				if (index == CommandPanelLogic.HoldSlot)
+					return modes.Get<ButtonWidget>("HOLD_POSITION");
+			}
+
+			var button = panel.Get<ButtonWidget>($"SLOT_{index}");
+			return button.IsVisible() ? button : null;
+		}
+
+		[Desc("Whether the Hold Position button currently shows the selected actors as holding.")]
+		public bool HoldHighlighted() =>
+			Ui.Root.Get<ButtonWidget>("HOLD_POSITION").IsHighlighted();
+
+		[Desc("The active map input mode.")]
+		public string InputMode() => Context.World.OrderGenerator.GetType().Name;
+
+		[Desc("Visible text from the selection panel's stat lines.")]
+		public string SelectionStats() => string.Join("|", Ui.Root.Get("SELECTION_PANEL").Children
+			.OfType<LabelWithTooltipWidget>().Where(w => w.Id.StartsWith("LINE_", System.StringComparison.Ordinal) && w.IsVisible())
+			.Select(w => w.GetText()));
+
+		[Desc("The selection panel's current health fill width. Zero when it is hidden.")]
+		public int SelectionHealthWidth()
+		{
+			var bar = Ui.Root.Get("HEALTH_FILL");
+			return bar.IsVisible() ? bar.Bounds.Width : 0;
+		}
+
+		[Desc("Dispose the actor at frame end without waiting for a removal activity.")]
+		public void DisposeActor(Actor actor) => actor.Dispose();
+
+		[Desc("Read the cached widgets after queued actor disposal or ownership changes, before they tick again.")]
+		public void AfterFrameEnd(LuaFunction callback)
+		{
+			var function = (LuaFunction)callback.CopyReference();
+			Context.World.AddFrameEndTask(_ =>
+			{
+				using (function)
+				{
+					using var result = function.Call();
+				}
+			});
+		}
 
 		[Desc("Whether a worker may place a building with its top left at a cell (the placement check).")]
 		public bool CanPlace(Actor builder, string building, CPos cell)

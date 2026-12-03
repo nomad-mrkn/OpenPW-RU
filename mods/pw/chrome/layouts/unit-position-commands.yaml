@@ -1,0 +1,16 @@
+Container@UNIT_POSITION_COMMANDS:
+	Children:
+		Button@GUARD_POSITION:
+			Font: Tiny
+			Text: button-pw-guard-position
+			TooltipContainer: TOOLTIP_CONTAINER
+			TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+			TooltipText: button-pw-guard-position
+			TooltipDesc: tooltip-pw-guard-position
+		Button@HOLD_POSITION:
+			Font: Tiny
+			Text: button-pw-hold-position
+			TooltipContainer: TOOLTIP_CONTAINER
+			TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
+			TooltipText: label-pw-hold-position
+			TooltipDesc: tooltip-pw-hold-position

@@ -51,6 +51,7 @@ tyrano-masos:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
+	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -184,6 +185,7 @@ tyrano-dilophos:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	Inherits@disguise: ^Disguisable
+	PwPositionMode:
 	Passenger:
 		Weight: 2
 	# Level.lvt has a row 4 bonus for it, which no code reads (docs/game/rules.md).

@@ -213,7 +213,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 
 			var mana = actor.TraitOrDefault<PwMana>();
-			if (mana != null)
+			if (mana?.Max > 0)
 				entries.Add((FluentProvider.GetMessage("label-stat-mana", "mana", mana.Mana, "max", mana.Max), FluentProvider.GetMessage("tooltip-stat-mana")));
 
 			var construction = actor.TraitOrDefault<UnderConstruction>();

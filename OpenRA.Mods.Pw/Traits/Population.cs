@@ -126,7 +126,14 @@ namespace OpenRA.Mods.Pw.Traits
 				return false;
 
 			if (isUpgrade)
-				Actor.Owner.PlayerActor.Trait<PwUpgrades>().Complete(unit);
+			{
+				var upgrades = Actor.Owner.PlayerActor.Trait<PwUpgrades>();
+				if (!upgrades.IsResearched(unit.Name))
+				{
+					upgrades.Complete(unit);
+					PwCompletionIndicators.NotifyCompleted(Actor, unit, PwCompletionIndicators.Kind.Research);
+				}
+			}
 			else
 			{
 				var cell = PwItemPlacement.Cell(Actor);

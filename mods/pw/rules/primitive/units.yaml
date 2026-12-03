@@ -8,6 +8,7 @@ primitive-buildman:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -51,6 +52,7 @@ primitive-powerman:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwPositionMode:
 	Passenger:
 		Weight: 2
 	PwLevels:
@@ -255,6 +257,7 @@ primitive-chief:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwPositionMode:
 	Passenger:
 		Weight: 12
 	PwLevels:

@@ -5,6 +5,7 @@ Chrome:
 	pw|chrome/campaign-select.yaml
 
 ChromeLayout:
+	pw|chrome/layouts/unit-position-commands.yaml
 	common|chrome/assetbrowser.yaml
 	common|chrome/color-picker.yaml
 	common|chrome/confirmation-dialogs.yaml
@@ -116,6 +117,7 @@ FluentMessages:
 	common|fluent/rules.ftl
 	pw|fluent/mod.ftl
 	pw|fluent/chrome.ftl
+	pw|fluent/selection-panel.ftl
 	pw|fluent/rules.ftl
 	pw|fluent/upgrades.ftl
 	pw|fluent/items.ftl

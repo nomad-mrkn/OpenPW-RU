@@ -37,7 +37,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		// The camera zooms out this much past the default view (the engine stops there otherwise, as it does for
 		// players; spectators get 0.5).
 		const float ZoomOutScale = 0.75f;
-		const int SlotRows = 2;
 		const int TrainingWidth = 48;
 		const int PanelGap = 6;
 		const int ChatAboveWindowBottom = 56;
@@ -57,6 +56,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		float trainingProgress;
 		Rectangle radarArea;
 		readonly ButtonWidget[] slots;
+		readonly Widget positionCommands;
 		readonly (ButtonWidget Button, string Area, string Image)[] buttons;
 		readonly Widget worldRoot, menuRoot, chatRoot;
 		Widget openPanel;
@@ -85,6 +85,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			trainingIcon.GetSprite = () => null;
 			commands = widget.Get("COMMAND_PANEL");
 			slots = commands.Children.OfType<ButtonWidget>().Where(b => b.Id.StartsWith("SLOT_", System.StringComparison.Ordinal)).ToArray();
+			positionCommands = commands.GetOrNull("UNIT_POSITION_COMMANDS");
 			foreach (var slot in slots)
 			{
 				slot.Get<SpriteWidget>("ICON").GetScale = () => bar.Scale;
@@ -218,20 +219,27 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				art.Bounds = new WidgetBounds(0, 0, button.Bounds.Width, button.Bounds.Height);
 			}
 
-			// The slots: two rows, as many columns as fit, each the original 38 px icon scaled with the bar.
-			var size = (int)(SlotSize * bar.Scale);
-			var gap = (commands.Bounds.Height - SlotRows * size) / (SlotRows + 1);
-			var columns = System.Math.Max(1, (commands.Bounds.Width - gap) / (size + gap));
+			// Keep command cells in the same row and column at every bar scale.
+			const int Columns = CommandPanelLogic.SlotColumns;
+			var cellWidth = commands.Bounds.Width / Columns;
+			var cellHeight = commands.Bounds.Height / CommandPanelLogic.SlotRows;
+			var size = Math.Min((int)(SlotSize * bar.Scale), Math.Min(cellWidth, cellHeight));
 			for (var i = 0; i < slots.Length; i++)
 			{
 				var slot = slots[i];
-				slot.Bounds = new WidgetBounds(gap + i % columns * (size + gap), gap + i / columns * (size + gap), size, size);
+				slot.Bounds = new WidgetBounds(i % Columns * cellWidth + (cellWidth - size) / 2,
+					i / Columns * cellHeight + (cellHeight - size) / 2, size, size);
 				slot.Get<SpriteWidget>("ICON").Bounds = new WidgetBounds(1, 1, size - 2, size - 2);
 				slot.Get("DIM").Bounds = new WidgetBounds(1, 1, size - 2, size - 2);
 				slot.Get("OUTLINE").Bounds = new WidgetBounds(0, 0, size, size);
 				slot.Get<LabelWidget>("PROGRESS").Bounds = new WidgetBounds(0, size - 16, size, 14);
-				if (i >= columns * SlotRows)
-					slot.Visible = false;
+			}
+
+			if (positionCommands != null)
+			{
+				positionCommands.Bounds = new WidgetBounds(0, 0, commands.Bounds.Width, commands.Bounds.Height);
+				positionCommands.Get<ButtonWidget>("GUARD_POSITION").Bounds = slots[CommandPanelLogic.GuardSlot].Bounds;
+				positionCommands.Get<ButtonWidget>("HOLD_POSITION").Bounds = slots[CommandPanelLogic.HoldSlot].Bounds;
 			}
 		}
 
