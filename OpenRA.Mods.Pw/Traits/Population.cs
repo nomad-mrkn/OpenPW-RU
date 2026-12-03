@@ -86,8 +86,10 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwProductionQueue(init, this); }
 	}
 
-	public class PwProductionQueue : ProductionQueue
+	public class PwProductionQueue : ProductionQueue, INotifyProduction
 	{
+		bool announceTraining;
+
 		public PwProductionQueue(ActorInitializer init, PwProductionQueueInfo info)
 			: base(init, info) { }
 
@@ -119,7 +121,15 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			var isUpgrade = unit.HasTraitInfo<PwUpgradeInfo>();
 			if (!isUpgrade && !unit.HasTraitInfo<PwItemInfo>())
-				return base.BuildUnit(unit);
+			{
+				// Production enqueues actor creation and notification in one frame-end task. Bracket that task
+				// so a scripted Produce on the same building cannot announce as a queue completion.
+				var completed = false;
+				Actor.World.AddFrameEndTask(_ => announceTraining = completed);
+				completed = base.BuildUnit(unit);
+				Actor.World.AddFrameEndTask(_ => announceTraining = false);
+				return completed;
+			}
 
 			var done = Queue.FirstOrDefault(i => i.Done && i.Item == unit.Name);
 			if (done == null || !Actor.IsInWorld || Actor.IsDead)
@@ -146,6 +156,15 @@ namespace OpenRA.Mods.Pw.Traits
 
 			EndProduction(done);
 			return true;
+		}
+
+		void INotifyProduction.UnitProduced(Actor self, Actor other, CPos exit)
+		{
+			if (announceTraining)
+			{
+				announceTraining = false;
+				PwEventAnnouncements.TrainingCompleted(other);
+			}
 		}
 	}
 }

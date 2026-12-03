@@ -1,0 +1,32 @@
+Metadata:
+	Title: Training cue fixture
+	Version: test
+FileSystem: DefaultFileSystem
+	Packages:
+		$fixture: fixture
+MapFolders:
+	fixture|maps: System
+Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Pw.dll
+LoadScreen: BlankLoadScreen
+DefaultOrderGenerator: UnitOrderGenerator
+SoundFormats: Wav
+SpriteSequenceFormat: DefaultSpriteSequence
+TerrainFormat: DefaultTerrain
+MapGrid:
+	Type: Rectangular
+GameSpeeds:
+	DefaultSpeed: test
+	Speeds:
+		test:
+			Name: test
+			Timestep: 36
+			OrderLatency: 1
+			NetFrameInterval: 1
+TileSets:
+	fixture|terrain.yaml
+Rules:
+	fixture|rules.yaml
+ChromeMetrics:
+	fixture|metrics.yaml
+Voices:
+	fixture|units.yaml

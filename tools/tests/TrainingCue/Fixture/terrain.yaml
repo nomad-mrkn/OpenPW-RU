@@ -1,0 +1,14 @@
+General:
+	Name: Test
+	Id: TEST
+	TileSize: 32, 32
+Terrain:
+	TerrainType@Clear:
+		Type: Clear
+Templates:
+	Template@0:
+		Id: 0
+		Images: unused.png
+		Size: 1, 1
+		Tiles:
+			0: Clear

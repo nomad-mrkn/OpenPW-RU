@@ -37,18 +37,27 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public static void ConstructionCompleted(Actor worker)
 		{
-			if (worker.Owner != worker.World.LocalPlayer)
+			PlayCompletionVoice(worker, "Built");
+		}
+
+		public static void TrainingCompleted(Actor unit)
+		{
+			PlayCompletionVoice(unit, "Trained");
+		}
+
+		static void PlayCompletionVoice(Actor unit, string phrase)
+		{
+			if (unit.Owner != unit.World.LocalPlayer)
 				return;
 
-			// The CHR group 8 clip is global and has its own sound slot. A worker
-			// already playing an acknowledgement or work sound can still announce it.
-			var voiceSet = worker.TraitsImplementing<IVoiced>()
-				.FirstOrDefault(v => v.HasVoice(worker, "Built"))?.VoiceSet;
+			// The CHR completion cues are head-relative and independent of actor voice playback.
+			var voiceSet = unit.TraitsImplementing<IVoiced>()
+				.FirstOrDefault(v => v.HasVoice(unit, phrase))?.VoiceSet;
 			if (voiceSet == null)
 				return;
 
-			var voices = worker.World.Map.Rules.Voices[voiceSet];
-			var clip = voices.VoicePools.Value["Built"].GetNext();
+			var voices = unit.World.Map.Rules.Voices[voiceSet];
+			var clip = voices.VoicePools.Value[phrase].GetNext();
 			if (clip != null)
 				Game.Sound.Play(SoundType.World, voices.DefaultPrefix + clip + voices.DefaultVariant);
 		}
