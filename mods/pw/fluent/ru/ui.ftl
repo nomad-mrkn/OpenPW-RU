@@ -79,6 +79,8 @@ tooltip-drop-meat = { $meat ->
 }
 label-stat-mana = Мана { $mana }/{ $max }
 label-stat-construction = Строительство { $percent }%
+notification-construction-completed = Строительство завершено: { $name }
+notification-research-completed = Исследование завершено: { $name }
 label-end-elapsed = Прошло времени: { $time }
 label-end-continue = Щёлкните, чтобы продолжить
 hotkey-description-patrol = Патрулировать

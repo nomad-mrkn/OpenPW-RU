@@ -18,7 +18,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
-	// Draws exposure dots and local attack alerts over the sibling radar using its map rectangle and scale.
+	// Draws exposure dots and local alerts over the sibling radar using its map rectangle and scale.
 	public class ExposureRadarWidget : Widget
 	{
 		static readonly FieldInfo RadarMapRect = typeof(RadarWidget).GetField("mapRect", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -56,6 +56,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (exposure != null && exposure.Enabled)
 				DrawExposure(mapRect, scale);
 
+			DrawCompletionIndicators(mapRect, scale);
 			DrawAttackIndicators(mapRect, scale);
 		}
 
@@ -100,6 +101,57 @@ namespace OpenRA.Mods.Pw.Widgets
 					var corner = new Vector3(radius, radius, 0);
 					r.DrawRect(center - corner, center + corner, pixel, PwMinimapAttackIndicator.RingColor(ring));
 				}
+			}
+		}
+
+		void DrawCompletionIndicators(Rectangle mapRect, float mapScale)
+		{
+			var viewer = world.RenderPlayer;
+			if (!PwCompletionIndicators.CanShow(world.LocalPlayer, viewer))
+				return;
+
+			var indicator = viewer.PlayerActor.TraitOrDefault<PwCompletionIndicators>();
+			if (indicator == null || indicator.Cues.Count == 0)
+				return;
+
+			if (radar.IsVisible() && RadarOpen?.GetValue(radar) is true)
+			{
+				var r = Game.Renderer.RgbaColorRenderer;
+				var pixel = bar?.Scale ?? 1f;
+				foreach (var cue in indicator.Cues)
+				{
+					var radius = PwCompletionIndicators.RadiusAt(world.WorldTick - cue.StartTick) * pixel;
+					if (radius <= 0)
+						continue;
+
+					var cell = world.Map.CellContaining(cue.Position).ToMPos(world.Map);
+					var center = PwMinimapAttackIndicator.Project(cell, world.Map.Bounds, mapRect, mapScale).ToVector3();
+					var corner = new Vector3(radius, radius, 0);
+					r.DrawRect(center - corner, center + corner, pixel, cue.PulseColor);
+				}
+			}
+
+			if (bar == null)
+				return;
+
+			var font = Game.Renderer.Fonts["Bold"];
+			var bounds = bar.RenderBounds;
+			float bottom = bar.Top - 4;
+			for (var i = indicator.Cues.Count - 1; i >= 0; i--)
+			{
+				var cue = indicator.Cues[i];
+				if (!PwCompletionIndicators.NoticeVisibleAt(world.WorldTick - cue.StartTick))
+					break;
+
+				var text = cue.NoticeText();
+				var size = font.Measure(text);
+				var top = bottom - size.Y;
+				if (top < bounds.Top)
+					break;
+
+				var left = bounds.X + (bounds.Width - size.X) / 2f;
+				font.DrawTextWithContrast(text, new Vector2(left, top), Color.White, Color.Black, 2);
+				bottom = top - 2;
 			}
 		}
 
