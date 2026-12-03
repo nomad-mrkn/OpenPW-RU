@@ -18,18 +18,19 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
-	// The exposed players' markers (PwExposure) on the minimap: a red dot per unit or building the viewer can't see,
-	// drawn over the RadarWidget named by Radar (a sibling), with its own map rectangle and scale.
+	// Draws exposure dots and local attack alerts over the sibling radar using its map rectangle and scale.
 	public class ExposureRadarWidget : Widget
 	{
 		static readonly FieldInfo RadarMapRect = typeof(RadarWidget).GetField("mapRect", BindingFlags.NonPublic | BindingFlags.Instance);
 		static readonly FieldInfo RadarScale = typeof(RadarWidget).GetField("previewScale", BindingFlags.NonPublic | BindingFlags.Instance);
+		static readonly FieldInfo RadarOpen = typeof(RadarWidget).GetField("hasRadar", BindingFlags.NonPublic | BindingFlags.Instance);
 
 		public string Radar = "RADAR";
 
 		readonly World world;
 		readonly PwExposure exposure;
 		RadarWidget radar;
+		InterfaceBarWidget bar;
 
 		[ObjectCreator.UseCtor]
 		public ExposureRadarWidget(World world)
@@ -42,15 +43,24 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			base.Initialize(args);
 			radar = Parent.Get<RadarWidget>(Radar);
+			bar = Parent.GetOrNull<InterfaceBarWidget>("INTERFACE_BAR");
 		}
 
 		public override void Draw()
 		{
-			if (exposure == null || !exposure.Enabled || RadarMapRect == null || RadarScale == null)
+			if (RadarMapRect == null || RadarScale == null)
 				return;
 
 			var mapRect = (Rectangle)RadarMapRect.GetValue(radar);
 			var scale = (float)RadarScale.GetValue(radar);
+			if (exposure != null && exposure.Enabled)
+				DrawExposure(mapRect, scale);
+
+			DrawAttackIndicators(mapRect, scale);
+		}
+
+		void DrawExposure(Rectangle mapRect, float scale)
+		{
 			var bounds = world.Map.Bounds;
 			var size = System.Math.Max(2f, scale + 1);
 			var r = Game.Renderer.RgbaColorRenderer;
@@ -60,6 +70,36 @@ namespace OpenRA.Mods.Pw.Widgets
 				var x = mapRect.X + scale * (uv.U - bounds.Left + 0.5f) - size / 2;
 				var y = mapRect.Y + scale * (uv.V - bounds.Top + 0.5f) - size / 2;
 				r.FillRect(new Vector3(x, y, 0), new Vector3(x + size, y + size, 0), exposure.Info.MarkerColor);
+			}
+		}
+
+		void DrawAttackIndicators(Rectangle mapRect, float mapScale)
+		{
+			var viewer = world.RenderPlayer;
+			if (!PwMinimapAttackIndicator.CanShow(world.LocalPlayer, viewer)
+				|| !radar.IsVisible() || RadarOpen?.GetValue(radar) is not true)
+				return;
+
+			var indicator = viewer.PlayerActor.TraitOrDefault<PwMinimapAttackIndicator>();
+			if (indicator == null)
+				return;
+
+			var r = Game.Renderer.RgbaColorRenderer;
+			var pixel = bar?.Scale ?? 1f;
+			foreach (var marker in indicator.Markers)
+			{
+				var phase = PwMinimapAttackIndicator.FrameAt(world.WorldTick - marker.StartTick);
+				if (phase < 0)
+					continue;
+
+				var cell = world.Map.CellContaining(marker.Position).ToMPos(world.Map);
+				var center = PwMinimapAttackIndicator.Project(cell, world.Map.Bounds, mapRect, mapScale).ToVector3();
+				for (var ring = 0; ring < PwMinimapAttackIndicator.RingCount(phase); ring++)
+				{
+					var radius = PwMinimapAttackIndicator.Radius(phase, ring) * pixel;
+					var corner = new Vector3(radius, radius, 0);
+					r.DrawRect(center - corner, center + corner, pixel, PwMinimapAttackIndicator.RingColor(ring));
+				}
 			}
 		}
 
