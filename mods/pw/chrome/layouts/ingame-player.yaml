@@ -4,6 +4,7 @@
 Container@PLAYER_WIDGETS:
 	Logic: MenuButtonsChromeLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwBriefingLogic
 	Children:
+		PwWorldInteractionController:
 		# Control groups (Ctrl+number makes one, the number selects it; the original's manual lists the same), and the key
 		# that takes the selection out of its group: the hotkeys are common|hotkeys/control-groups.yaml.
 		LogicKeyListener@PLAYER_KEYHANDLER:

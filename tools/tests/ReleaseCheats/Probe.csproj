@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<EngineBin>../../../engine/bin</EngineBin>
+		<!-- .NET expects StartupHook in the global namespace. -->
+		<NoWarn>$(NoWarn);CA1050</NoWarn>
+	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" Private="false" />
+		<Reference Include="OpenRA.Mods.Common" HintPath="$(EngineBin)/OpenRA.Mods.Common.dll" Private="false" />
+	</ItemGroup>
+</Project>
