@@ -1,0 +1,76 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenPW Developers and Contributors
+ * This file is part of OpenPW, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * either version 3 of the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Linq;
+using OpenRA.Mods.Common.Activities;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Primitives;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.Pw.Traits
+{
+	[Desc("Uses the original distance comparator for the Devil's direct attacks on ground units.")]
+	public sealed class PwDevilArmamentInfo : ArmamentInfo
+	{
+		public override object Create(ActorInitializer init) => new PwDevilArmament(init.Self, this);
+	}
+
+	public sealed class PwDevilArmament(Actor self, PwDevilArmamentInfo info) : Armament(self, info)
+	{
+		const int WDistPerPixel = 32;
+		WDist? orderedRange;
+
+		public override WDist MaxRange() => orderedRange ?? base.MaxRange();
+
+		internal static bool IsGroundUnit(in Target target) => target.Type == TargetType.Actor
+			&& target.Actor.Info.HasTraitInfo<MobileInfo>() && target.Actor.GetEnabledTargetTypes().Contains("Ground");
+
+		internal static bool IsInOrderedRange(WPos origin, in Target target, WDist range)
+		{
+			var delta = target.CenterPosition - origin;
+			var x = Math.Abs(delta.X);
+			var y = Math.Abs(delta.Y);
+
+			// Pw.exe 0x459510: longer axis plus the integer quarter of the shorter axis in original pixels.
+			return Math.Max(x, y) + Math.Min(x, y) / (4 * WDistPerPixel) * WDistPerPixel <= range.Length;
+		}
+
+		internal sealed class OrderedAttack(Actor self, in Target target, PwDevilArmament armament, Color? targetLineColor)
+			: Attack(self, target, true, false, targetLineColor)
+		{
+			protected override AttackStatus TickAttack(Actor self, AttackFrontal attack)
+			{
+				var range = armament.MaxRange();
+				if (!IsGroundUnit(target))
+					return base.TickAttack(self, attack);
+
+				var origin = self.CenterPosition;
+				var inRange = IsInOrderedRange(origin, target, range);
+				if (inRange == target.IsInRange(origin, range))
+					return base.TickAttack(self, attack);
+
+				// Adapt the engine's Euclidean checks for this target and tick. Attack and CheckFire
+				// still handle facing, target validity, reload and impact using the real actor target.
+				var distanceSquared = target.Positions.Min(p => (p - origin).HorizontalLengthSquared);
+				var inclusiveDistance = (int)Exts.ISqrt(distanceSquared, Exts.ISqrtRoundMode.Ceiling);
+				armament.orderedRange = new WDist(inRange ? inclusiveDistance : inclusiveDistance - 1);
+				try
+				{
+					return base.TickAttack(self, attack);
+				}
+				finally
+				{
+					armament.orderedRange = null;
+				}
+			}
+		}
+	}
+}
