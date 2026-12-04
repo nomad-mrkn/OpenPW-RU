@@ -55,6 +55,9 @@ actor-primitive-landincreaser =
 actor-primitive-skyincreaser =
     .name = Храм неба
 
+actor-primitive-upgrade-fall-out-for-chief =
+    .name = Исследовать умение вождя насылать порчу
+
 actor-tyrano-dinos =
     .name = Дино
 actor-tyrano-masos =

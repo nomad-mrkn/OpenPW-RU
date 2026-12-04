@@ -141,3 +141,30 @@ Use the rebuilt candidate in Russian with a disposable support profile.
 
 The coordinator still needs a candidate build of the patched engine, the
 1920×1080 live receipt, and `step_check` before closing OPW-25d.
+
+## Release names from the tick 1000 review
+
+The operator saw English names in the OPW-37 completion notices on `4b2dc66`,
+whose manifest predates the OPW-25d overlay. OPW-37 completion notices and
+the production panel resolve `Tooltip.Name` through `FluentProvider`. This
+check treats the reported names as the House actor and the Sanctuary research
+entry. The research entry and the Chief's separate ability button have distinct
+keys.
+
+| Configured name key | English | Russian |
+| --- | --- | --- |
+| `actor-primitive-house.name` | House | Дом |
+| `actor-primitive-upgrade-fall-out-for-chief.name` | Improve Fall out for Chief | Исследовать умение вождя насылать порчу |
+
+The House translation already agrees with the Russian `Jw2_09.trc` member
+`House.chr` at `0x10c`. The Russian `Jw2_10.trc` member `Upgrade.upi` supplies
+the research label as a CP1251 string at `0x398`. The same offset in the English
+archive gives the existing English label. Russian `Chief.chr` and `Fall out.maz`
+confirm the terminology «Вождь» and «Порча».
+
+`LocaleSmoke --ru-ui-polish` reads both configured `Tooltip.Name` keys with
+OpenRA's MiniYaml loader and checks their resolved labels. The focused pytest
+checks the Builder's construction list and the research entry's Sanctuary queue.
+`OPW25D_RELEASE_NAMES_FOCUSED PASS`, the execution commands, source pins, and
+logs are recorded under `.runtime/opw25d-release-names-1018/`. The combined pilot
+will verify both names in the completion notices.

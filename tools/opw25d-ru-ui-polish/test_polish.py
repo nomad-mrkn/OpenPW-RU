@@ -181,3 +181,14 @@ def test_conversion_stage_keys_follow_installer_ids():
     assert 'uiLocale.TryGetMessage($"pw-content-stage-{stage.Name}", out var description)' in logic
     assert "return stage.Description;" in logic
     assert "currentStage = GetStageDescription(stage);" in logic
+
+
+def test_release_name_actors_are_in_primitive_production():
+    rules = ROOT / "mods/pw/rules/primitive"
+    units = parse_miniyaml(rules / "units.yaml")
+    types = nested(units, "primitive-buildman", "Builder", "Types").value
+    assert "primitive-house" in [name.strip() for name in types.split(",")]
+
+    upgrades = parse_miniyaml(rules / "upgrades.yaml")
+    queue = nested(upgrades, "primitive-upgrade-fall-out-for-chief-1", "Buildable", "Queue")
+    assert queue.value == "primitive-sanctuary"

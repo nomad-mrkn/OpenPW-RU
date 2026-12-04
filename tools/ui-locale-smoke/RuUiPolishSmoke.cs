@@ -46,9 +46,24 @@ static class RuUiPolishSmoke
 		Check("pw-mission-objective-primary", "Primary", "Главная");
 		Check("pw-mission-objective-speaker", "Objective", "Задание");
 		Check("pw-system-message-label", "Battlefield Control", "Командование");
-		Console.WriteLine($"Checked {names.Length} actor names (locale: {Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE") ?? "unset"}).");
+		var locale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE") ?? "unset";
+		CheckReleaseName("buildings", "primitive-house", "House", "Дом");
+		CheckReleaseName("upgrades", "primitive-upgrade-fall-out-for-chief-1",
+			"Improve Fall out for Chief", "Исследовать умение вождя насылать порчу");
+		Console.WriteLine($"Checked {names.Length} actor names (locale: {locale}).");
 
 		void Check(string key, string en, string ru) => Equal(russian ? ru : en, FluentProvider.GetMessage(key));
+
+		void CheckReleaseName(string rulesFile, string actor, string en, string ru)
+		{
+			var path = $"pw|rules/primitive/{rulesFile}.yaml";
+			using var stream = files.Open(path);
+			var key = MiniYaml.FromStream(stream, path).Single(node => node.Key == actor).Value
+				.NodeWithKey("Tooltip").Value.NodeWithKey("Name").Value.Value;
+			var name = FluentProvider.GetMessage(key);
+			Equal(russian ? ru : en, name);
+			Console.WriteLine($"{actor} ({key}, locale: {locale}) = {name}");
+		}
 	}
 
 	public static void CheckContent(string modsPath, string enginePath)
