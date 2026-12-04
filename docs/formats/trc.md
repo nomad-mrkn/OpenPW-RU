@@ -55,14 +55,14 @@ it reads (`GameFolder.RequiredArchives`), not `Pw.exe`.
 
 ## `JW2_05.TRC` global sounds
 
-Entries are counted from 0, each a `RIFF/WAVE` file; race numbers are Primitive 0, Elf 1, Tyrano 2, Demon 3. The
-triggers are confirmed in code (C).
+The entries below are zero-based `RIFF/WAVE` members (C, checked against the archive). Race numbers are
+Primitive 0, Elf 1, Tyrano 2 and Demon 3. The trigger column gives decompiled routes (D).
 
 | Event | Entry | Trigger in `Pw.exe` |
 |---|---|---|
 | Action rejected | 2 | `0x462870`, including failed building placement at `0x45e351` and `0x45fc31` |
 | Mission result | 6 or 7 | `0x46248d`, called from the result screen at `0x46ab5f` |
-| Under attack | `9 + 2 × race` or the next entry | `0x458203`: damage to a local player's actor from another owner, with one 10,000 ms wait shared by all; `0x46288b` picks one of the two clips once the minimap shows the alert |
+| Under attack | `9 + 2 × race` or the following entry | `0x458203` checks damage to a locally owned actor from a different owner and applies a shared 10,000 ms cooldown. `0x46288b` chooses one of the two clips after the minimap admits the alert. |
 | Research completed | `29 + race` | `0x462849` after local research completes at `0x4570f6` |
 
 Local training and construction completion use the new unit's or builder's [character sounds](chr.md#sounds).

@@ -40,9 +40,12 @@ to twice that), then goes away (C). The shot moves and hits as mode 4, so the at
 forward and burns what stands in its path; the flames left behind do no damage. Its record also holds 18-pixel
 steps for the eight directions at 0x198–0x1d4 (D).
 
-The Devil's weapon (record 34) has `0x14c = 1`, yet hits at once: its handler at `0x477a70` makes the effect at the
-target and sets the impact flag `0x80` at `0x477aad` (C). In the original's Demon mission 1, its effects started in
-the impact state.
+For the Devil observation below, **C** marks archive checks and recorded attack states. **D** marks the
+decompiled handler.
+
+The Devil's weapon (record 34) has `0x14c = 1` (C, checked against `JW2_12`). Its handler at `0x477a70` creates the
+effect at the target and sets impact flag `0x80` at `0x477aad` (D, decompiled). This matches the initial impact-state
+records seen in ordinary attacks on ground creatures in Demon mission 1 (C).
 
 Melee hits (`Velocis hit`, `Chief hit`) have sounds but no frames. `R-zombie` and `R-skeleton` are records only.
 
