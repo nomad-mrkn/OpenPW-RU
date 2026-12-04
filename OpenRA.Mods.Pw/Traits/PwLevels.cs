@@ -76,6 +76,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public int Level { get; private set; }
 		public int Experience { get; private set; }
+		internal int DisplayLevel => powerCheat ? Level + 1 : Level;
+		bool powerCheat;
 
 		// Experience per level, less the player's "Reduce Level Up Exp." upgrade.
 		public int ExperiencePerLevel => Math.Max(1, info.XpPerLevel - PwUpgrades.Bonus(self, u => u.LevelCost));
@@ -133,6 +135,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 			if (!string.IsNullOrEmpty(info.LevelUpImage))
 				self.World.AddFrameEndTask(w => w.Add(new SpriteEffect(self, w, info.LevelUpImage, info.LevelUpSequence, info.LevelUpPalette)));
+		}
+
+		internal void ApplyPowerCheat()
+		{
+			Level = info.MaxLevel;
+			powerCheat = true;
 		}
 
 		Armament[] Armaments => armaments ??= self.TraitsImplementing<Armament>().ToArray();

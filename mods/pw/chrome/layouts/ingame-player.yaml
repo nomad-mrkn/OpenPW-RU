@@ -4,6 +4,13 @@
 Container@PLAYER_WIDGETS:
 	Logic: MenuButtonsChromeLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwBriefingLogic
 	Children:
+		PwWorldInteractionController:
+		ControlGroups:
+			SelectGroupKeyPrefix: ControlGroupSelect
+			CreateGroupKeyPrefix: ControlGroupCreate
+			AddToGroupKeyPrefix: ControlGroupAddTo
+			CombineWithGroupKeyPrefix: ControlGroupCombineWith
+			JumpToGroupKeyPrefix: ControlGroupJumpTo
 		LogicTicker@SIDEBAR_TICKER:
 		InterfaceBar@INTERFACE_BAR:
 			Width: WINDOW_WIDTH
@@ -45,7 +52,6 @@ Container@PLAYER_WIDGETS:
 		Radar@RADAR:
 			Width: 118
 			Height: 127
-			WorldInteractionController: INTERACTION_CONTROLLER
 		# The exposed enemies' markers over the minimap (PwExposure); it draws where the radar draws the map.
 		ExposureRadar@EXPOSURE_RADAR:
 			Radar: RADAR

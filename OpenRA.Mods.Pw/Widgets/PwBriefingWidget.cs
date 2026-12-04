@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
@@ -40,11 +41,17 @@ namespace OpenRA.Mods.Pw.Widgets
 		bool hover;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
+			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose) { }
+
+		internal PwBriefingWidget(World world, string header, string story, Action onClose)
+			: this(world, header, StoryPages(story), onClose) { }
+
+		PwBriefingWidget(World world, string header, IEnumerable<(string File, string Text)> content, Action onClose)
 		{
 			this.world = world;
 			this.onClose = onClose;
-			header = PwBriefingInfo.Unescape(info.Header);
-			foreach (var (file, text) in info.PageList)
+			this.header = header;
+			foreach (var (file, text) in content)
 				pages.Add((LoadPicture(file), text));
 
 			button = ChromeProvider.GetImage("briefing", "continue");
@@ -53,6 +60,18 @@ namespace OpenRA.Mods.Pw.Widgets
 			textArea = Area("area-1", new Rectangle(99, 120, 602, 391));
 			buttonArea = Area("area-2", new Rectangle(336, 532, 130, 32));
 			FitWindow();
+		}
+
+		static IEnumerable<(string File, string Text)> StoryPages(string story)
+		{
+			var (scale, _, _) = Screen();
+			var area = Area("area-1", new Rectangle(99, 120, 602, 391));
+			var font = Game.Renderer.Fonts["Regular"];
+			var linesPerPage = Math.Max(1, ((int)(area.Height * scale) - 2) / (font.Measure("A").Y + 2));
+			var lines = story.Split('\n').SelectMany(p =>
+				WidgetUtils.WrapText(p, Math.Max(1, (int)(area.Width * scale) - 4), font).Split('\n'));
+			foreach (var linesOnPage in lines.Chunk(linesPerPage))
+				yield return ("", string.Join('\n', linesOnPage));
 		}
 
 		static Rectangle Area(string name, Rectangle fallback)
