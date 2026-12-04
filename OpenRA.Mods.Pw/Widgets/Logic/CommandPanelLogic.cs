@@ -39,6 +39,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	{
 		readonly World world;
 		readonly SlotButtonWidget[] slots;
+		readonly Func<bool> firstSlotIsVisible;
 
 		// The Attack and Patrol slots' keys: the engine's AttackMove hotkey and PW's Patrol (hotkeys.yaml), A and P by
 		// default, set in the hotkey settings.
@@ -53,6 +54,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			attackMoveKey = modData.Hotkeys["AttackMove"];
 			patrolKey = modData.Hotkeys["Patrol"];
 			slots = widget.Children.OfType<SlotButtonWidget>().Where(b => b.Id.StartsWith("SLOT_", System.StringComparison.Ordinal)).ToArray();
+			firstSlotIsVisible = slots[0].IsVisible;
 			foreach (var slot in slots)
 			{
 				var s = slot;
@@ -71,6 +73,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var finished = producer?.TraitOrDefault<UnderConstruction>()?.IsComplete ?? true;
 			var queue = finished ? producer?.TraitsImplementing<ProductionQueue>().FirstOrDefault(q => q.Enabled) : null;
 
+			slots[0].IsVisible = firstSlotIsVisible;
 			// Only training and spells cast on their own take the right button, and only Attack and Patrol a key; in every
 			// other use a right click passes through and no key is bound.
 			foreach (var slot in slots)
@@ -467,6 +470,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		void ShowAbility(Actor caster, PwFallOut fallOut)
 		{
+			// A frame-end disposal can run between the panel tick and its render or input callbacks.
+			bool CasterIsLive() => caster.IsInWorld && !caster.IsDead;
+
 			var slot = slots[0];
 			var mana = caster.Trait<PwMana>();
 			Sprite icon = null;
@@ -474,14 +480,21 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				icon = world.Map.Sequences.GetSequence(fallOut.Info.Image, "icon").GetSprite(0);
 
 			slot.Visible = true;
+			slot.IsVisible = () => firstSlotIsVisible() && CasterIsLive();
 			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
-			slot.GetTooltipText = () => FluentProvider.GetMessage("label-ability-fall-out", "cost", fallOut.Info.Cost);
-			slot.GetTooltipDesc = () => FluentProvider.GetMessage(fallOut.IsUnlocked(caster) ? "tooltip-ability-fall-out" : "label-ability-fall-out-locked");
+			slot.GetTooltipText = () => CasterIsLive() ? FluentProvider.GetMessage("label-ability-fall-out", "cost", fallOut.Info.Cost) : "";
+			slot.GetTooltipDesc = () => CasterIsLive()
+				? FluentProvider.GetMessage(fallOut.IsUnlocked(caster) ? "tooltip-ability-fall-out" : "label-ability-fall-out-locked")
+				: "";
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
-			slot.Get<LabelWidget>("PROGRESS").GetText = () => $"{mana.Mana}/{mana.Max}";
-			slot.IsDisabled = () => !fallOut.IsReady(caster);
-			slot.OnClick = () => world.OrderGenerator = new AbilityOrderGenerator(caster, PwFallOut.OrderID, PwFallOut.CanTarget);
+			slot.Get<LabelWidget>("PROGRESS").GetText = () => CasterIsLive() ? $"{mana.Mana}/{mana.Max}" : "";
+			slot.IsDisabled = () => !CasterIsLive() || !fallOut.IsReady(caster);
+			slot.OnClick = () =>
+			{
+				if (CasterIsLive())
+					world.OrderGenerator = new AbilityOrderGenerator(caster, PwFallOut.OrderID, PwFallOut.CanTarget);
+			};
 		}
 
 		// A spell: a click casts it (on a unit or place: then a click on the map). A spell the caster also casts on its

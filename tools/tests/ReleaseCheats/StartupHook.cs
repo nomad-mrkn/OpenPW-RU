@@ -148,6 +148,8 @@ public static class StartupHook
 					ProbeEffects(world, player, entry);
 				else if (Mode == "opw32-mana")
 					ProbeMana(world, player, entry);
+				else if (Mode == "opw32-caster-lifetime")
+					ProbeAbilityCasterLifetime(world, player);
 				else if (Mode.StartsWith("opw32-primary-", StringComparison.Ordinal))
 					ProbePrimarySelection(world, player, entry);
 				else
@@ -348,6 +350,115 @@ public static class StartupHook
 					"repeating power adds another 100 maximum and current mana");
 				Check(health.MaxHP == originalMaxHP + 200 && health.HP == originalMaxHP + 190,
 					"repeating power adds another 100 maximum and current HP and preserves the health deficit");
+				Finish();
+			});
+		});
+	}
+
+	static void ProbeAbilityCasterLifetime(World world, Player player)
+	{
+		var mapActors = world.WorldActor.Trait<SpawnMapActors>().Actors;
+		var missionChief = mapActors["Unit128"];
+		Check(missionChief.Info.Name == "primitive-chief" && missionChief.Owner == player && missionChief.IsInWorld && !missionChief.IsDead,
+			"Primitive Mission 1 starts with the live local Chief");
+		// The campaign ends when its named Chief dies. Dispose a second Chief to let selection cleanup run.
+		var mobile = missionChief.Info.TraitInfo<MobileInfo>();
+		var cell = world.Map.FindTilesInAnnulus(missionChief.Location, 1, 3)
+			.First(c => mobile.CanEnterCell(world, null, c));
+		var chief = world.CreateActor(missionChief.Info.Name, [new OwnerInit(player), new LocationInit(cell)]);
+
+		object Trait(Actor actor, string name) =>
+			actor.TraitsImplementing<object>().Single(Game.ModData.ObjectCreator.FindType(name).IsInstanceOfType);
+
+		var panel = Ui.Root.Get("COMMAND_PANEL");
+		var logic = panel.LogicObjects.Single();
+		var slot = panel.Get<ButtonWidget>("SLOT_0");
+		var dim = slot.Get("DIM");
+		var icon = slot.Get<SpriteWidget>("ICON");
+		var progress = slot.Get<LabelWidget>("PROGRESS");
+		var initialGenerator = world.OrderGenerator;
+		world.Selection.Combine(world, [chief], false, false);
+		logic.Tick();
+		Check(world.Selection.Actors.Single() == chief && slot.IsVisible() && slot.IsDisabled() && dim.IsVisible(),
+			"selected Chief has a visible locked Fall out slot");
+		Check(slot.GetTooltipDesc() == FluentProvider.GetMessage("label-ability-fall-out-locked"),
+			"locked slot displays the research tooltip");
+
+		var upgrades = Trait(player.PlayerActor, "PwUpgrades");
+		var upgrade = world.Map.Rules.Actors["primitive-upgrade-fall-out-for-chief-1"];
+		upgrades.GetType().GetMethod("Complete").Invoke(upgrades, [upgrade]);
+		var mana = Trait(chief, "PwMana");
+		var manaType = mana.GetType();
+		var max = (int)manaType.GetProperty("Max").GetValue(mana);
+		var ability = Trait(chief, "PwFallOut");
+		var info = ability.GetType().GetField("Info").GetValue(ability);
+		var cost = (int)info.GetType().GetField("Cost").GetValue(info);
+		Check(slot.IsVisible() && !slot.IsDisabled() && !dim.IsVisible() && icon.GetSprite() != null
+			&& progress.GetText() == $"{max}/{max}", "unlocked slot shows its icon, full mana and readiness");
+		Check(slot.GetTooltipText() == FluentProvider.GetMessage("label-ability-fall-out", "cost", cost)
+			&& slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-ability-fall-out"),
+			"unlocked slot displays the cost and casting tooltip");
+
+		var buttonPoint = slot.RenderBounds.Location + new int2(1, 1);
+		bool Mouse(MouseInputEvent kind) =>
+			Sync.RunUnsynced(world, () =>
+				slot.HandleMouseInput(new MouseInput(kind, MouseButton.Left, buttonPoint, int2.Zero, Modifiers.None, 1)));
+
+		manaType.GetMethod("Spend").Invoke(mana, [max - cost + 1]);
+		Check(slot.IsVisible() && slot.IsDisabled() && dim.IsVisible() && progress.GetText() == $"{cost - 1}/{max}",
+			"unlocked slot reads the current mana and dims below the cost");
+		Mouse(MouseInputEvent.Down);
+		Mouse(MouseInputEvent.Up);
+		Check(world.OrderGenerator == initialGenerator, "mana-disabled click leaves the current command mode intact");
+		manaType.GetMethod("Give").Invoke(mana, [max]);
+		Check(!slot.IsDisabled() && !dim.IsVisible(), "refilled Chief can cast again");
+
+		Mouse(MouseInputEvent.Down);
+		Mouse(MouseInputEvent.Up);
+		var generator = world.OrderGenerator;
+		Check(generator.GetType().Name == "AbilityOrderGenerator", "live slot click enters ability targeting");
+		var enemy = world.Actors.First(a => a.IsInWorld && !a.IsDead && a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy
+			&& a.TraitsImplementing<object>().Any(Game.ModData.ObjectCreator.FindType("PwFallOutVictim").IsInstanceOfType));
+		var renderer = (WorldRenderer)typeof(Game).GetField("worldRenderer", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+		renderer.Viewport.Center([enemy]);
+		world.ScreenMap.TickRender();
+		var worldPixel = renderer.ScreenPxPosition(enemy.CenterPosition);
+		var targetPoint = renderer.Viewport.WorldToViewPx(worldPixel);
+		var confirm = new MouseInput(MouseInputEvent.Up, generator.ActionButton, targetPoint, int2.Zero, Modifiers.None, 1);
+		var order = Sync.RunUnsynced(world, () => generator.Order(world, enemy.Location, worldPixel, confirm).Single());
+		Check(order.OrderString == "PwFallOut" && order.Subject == chief && order.Target.Actor == enemy,
+			"live targeting emits the Fall out order for the selected Chief and enemy");
+
+		var idleGenerator = world.OrderGenerator;
+		var hoverTitle = slot.GetTooltipText;
+		var hoverDescription = slot.GetTooltipDesc;
+		Check(Mouse(MouseInputEvent.Down) && slot.HasMouseFocus, "ability button is held before disposal");
+		chief.Dispose();
+		world.AddFrameEndTask(_ =>
+		{
+			Check(chief.Disposed && !chief.IsInWorld && world.Selection.Actors.Contains(chief),
+				"frame-end disposal removed the actor before selection cleanup");
+
+			// Rendering evaluates DIM visibility through the slot's readiness callback.
+			Check(dim.IsVisible() && slot.IsDisabled() && !slot.IsVisible(), "stale slot is disabled and hidden");
+			Check(hoverTitle() == "" && hoverDescription() == "" && progress.GetText() == "",
+				"stale hover and mana callbacks return empty text");
+			Mouse(MouseInputEvent.Up);
+			Sync.RunUnsynced(world, slot.OnClick);
+			Check(!slot.HasMouseFocus && world.OrderGenerator == idleGenerator,
+				"stale mouse release and click cannot enter targeting");
+
+			AtTick(world, world.WorldTick + 1, () =>
+			{
+				Check(world.Selection.Actors.Count == 0, "selection update removes the disposed Chief");
+				logic.Tick();
+				Check(panel.Children.All(w => !w.IsVisible()) && slot.IsDisabled(),
+					"empty selection hides the entire command panel slot list");
+
+				world.Selection.Combine(world, [mapActors["Unit56"]], false, false);
+				logic.Tick();
+				Check(slot.IsVisible() && !slot.IsDisabled() && slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-attack"),
+					"first slot can be reused by the next live selection");
 				Finish();
 			});
 		});
