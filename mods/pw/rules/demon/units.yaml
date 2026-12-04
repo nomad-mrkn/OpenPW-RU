@@ -270,7 +270,7 @@ demon-devil:
 		Speed: 96
 	RevealsShroud:
 		Range: 11c0
-	Armament:
+	PwDevilArmament:
 		# Strikes on step 18 of its attack animation (.chr 0x247c).
 		FireDelay: 36
 		Weapon: Apocalypse
