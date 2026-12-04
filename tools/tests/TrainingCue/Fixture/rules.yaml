@@ -1,0 +1,41 @@
+world:
+	ActorMap:
+	ScreenMap:
+	Selection:
+	ControlGroups:
+	Faction@primitive:
+		Name: Primitive
+		InternalName: primitive
+
+player:
+	PlayerResources:
+	DeveloperMode:
+	TechTree:
+	Shroud:
+
+factory:
+	Immobile:
+	BodyOrientation:
+	HitShape:
+	Production:
+		Produces: Training, Other
+	PwProductionQueue:
+		Type: Training
+	ProductionQueue:
+		Type: Other
+	Exit:
+		ExitCell: 1, 0
+		RequiresCondition: open
+
+buildman:
+	Immobile:
+	Buildable:
+		Queue: Training, Other
+		BuildDuration: 2
+	PwVoiced:
+		VoiceSet: primitive-buildman
+
+silent:
+	Inherits: buildman
+	PwVoiced:
+		VoiceSet: primitive-sanctuary

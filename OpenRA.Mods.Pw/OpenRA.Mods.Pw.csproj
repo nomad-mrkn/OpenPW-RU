@@ -7,6 +7,10 @@
 	<Import Project="$(EngineRootPath)/Directory.Build.props" />
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="MinimapAttackIndicator" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="$(EngineRootPath)/OpenRA.Game/OpenRA.Game.csproj">
 			<Private>False</Private>
 		</ProjectReference>

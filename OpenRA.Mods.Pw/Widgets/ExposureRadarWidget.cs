@@ -94,7 +94,7 @@ namespace OpenRA.Mods.Pw.Widgets
 				var pixel = bar?.Scale ?? 1f;
 				foreach (var cue in indicator.Cues)
 				{
-					var radius = PwCompletionIndicators.RadiusAt(world.WorldTick - cue.StartTick) * pixel;
+					var radius = cue.PulseRadiusAt(world.WorldTick - cue.StartTick) * pixel;
 					if (radius <= 0)
 						continue;
 
@@ -103,6 +103,31 @@ namespace OpenRA.Mods.Pw.Widgets
 					var corner = new Vector3(radius, radius, 0);
 					r.DrawRect(center - corner, center + corner, pixel, cue.PulseColor);
 				}
+			}
+			if (bar == null)
+				return;
+
+			var font = Game.Renderer.Fonts["Bold"];
+			var bounds = bar.RenderBounds;
+			float bottom = bar.Top - 4;
+			for (var i = indicator.Cues.Count - 1; i >= 0; i--)
+			{
+				var cue = indicator.Cues[i];
+				if (!PwCompletionIndicators.NoticeVisibleAt(world.WorldTick - cue.StartTick))
+					break;
+
+				if (cue.Type == PwCompletionIndicators.Kind.Training)
+					continue;
+
+				var text = cue.NoticeText();
+				var size = font.Measure(text);
+				var top = bottom - size.Y;
+				if (top < bounds.Top)
+					break;
+
+				var left = bounds.X + (bounds.Width - size.X) / 2f;
+				font.DrawTextWithContrast(text, new Vector2(left, top), Color.White, Color.Black, 2);
+				bottom = top - 2;
 			}
 		}
 

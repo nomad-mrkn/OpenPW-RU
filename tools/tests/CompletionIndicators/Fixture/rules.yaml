@@ -1,0 +1,62 @@
+world:
+	ActorMap:
+	BuildingInfluence:
+	ScreenMap:
+	Selection:
+	ControlGroups:
+	Faction@primitive:
+		Name: Primitive
+		InternalName: primitive
+
+player:
+	PlayerResources:
+	DeveloperMode:
+	TechTree:
+	Shroud:
+	PwUpgrades:
+	PwAttackAnnouncement:
+	PwCompletionIndicators:
+
+house:
+	Building:
+	BodyOrientation:
+	HitShape:
+	Health:
+		HP: 100
+	Interactable:
+	Tooltip:
+		Name: actor-primitive-house.name
+	UnderConstruction:
+		Duration: 4
+
+factory:
+	Building:
+	BodyOrientation:
+	HitShape:
+	Production:
+		Produces: Research
+	PwProductionQueue:
+		Type: Research
+
+builder:
+	Immobile:
+	PwVoiced:
+		VoiceSet: primitive-buildman
+
+detection:
+	Buildable:
+		Queue: Research
+		BuildDuration: 4
+		BuildDurationModifier: 100
+	Interactable:
+	Tooltip:
+		Name: actor-primitive-upgrade-stonetower-detection.name
+	PwUpgrade:
+
+detection-2:
+	Inherits: detection
+	PwUpgrade:
+		Level: 2
+
+scripted-upgrade:
+	Inherits: detection
