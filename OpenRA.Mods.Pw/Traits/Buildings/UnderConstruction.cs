@@ -94,7 +94,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			if (IsComplete || !HasBuilder)
+			if (IsComplete || self.IsDead || !HasBuilder)
 				return;
 
 			// Each tick of work adds its share of the HP, on the 1 % it was placed with (Builder): damage taken meanwhile stays
@@ -119,6 +119,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (conditionToken != Actor.InvalidConditionToken)
 				conditionToken = self.RevokeCondition(conditionToken);
 
+			PwCompletionIndicators.NotifyCompleted(self, self.Info, PwCompletionIndicators.Kind.Construction);
 			ReleaseBuilder(self);
 		}
 
@@ -144,12 +145,7 @@ namespace OpenRA.Mods.Pw.Traits
 					worker.Trait<IPositionable>().SetPosition(worker, cell);
 				}
 
-				// "Built" is heard everywhere, so only by the builder's owner.
-				if (worker.Owner != w.LocalPlayer)
-					return;
-
-				foreach (var voiced in worker.TraitsImplementing<IVoiced>())
-					voiced.PlayVoice(worker, "Built", worker.Owner.Faction.InternalName);
+				PwEventAnnouncements.ConstructionCompleted(worker);
 			});
 		}
 

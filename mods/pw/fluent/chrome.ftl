@@ -124,6 +124,8 @@ spell-resurrect-desc = Click, then click a body: the fallen unit rises again as 
 tooltip-undisguise = Back to its own form.
 label-population = { $used } / { $limit }
 notification-population-limit = Population limit reached: build more Houses or Nests.
+notification-construction-completed = Construction complete: { $name }
+notification-research-completed = Research complete: { $name }
 
 ## The interface bar
 tooltip-berries = Berries: gathered by workers from bushes, spent on buildings, units and research.

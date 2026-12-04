@@ -8,6 +8,7 @@ primitive-buildman:
 		Action: primitive-buildman-action-0, primitive-buildman-action-1, primitive-buildman-action-2
 		Die: primitive-buildman-die-0
 		Work: primitive-buildman-work-0, primitive-buildman-work-1, primitive-buildman-work-2
+		Trained: primitive-buildman-trained-0
 		Built: primitive-buildman-built-0
 
 primitive-powerman:
@@ -16,6 +17,7 @@ primitive-powerman:
 		Select: primitive-powerman-select-0, primitive-powerman-select-1
 		Action: primitive-powerman-action-0, primitive-powerman-action-1, primitive-powerman-action-2
 		Die: primitive-powerman-die-0
+		Trained: primitive-powerman-trained-0
 
 primitive-giant:
 	DefaultVariant: .wav
@@ -23,6 +25,7 @@ primitive-giant:
 		Select: primitive-giant-select-0, primitive-giant-select-1, primitive-giant-select-2, primitive-giant-select-3
 		Action: primitive-giant-action-0, primitive-giant-action-1, primitive-giant-action-2
 		Die: primitive-giant-die-0
+		Trained: primitive-giant-trained-0
 
 primitive-soldier:
 	DefaultVariant: .wav
@@ -30,6 +33,7 @@ primitive-soldier:
 		Select: primitive-soldier-select-0, primitive-soldier-select-1
 		Action: primitive-soldier-action-0, primitive-soldier-action-1, primitive-soldier-action-2
 		Die: primitive-soldier-die-0
+		Trained: primitive-soldier-trained-0
 
 primitive-knight:
 	DefaultVariant: .wav
@@ -38,6 +42,7 @@ primitive-knight:
 		Action: primitive-knight-action-0, primitive-knight-action-1, primitive-knight-action-2
 		Attack: primitive-knight-attack-0
 		Die: primitive-knight-die-0
+		Trained: primitive-knight-trained-0
 
 primitive-revolver:
 	DefaultVariant: .wav
@@ -45,6 +50,7 @@ primitive-revolver:
 		Select: primitive-revolver-select-0, primitive-revolver-select-1
 		Action: primitive-revolver-action-0, primitive-revolver-action-1
 		Die: primitive-revolver-die-0
+		Trained: primitive-revolver-trained-0
 
 primitive-bowmachine:
 	DefaultVariant: .wav
@@ -53,6 +59,7 @@ primitive-bowmachine:
 		Action: primitive-bowmachine-action-0
 		Attack: primitive-bowmachine-attack-0
 		Die: primitive-bowmachine-die-0
+		Trained: primitive-bowmachine-trained-0
 
 primitive-squadron:
 	DefaultVariant: .wav
@@ -60,6 +67,7 @@ primitive-squadron:
 		Select: primitive-squadron-select-0, primitive-squadron-select-1
 		Action: primitive-squadron-action-0, primitive-squadron-action-1, primitive-squadron-action-2
 		Die: primitive-squadron-die-0
+		Trained: primitive-squadron-trained-0
 
 primitive-flattop:
 	DefaultVariant: .wav
@@ -67,6 +75,7 @@ primitive-flattop:
 		Select: primitive-flattop-select-0, primitive-flattop-select-1, primitive-flattop-select-2
 		Action: primitive-flattop-action-0, primitive-flattop-action-1, primitive-flattop-action-2, primitive-flattop-action-3
 		Die: primitive-flattop-die-0
+		Trained: primitive-flattop-trained-0
 
 primitive-chief:
 	DefaultVariant: .wav
@@ -74,6 +83,7 @@ primitive-chief:
 		Select: primitive-chief-select-0, primitive-chief-select-1, primitive-chief-select-2
 		Action: primitive-chief-action-0, primitive-chief-action-1, primitive-chief-action-2
 		Die: primitive-chief-die-0
+		Trained: primitive-chief-trained-0
 
 primitive-powerman-shield-of-peace:
 	DefaultVariant: .wav
@@ -81,6 +91,7 @@ primitive-powerman-shield-of-peace:
 		Select: primitive-powerman-shield-of-peace-select-0, primitive-powerman-shield-of-peace-select-1
 		Action: primitive-powerman-shield-of-peace-action-0, primitive-powerman-shield-of-peace-action-1, primitive-powerman-shield-of-peace-action-2
 		Die: primitive-powerman-shield-of-peace-die-0
+		Trained: primitive-powerman-shield-of-peace-trained-0
 
 primitive-soldier-fire-arrow:
 	DefaultVariant: .wav
@@ -89,6 +100,7 @@ primitive-soldier-fire-arrow:
 		Action: primitive-soldier-fire-arrow-action-0, primitive-soldier-fire-arrow-action-1, primitive-soldier-fire-arrow-action-2
 		Attack: primitive-soldier-fire-arrow-attack-0
 		Die: primitive-soldier-fire-arrow-die-0
+		Trained: primitive-soldier-fire-arrow-trained-0
 
 primitive-soldier-venom-arrow:
 	DefaultVariant: .wav
@@ -97,6 +109,7 @@ primitive-soldier-venom-arrow:
 		Action: primitive-soldier-venom-arrow-action-0, primitive-soldier-venom-arrow-action-1, primitive-soldier-venom-arrow-action-2
 		Attack: primitive-soldier-venom-arrow-attack-0
 		Die: primitive-soldier-venom-arrow-die-0
+		Trained: primitive-soldier-venom-arrow-trained-0
 
 primitive-knight-spear-of-justice:
 	DefaultVariant: .wav
@@ -105,6 +118,7 @@ primitive-knight-spear-of-justice:
 		Action: primitive-knight-spear-of-justice-action-0, primitive-knight-spear-of-justice-action-1, primitive-knight-spear-of-justice-action-2
 		Attack: primitive-knight-spear-of-justice-attack-0
 		Die: primitive-knight-spear-of-justice-die-0
+		Trained: primitive-knight-spear-of-justice-trained-0
 
 primitive-kalma:
 	DefaultVariant: .wav
@@ -118,6 +132,7 @@ elf-wizard:
 		Action: elf-wizard-action-0, elf-wizard-action-1, elf-wizard-action-2
 		Die: elf-wizard-die-0
 		Work: elf-wizard-work-0, elf-wizard-work-1
+		Trained: elf-wizard-trained-0
 		Built: elf-wizard-built-0
 
 elf-redelf:
@@ -127,6 +142,7 @@ elf-redelf:
 		Action: elf-redelf-action-0, elf-redelf-action-1, elf-redelf-action-2, elf-redelf-action-3
 		Attack: elf-redelf-attack-0
 		Die: elf-redelf-die-0
+		Trained: elf-redelf-trained-0
 
 elf-whiteelf:
 	DefaultVariant: .wav
@@ -134,6 +150,7 @@ elf-whiteelf:
 		Select: elf-whiteelf-select-0, elf-whiteelf-select-1, elf-whiteelf-select-2
 		Action: elf-whiteelf-action-0, elf-whiteelf-action-1, elf-whiteelf-action-2
 		Die: elf-whiteelf-die-0
+		Trained: elf-whiteelf-trained-0
 
 elf-ranger:
 	DefaultVariant: .wav
@@ -141,6 +158,7 @@ elf-ranger:
 		Select: elf-ranger-select-0, elf-ranger-select-1, elf-ranger-select-2, elf-ranger-select-3
 		Action: elf-ranger-action-0, elf-ranger-action-1, elf-ranger-action-2, elf-ranger-action-3
 		Die: elf-ranger-die-0
+		Trained: elf-ranger-trained-0
 
 elf-blueelf:
 	DefaultVariant: .wav
@@ -148,6 +166,7 @@ elf-blueelf:
 		Select: elf-blueelf-select-0, elf-blueelf-select-1, elf-blueelf-select-2, elf-blueelf-select-3, elf-blueelf-select-4
 		Action: elf-blueelf-action-0, elf-blueelf-action-1, elf-blueelf-action-2
 		Die: elf-blueelf-die-0
+		Trained: elf-blueelf-trained-0
 
 elf-unicorn:
 	DefaultVariant: .wav
@@ -155,6 +174,7 @@ elf-unicorn:
 		Select: elf-unicorn-select-0, elf-unicorn-select-1, elf-unicorn-select-2
 		Action: elf-unicorn-action-0, elf-unicorn-action-1, elf-unicorn-action-2
 		Die: elf-unicorn-die-0
+		Trained: elf-unicorn-trained-0
 
 elf-pixie:
 	DefaultVariant: .wav
@@ -162,6 +182,7 @@ elf-pixie:
 		Select: elf-pixie-select-0, elf-pixie-select-1, elf-pixie-select-2
 		Action: elf-pixie-action-0, elf-pixie-action-1, elf-pixie-action-2, elf-pixie-action-3, elf-pixie-action-4
 		Die: elf-pixie-die-0
+		Trained: elf-pixie-trained-0
 
 elf-manaspread:
 	DefaultVariant: .wav
@@ -169,6 +190,7 @@ elf-manaspread:
 		Select: elf-manaspread-select-0
 		Action: elf-manaspread-action-0, elf-manaspread-action-1
 		Die: elf-manaspread-die-0
+		Trained: elf-manaspread-trained-0
 		Built: elf-manaspread-built-0
 
 elf-elfring:
@@ -176,6 +198,7 @@ elf-elfring:
 	Voices:
 		Select: elf-elfring-select-0, elf-elfring-select-1, elf-elfring-select-2
 		Action: elf-elfring-action-0, elf-elfring-action-1, elf-elfring-action-2, elf-elfring-action-3
+		Trained: elf-elfring-trained-0
 
 elf-dragon:
 	DefaultVariant: .wav
@@ -183,6 +206,7 @@ elf-dragon:
 		Select: elf-dragon-select-0, elf-dragon-select-1
 		Action: elf-dragon-action-0, elf-dragon-action-1, elf-dragon-action-2
 		Die: elf-dragon-die-0
+		Trained: elf-dragon-trained-0
 
 elf-phoenix:
 	DefaultVariant: .wav
@@ -190,6 +214,7 @@ elf-phoenix:
 		Select: elf-phoenix-select-0, elf-phoenix-select-1
 		Action: elf-phoenix-action-0, elf-phoenix-action-1, elf-phoenix-action-2
 		Die: elf-phoenix-die-0
+		Trained: elf-phoenix-trained-0
 
 elf-angelelf:
 	DefaultVariant: .wav
@@ -197,6 +222,7 @@ elf-angelelf:
 		Select: elf-angelelf-select-0, elf-angelelf-select-1, elf-angelelf-select-2
 		Action: elf-angelelf-action-0, elf-angelelf-action-1, elf-angelelf-action-2
 		Die: elf-angelelf-die-0
+		Trained: elf-angelelf-trained-0
 		Built: elf-angelelf-built-0
 
 tyrano-dinos:
@@ -206,6 +232,7 @@ tyrano-dinos:
 		Action: tyrano-dinos-action-0, tyrano-dinos-action-1
 		Die: tyrano-dinos-die-0
 		Work: tyrano-dinos-work-0, tyrano-dinos-work-1, tyrano-dinos-work-2
+		Trained: tyrano-dinos-trained-0
 		Built: tyrano-dinos-built-0
 
 tyrano-masos:
@@ -215,6 +242,7 @@ tyrano-masos:
 		Action: tyrano-masos-action-0, tyrano-masos-action-1, tyrano-masos-action-2, tyrano-masos-action-3, tyrano-masos-action-4
 		Attack: tyrano-masos-attack-0, tyrano-masos-attack-1, tyrano-masos-attack-2, tyrano-masos-attack-3
 		Die: tyrano-masos-die-0
+		Trained: tyrano-masos-trained-0
 
 tyrano-velocis:
 	DefaultVariant: .wav
@@ -223,6 +251,7 @@ tyrano-velocis:
 		Action: tyrano-velocis-action-0, tyrano-velocis-action-1, tyrano-velocis-action-2, tyrano-velocis-action-3
 		Attack: tyrano-velocis-attack-0, tyrano-velocis-attack-1, tyrano-velocis-attack-2, tyrano-velocis-attack-3
 		Die: tyrano-velocis-die-0, tyrano-velocis-die-1
+		Trained: tyrano-velocis-trained-0
 
 tyrano-twinvelocis:
 	DefaultVariant: .wav
@@ -231,6 +260,7 @@ tyrano-twinvelocis:
 		Action: tyrano-twinvelocis-action-0, tyrano-twinvelocis-action-1, tyrano-twinvelocis-action-2
 		Attack: tyrano-twinvelocis-attack-0, tyrano-twinvelocis-attack-1
 		Die: tyrano-twinvelocis-die-0
+		Trained: tyrano-twinvelocis-trained-0
 
 tyrano-dilophos:
 	DefaultVariant: .wav
@@ -239,6 +269,7 @@ tyrano-dilophos:
 		Action: tyrano-dilophos-action-0, tyrano-dilophos-action-1, tyrano-dilophos-action-2
 		Attack: tyrano-dilophos-attack-0, tyrano-dilophos-attack-1, tyrano-dilophos-attack-2
 		Die: tyrano-dilophos-die-0
+		Trained: tyrano-dilophos-trained-0
 
 tyrano-rhamphos:
 	DefaultVariant: .wav
@@ -246,6 +277,7 @@ tyrano-rhamphos:
 		Select: tyrano-rhamphos-select-0, tyrano-rhamphos-select-1
 		Action: tyrano-rhamphos-action-0, tyrano-rhamphos-action-1, tyrano-rhamphos-action-2
 		Die: tyrano-rhamphos-die-0
+		Trained: tyrano-rhamphos-trained-0
 
 tyrano-twinrhamphos:
 	DefaultVariant: .wav
@@ -254,6 +286,7 @@ tyrano-twinrhamphos:
 		Action: tyrano-twinrhamphos-action-0, tyrano-twinrhamphos-action-1, tyrano-twinrhamphos-action-2
 		Attack: tyrano-twinrhamphos-attack-0
 		Die: tyrano-twinrhamphos-die-0
+		Trained: tyrano-twinrhamphos-trained-0
 
 tyrano-pteras:
 	DefaultVariant: .wav
@@ -261,6 +294,7 @@ tyrano-pteras:
 		Select: tyrano-pteras-select-0, tyrano-pteras-select-1
 		Action: tyrano-pteras-action-0, tyrano-pteras-action-1, tyrano-pteras-action-2
 		Die: tyrano-pteras-die-0
+		Trained: tyrano-pteras-trained-0
 
 tyrano-trices:
 	DefaultVariant: .wav
@@ -268,6 +302,7 @@ tyrano-trices:
 		Select: tyrano-trices-select-0, tyrano-trices-select-1, tyrano-trices-select-2, tyrano-trices-select-3
 		Action: tyrano-trices-action-0, tyrano-trices-action-1, tyrano-trices-action-2, tyrano-trices-action-3
 		Die: tyrano-trices-die-0
+		Trained: tyrano-trices-trained-0
 
 tyrano-dsunguri:
 	DefaultVariant: .wav
@@ -275,6 +310,7 @@ tyrano-dsunguri:
 		Select: tyrano-dsunguri-select-0, tyrano-dsunguri-select-1, tyrano-dsunguri-select-2, tyrano-dsunguri-select-3
 		Action: tyrano-dsunguri-action-0, tyrano-dsunguri-action-1, tyrano-dsunguri-action-2
 		Die: tyrano-dsunguri-die-0
+		Trained: tyrano-dsunguri-trained-0
 
 tyrano-eggthrower:
 	DefaultVariant: .wav
@@ -282,6 +318,7 @@ tyrano-eggthrower:
 		Select: tyrano-eggthrower-select-0
 		Action: tyrano-eggthrower-action-0
 		Die: tyrano-eggthrower-die-0
+		Trained: tyrano-eggthrower-trained-0
 
 tyrano-mutant:
 	DefaultVariant: .wav
@@ -296,6 +333,7 @@ tyrano-tyranos:
 		Select: tyrano-tyranos-select-0, tyrano-tyranos-select-1, tyrano-tyranos-select-2, tyrano-tyranos-select-3
 		Action: tyrano-tyranos-action-0, tyrano-tyranos-action-1, tyrano-tyranos-action-2, tyrano-tyranos-action-3
 		Die: tyrano-tyranos-die-0
+		Trained: tyrano-tyranos-trained-0
 
 demon-insect:
 	DefaultVariant: .wav
@@ -304,6 +342,7 @@ demon-insect:
 		Action: demon-insect-action-0, demon-insect-action-1, demon-insect-action-2, demon-insect-action-3
 		Die: demon-insect-die-0
 		Work: demon-insect-work-0, demon-insect-work-1, demon-insect-work-2
+		Trained: demon-insect-trained-0
 		Built: demon-insect-built-0
 
 demon-skeleton:
@@ -312,6 +351,7 @@ demon-skeleton:
 		Select: demon-skeleton-select-0, demon-skeleton-select-1
 		Action: demon-skeleton-action-0, demon-skeleton-action-1
 		Die: demon-skeleton-die-0
+		Trained: demon-skeleton-trained-0
 
 demon-mudman:
 	DefaultVariant: .wav
@@ -320,6 +360,7 @@ demon-mudman:
 		Action: demon-mudman-action-0, demon-mudman-action-1
 		Attack: demon-mudman-attack-0, demon-mudman-attack-1
 		Die: demon-mudman-die-0
+		Trained: demon-mudman-trained-0
 
 demon-deatheye:
 	DefaultVariant: .wav
@@ -327,6 +368,7 @@ demon-deatheye:
 		Select: demon-deatheye-select-0, demon-deatheye-select-1, demon-deatheye-select-2
 		Action: demon-deatheye-action-0, demon-deatheye-action-1, demon-deatheye-action-2, demon-deatheye-action-3
 		Die: demon-deatheye-die-0
+		Trained: demon-deatheye-trained-0
 
 demon-phantom:
 	DefaultVariant: .wav
@@ -334,6 +376,7 @@ demon-phantom:
 		Select: demon-phantom-select-0, demon-phantom-select-1
 		Action: demon-phantom-action-0, demon-phantom-action-1, demon-phantom-action-2
 		Die: demon-phantom-die-0
+		Trained: demon-phantom-trained-0
 
 demon-gargoyle:
 	DefaultVariant: .wav
@@ -341,6 +384,7 @@ demon-gargoyle:
 		Select: demon-gargoyle-select-0, demon-gargoyle-select-1, demon-gargoyle-select-2
 		Action: demon-gargoyle-action-0, demon-gargoyle-action-1, demon-gargoyle-action-2
 		Die: demon-gargoyle-die-0
+		Trained: demon-gargoyle-trained-0
 
 demon-kelpa:
 	DefaultVariant: .wav
@@ -348,6 +392,7 @@ demon-kelpa:
 		Select: demon-kelpa-select-0, demon-kelpa-select-1, demon-kelpa-select-2
 		Action: demon-kelpa-action-0, demon-kelpa-action-1, demon-kelpa-action-2
 		Die: demon-kelpa-die-0
+		Trained: demon-kelpa-trained-0
 
 demon-warlock:
 	DefaultVariant: .wav
@@ -355,6 +400,7 @@ demon-warlock:
 		Select: demon-warlock-select-0, demon-warlock-select-1
 		Action: demon-warlock-action-0, demon-warlock-action-1, demon-warlock-action-2, demon-warlock-action-3
 		Die: demon-warlock-die-0
+		Trained: demon-warlock-trained-0
 
 demon-kingdemon:
 	DefaultVariant: .wav
@@ -362,6 +408,7 @@ demon-kingdemon:
 		Select: demon-kingdemon-select-0, demon-kingdemon-select-1, demon-kingdemon-select-2, demon-kingdemon-select-3
 		Action: demon-kingdemon-action-0, demon-kingdemon-action-1, demon-kingdemon-action-2, demon-kingdemon-action-3
 		Die: demon-kingdemon-die-0
+		Trained: demon-kingdemon-trained-0
 
 demon-darkbat:
 	DefaultVariant: .wav
@@ -369,6 +416,7 @@ demon-darkbat:
 		Select: demon-darkbat-select-0, demon-darkbat-select-1
 		Action: demon-darkbat-action-0, demon-darkbat-action-1, demon-darkbat-action-2
 		Die: demon-darkbat-die-0
+		Trained: demon-darkbat-trained-0
 
 demon-devil:
 	DefaultVariant: .wav
@@ -376,6 +424,7 @@ demon-devil:
 		Select: demon-devil-select-0, demon-devil-select-1, demon-devil-select-2
 		Action: demon-devil-action-0, demon-devil-action-1, demon-devil-action-2
 		Die: demon-devil-die-0
+		Trained: demon-devil-trained-0
 
 demon-risezombie1:
 	DefaultVariant: .wav
@@ -392,6 +441,7 @@ demon-risezombie2:
 		Action: demon-risezombie2-action-0, demon-risezombie2-action-1, demon-risezombie2-action-2
 		Attack: demon-risezombie2-attack-0
 		Die: demon-risezombie2-die-0
+		Trained: demon-risezombie2-trained-0
 
 demon-imp:
 	DefaultVariant: .wav
@@ -399,6 +449,7 @@ demon-imp:
 		Select: demon-imp-select-0, demon-imp-select-1
 		Action: demon-imp-action-0, demon-imp-action-1, demon-imp-action-2
 		Die: demon-imp-die-0
+		Trained: demon-imp-trained-0
 
 wild-tyranosaurus:
 	DefaultVariant: .wav
