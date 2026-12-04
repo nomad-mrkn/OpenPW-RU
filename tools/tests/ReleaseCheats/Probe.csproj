@@ -8,5 +8,6 @@
 	<ItemGroup>
 		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" Private="false" />
 		<Reference Include="OpenRA.Mods.Common" HintPath="$(EngineBin)/OpenRA.Mods.Common.dll" Private="false" />
+		<Reference Include="Eluant" HintPath="$(EngineBin)/Eluant.dll" Private="false" />
 	</ItemGroup>
 </Project>

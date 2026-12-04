@@ -82,11 +82,19 @@ public static class StartupHook
 
 		void Mouse(MouseInputEvent kind, int2 location, Modifiers modifiers) =>
 			Sync.RunUnsynced(world, () => Ui.HandleInput(new MouseInput(kind, MouseButton.Left, location, int2.Zero, modifiers, 1)));
-		void Click(Actor a, Modifiers modifiers = Modifiers.None)
+		void ClickAt(int2 p, Modifiers modifiers)
 		{
-			var p = Point(a);
 			Mouse(MouseInputEvent.Down, p, modifiers);
 			Mouse(MouseInputEvent.Up, p, modifiers);
+		}
+
+		void Click(Actor a, Modifiers modifiers = Modifiers.None) => ClickAt(Point(a), modifiers);
+
+		void DragBetween(int2 a, int2 b)
+		{
+			Mouse(MouseInputEvent.Down, a, Modifiers.None);
+			Mouse(MouseInputEvent.Move, b, Modifiers.None);
+			Mouse(MouseInputEvent.Up, b, Modifiers.None);
 		}
 
 		void Drag(bool reverse, params Actor[] members)
@@ -96,9 +104,7 @@ public static class StartupHook
 			var b = new int2(points.Max(p => p.X) + 6, points.Max(p => p.Y) + 6);
 			if (reverse)
 				(a, b) = (b, a);
-			Mouse(MouseInputEvent.Down, a, Modifiers.None);
-			Mouse(MouseInputEvent.Move, b, Modifiers.None);
-			Mouse(MouseInputEvent.Up, b, Modifiers.None);
+			DragBetween(a, b);
 		}
 
 		void Group(Keycode key, Modifiers modifiers = Modifiers.None)
@@ -121,7 +127,75 @@ public static class StartupHook
 		void Primary(string label, Actor expected)
 		{
 			var primary = world.Selection.GetType().GetProperty("Primary", BindingFlags.Instance | BindingFlags.NonPublic);
-			Check((Actor)primary.GetValue(world.Selection) == expected, $"{label} primary is actor {expected.ActorID}");
+			Check((Actor)primary.GetValue(world.Selection) == expected,
+				expected == null ? $"{label} primary is empty" : $"{label} primary is actor {expected.ActorID}");
+		}
+
+		if (Mode == "opw32-primary-empty")
+		{
+			void Empty(string label)
+			{
+				Selection(label);
+				Primary(label, null);
+			}
+
+			var corner = new int2(250, 200);
+			var opposite = new int2(325, 225);
+			var worldCorner = viewport.ViewToWorldPx(corner);
+			var worldOpposite = viewport.ViewToWorldPx(opposite);
+			Check(controller.EventBounds.Contains(corner) && controller.EventBounds.Contains(opposite)
+				&& world.Map.Contains(viewport.ViewToWorld(corner)) && world.Map.Contains(viewport.ViewToWorld(opposite))
+				&& (worldCorner - worldOpposite).Length > Game.Settings.Game.SelectionDeadzone
+				&& !world.ScreenMap.ActorsAtMouse(worldCorner).Any()
+				&& !world.ScreenMap.ActorsInMouseBox(worldCorner, worldOpposite).Any(), "empty terrain input fixture");
+
+			Empty("initial selection");
+			ClickAt(corner, Modifiers.None);
+			Empty("click on empty terrain");
+			Click(worker);
+			Selection("before empty drag", worker);
+			Primary("before empty drag", worker);
+			DragBetween(corner, opposite);
+			Empty("drag on empty terrain");
+			Click(worker);
+			Selection("before clearing the last actor", worker);
+			ClickAt(corner, Modifiers.None);
+			Empty("empty click clears the last actor");
+			Click(worker);
+			Selection("before toggling the last actor", worker);
+			Click(worker, Modifiers.Shift);
+			Empty("Shift-click clears the last actor");
+
+			Click(worker);
+			Selection("before unused group recall", worker);
+			Group(Keycode.NUMBER_1);
+			Empty("unused group recall");
+
+			Click(east);
+			Selection("before saving group 2", east);
+			Group(Keycode.NUMBER_2, Modifiers.Ctrl);
+			Click(west);
+			Selection("before saving group 3", west);
+			Group(Keycode.NUMBER_3, Modifiers.Ctrl);
+			Check(world.ControlGroups.GetActorsInControlGroup(1).SequenceEqual([east])
+				&& world.ControlGroups.GetActorsInControlGroup(2).SequenceEqual([west]), "saved groups each have one actor");
+			world.AddFrameEndTask(w => w.Remove(east));
+			west.Dispose();
+			AtTick(world, world.WorldTick + 2, () =>
+			{
+				Check(!east.IsInWorld && !east.Disposed && west.Disposed, "group members removed and disposed respectively");
+				Empty("selection after selected actor was disposed");
+				Click(worker);
+				Selection("before recall of removed actor", worker);
+				Group(Keycode.NUMBER_2);
+				Empty("recall after removal of the last group actor");
+				Click(worker);
+				Selection("before recall of disposed actor", worker);
+				Group(Keycode.NUMBER_3);
+				Empty("recall after disposal of the last group actor");
+				Finish();
+			});
+			return;
 		}
 
 		static (int Current, int Max) HP(Actor a) => (a.Trait<Health>().HP, a.Trait<Health>().MaxHP);
