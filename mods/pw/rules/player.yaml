@@ -16,6 +16,7 @@ player:
 	GrantConditionOnPrerequisiteManager:
 	# Researched upgrades (rules/<race>/upgrades.yaml), which also count as prerequisites.
 	PwUpgrades:
+	PwCompletionIndicators:
 	# Berries, the one resource (docs/game/rules.md): every player starts with 400 (P_PLAYE 0x144).
 	PlayerResources:
 		DefaultCash: 400

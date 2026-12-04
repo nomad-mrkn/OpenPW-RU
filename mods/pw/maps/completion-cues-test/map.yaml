@@ -1,0 +1,46 @@
+MapFormat: 12
+RequiresMod: pw
+Title: Test: Completion cues
+Author: OpenPW
+Tileset: TEST
+MapSize: 20,20
+Bounds: 1,1,18,18
+Visibility: MissionSelector
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		Faction: primitive
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 8,8
+	Sanctuary: primitive-sanctuary
+		Owner: Multi0
+		Location: 6,12
+	Builder: primitive-buildman
+		Owner: Multi0
+		Location: 7,9
+	OtherBuilder: primitive-buildman
+		Owner: Multi0
+		Location: 14,10
+
+Rules:
+	player:
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: testlib.lua, test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
