@@ -18,7 +18,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
-	// Draws exposure dots and completion cues over the sibling radar using its map rectangle and scale.
+	// Draws exposure dots, attack alerts and completion cues over the sibling radar.
 	public class ExposureRadarWidget : Widget
 	{
 		static readonly FieldInfo RadarMapRect = typeof(RadarWidget).GetField("mapRect", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -56,6 +56,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (exposure != null && exposure.Enabled)
 				DrawExposure(mapRect, scale);
 
+			DrawAttackIndicators(mapRect, scale);
 			DrawCompletionIndicators(mapRect, scale);
 		}
 
@@ -125,6 +126,36 @@ namespace OpenRA.Mods.Pw.Widgets
 				var left = bounds.X + (bounds.Width - size.X) / 2f;
 				font.DrawTextWithContrast(text, new Vector2(left, top), Color.White, Color.Black, 2);
 				bottom = top - 2;
+			}
+		}
+
+		void DrawAttackIndicators(Rectangle mapRect, float mapScale)
+		{
+			var viewer = world.RenderPlayer;
+			if (!PwMinimapAttackIndicator.CanShow(world.LocalPlayer, viewer)
+				|| !radar.IsVisible() || RadarOpen?.GetValue(radar) is not true)
+				return;
+
+			var indicator = viewer.PlayerActor.TraitOrDefault<PwMinimapAttackIndicator>();
+			if (indicator == null)
+				return;
+
+			var r = Game.Renderer.RgbaColorRenderer;
+			var pixel = bar?.Scale ?? 1f;
+			foreach (var marker in indicator.Markers)
+			{
+				var phase = PwMinimapAttackIndicator.FrameAt(world.WorldTick - marker.StartTick);
+				if (phase < 0)
+					continue;
+
+				var cell = world.Map.CellContaining(marker.Position).ToMPos(world.Map);
+				var center = PwMinimapAttackIndicator.Project(cell, world.Map.Bounds, mapRect, mapScale).ToVector3();
+				for (var ring = 0; ring < PwMinimapAttackIndicator.RingCount(phase); ring++)
+				{
+					var radius = PwMinimapAttackIndicator.Radius(phase, ring) * pixel;
+					var corner = new Vector3(radius, radius, 0);
+					r.DrawRect(center - corner, center + corner, pixel, PwMinimapAttackIndicator.RingColor(ring));
+				}
 			}
 		}
 

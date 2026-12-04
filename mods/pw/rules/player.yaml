@@ -25,6 +25,7 @@ player:
 		WinNotification: Win
 		LoseNotification: Lose
 	PwAttackAnnouncement:
+	PwMinimapAttackIndicator:
 	ConquestVictoryConditions:
 
 editorplayer:
