@@ -56,7 +56,7 @@ namespace OpenRA.Mods.Pw.Traits
 		internal void Rank()
 		{
 			// Converted Primitive 1's sampled actors keep their reference chain order by ActorID.
-			Set(Actors.OrderBy(a => a.ActorID).MaxBy(Score));
+			Set(Actors.Count == 0 ? null : Actors.OrderBy(a => a.ActorID).MaxBy(Score));
 		}
 
 		static uint Score(Actor actor)
