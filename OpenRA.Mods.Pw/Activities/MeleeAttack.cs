@@ -15,6 +15,7 @@ using System.Linq;
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Traits;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -45,6 +46,7 @@ namespace OpenRA.Mods.Pw.Activities
 
 		readonly AttackFrontal attack;
 		readonly Mobile mobile;
+		readonly PwDevilArmament devilArmament;
 		readonly bool onActor;
 		Target ordered;
 		WPos lastTargetPosition;
@@ -77,6 +79,7 @@ namespace OpenRA.Mods.Pw.Activities
 			this.checkInterval = checkInterval;
 			this.groupWise = groupWise;
 			mobile = self.Trait<Mobile>();
+			devilArmament = !groupWise && !forceAttack ? self.TraitOrDefault<PwDevilArmament>() : null;
 		}
 
 		public override bool Tick(Actor self)
@@ -139,10 +142,21 @@ namespace OpenRA.Mods.Pw.Activities
 		// any cell the target covers (MoveAdjacentTo, Util.AdjacentCells) is in a melee unit's reach on every side.
 		void QueueAttack(Actor self, in Target target, bool force)
 		{
-			if (target.Type == TargetType.Actor && !target.IsInRange(self.CenterPosition, attack.GetMaximumRangeVersusTarget(target)))
+			var useDevilRange = UsesDevilRange(target);
+			if (target.Type == TargetType.Actor && !IsInRange(self.CenterPosition, target, useDevilRange))
 				QueueChild(mobile.MoveToTarget(self, target, targetLineColor: targetLineColor));
 
-			QueueChild(new Attack(self, target, true, force, targetLineColor));
+			QueueChild(useDevilRange
+				? new PwDevilArmament.OrderedAttack(self, target, devilArmament, targetLineColor)
+				: new Attack(self, target, true, force, targetLineColor));
+		}
+
+		bool UsesDevilRange(in Target target) => devilArmament != null && target == ordered && PwDevilArmament.IsGroundUnit(target);
+
+		bool IsInRange(WPos origin, in Target target, bool useDevilRange)
+		{
+			var range = attack.GetMaximumRangeVersusTarget(target);
+			return useDevilRange ? PwDevilArmament.IsInOrderedRange(origin, target, range) : target.IsInRange(origin, range);
 		}
 
 		// How many other units of its owner are going for, or fighting, the given enemy in a melee attack.
@@ -207,7 +221,7 @@ namespace OpenRA.Mods.Pw.Activities
 		bool CanFight(Actor self, in Target t)
 		{
 			var range = attack.GetMaximumRangeVersusTarget(t);
-			if (t.IsInRange(self.CenterPosition, range))
+			if (UsesDevilRange(t) ? PwDevilArmament.IsInOrderedRange(self.CenterPosition, t, range) : t.IsInRange(self.CenterPosition, range))
 				return true;
 
 			// Around each targetable position, not only the centre: a building is targetable at every cell it covers
