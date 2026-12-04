@@ -1,0 +1,55 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Selection level numbering
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 20,20
+
+Bounds: 1,1,18,18
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		Faction: primitive
+		Enemies: Foe
+	PlayerReference@Foe:
+		Name: Foe
+		Faction: primitive
+		Enemies: Multi0
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 8,8
+	Worker: primitive-buildman
+		Owner: Multi0
+		Location: 7,9
+	CheatWorker: primitive-buildman
+		Owner: Multi0
+		Location: 8,12
+	Target: primitive-buildman
+		Owner: Foe
+		Location: 8,9
+		Health: 1
+
+Rules:
+	player:
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
