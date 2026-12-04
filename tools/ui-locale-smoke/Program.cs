@@ -63,7 +63,10 @@ try
 
 	Console.WriteLine("OPW2_FORK_RU_UI_SMOKE PASS");
 	if (polish)
+	{
 		Console.WriteLine("OPW25D_RU_UI_LOCALE_FOCUSED PASS");
+		Console.WriteLine("OPW25D_RELEASE_NAMES_FOCUSED PASS");
+	}
 	return 0;
 }
 catch (Exception error)
