@@ -68,7 +68,7 @@ Rules:
 	world:
 		-SpawnStartingUnits:
 		LuaScript:
-			Scripts: test.lua
+			Scripts: testlib.lua, test.lua
 		MapOptions:
 			GameSpeed: test
 			GameSpeedDropdownLocked: true

@@ -26,6 +26,12 @@ local Ended = false
 local Human, Objective
 local Reported = { }
 
+-- A text of the mission: mission.lua names it by its key in the map's map.ftl (the engine loads Lua scripts without
+-- UTF-8, so text kept in them would lose every character outside ASCII). An empty text for no key.
+local function Message(key)
+	return key and UserInterface.GetFluentMessage(key) or ""
+end
+
 local function Report(kind, number)
 	if not Reported[kind .. number] then
 		Reported[kind .. number] = true
@@ -179,8 +185,8 @@ local function Win()
 		end
 	end
 
-	if Mission.Ending ~= "" then
-		Media.DisplayMessage(Mission.Ending, "")
+	if Mission.Ending then
+		Media.DisplayMessage(Message(Mission.Ending), "")
 	end
 
 	Media.PlayMusic("outro", Complete)
@@ -239,7 +245,7 @@ local Actions = {
 	[0] = function(a) Look(Centre(a[1])) end,
 	[1] = function(a, trigger, index)
 		if not ShowUntil[index] then
-			Media.DisplayMessage(trigger.Text, trigger.Speaker)
+			Media.DisplayMessage(Message(trigger.Text), Message(trigger.Speaker))
 			ShowUntil[index] = Now + trigger.Duration
 		end
 
@@ -295,7 +301,7 @@ local Actions = {
 	end,
 	[10] = function(a) Command(Team(a[2]), a[3]) end,
 	[13] = function(a, trigger)
-		Media.DisplayMessage(trigger.Text, UserInterface.GetFluentMessage("pw-mission-objective-speaker"))
+		Media.DisplayMessage(Message(trigger.Text), UserInterface.GetFluentMessage("pw-mission-objective-speaker"))
 	end,
 	[15] = function(a)
 		local player = GetPlayer(a[1])
@@ -399,7 +405,7 @@ end
 
 function WorldLoaded()
 	Human = Player.GetPlayer(Mission.Human)
-	Objective = Human.AddPrimaryObjective(Mission.Objective)
+	Objective = Human.AddPrimaryObjective(Message(Mission.Objective))
 	for name, cash in pairs(Mission.Cash) do
 		Player.GetPlayer(name).Cash = name == Mission.Human and PwCampaign.StartingBerries(cash) or cash
 	end

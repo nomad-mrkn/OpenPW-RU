@@ -73,6 +73,7 @@ def make_campaign(
     objective_field=None,
     story=(),
     pictures=False,
+    ending=None,
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
@@ -105,6 +106,9 @@ def make_campaign(
         intro_text += "\r\n"
         raw = intro_text.encode(encoding)
         scenario[0x808 : 0x808 + len(raw)] = raw
+    if ending is not None:
+        raw = ending.encode(encoding)
+        scenario[0x1808 : 0x1808 + len(raw)] = raw
     write_trc(
         source / "Jw2_06.trc",
         {
@@ -171,11 +175,26 @@ def test_campaign_text_uses_source_edition(
 ):
     source = tmp_path / "source"
     output = tmp_path / "output"
-    make_campaign(source, encoding, title_field, speaker, message)
+    make_campaign(
+        source,
+        encoding,
+        title_field,
+        speaker,
+        message,
+        ending=f"{message}\r\n\r\n{speaker}",
+    )
     result = convert_campaign(source, output, ui_locale)
     assert result.returncode == 0, result.stdout + result.stderr
-    script = (output / "maps/primitive-01/mission.lua").read_text(encoding="utf-8")
-    assert f'Speaker = "{speaker}", Text = "{message}",' in script
+    mission = output / "maps/primitive-01"
+    script = (mission / "mission.lua").read_text(encoding="utf-8")
+    ftl = (mission / "map.ftl").read_text(encoding="utf-8")
+    assert 'Speaker = "speaker-0", Text = "transmission-0",' in script
+    assert 'Ending = "ending",' in script
+    assert f"speaker-0 =\n    {speaker}\n" in ftl
+    assert f"transmission-0 =\n    {message}\n" in ftl
+    assert f"ending =\n    {message}\n    \n    {speaker}\n" in ftl
+    assert speaker not in script
+    assert message not in script
 
 
 def test_campaign_mp3_strips_only_the_reserved_prefix(tmp_path):
@@ -404,9 +423,10 @@ def test_campaign_russian_names_briefing_and_group(tmp_path, smoke_bin):
     assert "    Первая строка истории.\n\n    Вторая часть истории.\n" in ftl
     assert "\\n" not in ftl
     # The objectives panel gets the source edition's objective.
-    assert 'Objective = "Уничтожить зомби в Сельбаросе"' in (
-        mission / "mission.lua"
-    ).read_text(encoding="utf-8")
+    assert "objective =\n    Уничтожить зомби в Сельбаросе\n" in ftl
+    assert 'Objective = "objective"' in (mission / "mission.lua").read_text(
+        encoding="utf-8"
+    )
     # The mission browser group, in the content folder.
     missions = (content / "missions/pw.yaml").read_text(encoding="utf-8")
     assert "Кампания Первобытных:\n" in missions
@@ -467,9 +487,10 @@ def test_campaign_english_names_briefing_and_group(tmp_path, smoke_bin):
     assert "    Title: Battle at Sellbaros\n" in ftl
     assert "    Objective: Obstruct the Skeletons\n" in ftl
     assert "\\n" not in ftl
-    assert 'Objective = "Obstruct the Skeletons"' in (
-        mission / "mission.lua"
-    ).read_text(encoding="utf-8")
+    assert "objective =\n    Obstruct the Skeletons\n" in ftl
+    assert 'Objective = "objective"' in (mission / "mission.lua").read_text(
+        encoding="utf-8"
+    )
     missions = (content / "missions/pw.yaml").read_text(encoding="utf-8")
     assert "Primitive Campaign:\n" in missions
 

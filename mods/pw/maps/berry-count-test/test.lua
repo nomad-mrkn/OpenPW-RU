@@ -1,40 +1,33 @@
-local failed = false
-local finished = false
+-- Test: Berry counts. Each berry bush starts with its own stock (PwBerryAmount, which the installer writes from the
+-- original map: MAP3 bits 12-27, docs/formats/map.md), shows what is left on its tooltip, and holds no more than it
+-- started with. The bushes have the stocks of three P01 bushes; the map turns regrowth off.
+-- 1. The bushes start with 1,500, 3,500 and 5,000 berries; one without a stock of its own has the rule's 4,000.
+-- 2. Each tooltip shows its bush's berries ("Berries: 1500").
+-- 3. A bush can't be set above its starting stock (the cap regrowth stops at).
+-- 4. A Buildman gathering 12 berries takes them from its bush alone, and that bush's tooltip follows.
 
-local function CheckBush(bush, amount)
-	local stock = PwTest.Berries(bush)
-	local tooltip = PwTest.BerryTooltip(bush)
-	local ok = stock == amount and tooltip == "Berries: " .. amount
-	failed = failed or not ok
-	print((ok and "ok - " or "check failed - ") .. bush.Type .. " stock " .. stock .. ", tooltip " .. tooltip)
+local function Stock(bush, amount, label)
+    local berries = PwTest.Berries(bush)
+    local tooltip = PwTest.BerryTooltip(bush)
+    Check(berries == amount, label .. " has " .. amount .. " berries (" .. berries .. ")")
+    Check(tooltip == "Berries: " .. amount, "the tooltip of " .. label .. " shows " .. amount .. " (" .. tooltip .. ")")
 end
 
 WorldLoaded = function()
-	CheckBush(SouthBush, 1500)
-	CheckBush(EastBush, 3500)
-	CheckBush(NorthBush, 5000)
-	CheckBush(AuthoredBush, 4000)
+    Stock(SouthBush, 1500, "the 1,500 bush")
+    Stock(EastBush, 3500, "the 3,500 bush")
+    Stock(NorthBush, 5000, "the 5,000 bush")
+    Stock(AuthoredBush, 4000, "a bush without a stock of its own")
+
     PwTest.SetBerries(SouthBush, 1501)
-    CheckBush(SouthBush, 1500)
-	PwTest.Gather(Worker, SouthBush)
-end
+    Stock(SouthBush, 1500, "the 1,500 bush set to 1,501")
 
-Tick = function()
-	if finished then return end
-	if PwTest.Carried(Worker) == 12 then
-		CheckBush(SouthBush, 1488)
-		CheckBush(EastBush, 3500)
-		finished = true
-	elseif DateTime.GameTime > PwTime.Ticks(600) then
-		print("check failed - Buildman did not gather 12 berries")
-		failed = true
-		finished = true
-	end
+    Later(1, function() PwTest.Gather(Worker, SouthBush) end)
+    WaitFor("the Buildman gathers 12 berries", 600, function() return PwTest.Carried(Worker) == 12 end, function(ok)
+        if not ok then return end
+        Stock(SouthBush, 1488, "the bush it gathered from")
+        Stock(EastBush, 3500, "another bush")
+    end)
 
-	if finished then
-		if failed then Test.Fail() else
-			print("BERRY COUNT TEST PASS")
-			Test.Pass()
-		end
-	end
+    FinishWhenDone("BERRY COUNT", 700)
 end
