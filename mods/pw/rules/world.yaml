@@ -13,7 +13,7 @@
 		ShroudPalette: greyscale
 		FogPalette: greyscale
 	ActorMap:
-	ControlGroups:
+	PwControlGroups:
 	Faction@Random:
 		InternalName: Random
 		Name: faction-random.name
@@ -43,7 +43,7 @@
 		VictoryMusic: victory
 		DefeatMusic: defeat
 	ScreenMap:
-	Selection:
+	PwPrimarySelection:
 	PwTerrainRenderer:
 		Tilesets:
 			JUNGLE: content|tilesets/jungle.trt
