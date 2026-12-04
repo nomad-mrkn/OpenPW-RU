@@ -44,6 +44,31 @@ in docs/game keep the original's ticks.
   `JW2_11` record 16: 16 flight frames, 4 px per tick).
 - Repair costs 2 berries per +5 HP (C, `0x459379`). Cancelling refunds the full cost (C, `0x4572dc`).
 
+## Message-box cheats
+
+In the original single-player campaign, press Enter to open the message box, type the command as shown and
+press Enter again. The dispatcher at `0x473877` looks up the input length and a checksum in the table at
+`0x6690d8`. For the checksum, it XORs each byte with the number of bytes remaining, including that byte, and
+sums the results. On success the message box closes silently at `0x4737fe`. An input that misses the table
+continues to ordinary message handling at `0x4737a6`. Different inputs can share the same length and checksum
+(D).
+
+In this section, **C** marks effects observed in original game state and **D** marks behavior traced in the
+decompiled executable.
+
+| Input | Effect | Evidence in `Pw.exe` |
+|---|---|---|
+| `eat berry berry.` | Adds 10,000 berries to the current player. | C/D, `0x473afb` |
+| `i got a power.` | Sets the player's primary selected unit to displayed level 10. Adds 100 to each of current HP, maximum HP, attack and armour, plus current and maximum mana for units with a mana pool. Repeating the command adds the bonuses again. | C/D, `0x473b0d` |
+| `where am i ?` | Reveals the map. Enter it again to restore fog while keeping the map explored. | D, `0x4738cb`, `0x467d14` |
+| `skip the scenario.` | Takes the win transition for the current campaign stage. | D, `0x4738b8`, `0x456b6c` |
+| `go stage #1` through `go stage #12` | Jumps to the numbered stage in the current tribe's campaign. Use unpadded numbers with no trailing period. | D, dispatch slots 19–30 at `0x4738d9` through `0x473aa7` |
+| `show ending story.` | Takes the final-stage ending path for the current tribe and exits the campaign loop. | D, `0x473ad1`, `0x456b94`–`0x456b99` |
+
+**Mod change** — `PwReleaseCheats` matches the berry command literally, including case, spaces and the final
+period. It is available in private local campaign and skirmish sessions with one human player, including in
+release builds.
+
 ## Combat
 
 Damage per hit (C, `0x457cc4`):
@@ -68,6 +93,28 @@ Damage per hit (C, `0x457cc4`):
 stuns for 12 ticks: the unit can't move or attack, tinted green (`^Poison` in weapons/defaults.yaml). How the original
 does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage kind, is the effect's draw style (C,
 `FUN_0047a8e0` picks the draw routine by it).
+
+### Observed attack timing
+
+These measurements (C) come from recorded actor and weapon states in the original game. Weapon indices were
+checked against the `.chr` and [`JW2_12`](../formats/effect.md) records. Times use original ticks. The first-hit
+clock starts at attack state entry. Flight measures from the first sampled in-flight record to the first sampled
+impact. Hit intervals describe the listed encounters.
+
+| Encounter | First hit (ticks) | Observed HP loss per hit | Weapon behavior |
+|---|---:|---|---|
+| Primitive 1, Jarrmyn → RiseZombie1 | 6 | 40 | Direct hit (weapon 8) |
+| Elf 1, RedElf → Galimimus | 13 | 20 | Weapon 10 flew for 5 ticks on each of the first two hits. Those impacts were 27 ticks apart. |
+| Elf 1, RedElf → Pteranodon | 10 | 20 | Weapon 10 hit the air target five times. Flights took 2–5 ticks. |
+| Tyrano 1, Dilophos → Dilophosaurus | 10 | 30 | Weapon 20 flew for 2 ticks at separation 122–123 px. Four impacts were spaced 29 ticks apart. |
+| Custom game, Darkbat → Galimimus | 13 | 26 | Weapon 33 flew for 2–4 ticks. Impacts were 43 and 49 ticks apart, with renewed pursuit in the longer interval. |
+| Elf 4, AngelElf → Galimimus | 10 | 150 (lethal) | Weapon 16 was in flight one tick before impact. The target had 150 HP. |
+| Demon 1, Deca → Velociraptor or Ceratosaurus | 19 | 150 on nonlethal hits | Weapon 34 started in impact state. Impacts were 41 ticks apart in both the ordered attack on the Velociraptor and the retaliation against the Ceratosaurus. |
+
+An attack order can bind the target before the attacker enters its attack state. In Primitive 1, a PowerMan
+bound a Galimimus at 257 px and entered the attack state at 39 px (C). The distance in these samples is the
+larger axis gap plus the integer quarter of the smaller gap. Exact firing and disengagement thresholds and
+unprovoked acquisition require separate observations.
 
 ## Invisibility and detection
 

@@ -82,22 +82,28 @@ equips a Blacksmith item.
 
 ### Frame header (32 bytes)
 
+For this header, **C** marks offsets checked in original frames or placement measured in the game. **D** marks
+behavior traced in the decompiled renderer.
+
 | Offset | Field |
 |---|---|
 | 0x00 | `i32` width |
 | 0x04 | `i32` height |
 | 0x08 | `i32` x offset |
 | 0x0c | `i32` y offset |
-| 0x10 | `i32` x offset when drawn mirrored: always `1 − width − x offset` |
-| 0x14 | `i32` y offset when drawn mirrored: always equal to the y offset |
+| 0x10 | `i32` x offset when drawn mirrored (`1 − width − x offset` in the checked frames, C) |
+| 0x14 | `i32` y offset when drawn mirrored (equal to the normal y offset in the checked frames, C) |
 | 0x18 | `i32` data size |
 | 0x1c | `i32` zero |
 
-The original draws a frame's top-left at the unit's position plus its offset, so frames of different sizes line up.
-The installer stores each frame's anchor for OpenRA as offset + size / 2 rounded down (`Units.Sheet`): the engine
-draws the top-left at the anchor minus half the size truncated to whole pixels, which gives back the offset exactly.
-With half the size as a fraction, frames of odd height or width were drawn a pixel apart from their neighbours, and
-animations shook as their frame sizes changed (reported by a tester, 2026-12-01).
+The renderer adds the signed frame offsets to the unit's screen position to find the top-left. The mirrored draw
+uses the second offset pair and writes each row from right to left (D, decompiled `Pw.exe` path from `0x45a63c`
+to `0x464589`). In a 23 × 33 mirrored Buildman frame, the checked draw put the top-left at `(108, 491)` for a
+unit at `(123, 508)` (C).
+
+**Mod change** — `Units.Sheet` stores an OpenRA centre anchor. On each axis it adds the frame offset to half the
+size rounded down. At scale 1, `SpriteRenderable` subtracts the same whole-pixel half size, recovering the original
+top-left for both odd and even dimensions.
 
 ### Frame data
 
@@ -167,18 +173,27 @@ defence (`StoneTower` 1, `Bubble` 8).
 Nine groups of standard `RIFF/WAVE` files, mono 16-bit at 11,025, 22,050 or 44,100 Hz, one after the other;
 counts at `0x2424`. The game picks one at random from the group (`FUN_0046950d`).
 
-| Group | Use | Trigger in `Pw.exe` |
-|---|---|---|
-| 0 | Select. Wild creatures (types 64–90): when hit while idle and not fighting back, they run to a random spot within 64 px and roar 1 in 4 | `FUN_004624a3` (selection), `FUN_00458278` (reaction to a hit); select and acknowledge are each limited to one per second |
-| 1 | Acknowledge an order | `FUN_00462561`, called from about 20 order handlers |
-| 2 | Attack | `FUN_004626c7`, on the frames listed at `0x249c`, 1 in `record[0x2420]` |
-| 3 | Not played (`Wizard` has one) | |
-| 4 | Die | `FUN_00462616` |
-| 5 | Work (gathering, building) | `FUN_004627e1`, on frame `record[0x245c]` |
-| 6, 7 | Not played; most units have one sound in group 7 | |
-| 8 | Construction finished (workers only), local player only | `0x45e436` |
+In this section, **C** marks checks against original sound data or events recorded in the sound queue. **D** marks
+playback routes traced in the decompiled executable.
 
-Buildings have no sounds of their own and play global sounds (see `0x2448`–`0x2458`).
+| Group | Event | Trigger in `Pw.exe` | Evidence |
+|---|---|---|---|
+| 0 | Selection or a wild creature's hit reaction | `FUN_004624a3` handles selection. `FUN_00458278` gives an idle wild creature that flees a 1-in-4 chance to roar. Selection and order acknowledgement each have a separate 1,000 ms cooldown. | C/D |
+| 1 | Order acknowledgement, including a move order | `FUN_00462561`. An ordinary Buildman move queued a group 1 clip. | C/D |
+| 2 | Attack voice | `FUN_004626c7` matches an attack animation step against the list at `0x249c` up to the first `−1`. Values above 1 at `0x2420` give a 1-in-*n* chance. | C/D |
+| 3, 6 | Use unknown | | |
+| 4 | Death | `FUN_00462616` chooses a clip and uses positional playback via `0x4623b2`. | C/D |
+| 5 | Work (gathering or building) | `FUN_004627e1` matches the step at `0x245c`. The berry paths call it from `0x45e5f9` (physical worker) and `0x45f60b` (Wizard). | C/D |
+| 7 | Training completed for a local unit | `0x457375` calls `0x4625cf` with the newly trained unit. A Buildman trained at the Sanctuary queued a clip from his group 7. | C/D |
+| 8 | Construction completed for a local worker | `0x45e436` and `0x45fbbd` call `FUN_00462680` with the builder. | C/D |
+
+Buildings use [global sounds](trc.md#jw2_05trc-global-sounds) via the indices at `0x2448`–`0x2458`. Weapon sounds
+are in [`JW2_12`](effect.md). The level-up sound is the clip in `JW2_11` effect 23, using the sound offset at
+`0x834` (C). The natural level increment at `0x458b79` leads to effect 23 at `0x458c13`, with playback at
+`0x478d21` (D). A PowerMan's first level gain queued this clip after a Hunt kill (C).
+
+**Mod change** — `PwAttackVoice` requests the attack voice at the weapon attack callback. `GatherBerries` requests
+the work voice when a worker reserves the bush and starts gathering.
 
 ## Confirmed by
 

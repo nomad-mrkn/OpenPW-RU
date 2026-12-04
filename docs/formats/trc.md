@@ -53,6 +53,20 @@ The retail CD (one data track, ISO 9660; checked 2026-11-21) holds `Setup.exe`, 
 So the installer accepts either an installed copy or the CD's files copied to a folder: it needs only the archives
 it reads (`GameFolder.RequiredArchives`), not `Pw.exe`.
 
+## `JW2_05.TRC` global sounds
+
+The entries below are zero-based `RIFF/WAVE` members (C, checked against the archive). Race numbers are
+Primitive 0, Elf 1, Tyrano 2 and Demon 3. The trigger column gives decompiled routes (D).
+
+| Event | Entry | Trigger in `Pw.exe` |
+|---|---|---|
+| Action rejected | 2 | `0x462870`, including failed building placement at `0x45e351` and `0x45fc31` |
+| Mission result | 6 or 7 | `0x46248d`, called from the result screen at `0x46ab5f` |
+| Under attack | `9 + 2 × race` or the following entry | `0x458203` checks damage to a locally owned actor from a different owner and applies a shared 10,000 ms cooldown. `0x46288b` chooses one of the two clips after the minimap admits the alert. |
+| Research completed | `29 + race` | `0x462849` after local research completes at `0x4570f6` |
+
+Local training and construction completion use the new unit's or builder's [character sounds](chr.md#sounds).
+
 ## `JW2_08.TRC`: the videos
 
 Bink videos (`BIKi`), 380 MB in all, none compressed; on the retail CD (checked: every entry starts with a Bink
