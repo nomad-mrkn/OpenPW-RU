@@ -8,6 +8,7 @@ primitive-buildman:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -51,6 +52,7 @@ primitive-powerman:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwPositionMode:
 	Passenger:
 		Weight: 2
 	PwLevels:
@@ -175,6 +177,7 @@ primitive-knight:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
 	Inherits@morale: ^Morale
+	-PwAttackVoice:
 	Passenger:
 		Weight: 4
 	PwLevels:
@@ -255,6 +258,7 @@ primitive-chief:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwPositionMode:
 	Passenger:
 		Weight: 12
 	PwLevels:
@@ -330,6 +334,7 @@ primitive-powerman-shield-of-peace:
 
 primitive-soldier-fire-arrow:
 	Inherits: primitive-soldier
+	-PwAttackVoice:
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 36
@@ -359,6 +364,7 @@ primitive-soldier-fire-arrow:
 
 primitive-soldier-venom-arrow:
 	Inherits: primitive-soldier
+	-PwAttackVoice:
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 36

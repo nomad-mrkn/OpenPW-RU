@@ -98,6 +98,7 @@ elf-redelf:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
+	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -152,6 +153,7 @@ elf-whiteelf:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
+	PwPositionMode:
 	Passenger:
 		Weight: 3
 	PwLevels:

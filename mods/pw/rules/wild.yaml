@@ -5,6 +5,8 @@
 wild-tyranosaurus:
 	Inherits: ^Wild
 	Inherits@attack: ^WildPredator
+	PwAttackVoice:
+		OneIn: 3
 	# Back 10098 ticks after it dies (about 11 min 57 s), as the original:
 	# fall 18 + body 480 (.chr 0x13d0) + wait 9600 (.chr 0x18c).
 	PwRespawns:
@@ -110,6 +112,8 @@ wild-pachycephalosaurus:
 wild-dilophosaurus:
 	Inherits: ^Wild
 	Inherits@attack: ^WildPredator
+	PwAttackVoice:
+		OneIn: 3
 	# Back 3214 ticks after it dies (about 3 min 48 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 2880 (.chr 0x18c).
 	PwRespawns:
@@ -420,6 +424,8 @@ wild-peleneustes:
 wild-picatyrano:
 	Inherits: ^Wild
 	Inherits@attack: ^WildPredator
+	PwAttackVoice:
+		OneIn: 3
 	# Back 10098 ticks after it dies (about 11 min 57 s), as the original:
 	# fall 18 + body 480 (.chr 0x13d0) + wait 9600 (.chr 0x18c).
 	PwRespawns:

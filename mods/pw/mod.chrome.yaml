@@ -5,6 +5,7 @@ Chrome:
 	content|chrome/campaign-select.yaml
 
 ChromeLayout:
+	pw|chrome/layouts/unit-position-commands.yaml
 	common|chrome/assetbrowser.yaml
 	common|chrome/color-picker.yaml
 	common|chrome/confirmation-dialogs.yaml

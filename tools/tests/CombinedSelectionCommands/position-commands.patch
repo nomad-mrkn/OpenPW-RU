@@ -1,0 +1,20 @@
+--- a/Program.cs
++++ b/Program.cs
+@@ -46 +46,3 @@
+-Check(((dynamic)guard).GetText() == "Охранять" && ((dynamic)hold).GetText() == "Удерживать", "Russian button labels");
++Check(((dynamic)guard).GetText() == "Охрана" && ((dynamic)hold).GetText() == "Стой", "compact Russian button labels");
++Check(((dynamic)hold).GetTooltipDesc() == "Остановиться и атаковать врагов в радиусе атаки до нового приказа.",
++	"Russian Hold tooltip description");
+@@ -71,0 +74,4 @@
++Check(modes.IsVisible(), "fighter shows Guard and Hold");
++foreach (var (position, cell) in new[] { (guard, panel.Get("SLOT_3")), (hold, panel.Get("SLOT_4")) })
++	Check(position.IsVisible() && position.RenderBounds == cell.RenderBounds && !cell.IsVisible(),
++		$"{position.Id} occupies {cell.Id}");
+@@ -75 +81 @@
+-Press(panel.Get("SLOT_1"));
++Press(panel.Get("SLOT_2"));
+@@ -93 +99 @@
+-var hunt = panel.Get("SLOT_2");
++var hunt = panel.Get("SLOT_1");
+@@ -108,0 +115 @@
++Console.WriteLine("OPW34_OPW36_COMMAND_GRID PASS");
