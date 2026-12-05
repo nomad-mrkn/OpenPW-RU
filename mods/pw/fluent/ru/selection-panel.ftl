@@ -1,0 +1,26 @@
+label-selection-guard-short = Охрана
+label-selection-hold-short = Стой
+label-selection-base-buildings = Базовые здания
+label-selection-war-buildings = Военные здания
+
+label-hunt-off = Охота (выкл.)
+label-hunt-on = Охота (вкл.)
+tooltip-hunt = Свободные отряды охотятся на диких существ поблизости и подбирают мясо.
+label-ability-fall-out = Радиоактивное заражение (мана: { $cost })
+tooltip-ability-fall-out = Укажите врага. Его здоровье снизится до 1.
+label-ability-fall-out-locked = Требуется улучшение радиоактивного заражения в святилище.
+label-disguise = Маскировка динозавров
+tooltip-disguise = Превратиться в дикого динозавра. Враги перестанут атаковать отряд. Отряд не сможет атаковать.
+tooltip-disguise-locked = Изучите маскировку в гнезде тиранов.
+label-undisguise = Снять маскировку
+tooltip-undisguise = Вернуться в прежний облик.
+spell-thunder-bolt = Молния (мана: { $cost })
+spell-thunder-bolt-desc = Укажите вражеский отряд, чтобы поразить его молнией.
+spell-shield = Щит (мана: { $cost })
+spell-shield-desc = Укажите дружественный отряд. Щит будет поглощать урон, пока не разрушится.
+spell-mass-temper = Массовый щит (мана: { $cost })
+spell-mass-temper-desc = Укажите точку на земле. Дружественные отряды поблизости получат временный щит.
+label-spell-locked = Требуется уровень { $level }.
+tooltip-stat-mana = Мана расходуется на способности и со временем восстанавливается.
+label-stat-kp = Очки убийств { $hp }/{ $max }
+tooltip-stat-kp = Запас жизни демона. Расходуется на заклинания и пополняется при убийствах.

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<EngineBin Condition="'$(EngineBin)' == ''">../../../engine/bin</EngineBin>
+	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" />
+	</ItemGroup>
+</Project>
