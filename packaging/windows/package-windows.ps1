@@ -86,12 +86,21 @@ New-Item -ItemType Directory $build | Out-Null
 Step 'Checking the Windows engine patches'
 $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
 foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
-        'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch')) {
+        'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
+        'openra-language-settings.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
 	& git.exe @patchArgs --reverse --check --quiet $patch
-	if ($LASTEXITCODE -ne 0) {
-		Invoke-Checked git.exe ($patchArgs + @($patch))
+	if ($LASTEXITCODE -eq 0) { continue }
+
+	if ($patchName -eq 'openra-campaign-settings-ui.patch') {
+		# Check both patches in one input so Git can reverse the overlapping launcher edits in memory.
+		$languagePatch = Join-Path $root 'tools\patches\openra-language-settings.patch'
+		((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $languagePatch)) |
+			& git.exe @patchArgs --reverse --check --quiet
+		if ($LASTEXITCODE -eq 0) { continue }
 	}
+
+	Invoke-Checked git.exe ($patchArgs + @($patch))
 }
 
 Step 'Building the engine (self-contained)'
