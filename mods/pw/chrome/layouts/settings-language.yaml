@@ -1,0 +1,22 @@
+Container@PW_LANGUAGE_PANEL:
+	Logic: PwLanguageSettingsLogic
+	Width: PARENT_WIDTH
+	Height: PARENT_HEIGHT
+	Children:
+		LabelForInput@PW_UI_LOCALE_LABEL:
+			X: 10
+			Width: 250
+			Height: 20
+			Text: label-pw-settings-language
+			For: PW_UI_LOCALE
+		DropDownButton@PW_UI_LOCALE:
+			X: 10
+			Y: 25
+			Width: 200
+			Height: 25
+		Label@PW_UI_LOCALE_OVERRIDE:
+			X: 10
+			Y: 60
+			Width: PARENT_WIDTH - 20
+			Height: 25
+			Text: label-pw-settings-language-override

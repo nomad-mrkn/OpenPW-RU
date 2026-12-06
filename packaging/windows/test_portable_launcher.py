@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 LOCALE = "OPENPW_UI_LOCALE"
+LOCALE_DEFAULT = "OPENPW_UI_LOCALE_DEFAULT"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows launcher")
@@ -25,6 +26,7 @@ class Stub
 {
     static void Main(string[] args)
     {
+        File.WriteAllText("locale-default.txt", Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE_DEFAULT") ?? "");
         File.WriteAllText("locale.tmp", Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE") + "|" + args[0]);
         File.Move("locale.tmp", "locale.txt");
     }
@@ -35,6 +37,7 @@ class Stub
     env = os.environ.copy()
     env["TEMP"] = env["TMP"] = str(tmp_path)
     env.pop(LOCALE, None)
+    env.pop(LOCALE_DEFAULT, None)
     if caller_locale is not None:
         env[LOCALE] = caller_locale
     for source, target in (
@@ -52,3 +55,4 @@ class Stub
     while not output.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     assert output.read_text(encoding="utf-8") == f"{expected}|argument with spaces"
+    assert (game / "locale-default.txt").read_text(encoding="utf-8") == ("ru" if caller_locale is None else "")

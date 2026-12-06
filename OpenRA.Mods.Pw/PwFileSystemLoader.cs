@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System;
 using OpenRA.FileSystem;
 using OpenRA.Mods.Common.FileSystem;
 
@@ -20,6 +19,8 @@ namespace OpenRA.Mods.Pw
 		[FieldLoader.LoadUsing(nameof(LoadContentInstaller))]
 		readonly ContentInstallerFileSystemLoader contentInstaller = null;
 
+		public string UiLocale { get; private set; }
+
 		static object LoadContentInstaller(MiniYaml yaml)
 		{
 			return FieldLoader.Load<ContentInstallerFileSystemLoader>(yaml);
@@ -28,9 +29,8 @@ namespace OpenRA.Mods.Pw
 		void IFileSystemLoader.Mount(Manifest manifest, OpenRA.FileSystem.FileSystem fileSystem, ObjectCreator objectCreator)
 		{
 			contentInstaller.Mount(manifest, fileSystem, objectCreator);
-			var requestedLocale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE");
-			var locale = string.Equals(requestedLocale, "ru", StringComparison.OrdinalIgnoreCase) ? "ru" : "en";
-			fileSystem.Mount($"pw|fluent/{locale}", "pw-ui");
+			UiLocale = PwUiSettings.ResolveLocale();
+			fileSystem.Mount($"pw|fluent/{UiLocale}", "pw-ui");
 		}
 
 		bool IFileSystemExternalContent.InstallContentIfRequired(ModData modData)
