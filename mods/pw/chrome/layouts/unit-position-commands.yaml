@@ -6,6 +6,7 @@ Container@UNIT_POSITION_COMMANDS:
 		Button@GUARD_POSITION:
 			Width: 102
 			Height: 28
+			Background: hud-button
 			Text: button-pw-guard-position
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
@@ -15,6 +16,7 @@ Container@UNIT_POSITION_COMMANDS:
 			X: 106
 			Width: 106
 			Height: 28
+			Background: hud-button
 			Text: button-pw-hold-position
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
