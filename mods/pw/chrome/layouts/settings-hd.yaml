@@ -1,0 +1,47 @@
+Container@HD_PACK_PANEL:
+	Logic: PwHdSettingsLogic
+	Width: PARENT_WIDTH
+	Height: PARENT_HEIGHT
+	Children:
+		Checkbox@HD_ENABLED:
+			X: 10
+			Y: 10
+			Width: PARENT_WIDTH - 20
+			Height: 22
+			Text: checkbox-hd-pack-enabled
+		Checkbox@HD_UNITS:
+			X: 30
+			Y: 42
+			Width: PARENT_WIDTH - 40
+			Height: 22
+			Text: checkbox-hd-pack-units
+		Checkbox@HD_BUILDINGS:
+			X: 30
+			Y: 72
+			Width: PARENT_WIDTH - 40
+			Height: 22
+			Text: checkbox-hd-pack-buildings
+		Checkbox@HD_DOODADS:
+			X: 30
+			Y: 102
+			Width: PARENT_WIDTH - 40
+			Height: 22
+			Text: checkbox-hd-pack-doodads
+		Checkbox@HD_PORTRAITS:
+			X: 30
+			Y: 132
+			Width: PARENT_WIDTH - 40
+			Height: 22
+			Text: checkbox-hd-pack-portraits
+		Label@HD_PACK_UNAVAILABLE:
+			X: 10
+			Y: 166
+			Width: PARENT_WIDTH - 20
+			Height: 20
+			Text: label-hd-pack-unavailable
+		Label@HD_PACK_RESTART:
+			X: 10
+			Y: 166
+			Width: PARENT_WIDTH - 20
+			Height: 20
+			Text: label-hd-pack-restart

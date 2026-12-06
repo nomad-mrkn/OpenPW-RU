@@ -6,6 +6,9 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="../../../OpenRA.Mods.Pw/PwPngSheetLoader.cs" />
+		<Compile Include="../../../OpenRA.Mods.Pw/PwHdPack.cs" />
+		<Compile Include="../../../OpenRA.Mods.Pw/PwHdSettings.cs" />
+		<Compile Include="../../../OpenRA.Mods.Pw/PwPackMount.cs" />
 		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" />
 		<Reference Include="OpenRA.Mods.Common" HintPath="$(EngineBin)/OpenRA.Mods.Common.dll" />
 	</ItemGroup>
