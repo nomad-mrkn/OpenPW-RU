@@ -179,13 +179,17 @@ function CheckForDotnet
 function Apply-EngineUiPatches($directory)
 {
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
-	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch')
+	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
+		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch')
 	{
 		$patch = "tools/patches/$name"
-		git.exe apply $patchDirectory --reverse --check --quiet $patch
+		$applyOptions = @($patchDirectory)
+		# Existing Windows checkouts may still have a CRLF copy of the renderer patch.
+		if ($name -eq 'openra-high-resolution-world-rendering.patch') { $applyOptions += '--ignore-space-change' }
+		git.exe apply @applyOptions --reverse --check --quiet $patch
 		if ($LASTEXITCODE -ne 0)
 		{
-			git.exe apply $patchDirectory $patch
+			git.exe apply @applyOptions $patch
 			if ($LASTEXITCODE -ne 0)
 			{
 				throw "Could not apply $patch."
