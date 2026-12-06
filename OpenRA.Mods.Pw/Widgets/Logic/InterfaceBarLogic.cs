@@ -25,7 +25,11 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets.Logic
 {
-	// Positions the selection and production cards, command grid, utility buttons and radar in the bottom HUD.
+	// Puts the in-game interface on the race's bar (InterfaceBarWidget) every tick, so it follows any window size: the
+	// minimap in the hole, the selection and unit-training panels on the left, the command panel's slots (two rows,
+	// scaled with the bar) on the right, and the bar's Menu, Allies and Msg buttons on the raised blocks with original art.
+	// Menu opens the game menu (OPTIONS_BUTTON, MenuButtonsChromeLogic); Allies the game info, Msg the chat. Also the
+	// berries (CASH) and population (POPULATION) counters at the top right.
 	public class InterfaceBarLogic : ChromeLogic
 	{
 		const int SlotSize = 40;
@@ -33,7 +37,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		// The camera zooms out this much past the default view (the engine stops there otherwise, as it does for
 		// players; spectators get 0.5).
 		const float ZoomOutScale = 0.75f;
-		const int TrainingWidth = 56;
+		const int TrainingWidth = 48;
 		const int PanelGap = 6;
 		const int ChatAboveWindowBottom = 56;
 		const int ChatGap = 4;
@@ -53,7 +57,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		Rectangle radarArea;
 		readonly ButtonWidget[] slots;
 		readonly Widget positionCommands;
-		readonly ButtonWidget[] buttons;
+		readonly (ButtonWidget Button, string Area, string Image)[] buttons;
 		readonly Widget worldRoot, menuRoot, chatRoot;
 		Widget openPanel;
 
@@ -63,6 +67,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			this.world = world;
 			worldRenderer.Viewport.UnlockMinimumZoom(ZoomOutScale);
 			bar = widget.Get<InterfaceBarWidget>("INTERFACE_BAR");
+			var race = world.LocalPlayer?.Faction.InternalName;
+			var collection = race != null && ChromeProvider.Collections.ContainsKey($"bar-{race}") ? $"bar-{race}" : "bar-primitive";
+			bar.GetCollection = () => collection;
+
 			radar = widget.Get<RadarWidget>("RADAR");
 			selection = widget.Get("SELECTION_PANEL");
 			training = widget.Get("TRAINING_PANEL");
@@ -80,17 +88,26 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			positionCommands = commands.GetOrNull("UNIT_POSITION_COMMANDS");
 			foreach (var slot in slots)
 			{
-				var icon = slot.Get<SpriteWidget>("ICON");
-				icon.GetScale = () => Math.Min(bar.Scale, icon.Bounds.Width / 38f);
+				slot.Get<SpriteWidget>("ICON").GetScale = () => bar.Scale;
 				slot.Get<SpriteWidget>("ICON").GetSprite ??= () => null;
 			}
 
 			buttons = new[]
 			{
-				widget.Get<ButtonWidget>("OPTIONS_BUTTON"),
-				widget.Get<ButtonWidget>("ALLIES_BUTTON"),
-				widget.Get<ButtonWidget>("MSG_BUTTON"),
+				(widget.Get<ButtonWidget>("OPTIONS_BUTTON"), "menu", "menu"),
+				(widget.Get<ButtonWidget>("ALLIES_BUTTON"), "allies", "allies"),
+				(widget.Get<ButtonWidget>("MSG_BUTTON"), "msg", "msg"),
 			};
+
+			foreach (var (button, _, image) in buttons)
+			{
+				var b = button;
+				var art = b.Get<StretchedImageWidget>("ART");
+
+				// The Menu button is the mod's own lettered one (AssetInstaller/MenuButtons.cs), the others the original art.
+				art.ImageCollection = collection + (image == "menu" ? "-menu" : "-buttons");
+				art.GetImageName = () => b.Depressed || b.IsHighlighted() ? image + "-pressed" : image;
+			}
 
 			var cash = widget.Get<LabelWithTooltipWidget>("CASH");
 			cash.GetText = () =>
@@ -129,8 +146,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			worldRoot = Ui.Root.Get("WORLD_ROOT");
 			menuRoot = Ui.Root.Get("MENU_ROOT");
 			chatRoot = widget.GetOrNull("CHAT_ROOT");
-			buttons[1].OnClick = () => OpenMenuPanel(IngameInfoPanel.Objectives);
-			buttons[2].OnClick = () => OpenMenuPanel(IngameInfoPanel.Chat);
+			buttons[1].Button.OnClick = () => OpenMenuPanel(IngameInfoPanel.Objectives);
+			buttons[2].Button.OnClick = () => OpenMenuPanel(IngameInfoPanel.Chat);
 
 			Layout();
 		}
@@ -152,7 +169,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (chatRoot != null)
 				chatRoot.Bounds = new WidgetBounds(0, bar.Top - bar.RenderBounds.Bottom + ChatAboveWindowBottom - ChatGap, 0, 0);
 
-			var hole = bar.RadarArea;
+			var hole = bar.Area("hole");
 			if (hole != radarArea)
 			{
 				radarArea = hole;
@@ -174,9 +191,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			LayoutNoHQPanel();
 
 			// The selection panel takes the left panel, less the training column at its far right.
-			var left = bar.SelectionArea;
-			var panelGap = trainingIcon.Visible ? (int)(PanelGap * bar.Scale) : 0;
-			var trainingWidth = trainingIcon.Visible ? Math.Min((int)(TrainingWidth * bar.Scale), left.Width) : 0;
+			var left = bar.Area("left-panel");
+			var panelGap = (int)(PanelGap * bar.Scale);
+			var trainingWidth = Math.Min((int)(TrainingWidth * bar.Scale), Math.Max(0, left.Width));
 			var selectionWidth = Math.Max(0, left.Width - trainingWidth - panelGap);
 			selection.Bounds = new WidgetBounds(left.X, left.Y, selectionWidth, left.Height);
 			training.Bounds = new WidgetBounds(left.Right - trainingWidth, left.Y, trainingWidth, left.Height);
@@ -190,14 +207,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			trainingProgressBack.Bounds = new WidgetBounds(progressX, progressY, progressWidth, progressHeight);
 			trainingProgressFill.Bounds = new WidgetBounds(progressX, progressY,
 				(int)(progressWidth * trainingProgress), progressHeight);
-			commands.Bounds = Bounds(bar.CommandArea);
+			commands.Bounds = Bounds(bar.Area("right-panel"));
 
-			var controls = bar.ControlsArea;
-			for (var i = 0; i < buttons.Length; i++)
+			// The buttons sit at the bar's button areas, each the size of its own art (it differs a little by race).
+			foreach (var (button, area, image) in buttons)
 			{
-				var x = controls.X + i * controls.Width / buttons.Length;
-				var rightEdge = controls.X + (i + 1) * controls.Width / buttons.Length;
-				buttons[i].Bounds = new WidgetBounds(x, controls.Y, rightEdge - x - 1, controls.Height);
+				var at = bar.Area(area);
+				var art = button.Get<StretchedImageWidget>("ART");
+				var artSize = ChromeProvider.TryGetImage(art.ImageCollection, image)?.Bounds.Size ?? new Size(at.Width, at.Height);
+				button.Bounds = new WidgetBounds(at.X, at.Y, (int)(artSize.Width * bar.Scale), (int)(artSize.Height * bar.Scale));
+				art.Bounds = new WidgetBounds(0, 0, button.Bounds.Width, button.Bounds.Height);
 			}
 
 			// Keep command cells in the same row and column at every bar scale.
