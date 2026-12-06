@@ -1,6 +1,4 @@
-# Builds the Windows installer and portable zip (packaging/windows/package-windows.ps1). Pushing a tag such as v0.1
-# publishes them as a GitHub Release; running it by hand (Actions > Windows release > Run workflow) only uploads them
-# as a build artifact to try out.
+# Builds the Windows installer and portable zip and uploads them as an Actions artifact.
 name: Windows release
 
 on:
@@ -12,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
@@ -83,14 +81,3 @@ jobs:
         with:
           name: OpenPW-windows
           path: dist/*
-
-      - name: Publish the release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*
-          generate_release_notes: true
-          body: |
-            Windows: download the `.exe` installer (or the portable `.zip`) and run OpenPW.
-            On first launch it asks for your copy of Primitive Wars (the folder holding `Pw.exe`) and converts its
-            art, sounds, music and maps. The original game files are not included.
