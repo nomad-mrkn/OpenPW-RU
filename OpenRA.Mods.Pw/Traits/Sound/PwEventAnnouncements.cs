@@ -20,6 +20,9 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	static class PwEventAnnouncements
 	{
+		[FluentReference("name")]
+		const string TrainingNotice = "notification-training-completed";
+
 		public static void ResearchCompleted(Player owner)
 		{
 			if (owner != owner.World.LocalPlayer)
@@ -47,6 +50,14 @@ namespace OpenRA.Mods.Pw.Traits
 		public static void TrainingCompleted(Actor unit)
 		{
 			PlayCompletionVoice(unit, "Trained");
+
+			var owner = unit.Owner;
+			if (owner != unit.World.LocalPlayer || owner.Spectating)
+				return;
+
+			var tooltip = unit.Info.TraitInfos<TooltipInfo>().FirstOrDefault();
+			var name = tooltip != null ? FluentProvider.GetMessage(tooltip.Name) : unit.Info.Name;
+			TextNotificationsManager.AddFeedbackLine(TrainingNotice, "name", name);
 		}
 
 		static void PlayCompletionVoice(Actor unit, string phrase)
@@ -79,6 +90,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public sealed class PwAttackAnnouncement : INotifyDamage
 	{
+		[FluentReference]
+		const string AttackNotice = "notification-under-attack";
+
 		internal readonly record struct Marker(WPos Position, int StartTick);
 
 		const int CooldownMs = 10000;
@@ -111,7 +125,10 @@ namespace OpenRA.Mods.Pw.Traits
 			var now = Game.RunTime;
 			var position = self.CenterPosition;
 			if (world.Map.Contains(world.Map.CellContaining(position)) && TryAdd(now, world.WorldTick, position))
+			{
 				Game.Sound.PlayNotification(world.Map.Rules, owner, "Speech", "BaseAttack", owner.Faction.InternalName);
+				TextNotificationsManager.AddFeedbackLine(AttackNotice);
+			}
 		}
 
 		internal bool TryAdd(long now, int tick, WPos position)

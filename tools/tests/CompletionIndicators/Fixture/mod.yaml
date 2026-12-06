@@ -28,6 +28,14 @@ Rules:
 	fixture|rules.yaml
 ChromeMetrics:
 	fixture|metrics.yaml
+ChromeLayout:
+	fixture|ingame-transients.yaml
+	fixture|text-notifications.yaml
+Fonts:
+	Regular:
+		Font: fixture|FreeSans.ttf
+		Size: 14
+		Ascender: 11
 Voices:
 	fixture|units.yaml
 Notifications:
@@ -36,4 +44,5 @@ FluentMessages:
 	fixture|chrome.ftl
 	fixture|rules.ftl
 	fixture|upgrades.ftl
+	fixture|polish.ftl
 	fixture|ui.ftl

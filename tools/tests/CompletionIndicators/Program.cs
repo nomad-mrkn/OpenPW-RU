@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -10,7 +11,9 @@ using OpenRA.FileSystem;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Network;
+using OpenRA.Platforms.Null;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 using OpenRA.Widgets;
@@ -50,6 +53,9 @@ var mod = Game.ModData = new ModData(mods["fixture"], mods);
 ChromeMetrics.Initialize(mod);
 Game.Sound.Initialize(mod.SoundLoaders, mod.ModFiles);
 FluentProvider.Initialize(mod.Manifest, mod.ModFiles);
+using var renderer = Game.Renderer = new Renderer(new NullPlatform(), Game.Settings.Graphics, 256);
+renderer.InitializeFonts(mod);
+Ui.Initialize(mod);
 
 var mapPath = Path.Combine(fixture, "maps", "completion");
 Directory.CreateDirectory(mapPath);
@@ -69,6 +75,7 @@ var world = (World)Activator.CreateInstance(typeof(World), InstanceInternal,
 var local = new Player(world, null, new PlayerReference { Name = "Local", Faction = "primitive" }, world.SharedRandom);
 var remote = new Player(world, null, new PlayerReference { Name = "Remote", Faction = "primitive" }, world.SharedRandom);
 world.SetPlayers([local, remote], local);
+var transients = Game.LoadWidget(world, "TRANSIENTS_PANEL", Ui.Root, []).Get<TextNotificationsDisplayWidget>("TRANSIENTS_DISPLAY");
 
 var prebuilt = Spawn("house", local, 2, 2);
 var house = Spawn("house", local, 8, 8, unfinished: true);
@@ -145,13 +152,23 @@ Require(Cues(local).Length == 3 && local.PlayerActor.Trait<PwUpgrades>().IsResea
 Require(sound.Played.SequenceEqual([(1, true, WPos.Zero), (2, true, WPos.Zero), (2, true, WPos.Zero)]),
 	"Only successful local research levels played a cue");
 
+Require(TextNotificationsManager.Notifications.Count == 0 && transients.Children.Count == 0,
+	"Construction and research still use their existing completion display");
+remoteHouse.InflictDamage(builder, new Damage(1));
+house.InflictDamage(builder, new Damage(1));
+house.InflictDamage(remoteBuilder, new Damage(0));
+Require(TextNotificationsManager.Notifications.Count == 0 && sound.Played.Count == 3,
+	"Remote victims, same-owner attacks, and zero damage produce no alert");
 house.InflictDamage(remoteBuilder, new Damage(1));
 var attack = local.PlayerActor.Trait<PwAttackAnnouncement>();
 var attackMarker = ((IEnumerable)attack.GetType().GetProperty("Markers", InstanceInternal).GetValue(attack)).Cast<object>().Single();
 Require(Field<WPos>(attackMarker, "Position") == house.CenterPosition && Cues(local).Length == 3, "Attack marker still admits independently");
 Require(sound.Played.Last() == (3, true, WPos.Zero), "Attack still plays the shipped speech notification");
+CheckNotice(1, "На нас напали!");
 house.InflictDamage(remoteBuilder, new Damage(1));
+prebuilt.InflictDamage(remoteBuilder, new Damage(1));
 Require(sound.Played.Count == 4 && Cues(local).Length == 3, "An immediate repeat hit still obeys the attack cooldown");
+CheckNotice(1, "На нас напали!");
 
 Require(Static<bool>("CanShow", local, local) && !Static<bool>("CanShow", local, remote)
 	&& !Static<bool>("CanShow", null, remote), "Local viewer only");
@@ -168,12 +185,76 @@ Require(!Cues(local).Contains(built) && Static<int>("RadiusAt", 162) == 0, "Cons
 Require(Cues(local).Contains(researched), "Nearby research retains its independent start and expiry");
 Tick(Field<int>(Cues(local).Last(), "StartTick") + 162 - world.WorldTick);
 Require(Cues(local).Length == 0, "All pulses are retired on tick even without a radar draw");
+
+var trainer = Spawn("training-factory", local, 3, 4);
+var remoteTrainer = Spawn("training-factory", remote, 3, 7);
+remoteTrainer.GrantCondition("open");
+local.PlayerActor.Trait<TechTree>().Update();
+remote.PlayerActor.Trait<TechTree>().Update();
+var training = Start(trainer, "buildman");
+Tick(5);
+Require(training.CurrentItem()?.Done == true && Cues(local).Length == 0, "Training remains blocked without an exit and emits no pulse");
+CheckNotice(1, "На нас напали!");
+trainer.GrantCondition("open");
+Tick(1);
+Require(training.CurrentItem() == null && sound.Played.Last() == (4, true, WPos.Zero) && sound.Played.Count == 5,
+	"Successful training retried and played the same head-relative Trained cue");
+var buildman = world.Actors.Single(a => a.Owner == local && a.Info.Name == "buildman");
+var trainingPulse = Cues(local).Single();
+CheckCue(trainingPulse, buildman, "Training", world.WorldTick, buildman.Info);
+Require(Field<int>(trainingPulse, "Lifetime") == 48, "Training pulse lasts 24 original ticks");
+CheckNotice(2, "Подготовка завершена: Строитель");
+
+Require(trainer.Trait<Production>().Produce(trainer, map.Rules.Actors["buildman"], "Training", [new OwnerInit(local)], 0),
+	"Direct production accepted");
+var remoteTraining = Start(remoteTrainer, "buildman");
+Tick(5);
+Require(remoteTraining.CurrentItem() == null && sound.Played.Count == 5 && Cues(local).SequenceEqual([trainingPulse]) && Cues(remote).Length == 0,
+	"Remote training and direct production stayed quiet and added no pulse");
+CheckNotice(2, "Подготовка завершена: Строитель");
+
+Start(trainer, "silent-worker");
+Tick(5);
+Require(training.CurrentItem() == null && sound.Played.Count == 5, "Training without a voice still completes without playing speech");
+var silentWorker = world.Actors.Single(a => a.Owner == local && a.Info.Name == "silent-worker");
+var silentPulse = Cues(local).Single(cue => Field<ActorInfo>(cue, "Completed") == silentWorker.Info);
+Require(Cues(local).SequenceEqual([trainingPulse, silentPulse]) && Field<object>(silentPulse, "Type").ToString() == "Training"
+	&& Field<WPos>(silentPulse, "Position") == silentWorker.CenterPosition,
+	"Training without a voice adds one training pulse at the spawned unit");
+CheckNotice(3, "Подготовка завершена: Солдат");
+
 local.WinState = WinState.Lost;
 Require(local.Spectating && !Static<bool>("CanShow", local, local), "Spectating former owner does not see completions");
+house.InflictDamage(remoteBuilder, new Damage(1));
+Start(trainer, "silent-worker");
+Tick(5);
+Require(training.CurrentItem() == null && Cues(local).SequenceEqual([trainingPulse, silentPulse]),
+	"Training completed for the spectating former owner without adding a pulse");
+CheckNotice(3, "Подготовка завершена: Солдат");
+
+var english = new FluentBundle(mod.Manifest.FluentCulture, ImmutableArray.Create("fixture|chrome.ftl", "fixture|rules.ftl"), mod.ModFiles);
+Require(english.GetMessage("notification-under-attack") == "We are under attack!" &&
+	english.GetMessage("notification-training-completed", ["name", english.GetMessage("actor-primitive-buildman.name")]) == "BuildMan ready.",
+	"English catalogs supply the same notices and localized unit name");
+renderer.BeginUI();
+Ui.Draw();
+renderer.EndFrame(null);
+Ui.ResetAll();
 world.Dispose();
 mod.Dispose();
 Log.Dispose();
 Console.WriteLine("Production completion path checks passed");
+Console.WriteLine("Action notices reached the in-game display");
+
+void CheckNotice(int count, string text)
+{
+	var notifications = TextNotificationsManager.Notifications;
+	Require(notifications.Count == count && notifications[^1].Pool == TextNotificationPool.Feedback && notifications[^1].Text == text,
+		$"Expected {count} notifications ending in {text}; got {string.Join(", ", notifications.Select(n => n.Text))}");
+	Require(transients.Children.Count == count && transients.IsVisible() &&
+		transients.Children[^1].Get<LabelWidget>("TEXT").GetText() == text,
+		$"The in-game transient widget displays {text}");
+}
 
 Actor Spawn(string type, Player owner, int x, int y, bool unfinished = false)
 {
