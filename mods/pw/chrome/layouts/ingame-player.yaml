@@ -56,6 +56,9 @@ Container@PLAYER_WIDGETS:
 			Width: 118
 			Height: 127
 			WorldInteractionController: INTERACTION_CONTROLLER
+			ColorFog: 0
+			Children:
+				PwMinimap@PW_MINIMAP:
 		# The exposed enemies' markers over the minimap (PwExposure); it draws where the radar draws the map.
 		ExposureRadar@EXPOSURE_RADAR:
 			Radar: RADAR

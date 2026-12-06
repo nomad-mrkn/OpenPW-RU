@@ -1,0 +1,39 @@
+Metadata:
+	Title: Minimap fixture
+	Version: test
+FileSystem: DefaultFileSystem
+	Packages:
+		$minimap: minimap
+MapFolders:
+	minimap|maps: System
+Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Pw.dll
+LoadScreen: BlankLoadScreen
+DefaultOrderGenerator: PwUnitOrderGenerator
+SpriteFormats: PngSheet
+SoundFormats: Wav
+SpriteSequenceFormat: DefaultSpriteSequence
+TerrainFormat: DefaultTerrain
+MapGrid:
+	Type: Rectangular
+GameSpeeds:
+	DefaultSpeed: test
+	Speeds:
+		test:
+			Name: test
+			Timestep: 36
+			OrderLatency: 1
+			NetFrameInterval: 1
+TileSets:
+	minimap|terrain.yaml
+Rules:
+	minimap|rules.yaml
+Notifications:
+	minimap|notifications.yaml
+Sequences:
+	minimap|sequences.yaml
+ChromeMetrics:
+	minimap|metrics.yaml
+ChromeLayout:
+	minimap|layout.yaml
+FluentMessages:
+	minimap|ui.ftl
