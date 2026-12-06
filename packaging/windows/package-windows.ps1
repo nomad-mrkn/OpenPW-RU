@@ -86,8 +86,7 @@ New-Item -ItemType Directory $build | Out-Null
 Step 'Checking the Windows engine patches'
 $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
 foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
-        'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
-        'openra-language-settings.patch')) {
+        'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
 	& git.exe @patchArgs --reverse --check --quiet $patch
 	if ($LASTEXITCODE -ne 0) {

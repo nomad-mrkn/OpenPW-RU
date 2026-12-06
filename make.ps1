@@ -180,7 +180,7 @@ function Apply-EngineUiPatches($directory)
 {
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
 	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
-		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch', 'openra-language-settings.patch')
+		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch')
 	{
 		$patch = "tools/patches/$name"
 		$applyOptions = @($patchDirectory)

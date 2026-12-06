@@ -42,7 +42,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		volatile string currentStage;
 		Task install;
 
-		// The installer opens before the game catalogs load. Apply the same startup choice to its own catalog.
+		// The Russian dialog catalog (pwcontent|fluent/ru/content.ftl). This screen opens before the game mod's
+		// locale catalogs load, so PwContentLogic reads the launcher's OPENPW_UI_LOCALE itself and layers the
+		// Russian messages over the English base; any other locale leaves the base catalogs alone.
 		static FluentBundle uiLocale;
 
 		[ObjectCreator.UseCtor]
@@ -104,7 +106,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		public static void LoadUiLocale(IReadOnlyFileSystem fileSystem)
 		{
 			uiLocale = null;
-			if (PwUiSettings.ResolveLocale() != "ru")
+			var requestedLocale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE");
+			if (!string.Equals(requestedLocale, "ru", StringComparison.OrdinalIgnoreCase))
 				return;
 
 			// The base catalogs resolve with the manifest's default culture, and so does the overlay.
