@@ -579,3 +579,27 @@ resource-icons:
 		water: 16, 0, 14, 14
 		stone: 32, 0, 14, 14
 		house: 48, 0, 14, 14
+
+^HudButtons:
+	Image: chrome/assets/hud-buttons.png
+hud-button:
+	Inherits: ^HudButtons
+	PanelRegion: 0, 0, 1, 1, 7, 7, 1, 1
+hud-button-hover:
+	Inherits: ^HudButtons
+	PanelRegion: 0, 9, 1, 1, 7, 7, 1, 1
+hud-button-pressed:
+	Inherits: ^HudButtons
+	PanelRegion: 0, 18, 1, 1, 7, 7, 1, 1
+hud-button-disabled:
+	Inherits: ^HudButtons
+	PanelRegion: 0, 27, 1, 1, 7, 7, 1, 1
+hud-button-highlighted:
+	Inherits: ^HudButtons
+	PanelRegion: 0, 36, 1, 1, 7, 7, 1, 1
+hud-button-highlighted-hover:
+	Inherits: hud-button-highlighted
+hud-button-highlighted-pressed:
+	Inherits: hud-button-highlighted
+hud-button-highlighted-disabled:
+	Inherits: hud-button-highlighted

@@ -40,7 +40,7 @@
 		PriorityModifiers: Ctrl
 		Bounds: 1024, 1024, 0, -256
 		DecorationBounds: 768, 1024, 0, -256
-	SelectionDecorations:
+	PwSelectionDecorations:
 	HitShape:
 	Health:
 	PwArmor:
@@ -297,7 +297,7 @@
 		QuantizedFacings: 1
 	Selectable:
 		Priority: 3
-	SelectionDecorations:
+	PwSelectionDecorations:
 	Targetable:
 		TargetTypes: Ground, Wild, Predator
 	HitShape:
@@ -538,7 +538,7 @@
 		Action: Kill
 	Selectable:
 		Priority: 3
-	SelectionDecorations:
+	PwSelectionDecorations:
 	Targetable:
 		TargetTypes: Ground, Structure
 	# Targetable at every footprint cell, so melee units can reach a building from any side.
