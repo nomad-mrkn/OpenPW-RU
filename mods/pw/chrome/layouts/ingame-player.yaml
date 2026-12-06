@@ -1,6 +1,4 @@
-# The in-game interface on the race's bottom bar (InterfaceBarLogic, InterfaceBarWidget). The bar is drawn at a scale
-# that fits the window; InterfaceBarLogic places everything below on it every tick, so the positions and sizes here
-# are only starting values.
+# OpenPW bottom HUD. InterfaceBarLogic lays out the widgets at the current window size.
 Container@PLAYER_WIDGETS:
 	Logic: MenuButtonsChromeLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwBriefingLogic
 	Children:
@@ -48,7 +46,7 @@ Container@PLAYER_WIDGETS:
 			Contrast: true
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
-		# The minimap, in the bar's hole.
+		# The minimap in the HUD's right dock.
 		Radar@RADAR:
 			Width: 118
 			Height: 127
@@ -79,59 +77,71 @@ Container@PLAYER_WIDGETS:
 					Height: 16
 					Font: Regular
 		MenuButton@OPTIONS_BUTTON:
-			IgnoreChildMouseOver: true
 			Key: escape
-			Width: 40
-			Height: 32
-			Background:
+			Width: 106
+			Height: 27
+			Background: hud-button
+			Font: TinyBold
+			TextColor: D7ECE7
+			Text: button-bar-menu
 			TooltipText: button-bar-menu
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_TOOLTIP
-			Children:
-				StretchedImage@ART:
-					Width: 40
-					Height: 32
 		Button@ALLIES_BUTTON:
-			IgnoreChildMouseOver: true
-			Width: 40
-			Height: 32
-			Background:
+			Width: 106
+			Height: 27
+			Background: hud-button
+			Font: TinyBold
+			TextColor: D7ECE7
+			Text: button-bar-allies
 			TooltipText: button-bar-allies
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_TOOLTIP
-			Children:
-				StretchedImage@ART:
-					Width: 40
-					Height: 32
 		Button@MSG_BUTTON:
-			IgnoreChildMouseOver: true
-			Width: 40
-			Height: 32
-			Background:
+			Width: 106
+			Height: 27
+			Background: hud-button
+			Font: TinyBold
+			TextColor: D7ECE7
+			Text: button-bar-msg
 			TooltipText: button-bar-msg
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_TOOLTIP
-			Children:
-				StretchedImage@ART:
-					Width: 40
-					Height: 32
 		# What is selected (SelectionPanelLogic), on the bar's left panel.
 		Container@SELECTION_PANEL:
 			Logic: SelectionPanelLogic
 			Width: 294
 			Height: 80
 			Children:
+				HudColor@PORTRAIT_FRAME:
+					Visible: false
+					Color: 0B151B
 				Sprite@PORTRAIT:
 					Width: 50
 					Height: 50
-				ColorBlock@HEALTH_BACK:
-					Width: 100
-					Height: 5
-					Color: 000000
-				ColorBlock@HEALTH_FILL:
-					Width: 100
-					Height: 5
-					Color: 28C828
+				HudColor@LEVEL_BADGE:
+					Visible: false
+					Color: E6BD7E
+					Children:
+						Label@VALUE:
+							Font: TinyBold
+							Align: Center
+							TextColor: 18242B
+				Button@PORTRAIT_BUTTON:
+					Visible: false
+					Background:
+				HudColor@HEALTH_BACK:
+					Visible: false
+					Color: 0B151B
+				HudColor@HEALTH_FILL:
+					Visible: false
+					Color: 55D6A0
+				HudColor@MANA_BACK:
+					Visible: false
+					Color: 0B151B
+				HudColor@MANA_FILL:
+					Visible: false
+					Color: 67BBE9
 				StretchedImage@MEAT_ICON:
 					Width: 14
 					Height: 14
@@ -152,7 +162,7 @@ Container@PLAYER_WIDGETS:
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				# What the unit is besides its numbers (Flying, Invisible, Detector, Transport), right of the name.
+				# Movement and ability tags below the name.
 				LabelWithTooltip@TAGS:
 					Width: 200
 					Height: 18
@@ -165,405 +175,77 @@ Container@PLAYER_WIDGETS:
 				LabelWithTooltip@LINE_0:
 					Width: 100
 					Height: 16
-					Font: Regular
+					Font: Small
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				LabelWithTooltip@LINE_1:
 					Width: 100
 					Height: 16
-					Font: Regular
+					Font: Small
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				LabelWithTooltip@LINE_2:
 					Width: 100
 					Height: 16
-					Font: Regular
+					Font: Small
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				LabelWithTooltip@LINE_3:
 					Width: 100
 					Height: 16
-					Font: Regular
+					Font: Small
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				LabelWithTooltip@LINE_4:
 					Width: 100
 					Height: 16
-					Font: Regular
+					Font: Small
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				LabelWithTooltip@LINE_5:
 					Width: 100
 					Height: 16
-					Font: Regular
+					Font: Small
+					Contrast: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				LabelWithTooltip@LINE_6:
+					Width: 100
+					Height: 16
+					Font: Small
 					Contrast: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				Button@UNIT_0:
 					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
 					Visible: false
+					Background: hud-button
+					VisualHeight: 0
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: BUTTON_TOOLTIP
 					Children:
 						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_1:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_2:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_3:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_4:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_5:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_6:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_7:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_8:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_9:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_10:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_11:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_12:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_13:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_14:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_15:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_16:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_17:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_18:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_19:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_20:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_21:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_22:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
-				Button@UNIT_23:
-					IgnoreChildMouseOver: true
-					Width: 38
-					Height: 38
-					Visible: false
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 34
-							Height: 34
-						ColorBlock@HP:
-							Width: 34
-							Height: 4
-							Color: 28C828
+						HudColor@HP_BACK:
+							Color: 0B151B
+						HudColor@HP:
+							Color: 55D6A0
+						HudColor@MANA_BACK:
+							Color: 0B151B
+						HudColor@MANA:
+							Color: 67BBE9
+						HudColor@LEVEL_BADGE:
+							Visible: false
+							Color: E6BD7E
+							Children:
+								Label@VALUE:
+									Font: TinyBold
+									Align: Center
+									TextColor: 18242B
 		# The current unit being trained, beside the selection panel.
 		Container@TRAINING_PANEL:
 			Width: 72
@@ -573,17 +255,17 @@ Container@PLAYER_WIDGETS:
 					Width: 48
 					Height: 48
 					Visible: false
-				ColorBlock@PROGRESS_BACK:
+				HudColor@PROGRESS_BACK:
 					Width: 64
 					Height: 4
 					Visible: false
 					Color: 000000
-				ColorBlock@PROGRESS_FILL:
+				HudColor@PROGRESS_FILL:
 					Width: 64
 					Height: 4
 					Visible: false
-					Color: 28C828
-		# What the selection can build, train or do (CommandPanelLogic), on the bar's right panel.
+					Color: 55D6A0
+		# The active orders and production choices (CommandPanelLogic).
 		Container@COMMAND_PANEL:
 			Logic: CommandPanelLogic
 			Width: 322
@@ -591,6 +273,8 @@ Container@PLAYER_WIDGETS:
 			Children:
 				SlotButton@SLOT_0:
 					IgnoreChildMouseOver: true
+					Background: hud-button
+					VisualHeight: 0
 					Width: 40
 					Height: 40
 					TooltipContainer: TOOLTIP_CONTAINER
@@ -600,293 +284,7 @@ Container@PLAYER_WIDGETS:
 							Width: 38
 							Height: 38
 						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_1:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_2:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_3:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_4:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_5:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_6:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_7:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_8:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_9:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_10:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
-							Width: 38
-							Height: 38
-							Color: 000000A0
-						# A gold frame while it is on (a toggle such as Hunt: CommandPanelLogic).
-						Outline@OUTLINE:
-							Width: 40
-							Height: 40
-							Color: FFD700
-						Label@PROGRESS:
-							Width: 40
-							Height: 14
-							Align: Center
-							Font: TinyBold
-							Contrast: true
-				SlotButton@SLOT_11:
-					IgnoreChildMouseOver: true
-					Width: 40
-					Height: 40
-					TooltipContainer: TOOLTIP_CONTAINER
-					TooltipTemplate: BUTTON_WITH_DESC_HIGHLIGHT_TOOLTIP
-					Children:
-						Sprite@ICON:
-							Width: 38
-							Height: 38
-						# Over the icon of what can't be built or trained yet (CommandPanelLogic).
-						ColorBlock@DIM:
+						HudColor@DIM:
 							Width: 38
 							Height: 38
 							Color: 000000A0
