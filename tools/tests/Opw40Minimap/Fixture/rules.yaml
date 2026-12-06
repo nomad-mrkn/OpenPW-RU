@@ -1,0 +1,46 @@
+world:
+	ActorMap:
+	ScreenMap:
+	PathFinder:
+	Selection:
+	ControlGroups:
+	BuildingInfluence:
+	Faction@primitive:
+		Name: Primitive
+		InternalName: primitive
+	Locomotor@foot:
+		Name: foot
+		TerrainSpeeds:
+			Clear: 100
+player:
+	Shroud:
+	PlayerRadarTerrain:
+	PwMinimapAttackIndicator:
+unit:
+	BodyOrientation:
+	Mobile:
+		Locomotor: foot
+		Speed: 60
+	AttackMove:
+	Selectable:
+	AppearsOnRadar:
+	HiddenUnderFog:
+	Health:
+		HP: 100
+	HitShape:
+house:
+	Building:
+		Dimensions: 2,1
+		Footprint: xx
+		RequiresBaseProvider: false
+	AppearsOnRadar:
+	HiddenUnderFog:
+bush:
+	Immobile:
+	BodyOrientation:
+	RenderSprites:
+	WithSpriteBody:
+	BerryBush:
+	AppearsOnRadar:
+doodad:
+	Immobile:

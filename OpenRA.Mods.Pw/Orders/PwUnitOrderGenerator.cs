@@ -48,10 +48,20 @@ namespace OpenRA.Mods.Pw.Orders
 			if (item == null)
 				return base.OrderInner(world, cell, worldPixel, mi);
 
-			return ItemOrders(world, cell, mi, Target.FromActor(item));
+			return TargetOrders(world, cell, mi, Target.FromActor(item));
 		}
 
-		IEnumerable<Order> ItemOrders(World world, CPos cell, MouseInput mi, Target target)
+		internal IEnumerable<Order> MinimapOrders(World world, CPos cell, MouseInput mi) =>
+			TargetOrders(world, cell, mi, Target.FromCell(world, cell));
+
+		internal string MinimapCursor(World world, CPos cell, MouseInput mi)
+		{
+			var target = Target.FromCell(world, cell);
+			return world.Selection.Actors.Select(a => OrderForUnit(a, target, cell, mi))
+				.Where(o => o?.Cursor != null).MaxByOrDefault(o => o.Order.OrderPriority)?.Cursor;
+		}
+
+		IEnumerable<Order> TargetOrders(World world, CPos cell, MouseInput mi, Target target)
 		{
 			var orders = world.Selection.Actors
 				.Select(a => OrderForUnit(a, target, cell, mi))
