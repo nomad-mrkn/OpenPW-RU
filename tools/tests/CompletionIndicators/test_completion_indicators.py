@@ -1,4 +1,5 @@
 import os
+import re
 import struct
 import subprocess
 import wave
@@ -35,6 +36,10 @@ def check_radar_and_progress_wiring():
     chrome = (MOD / "fluent/chrome.ftl").read_text(encoding="utf-8")
     assert "notification-construction-completed = Construction complete: { $name }" in chrome
     assert "notification-research-completed = Research complete: { $name }" in chrome
+    manifest = (MOD / "mod.chrome.yaml").read_text(encoding="utf-8")
+    assert "common|chrome/ingame.yaml" in manifest
+    assert "common|chrome/ingame-transients.yaml" in manifest
+    assert "common|chrome/text-notifications.yaml" in manifest
 
 
 def test_production_completion_paths():
@@ -58,9 +63,20 @@ def test_production_completion_paths():
         destination = "notifications.yaml" if path == "notifications/pw.yaml" else source.name
         (fixture / destination).write_bytes(source.read_bytes())
 
+    # Keep the completion fixture's building and upgrade names while loading the training names.
+    polish = (MOD / "fluent/ru/polish.ftl").read_text(encoding="utf-8")
+    training_names = re.findall(
+        r"^actor-primitive-(?:buildman|soldier) =\n    \.name = .+$",
+        polish,
+        re.MULTILINE,
+    )
+    assert len(training_names) == 2
+    (fixture / "polish.ftl").write_text("\n\n".join(training_names) + "\n", encoding="utf-8")
+
     # Distinct PCM fixtures for the shipped audio bindings.
     for name, value in (
         ("primitive-buildman-built-0", 1),
+        ("primitive-buildman-trained-0", 4),
         ("ui-29", 2),
         ("primitive-under-attack-1", 3),
         ("primitive-under-attack-2", 3),
@@ -79,4 +95,6 @@ def test_production_completion_paths():
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Production completion path checks passed" in result.stdout.splitlines()
+    assert "Action notices reached the in-game display" in result.stdout.splitlines()
     print("OPW37_COMPLETION_CUES_FOCUSED PASS")
+    print("OPW40_ACTION_NOTICES_FOCUSED PASS")

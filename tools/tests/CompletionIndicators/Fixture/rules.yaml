@@ -38,6 +38,33 @@ factory:
 	PwProductionQueue:
 		Type: Research
 
+training-factory:
+	Inherits: factory
+	Production:
+		Produces: Training
+	PwProductionQueue:
+		Type: Training
+	Exit:
+		ExitCell: 1, 0
+		RequiresCondition: open
+
+buildman:
+	Immobile:
+	Buildable:
+		Queue: Training
+		BuildDuration: 2
+	Interactable:
+	Tooltip:
+		Name: actor-primitive-buildman.name
+	PwVoiced:
+		VoiceSet: primitive-buildman
+
+silent-worker:
+	Inherits: buildman
+	-PwVoiced:
+	Tooltip:
+		Name: actor-primitive-soldier.name
+
 builder:
 	Immobile:
 	PwVoiced:

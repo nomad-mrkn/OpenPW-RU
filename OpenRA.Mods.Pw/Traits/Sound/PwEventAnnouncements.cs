@@ -10,12 +10,19 @@
 #endregion
 
 using System.Linq;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
 	static class PwEventAnnouncements
 	{
+		[FluentReference]
+		const string AttackNotice = "notification-under-attack";
+
+		[FluentReference("name")]
+		const string TrainingNotice = "notification-training-completed";
+
 		public static void ResearchCompleted(Player owner)
 		{
 			if (owner != owner.World.LocalPlayer)
@@ -43,6 +50,14 @@ namespace OpenRA.Mods.Pw.Traits
 		public static void TrainingCompleted(Actor unit)
 		{
 			PlayCompletionVoice(unit, "Trained");
+
+			var owner = unit.Owner;
+			if (owner != unit.World.LocalPlayer || owner.Spectating)
+				return;
+
+			var tooltip = unit.Info.TraitInfos<TooltipInfo>().FirstOrDefault();
+			var name = tooltip != null ? FluentProvider.GetMessage(tooltip.Name) : unit.Info.Name;
+			TextNotificationsManager.AddFeedbackLine(TrainingNotice, "name", name);
 		}
 
 		static void PlayCompletionVoice(Actor unit, string phrase)
@@ -65,6 +80,8 @@ namespace OpenRA.Mods.Pw.Traits
 		public static void UnderAttack(Player owner)
 		{
 			Game.Sound.PlayNotification(owner.World.Map.Rules, owner, "Speech", "BaseAttack", owner.Faction.InternalName);
+			// This callback runs only after the local victim's minimap cue is admitted.
+			TextNotificationsManager.AddFeedbackLine(AttackNotice);
 		}
 	}
 }

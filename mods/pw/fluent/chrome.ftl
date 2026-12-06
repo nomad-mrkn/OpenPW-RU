@@ -126,6 +126,8 @@ label-population = { $used } / { $limit }
 notification-population-limit = Population limit reached: build more Houses or Nests.
 notification-construction-completed = Construction complete: { $name }
 notification-research-completed = Research complete: { $name }
+notification-under-attack = We are under attack!
+notification-training-completed = { $name } ready.
 
 ## The interface bar
 tooltip-berries = Berries: gathered by workers from bushes, spent on buildings, units and research.

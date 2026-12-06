@@ -53,6 +53,7 @@ foreach (var assembly in new[] { typeof(Production).Assembly, typeof(Units).Asse
 }
 
 var mod = Game.ModData = new ModData(mods["fixture"], mods);
+FluentProvider.Initialize(mod.Manifest, mod.ModFiles);
 mod.ModFiles.Mount(Path.Combine(output, "sounds"));
 ChromeMetrics.Initialize(mod);
 Game.Sound.Initialize(mod.SoundLoaders, mod.ModFiles);

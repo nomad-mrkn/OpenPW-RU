@@ -3,17 +3,22 @@
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
 		<EngineBin Condition="'$(EngineBin)' == ''">../../../engine/bin</EngineBin>
+		<EngineCommon Condition="Exists('$(EngineBin)/mods/common')">$(EngineBin)/mods/common</EngineCommon>
+		<EngineCommon Condition="'$(EngineCommon)' == ''">$(EngineBin)/../mods/common</EngineCommon>
 		<OverlayBin Condition="'$(OverlayBin)' == ''">$(EngineBin)</OverlayBin>
 	</PropertyGroup>
 	<ItemGroup>
 		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" />
 		<Reference Include="OpenRA.Mods.Common" HintPath="$(EngineBin)/OpenRA.Mods.Common.dll" />
+		<Reference Include="OpenRA.Platforms.Null" HintPath="$(EngineBin)/OpenRA.Platforms.Null.dll" />
 		<Reference Include="OpenRA.Mods.Pw" HintPath="$(OverlayBin)/OpenRA.Mods.Pw.dll" />
 		<Reference Include="Linguini.Bundle" HintPath="$(EngineBin)/Linguini.Bundle.dll" />
 		<Reference Include="Linguini.Shared" HintPath="$(EngineBin)/Linguini.Shared.dll" />
 		<Reference Include="Linguini.Syntax" HintPath="$(EngineBin)/Linguini.Syntax.dll" />
 		<None Update="Fixture/**" CopyToOutputDirectory="PreserveNewest" />
-		<None Include="../TrainingCue/Fixture/metrics.yaml;../TrainingCue/Fixture/terrain.yaml"
+		<None Include="$(EngineBin)/glsl/combined.vert;$(EngineBin)/glsl/combined.frag"
+			Link="glsl/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="../TrainingCue/Fixture/terrain.yaml;$(EngineCommon)/chrome/ingame-transients.yaml;$(EngineCommon)/chrome/text-notifications.yaml;$(EngineCommon)/metrics.yaml;$(EngineCommon)/FreeSans.ttf"
 			Link="Fixture/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 </Project>
