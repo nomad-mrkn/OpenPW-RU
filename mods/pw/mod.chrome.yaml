@@ -52,7 +52,8 @@ ChromeLayout:
 	common|chrome/musicplayer.yaml
 	common|chrome/playerprofile.yaml
 	common|chrome/replaybrowser.yaml
-	common|chrome/settings.yaml
+	pw|chrome/layouts/settings.yaml
+	pw|chrome/layouts/settings-hd.yaml
 	common|chrome/settings-advanced.yaml
 	common|chrome/settings-audio.yaml
 	common|chrome/settings-display.yaml
@@ -121,5 +122,6 @@ FluentMessages:
 	pw|fluent/upgrades.ftl
 	pw|fluent/items.ftl
 	pw-ui|polish.ftl
+	pw-ui|hd-settings.ftl
 
 AllowUnusedFluentMessagesInExternalPackages: true
