@@ -1,0 +1,82 @@
+--- a/OpenRA.Game/Graphics/SpriteLoader.cs
++++ b/OpenRA.Game/Graphics/SpriteLoader.cs
+@@ -73,6 +73,7 @@
+ 		Vector2 Offset { get; }
+ 		byte[] Data { get; }
+ 		bool DisableExportPadding { get; }
++		float TextureScale => 1f;
+ 	}
+ 
+ 	public class FrameCache
+--- a/OpenRA.Game/Graphics/SheetBuilder.cs
++++ b/OpenRA.Game/Graphics/SheetBuilder.cs
+@@ -79,11 +79,11 @@
+ 
+ 		public Sprite Add(ISpriteFrame frame, bool premultiplied = false)
+ 		{
+-			return Add(frame.Data, frame.Type, frame.Size, 0, frame.Offset.AsVector3(), premultiplied);
++			return Add(frame.Data, frame.Type, frame.Size, 0, frame.Offset.AsVector3(), premultiplied, frame.TextureScale);
+ 		}
+ 
+ 		public Sprite Add(byte[] src, SpriteFrameType type, Size size, bool premultiplied = false) { return Add(src, type, size, 0, Vector3.Zero, premultiplied); }
+-		public Sprite Add(byte[] src, SpriteFrameType type, Size size, float zRamp, in Vector3 spriteOffset, bool premultiplied = false)
++		public Sprite Add(byte[] src, SpriteFrameType type, Size size, float zRamp, in Vector3 spriteOffset, bool premultiplied = false, float scale = 1f)
+ 		{
+ 			if (Current == null)
+ 			{
+@@ -95,7 +95,7 @@
+ 			if (size.Width == 0 || size.Height == 0)
+ 				return new Sprite(Current, Rectangle.Empty, 0, spriteOffset, CurrentChannel, BlendMode.Alpha);
+ 
+-			var rect = Allocate(size, zRamp, spriteOffset);
++			var rect = Allocate(size, zRamp, spriteOffset, scale);
+ 			Util.FastCopyIntoChannel(rect, src, type, premultiplied);
+ 			Current.CommitBufferedData(rect.Bounds);
+ 			return rect;
+--- a/OpenRA.Game/Graphics/Sprite.cs
++++ b/OpenRA.Game/Graphics/Sprite.cs
+@@ -22,6 +22,7 @@
+ 		public readonly BlendMode BlendMode;
+ 		public readonly TextureChannel Channel;
+ 		public readonly float ZRamp;
++		public readonly float TextureScale;
+ 		public readonly Vector3 Size;
+ 		public readonly Vector3 Offset;
+ 		public readonly float Top, Left, Bottom, Right;
+@@ -35,6 +36,7 @@
+ 			Bounds = bounds;
+ 			Offset = offset;
+ 			ZRamp = zRamp;
++			TextureScale = scale;
+ 			Channel = channel;
+ 			Size = scale * new Vector3(bounds.Size.Width, bounds.Size.Height, bounds.Size.Height * zRamp);
+ 			BlendMode = blendMode;
+@@ -59,7 +61,7 @@
+ 		public readonly float SecondaryTop, SecondaryLeft, SecondaryBottom, SecondaryRight;
+ 
+ 		public SpriteWithSecondaryData(Sprite s, Sheet secondarySheet, Rectangle secondaryBounds, TextureChannel secondaryChannel)
+-			: base(s.Sheet, s.Bounds, s.ZRamp, s.Offset, s.Channel, s.BlendMode)
++			: base(s.Sheet, s.Bounds, s.ZRamp, s.Offset, s.Channel, s.BlendMode, s.TextureScale)
+ 		{
+ 			SecondarySheet = secondarySheet;
+ 			SecondaryBounds = secondaryBounds;
+--- a/OpenRA.Mods.Common/Graphics/DefaultSpriteSequence.cs
++++ b/OpenRA.Mods.Common/Graphics/DefaultSpriteSequence.cs
+@@ -487,7 +487,7 @@
+ 					var dx = r.Offset.X + (r.FlipX ? -s.Offset.X : s.Offset.X);
+ 					var dy = r.Offset.Y + (r.FlipY ? -s.Offset.Y : s.Offset.Y);
+ 					var dz = r.Offset.Z + s.Offset.Z + r.ZRamp * dy;
+-					var sprite = new Sprite(s.Sheet, FlipRectangle(s.Bounds, r.FlipX, r.FlipY), r.ZRamp, new Vector3(dx, dy, dz), s.Channel, r.BlendMode);
++					var sprite = new Sprite(s.Sheet, FlipRectangle(s.Bounds, r.FlipX, r.FlipY), r.ZRamp, new Vector3(dx, dy, dz), s.Channel, r.BlendMode, s.TextureScale);
+ 					if (depthSprite == null)
+ 						return sprite;
+ 
+@@ -546,7 +546,7 @@
+ 			return new Rectangle(
+ 				(int)(sprite.Offset.X - sprite.Size.X / 2),
+ 				(int)(sprite.Offset.Y - sprite.Size.Y / 2),
+-				sprite.Bounds.Width, sprite.Bounds.Height);
++				(int)sprite.Size.X, (int)sprite.Size.Y);
+ 		}
+ 
+ 		public Sprite GetSprite(int frame)

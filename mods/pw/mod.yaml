@@ -52,7 +52,7 @@ ServerTraits:
 MapGrid:
 	Type: Rectangular
 
-SpriteFormats: PngSheet
+SpriteFormats: PwPngSheet
 
 SoundFormats: Wav, PwMp3
 

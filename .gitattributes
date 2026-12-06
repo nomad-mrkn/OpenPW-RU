@@ -18,3 +18,5 @@ tools/patches/openra-settings-values-fluent.patch eol=lf whitespace=-blank-at-eo
 tools/patches/openra-campaign-settings-ui.patch eol=lf
 tools/patches/openra-singleplayer-messages.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-ru-ui-polish.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-high-resolution-world-rendering.patch eol=lf
+tools/patches/openra-sprite-texture-scale.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
