@@ -2,6 +2,9 @@
 # Load it after the base catalogs so that missing Russian messages stay English.
 # settings.ftl covers the settings values localized by the engine settings patch;
 # ui.ftl stays last because the locale replay pins it as the overlay catalog.
+ChromeLayout:
+	pw|chrome/layouts/settings-language.yaml
+
 FluentMessages:
 	common|fluent/ingame-debug.ftl
 	pw-ui|settings.ftl

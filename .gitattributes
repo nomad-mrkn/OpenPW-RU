@@ -16,6 +16,7 @@ tools/patches/openra-viewport-edge-scroll.patch eol=lf whitespace=-blank-at-eol,
 tools/patches/openra-skirmish-lobby-locale.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-settings-values-fluent.patch eol=lf whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
 tools/patches/openra-campaign-settings-ui.patch eol=lf
+tools/patches/openra-language-settings.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-singleplayer-messages.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-ru-ui-polish.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-high-resolution-world-rendering.patch eol=lf

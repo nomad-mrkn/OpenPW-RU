@@ -180,20 +180,28 @@ function Apply-EngineUiPatches($directory)
 {
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
 	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
-		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch')
+		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch', 'openra-language-settings.patch')
 	{
 		$patch = "tools/patches/$name"
 		$applyOptions = @($patchDirectory)
 		# Existing Windows checkouts may still have a CRLF copy of the renderer patch.
 		if ($name -eq 'openra-high-resolution-world-rendering.patch') { $applyOptions += '--ignore-space-change' }
 		git.exe apply @applyOptions --reverse --check --quiet $patch
+		if ($LASTEXITCODE -eq 0) { continue }
+
+		if ($name -eq 'openra-campaign-settings-ui.patch')
+		{
+			# Check both patches in one input so Git can reverse the overlapping launcher edits in memory.
+			$languagePatch = "tools/patches/openra-language-settings.patch"
+			((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $languagePatch)) |
+				git.exe apply @applyOptions --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+		}
+
+		git.exe apply @applyOptions $patch
 		if ($LASTEXITCODE -ne 0)
 		{
-			git.exe apply @applyOptions $patch
-			if ($LASTEXITCODE -ne 0)
-			{
-				throw "Could not apply $patch."
-			}
+			throw "Could not apply $patch."
 		}
 	}
 }
