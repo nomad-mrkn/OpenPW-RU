@@ -10,8 +10,11 @@
 #endregion
 
 using System.IO;
+using System.Linq;
+using OpenRA.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Scripting;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Scripting
 {
@@ -20,6 +23,20 @@ namespace OpenRA.Mods.Pw.Scripting
 	{
 		public PwCampaignGlobal(ScriptContext context)
 			: base(context) { }
+
+		[Desc("The campaign map's folder name.")]
+		public string MissionId => Path.GetFileName(Context.World.Map.Package?.Name.TrimEnd('/', '\\'));
+
+		[Desc("Reveal the area around an actor to one player for the given number of world ticks.")]
+		public void RevealSight(Player player, Actor source, int duration)
+		{
+			var map = Context.World.Map;
+			var sight = source.Info.TraitInfo<RevealsShroudInfo>();
+			var cells = Shroud.ProjectedCellsInRange(map, source.Location, sight.Range, sight.MaxHeightDelta).ToArray();
+			var key = new object();
+			player.Shroud.AddSource(key, Shroud.SourceType.Visibility, cells);
+			Context.World.AddFrameEndTask(w => w.Add(new DelayedAction(duration, () => player.Shroud.RemoveSource(key))));
+		}
 
 		[Desc("Return the starting berries selected for the human player, or the scenario's starting amount.")]
 		public int StartingBerries(int scenarioAmount)
@@ -38,7 +55,7 @@ namespace OpenRA.Mods.Pw.Scripting
 			if (world.IsReplay || world.Map.Package == null)
 				return;
 
-			PwCampaignProgress.MarkWon(Path.GetFileName(world.Map.Package.Name.TrimEnd('/', '\\')));
+			PwCampaignProgress.MarkWon(MissionId);
 		}
 	}
 }
