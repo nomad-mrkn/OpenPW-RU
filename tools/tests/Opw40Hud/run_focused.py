@@ -21,6 +21,7 @@ PLACEMENT_ENGINE_HASHES = {
 }
 MARKER = "OPW40_HUD_FOCUSED PASS"
 PLACEMENT_MARKER = "OPW40_HUD_NOTICE_PLACEMENT_FOCUSED PASS"
+FULL_WIDTH_MARKER = "OPW40_FULL_WIDTH_PANEL_FOCUSED PASS"
 
 
 def main():
@@ -29,6 +30,7 @@ def main():
     parser.add_argument("--dotnet", type=Path, required=True)
     parser.add_argument("--compile-recipe", type=Path, required=True)
     parser.add_argument("--attempt", default="coordinator-replay")
+    parser.add_argument("--output-root", type=Path, help="Directory for attempt outputs")
     parser.add_argument("--placement-engine", type=Path, help="Staged Tick 1422 candidate engine for the two-resolution placement check")
     args = parser.parse_args()
     if not args.attempt or not args.attempt.replace("-", "").replace("_", "").isalnum():
@@ -38,7 +40,7 @@ def main():
     source = probe.parents[2]
     fixture = args.replay_root.resolve()
     lane = "opw40bc-desktop-hud-1423" if args.placement_engine else "opw40-hud-1374"
-    output = source / ".runtime" / lane / args.attempt
+    output = (args.output_root or source / ".runtime" / lane).resolve() / args.attempt
     pinned = args.placement_engine.resolve() if args.placement_engine else fixture / "engine"
     engine_hashes = PLACEMENT_ENGINE_HASHES if args.placement_engine else ENGINE_HASHES
     if (pinned / "VERSION").read_text(encoding="ascii").strip() != ENGINE:
@@ -129,6 +131,7 @@ def main():
 
     if args.placement_engine:
         print(PLACEMENT_MARKER)
+        print(FULL_WIDTH_MARKER)
 
 
 if __name__ == "__main__":

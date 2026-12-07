@@ -71,8 +71,8 @@ var producer = Find("primitive-sanctuary");
 
 Select();
 CheckEmpty();
-Check(hud.SelectionArea.Right < hud.CommandArea.Left && hud.CommandArea.Right < hud.RadarArea.Left,
-	"Selection, orders and radar occupy separate columns");
+Check(hud.SelectionArea.Right < hud.RadarArea.Left && hud.RadarArea.Right < hud.CommandArea.Left,
+	"Selection, radar and orders occupy separate columns");
 Check(Ui.Root.Get("RADAR").Bounds.ToRectangle() == hud.RadarArea, "Radar uses the HUD aperture");
 Check(slots.Take(8).All(s => s.Bounds.Y == slots[0].Bounds.Y) &&
 	slots.Skip(8).All(s => s.Bounds.Y == slots[8].Bounds.Y) && slots[8].Bounds.Y > slots[0].Bounds.Y,
@@ -222,15 +222,30 @@ void CheckPlacement()
 	var dimensions = size.Split(',').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
 	Check(hud.RenderBounds.Width == dimensions[0] && hud.RenderBounds.Height == dimensions[1],
 		$"Requested viewport {size}, received {hud.RenderBounds}");
-	var hudCenter = (hud.SelectionArea.Left + hud.RadarArea.Right) / 2;
-	Check(Math.Abs(hudCenter - Center(hud.RenderBounds).X) <= 2 && hud.SelectionArea.Left > hud.RenderBounds.Left + 16,
-		"The compact play dock is centered, not attached to the screen edges");
+	var viewport = hud.RenderBounds;
+	var shelf = hud.ShelfBounds;
+	var raised = hud.RaisedBounds;
+	Check(shelf.Left == viewport.Left && shelf.Right == viewport.Right && shelf.Bottom == viewport.Bottom,
+		"The painted shelf reaches both viewport edges and the bottom");
+	const double heightTolerance = 0.02;
+	Check(Math.Abs((double)shelf.Height / viewport.Height - 0.17) <= heightTolerance &&
+		Math.Abs((double)raised.Height / viewport.Height - 0.25) <= heightTolerance,
+		$"Painted heights match stock within two percentage points at {size}: shelf {shelf.Height}, center {raised.Height}");
+	Check(viewport.Contains(raised) && raised.Bottom == shelf.Bottom &&
+		Math.Abs(Center(raised).X - Center(viewport).X) <= 1 &&
+		raised.Contains(hud.RadarArea) && Math.Abs(Center(hud.RadarArea).X - Center(viewport).X) <= 1 &&
+		hud.RadarArea.Top < shelf.Top,
+		"The raised minimap is centered and extends above the side shelf");
 	Select(chief);
 	var portrait = selection.Get("PORTRAIT");
 	Check(portrait.IsVisible() && hud.SelectionArea.Contains(portrait.RenderBounds) &&
-		hud.ControlsArea.Bottom < hud.CommandArea.Top && hud.CommandArea.Right < hud.RadarArea.Left,
-		"Portrait, utility controls, commands and radar remain in separate wells");
+		shelf.Contains(hud.SelectionArea) && shelf.Contains(hud.CommandArea) && shelf.Contains(hud.ControlsArea) &&
+		hud.SelectionArea.Left - viewport.Left <= 16 && viewport.Right - hud.CommandArea.Right <= 16 &&
+		hud.SelectionArea.Right < raised.Left && raised.Right < hud.CommandArea.Left &&
+		hud.ControlsArea.Bottom < hud.CommandArea.Top,
+		"The portrait is anchored at the left and commands and utility controls at the right");
 	Check(slots.All(slot => hud.CommandArea.Contains(slot.RenderBounds)), "All command cells fit their well");
+	Console.WriteLine($"{size}: shelf {shelf}, raised center {raised}, portrait {portrait.RenderBounds}, commands {hud.CommandArea}, radar {hud.RadarArea}");
 
 	var minimap = Ui.Root.Get<PwMinimapWidget>("PW_MINIMAP");
 	var radarBounds = minimap.EventBounds;
@@ -244,6 +259,7 @@ void CheckPlacement()
 	SendRadar(MouseInputEvent.Up, MouseButton.Left);
 	var pending = (List<Order>)typeof(OrderManager).GetField("localOrders", BindingFlags.Instance | BindingFlags.NonPublic)
 		.GetValue(orderManager.GetValue(null));
+	CheckShell(pending);
 	var previousOrders = pending.Count;
 	SendRadar(MouseInputEvent.Down, MouseButton.Right);
 	Check(minimap.HasMouseFocus && pending.Count == previousOrders, "Right press is captured without issuing an order");
@@ -251,12 +267,13 @@ void CheckPlacement()
 	var issued = pending.Skip(previousOrders).ToArray();
 	Check(issued.Count(order => order.OrderString == "Move" && order.Subject == chief) == 1 &&
 		world.Selection.Actors.SequenceEqual([chief]), "Right release routes a move without changing selection");
-	Console.WriteLine($"{size}: centered dock, separated wells and live left/right minimap input");
+	Console.WriteLine($"{size}: live left/right minimap input");
 
 	var chatPanel = Ui.Root.Get("CHAT_PANEL");
 	var chatDisplay = chatPanel.Get<TextNotificationsDisplayWidget>("CHAT_DISPLAY");
 	var notices = Ui.Root.Get<TextNotificationsDisplayWidget>("TRANSIENTS_DISPLAY");
 	var noticeBounds = notices.RenderBounds;
+	Check(chatPanel.RenderBounds.Bottom <= raised.Top, "Chat clears the raised minimap shelf");
 	Check(hud.RenderBounds.Contains(noticeBounds) && noticeBounds.Bottom < chatPanel.RenderBounds.Top &&
 		noticeBounds.Top > hud.RenderBounds.Height / 3 && noticeBounds.Left >= hud.RenderBounds.Width / 3 - 1 &&
 		noticeBounds.Left < hud.RenderBounds.Width / 2 && notices.DisplayDurationMs == 4000 && notices.LogLength == 5,
@@ -275,6 +292,44 @@ void CheckPlacement()
 	CheckNotice(completion);
 	Check(HasLine(chatDisplay, ChatLine) && !HasLine(notices, ChatLine), "Chat remains separate while both notice kinds are exercised");
 	Console.WriteLine($"{size}: attack and training feedback at {noticeBounds}, independently of chat at {chatPanel.RenderBounds}");
+
+	void CheckShell(List<Order> orders)
+	{
+		var bounds = hud.RenderBounds;
+		var shelfTop = shelf.Top;
+		var height = bounds.Bottom - shelfTop;
+		var ordersBefore = orders.Count;
+		foreach (var x in new[] { bounds.Left, bounds.Right - 1 })
+		{
+			var top = new int2(x, shelfTop);
+			var bottom = new int2(x, bounds.Bottom - 1);
+			Check(hud.EventBoundsContains(top) && hud.EventBoundsContains(bottom),
+				$"HUD shell covers the top and bottom of the edge at x={x}");
+			foreach (var (button, point) in new[] { (MouseButton.Left, top), (MouseButton.Right, bottom) })
+			{
+				foreach (var evt in new[] { MouseInputEvent.Down, MouseInputEvent.Up })
+				{
+					var input = new MouseInput(evt, button, point, int2.Zero, Modifiers.None, 1);
+					Check(Sync.RunUnsynced(world, () => Ui.HandleInput(input)), $"HUD edge handles {button} {evt} at {point}");
+				}
+			}
+		}
+
+		Check(!hud.EventBoundsContains(new int2(bounds.Left, shelfTop - 1)) &&
+			!hud.EventBoundsContains(new int2(bounds.Right - 1, shelfTop - 1)) &&
+			!hud.EventBoundsContains(new int2(bounds.Left - 1, shelfTop)) &&
+			!hud.EventBoundsContains(new int2(bounds.Right, shelfTop)) &&
+			!hud.EventBoundsContains(new int2(bounds.Left, bounds.Bottom)),
+			"HUD hit bounds stop at the shell perimeter");
+		Check(hud.EventBoundsContains(new int2(raised.Left, raised.Top)) &&
+			!hud.EventBoundsContains(new int2(raised.Left - 1, raised.Top)) &&
+			!hud.EventBoundsContains(new int2(raised.Right, raised.Top)) &&
+			!hud.EventBoundsContains(new int2(raised.Left, raised.Top - 1)),
+			"HUD hit bounds follow the raised center above the shelf");
+		Check(orders.Count == ordersBefore && world.Selection.Actors.SequenceEqual([chief]),
+			"Shell edges preserve selection and send no world orders");
+		Console.WriteLine($"{size}: full-width shell ({bounds.Left},{shelfTop},{bounds.Width},{height}) captures both edges");
+	}
 
 	void SendRadar(MouseInputEvent evt, MouseButton button)
 	{
