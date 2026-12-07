@@ -23,6 +23,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		static readonly Color RadarWell = Color.FromArgb(8, 16, 22);
 		static readonly Color Trim = Color.FromArgb(74, 130, 120);
 
+		Rectangle dock;
 		public float Scale { get; private set; } = 1f;
 		public int Top { get; private set; }
 		public Rectangle SelectionArea { get; private set; }
@@ -45,8 +46,10 @@ namespace OpenRA.Mods.Pw.Widgets
 			int Px(int n) => (int)(n * Scale);
 
 			Top = b.Bottom - Px(148);
-			var left = b.Left + Px(10);
-			var radarLeft = b.Right - Px(130);
+			var width = Math.Min(b.Width, Px(800));
+			dock = new Rectangle(b.Left + (b.Width - width) / 2, Top, width, b.Bottom - Top);
+			var left = dock.Left + Px(10);
+			var radarLeft = dock.Right - Px(130);
 			var commandWidth = Px(328);
 			var commandLeft = radarLeft - Px(16) - commandWidth;
 			SelectionArea = new Rectangle(left, Top + Px(12), commandLeft - left - Px(12), Px(124));
@@ -57,9 +60,8 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override void Draw()
 		{
-			var b = RenderBounds;
-			Fill(new Rectangle(b.Left, Top, b.Width, b.Bottom - Top), Shell);
-			Fill(new Rectangle(b.Left, Top, b.Width, Math.Max(1, (int)(2 * Scale))), Trim);
+			Fill(dock, Shell);
+			Fill(new Rectangle(dock.Left, Top, dock.Width, Math.Max(1, (int)(2 * Scale))), Trim);
 
 			Fill(SelectionArea, Well);
 			Fill(CommandArea, Well);
@@ -77,7 +79,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override bool HandleMouseInput(MouseInput mi) => EventBoundsContains(mi.Location);
 
-		public override bool EventBoundsContains(int2 location) => location.Y >= Top && RenderBounds.Contains(location);
+		public override bool EventBoundsContains(int2 location) => dock.Contains(location);
 	}
 
 	// HUD tracks and badges are decorative, including when they sit inside clickable portraits.
