@@ -179,7 +179,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var buildable = actorInfo.TraitInfoOrDefault<BuildableInfo>();
 			var techTree = self.Owner.PlayerActor.Trait<TechTree>();
-			if (buildable != null && buildable.Prerequisites.Length > 0 && !techTree.HasPrerequisites(buildable.Prerequisites))
+			if (buildable != null && buildable.Prerequisites.Length > 0 && !PwReleaseCheats.BuildingsUnlocked(self.Owner)
+				&& !techTree.HasPrerequisites(buildable.Prerequisites))
 				return;
 
 			var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;

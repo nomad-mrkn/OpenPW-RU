@@ -11,22 +11,31 @@ using OpenRA.Network;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
-public static class StartupHook
+public static partial class StartupHook
 {
 	const string Power = "i got a power.";
 	static readonly string Mode = Environment.GetEnvironmentVariable("OPENPW_RELEASE_CHEATS_FIXTURE");
 
 	public static void Initialize()
 	{
-		if (Mode != "opw32-caster-lifetime" && Mode?.StartsWith("opw32-primary-", StringComparison.Ordinal) != true)
-			throw new InvalidOperationException("Select an OPW-32 primary-selection or caster-lifetime fixture mode.");
+		if (!IsUnlockFixture && Mode != "opw32-caster-lifetime" && Mode?.StartsWith("opw32-primary-", StringComparison.Ordinal) != true)
+			throw new InvalidOperationException("Select an OPW-32 primary-selection, caster-lifetime or building-unlock fixture mode.");
 
 		Game.AfterGameStart += Probe;
-		Game.OnShellmapLoaded += () => Game.RunAfterTick(Start);
+		if (Mode.StartsWith("replay-unlock-", StringComparison.Ordinal))
+			Game.OnShellmapLoaded += () => Game.RunAfterTick(() => Game.JoinReplay(Environment.GetEnvironmentVariable("OPENPW_UNLOCK_REPLAY")));
+		else
+			Game.OnShellmapLoaded += () => Game.RunAfterTick(Start);
 	}
 
 	static void Start()
 	{
+		if (IsUnlockFixture)
+		{
+			StartUnlockFixture();
+			return;
+		}
+
 		var map = Game.ModData.MapCache.Single(m => Path.GetFileName(m.Path) == "primitive-01");
 		Game.CreateAndStartLocalServer(map.Uid, [Order.Command($"state {Session.ClientState.Ready}")]);
 	}
@@ -47,6 +56,12 @@ public static class StartupHook
 		Check(Game.IsHeadless, "null renderer");
 		Check(world.LobbyInfo.NonBotClients.Count() == 1, "one human in the session");
 		var player = world.Players.Single(p => !p.IsBot && !p.NonCombatant && p.PlayerReference.Playable);
+		if (IsUnlockFixture)
+		{
+			ProbeUnlockFixture(world, player);
+			return;
+		}
+
 		Check(world.LocalPlayer == player && !world.IsGameOver, "active local player");
 		if (Mode == "opw32-caster-lifetime")
 		{
@@ -465,6 +480,7 @@ public static class StartupHook
 	static void Finish()
 	{
 		Game.Disconnect();
+		hosted?.Shutdown();
 		Game.EndTest(RunStatus.Success, $"RELEASE_CHEATS_FIXTURE {Mode} PASS");
 	}
 }

@@ -77,6 +77,10 @@ Ties go to the oldest unit. In the campaign, skipping marks the current mission 
 the mission before the destination as won, and the ending command marks the final mission as won.
 Test maps leave campaign progress unchanged.
 
+In those OpenPW sessions, enter `unlock buildings.` to unlock the invoking player's worker rosters for the
+rest of the game. Workers can build entries with unmet tech requirements or campaign building restrictions.
+Placement rules, berry costs, training and research requirements, and campaign progression still apply.
+
 ## Combat
 
 Damage per hit (C, `0x457cc4`):
