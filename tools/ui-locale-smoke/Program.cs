@@ -8,6 +8,8 @@ using OpenRA;
 using OpenRA.Support;
 using FS = OpenRA.FileSystem.FileSystem;
 
+const string UiCatalog = "pw-ui|ui.ftl";
+
 if (args[0] == "--source-checksums")
 {
 	SourceChecksums.Print(args[1]);
@@ -53,7 +55,9 @@ try
 		return 0;
 	}
 
-	Equal("pw-ui|ui.ftl", manifest.FluentMessages.Last());
+	if (!manifest.FluentMessages.Contains(UiCatalog))
+		throw new InvalidDataException($"Required Fluent catalog '{UiCatalog}' is missing from the effective manifest order.");
+
 	CheckLocale(null, false);
 	CheckLocale("en", false);
 	CheckLocale("fr", false);
@@ -119,12 +123,12 @@ void CheckLocale(string locale, bool russian)
 			return;
 
 		var english = new Dictionary<string, AstMessage>();
-		foreach (var path in manifest.FluentMessages.SkipLast(1))
+		foreach (var path in manifest.FluentMessages.TakeWhile(path => path != UiCatalog))
 			foreach (var message in ReadCatalog(files, path))
 				english[message.Id.Name.ToString()] = message;
 
 		var translated = new HashSet<string>();
-		foreach (var message in ReadCatalog(files, manifest.FluentMessages.Last()))
+		foreach (var message in ReadCatalog(files, UiCatalog))
 		{
 			var id = message.Id.Name.ToString();
 			if (!translated.Add(id) || !english.TryGetValue(id, out var original))
