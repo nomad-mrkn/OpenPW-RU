@@ -165,6 +165,9 @@ var spriteRenderer = Game.Renderer.SpriteRenderer;
 var vertexCount = Field<SpriteRenderer>("vertexCount");
 var vertices = Field<SpriteRenderer>("vertices");
 var worldTick = typeof(World).GetProperty(nameof(World.WorldTick));
+var drawAttackMarkers = typeof(ExposureRadarWidget).GetMethod("DrawAttackMarkers", PrivateInstance,
+	[typeof(Rectangle), typeof(float), typeof(long)]);
+const long markerEndpoint = 5683 * TimeSpan.TicksPerMillisecond;
 var start = world.WorldTick;
 scout.InflictDamage(enemy, new Damage(1));
 Check(RingVertices(0, 3, 25).Length == 48, "Damage starts a three-outline radar blink");
@@ -177,7 +180,14 @@ RingVertices(10, 3, 15);
 RingVertices(12, 2, 13);
 RingVertices(14, 1, 11);
 RingVertices(16, 3, 25);
+for (var phase = 9; phase < 80; phase++)
+{
+	var frame = phase % 8;
+	RingVertices(phase * 2, Math.Min(3, 8 - frame), 25 - 2 * frame);
+}
+
 RingVertices(160, 1, 11);
+RingVertices(160, 0, 0, markerEndpoint + 1);
 RingVertices(161, 0, 0);
 worldTick.SetValue(world, start);
 Console.WriteLine("Attack blink: damage-triggered geometry, inks, eight-phase wrap and retirement");
@@ -260,18 +270,19 @@ void Stamp(CPos cell, int r, int g, int b, string label)
 			Pixel(cell + new CVec(x, y), r, g, b, label);
 }
 
-Vertex[] RingVertices(int age, int rings, int width)
+Vertex[] RingVertices(int age, int rings, int width, long? presentationTime = null)
 {
 	Game.Renderer.Flush();
 	worldTick.SetValue(world, start + age);
-	overlay.Draw();
+	var mapRect = (Rectangle)Field<RadarWidget>("mapRect").GetValue(radar);
+	var pixel = (float)Field<RadarWidget>("previewScale").GetValue(radar);
+	drawAttackMarkers.Invoke(overlay, [mapRect, pixel, presentationTime ?? age * markerEndpoint / 160]);
 	var count = (int)vertexCount.GetValue(spriteRenderer);
 	Check(count == rings * 16, $"Blink age {age} emits the expected number of outlines");
 	var drawn = ((Vertex[])vertices.GetValue(spriteRenderer)).Take(count).ToArray();
 	if (rings == 0)
 		return drawn;
 
-	var pixel = (float)Field<RadarWidget>("previewScale").GetValue(radar);
 	var center = (rect.Location + new int2((int)((localMobile.X - 2) * pixel), (int)((localMobile.Y - 3) * pixel))).ToVector2();
 	center += new System.Numerics.Vector2(0.5f);
 	var inks = new[] { Color.FromArgb(156, 4, 0), Color.Red, Color.FromArgb(255, 97, 8) };

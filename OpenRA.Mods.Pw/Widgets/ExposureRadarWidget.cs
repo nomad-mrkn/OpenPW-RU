@@ -9,6 +9,9 @@
  */
 #endregion
 
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Numerics;
 using System.Reflection;
 using OpenRA.Mods.Common.Widgets;
@@ -29,6 +32,8 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		readonly World world;
 		readonly PwExposure exposure;
+		readonly Stopwatch attackClock = new();
+		readonly Dictionary<PwAttackAnnouncement.Marker, AttackMarkerPresentation> attackPresentations = [];
 		RadarWidget radar;
 		InterfaceBarWidget bar;
 
@@ -133,6 +138,16 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		void DrawAttackMarkers(Rectangle mapRect, float mapScale)
 		{
+			if (world.Paused)
+				attackClock.Stop();
+			else
+				attackClock.Start();
+
+			DrawAttackMarkers(mapRect, mapScale, attackClock.Elapsed.Ticks);
+		}
+
+		void DrawAttackMarkers(Rectangle mapRect, float mapScale, long now)
+		{
 			var viewer = world.RenderPlayer;
 			if (!PwCompletionIndicators.CanShow(world.LocalPlayer, viewer) || !radar.IsVisible() || RadarOpen?.GetValue(radar) is not true)
 				return;
@@ -143,11 +158,29 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			var r = Game.Renderer.RgbaColorRenderer;
 			var pixel = bar?.Scale ?? 1f;
+			var tick = world.WorldTick;
+			var timedCadence = world.Timestep == 36 && !world.IsReplay;
+			foreach (var marker in attackPresentations.Keys)
+				if (PwAttackAnnouncement.FrameAt(tick - marker.StartTick) < 0)
+					attackPresentations.Remove(marker);
+
 			foreach (var marker in alert.Markers)
 			{
-				var frame = PwAttackAnnouncement.FrameAt(world.WorldTick - marker.StartTick);
+				var age = tick - marker.StartTick;
+				var frame = PwAttackAnnouncement.FrameAt(age);
 				if (frame < 0)
 					continue;
+
+				// The stock wall-clock target applies to the normal 36 ms speed.
+				if (timedCadence)
+				{
+					if (!attackPresentations.TryGetValue(marker, out var presentation))
+						attackPresentations.Add(marker, presentation = new AttackMarkerPresentation());
+
+					frame = presentation.FrameForDraw(age, now);
+					if (frame < 0)
+						continue;
+				}
 
 				var cell = world.Map.CellContaining(marker.Position).ToMPos(world.Map);
 				var center = ProjectCell(cell, world.Map.Bounds, mapRect, mapScale).ToVector3();
@@ -157,6 +190,31 @@ namespace OpenRA.Mods.Pw.Widgets
 					var corner = new Vector3(radius, radius, 0);
 					r.DrawRect(center - corner, center + corner, pixel, PwAttackAnnouncement.RingColor(ring));
 				}
+			}
+		}
+
+		internal sealed class AttackMarkerPresentation
+		{
+			const int Frames = 8;
+			const int Phases = 10 * Frames;
+			const long Duration = 5683 * TimeSpan.TicksPerMillisecond;
+			long? start;
+			bool retired;
+
+			internal int FrameForDraw(int age, long now)
+			{
+				if (retired || PwAttackAnnouncement.FrameAt(age) < 0)
+					return -1;
+
+				// Anchor at the first draw. If the radar was unavailable at age zero, join at the current logical age.
+				start ??= now - age * Duration / PwTime.Ticks(Phases);
+				var elapsed = now - start.Value;
+				if (elapsed < Duration)
+					return (int)(elapsed * Phases / Duration) % Frames;
+
+				// Draw frame seven once at the endpoint, then suppress subsequent draws even while the marker is live.
+				retired = true;
+				return Frames - 1;
 			}
 		}
 

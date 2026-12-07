@@ -53,6 +53,38 @@ Equal(Color.FromArgb(255, 0, 0), PwAttackAnnouncement.RingColor(1), "red middle"
 Equal(Color.FromArgb(255, 97, 8), PwAttackAnnouncement.RingColor(2), "orange-red inner edge");
 Console.WriteLine("OPW30_MARKER_BEHAVIOR PASS");
 
+// Measure the renderer's selection with a fixed clock origin and a 36 ms logical world tick.
+const long firstDraw = 250 * TimeSpan.TicksPerMillisecond;
+const long endpoint = 5683 * TimeSpan.TicksPerMillisecond;
+const long phaseDuration = endpoint / 80;
+var presentation = new ExposureRadarWidget.AttackMarkerPresentation();
+Equal(-1, presentation.FrameForDraw(-1, firstDraw - 1), "no draw before admission");
+Equal(0, presentation.FrameForDraw(0, firstDraw), "first draw anchors the clock");
+Equal(12, PwAttackAnnouncement.Radius(0, 0), "first draw outer radius");
+Equal(3, PwAttackAnnouncement.RingCount(0), "first draw outlines");
+
+int LogicalAge(long elapsed) => (int)(elapsed / (36 * TimeSpan.TicksPerMillisecond));
+for (var phase = 1; phase < 80; phase++)
+{
+	var phaseBoundary = phase * phaseDuration;
+	Equal((phase - 1) % 8, presentation.FrameForDraw(LogicalAge(phaseBoundary - 1), firstDraw + phaseBoundary - 1), "before phase boundary");
+	Equal(phase % 8, presentation.FrameForDraw(LogicalAge(phaseBoundary), firstDraw + phaseBoundary), "on phase boundary");
+}
+
+Equal(7, presentation.FrameForDraw(LogicalAge(endpoint - 1), firstDraw + endpoint - 1), "final phase before the endpoint");
+Equal(7, presentation.FrameForDraw(LogicalAge(endpoint), firstDraw + endpoint), "retirement draw at 5683 ms");
+Equal(-1, presentation.FrameForDraw(LogicalAge(endpoint + 1), firstDraw + endpoint + 1), "no draw after retirement");
+Equal(-1, presentation.FrameForDraw(160, firstDraw + 5760 * TimeSpan.TicksPerMillisecond), "no second retirement at logical age 160");
+Equal(-1, presentation.FrameForDraw(161, firstDraw + 5796 * TimeSpan.TicksPerMillisecond), "absent at age 161");
+
+var lateRadar = new ExposureRadarWidget.AttackMarkerPresentation();
+Equal(3, lateRadar.FrameForDraw(22, firstDraw), "late radar joins the current age instead of restarting");
+Equal(-1, new ExposureRadarWidget.AttackMarkerPresentation().FrameForDraw(161, firstDraw), "expired marker cannot start a presentation");
+var stalledRenderer = new ExposureRadarWidget.AttackMarkerPresentation();
+Equal(0, stalledRenderer.FrameForDraw(0, firstDraw), "first draw before a render stall");
+Equal(-1, stalledRenderer.FrameForDraw(161, firstDraw + endpoint), "logical expiry wins over a missed retirement draw");
+Console.WriteLine("OPW30_MARKER_PRESENTATION_TIMING_FOCUSED PASS");
+
 static void Equal<T>(T expected, T actual, string label)
 {
 	if (!Equals(expected, actual))
