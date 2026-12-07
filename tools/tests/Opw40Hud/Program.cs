@@ -22,6 +22,7 @@ using OpenRA.Widgets;
 
 Console.OutputEncoding = Encoding.UTF8;
 var (engine, modPaths, support, log) = (args[0], args[1], args[2], args[3]);
+var size = args.Length > 4 ? args[4] : "800,600";
 const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
 foreach (var field in new[] { "systemSupportPath", "modernUserSupportPath", "legacyUserSupportPath" })
 	typeof(Platform).GetField(field, PrivateStatic).SetValue(null, support);
@@ -42,7 +43,8 @@ typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 	[new Arguments([
 		"Game.Mod=pw", "Game.Platform=Null", "Game.FetchNews=false", "Game.EnableDiscordService=false",
 		"Debug.CheckVersion=false", "Game.IntroductionPromptVersion=2", "Debug.SystemInformationVersionPrompt=999",
-		"Graphics.WindowedSize=800,600",
+		"Graphics.Mode=Windowed", "Graphics.UIScale=1",
+		$"Graphics.WindowedSize={size}",
 		$"Engine.EngineDir={engine}", $"Engine.SupportDir={support}", $"Engine.ModSearchPaths={modPaths}",
 		$"Engine.LogDir={log}", $"Engine.ReplayDir={log}",
 	])]);
@@ -209,8 +211,86 @@ CheckEmpty();
 draw.Invoke(null, null);
 Check(!Directory.EnumerateFiles(log, "exception*.log", SearchOption.AllDirectories).Any(), "No exception logs");
 Console.WriteLine("Builder category, House edge, Sanctuary commands, live training progress and selection changes");
+if (args.Length > 4)
+	CheckPlacement();
+
 Console.WriteLine("OPW40_HUD_FOCUSED PASS");
 Environment.Exit(0);
+
+void CheckPlacement()
+{
+	var dimensions = size.Split(',').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
+	Check(hud.RenderBounds.Width == dimensions[0] && hud.RenderBounds.Height == dimensions[1],
+		$"Requested viewport {size}, received {hud.RenderBounds}");
+	var hudCenter = (hud.SelectionArea.Left + hud.RadarArea.Right) / 2;
+	Check(Math.Abs(hudCenter - Center(hud.RenderBounds).X) <= 2 && hud.SelectionArea.Left > hud.RenderBounds.Left + 16,
+		"The compact play dock is centered, not attached to the screen edges");
+	Select(chief);
+	var portrait = selection.Get("PORTRAIT");
+	Check(portrait.IsVisible() && hud.SelectionArea.Contains(portrait.RenderBounds) &&
+		hud.ControlsArea.Bottom < hud.CommandArea.Top && hud.CommandArea.Right < hud.RadarArea.Left,
+		"Portrait, utility controls, commands and radar remain in separate wells");
+	Check(slots.All(slot => hud.CommandArea.Contains(slot.RenderBounds)), "All command cells fit their well");
+
+	var minimap = Ui.Root.Get<PwMinimapWidget>("PW_MINIMAP");
+	var radarBounds = minimap.EventBounds;
+	Check(radarBounds.Width > 0 && radarBounds.Height > 0 && hud.RadarArea.Contains(radarBounds),
+		"New radar aperture contains the live input bounds");
+	var radarPoint = Center(radarBounds);
+	renderer.Viewport.Center(chief.CenterPosition);
+	var previousCenter = renderer.Viewport.CenterLocation;
+	SendRadar(MouseInputEvent.Down, MouseButton.Left);
+	Check(minimap.HasMouseFocus && renderer.Viewport.CenterLocation != previousCenter, "Left press routes to the radar and recenters");
+	SendRadar(MouseInputEvent.Up, MouseButton.Left);
+	var pending = (List<Order>)typeof(OrderManager).GetField("localOrders", BindingFlags.Instance | BindingFlags.NonPublic)
+		.GetValue(orderManager.GetValue(null));
+	var previousOrders = pending.Count;
+	SendRadar(MouseInputEvent.Down, MouseButton.Right);
+	Check(minimap.HasMouseFocus && pending.Count == previousOrders, "Right press is captured without issuing an order");
+	SendRadar(MouseInputEvent.Up, MouseButton.Right);
+	var issued = pending.Skip(previousOrders).ToArray();
+	Check(issued.Count(order => order.OrderString == "Move" && order.Subject == chief) == 1 &&
+		world.Selection.Actors.SequenceEqual([chief]), "Right release routes a move without changing selection");
+	Console.WriteLine($"{size}: centered dock, separated wells and live left/right minimap input");
+
+	var chatPanel = Ui.Root.Get("CHAT_PANEL");
+	var chatDisplay = chatPanel.Get<TextNotificationsDisplayWidget>("CHAT_DISPLAY");
+	var notices = Ui.Root.Get<TextNotificationsDisplayWidget>("TRANSIENTS_DISPLAY");
+	var noticeBounds = notices.RenderBounds;
+	Check(hud.RenderBounds.Contains(noticeBounds) && noticeBounds.Bottom < chatPanel.RenderBounds.Top &&
+		noticeBounds.Top > hud.RenderBounds.Height / 3 && noticeBounds.Left >= hud.RenderBounds.Width / 3 - 1 &&
+		noticeBounds.Left < hud.RenderBounds.Width / 2 && notices.DisplayDurationMs == 4000 && notices.LogLength == 5,
+		"Action notices have a dedicated playfield anchor clear of chat, with the original lifetime and stack");
+	const string ChatLine = "HUD placement chat probe";
+	TextNotificationsManager.AddChatLine(-1, "Probe", ChatLine);
+	Check(HasLine(chatDisplay, ChatLine), "A chat line still routes to chat");
+	var attacker = world.Players.First(player => world.LocalPlayer.RelationshipWith(player) == PlayerRelationship.Enemy).PlayerActor;
+	chief.InflictDamage(attacker, new Damage(1));
+	CheckNotice(FluentProvider.GetMessage("notification-under-attack"));
+	var builderName = FluentProvider.GetMessage(builder.Info.TraitInfo<TooltipInfo>().Name);
+	var completion = FluentProvider.GetMessage("notification-training-completed", "name", builderName);
+	var ticksToComplete = queue.CurrentItem().RemainingTime + 100;
+	for (var ticks = 0; ticks < ticksToComplete && !HasLine(notices, completion); ticks++)
+		world.Tick();
+	CheckNotice(completion);
+	Check(HasLine(chatDisplay, ChatLine) && !HasLine(notices, ChatLine), "Chat remains separate while both notice kinds are exercised");
+	Console.WriteLine($"{size}: attack and training feedback at {noticeBounds}, independently of chat at {chatPanel.RenderBounds}");
+
+	void SendRadar(MouseInputEvent evt, MouseButton button)
+	{
+		var input = new MouseInput(evt, button, radarPoint, int2.Zero, Modifiers.None, 1);
+		Check(Sync.RunUnsynced(world, () => Ui.HandleInput(input)), $"Live radar handles {button} {evt}");
+	}
+
+	void CheckNotice(string text)
+	{
+		var label = notices.Children.Select(line => line.Get<LabelWidget>("TEXT")).SingleOrDefault(label => label.GetText() == text);
+		Check(label != null && label.IsVisible() && noticeBounds.Contains(label.RenderBounds) &&
+			!HasLine(chatDisplay, text) && notices.RenderBounds == noticeBounds, $"Feedback displays only at the notice anchor: {text}");
+	}
+}
+
+static bool HasLine(Widget display, string text) => display.Children.Any(line => line.Get<LabelWidget>("TEXT").GetText() == text);
 
 Actor Find(string type) => world.Actors.First(a => a.Owner == world.LocalPlayer && a.Info.Name == type);
 

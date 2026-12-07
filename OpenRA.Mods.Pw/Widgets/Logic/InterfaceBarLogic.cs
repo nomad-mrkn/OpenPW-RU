@@ -37,6 +37,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		const int PanelGap = 6;
 		const int ChatAboveWindowBottom = 56;
 		const int ChatGap = 4;
+		const int NoticeClearance = 214;
 
 		readonly World world;
 		readonly InterfaceBarWidget bar;
@@ -55,6 +56,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly Widget positionCommands;
 		readonly ButtonWidget[] buttons;
 		readonly Widget worldRoot, menuRoot, chatRoot;
+		Widget noticePanel;
+		WidgetBounds originalNoticeBounds;
 		Widget openPanel;
 
 		[ObjectCreator.UseCtor]
@@ -152,6 +155,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (chatRoot != null)
 				chatRoot.Bounds = new WidgetBounds(0, bar.Top - bar.RenderBounds.Bottom + ChatAboveWindowBottom - ChatGap, 0, 0);
 
+			LayoutNotices();
+
 			var hole = bar.RadarArea;
 			if (hole != radarArea)
 			{
@@ -222,6 +227,32 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				positionCommands.Get<ButtonWidget>("GUARD_POSITION").Bounds = slots[CommandPanelLogic.GuardSlot].Bounds;
 				positionCommands.Get<ButtonWidget>("HOLD_POSITION").Bounds = slots[CommandPanelLogic.HoldSlot].Bounds;
 			}
+		}
+
+		void LayoutNotices()
+		{
+			if (noticePanel == null)
+			{
+				noticePanel = worldRoot.GetOrNull("TRANSIENTS_PANEL");
+				if (noticePanel == null)
+					return;
+
+				originalNoticeBounds = noticePanel.Bounds;
+			}
+
+			var origin = worldRoot.RenderOrigin;
+			var right = bar.RenderBounds.Right - (int)(10 * bar.Scale);
+			var left = Math.Min(bar.SelectionArea.Right, right - originalNoticeBounds.Width);
+			var top = bar.Top - NoticeClearance - originalNoticeBounds.Height;
+			noticePanel.Bounds = new WidgetBounds(left - origin.X, top - origin.Y, originalNoticeBounds.Width, originalNoticeBounds.Height);
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			if (disposing && noticePanel != null)
+				noticePanel.Bounds = originalNoticeBounds;
+
+			base.Dispose(disposing);
 		}
 
 		void UpdateTraining()

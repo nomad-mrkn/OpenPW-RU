@@ -14,7 +14,13 @@ ENGINE_HASHES = {
     "OpenRA.Mods.Common.dll": "8c8eb2770883f0424fecf5cd0fb10597eacd9544c1c78c5672d5863d0c0b28f1",
     "OpenRA.Platforms.Null.dll": "715998676d37b41f49029cf8e63a9d2a6e444c041645f88aff377d9d73d053c9",
 }
+PLACEMENT_ENGINE_HASHES = {
+    "OpenRA.Game.dll": "77a53b61dff67517c59c0612c93bd46c51617cb2487066638e441fbf9528b6ec",
+    "OpenRA.Mods.Common.dll": "ba5d2ec563d6d1cdc1b5d46ef97dbd658aeae9c385391ce26f469384c83b48e7",
+    "OpenRA.Platforms.Null.dll": "a5edf454730cb4f9bb8b2b8c09143d97bde4ce8f7e821e14606cb88097aad4d6",
+}
 MARKER = "OPW40_HUD_FOCUSED PASS"
+PLACEMENT_MARKER = "OPW40_HUD_NOTICE_PLACEMENT_FOCUSED PASS"
 
 
 def main():
@@ -23,6 +29,7 @@ def main():
     parser.add_argument("--dotnet", type=Path, required=True)
     parser.add_argument("--compile-recipe", type=Path, required=True)
     parser.add_argument("--attempt", default="coordinator-replay")
+    parser.add_argument("--placement-engine", type=Path, help="Staged Tick 1422 candidate engine for the two-resolution placement check")
     args = parser.parse_args()
     if not args.attempt or not args.attempt.replace("-", "").replace("_", "").isalnum():
         parser.error("--attempt must be a directory name")
@@ -30,11 +37,13 @@ def main():
     probe = Path(__file__).resolve().parent
     source = probe.parents[2]
     fixture = args.replay_root.resolve()
-    output = source / ".runtime" / "opw40-hud-1374" / args.attempt
-    pinned = fixture / "engine"
+    lane = "opw40bc-desktop-hud-1423" if args.placement_engine else "opw40-hud-1374"
+    output = source / ".runtime" / lane / args.attempt
+    pinned = args.placement_engine.resolve() if args.placement_engine else fixture / "engine"
+    engine_hashes = PLACEMENT_ENGINE_HASHES if args.placement_engine else ENGINE_HASHES
     if (pinned / "VERSION").read_text(encoding="ascii").strip() != ENGINE:
         raise SystemExit("Pinned engine version mismatch")
-    for name, expected in ENGINE_HASHES.items():
+    for name, expected in engine_hashes.items():
         actual = hashlib.sha256((pinned / "bin" / name).read_bytes()).hexdigest()
         if actual != expected:
             raise SystemExit(f"Pinned engine binary mismatch: {name}")
@@ -70,6 +79,7 @@ def main():
         "DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE": "true",
         "DOTNET_GENERATE_ASPNET_CERTIFICATE": "false",
         "DOTNET_NOLOGO": "1",
+        "DOTNET_PROCESSOR_COUNT": "4",
         "NUGET_PACKAGES": str(nuget),
         "TEMP": str(temp),
         "TMP": str(temp),
@@ -88,7 +98,7 @@ def main():
         result.check_returncode()
         return (output / f"{name}.log").read_text(encoding="utf-8", errors="replace")
 
-    options = ("-c", "Release", f"-p:EngineBin={bin_path}", "--disable-build-servers",
+    options = ("-c", "Release", "-m:1", f"-p:EngineBin={bin_path}", "--disable-build-servers",
                "-p:UseSharedCompilation=false", "-p:NuGetAudit=false", f"-p:RestoreSources={nuget}")
     run("compile-mod", "build", build / "CompileMod.csproj", *options)
     shutil.copyfile(build / "compiled" / "OpenRA.Mods.Pw.dll", bin_path / "OpenRA.Mods.Pw.dll")
@@ -96,12 +106,29 @@ def main():
         f"-p:BaseIntermediateOutputPath={build.as_posix()}/probe-obj/", "-o", build / "probe")
     for artifact in (build / "probe").glob("Opw40Hud.*"):
         shutil.copyfile(artifact, bin_path / artifact.name)
-    result = run("focused", "exec", "--additional-deps", bin_path / "OpenRA.Game.deps.json",
-                 "--additional-deps", bin_path / "OpenRA.Mods.Pw.deps.json", bin_path / "Opw40Hud.dll",
-                 engine, f"{output / 'mods'},{engine / 'mods'}", support, logs)
-    if MARKER not in result.splitlines():
-        raise SystemExit(f"Focused marker missing from {output / 'focused.log'}")
-    print(result, end="")
+    deps = []
+    for name in ("OpenRA.Game.deps.json", "OpenRA.Mods.Pw.deps.json"):
+        manifest = bin_path / name
+        if args.placement_engine:
+            data = json.loads(manifest.read_bytes())
+            for entries in [data["libraries"], *data["targets"].values()]:
+                for entry in list(entries):
+                    if entry.startswith("runtimepack.Microsoft.NETCore.App.Runtime."):
+                        del entries[entry]
+            manifest = output / name
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+        deps.extend(("--additional-deps", manifest))
+    for resolution in (("1920,1080", "1280,720") if args.placement_engine else (None,)):
+        name = f"focused-{resolution.replace(',', 'x')}" if resolution else "focused"
+        result = run(name, "exec", *deps, bin_path / "Opw40Hud.dll",
+                     engine, f"{output / 'mods'},{engine / 'mods'}", support, logs,
+                     *([resolution] if resolution else []))
+        if MARKER not in result.splitlines():
+            raise SystemExit(f"Focused marker missing from {output / (name + '.log')}")
+        print(result, end="")
+
+    if args.placement_engine:
+        print(PLACEMENT_MARKER)
 
 
 if __name__ == "__main__":
