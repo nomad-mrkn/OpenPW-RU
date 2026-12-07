@@ -23,9 +23,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		static readonly Color RadarWell = Color.FromArgb(8, 16, 22);
 		static readonly Color Trim = Color.FromArgb(74, 130, 120);
 
-		Rectangle dock;
 		public float Scale { get; private set; } = 1f;
-		public int Top { get; private set; }
+		public int Top => RaisedBounds.Top;
+		public Rectangle ShelfBounds { get; private set; }
+		public Rectangle RaisedBounds { get; private set; }
 		public Rectangle SelectionArea { get; private set; }
 		public Rectangle CommandArea { get; private set; }
 		public Rectangle ControlsArea { get; private set; }
@@ -42,26 +43,32 @@ namespace OpenRA.Mods.Pw.Widgets
 		public void Layout()
 		{
 			var b = RenderBounds;
-			Scale = Math.Min(Math.Max(1f, b.Height / 760f), Math.Min(b.Width / 800f, b.Height / 280f));
+			var shelfHeight = (int)Math.Round(b.Height * 0.17);
+			var raisedHeight = (int)Math.Round(b.Height * 0.25);
+			Scale = Math.Min(shelfHeight / 148f, b.Width / 880f);
 			int Px(int n) => (int)(n * Scale);
 
-			Top = b.Bottom - Px(148);
-			var width = Math.Min(b.Width, Px(800));
-			dock = new Rectangle(b.Left + (b.Width - width) / 2, Top, width, b.Bottom - Top);
-			var left = dock.Left + Px(10);
-			var radarLeft = dock.Right - Px(130);
+			ShelfBounds = new Rectangle(b.Left, b.Bottom - shelfHeight, b.Width, shelfHeight);
+			var raisedWidth = Px(182);
+			RaisedBounds = new Rectangle(b.Left + (b.Width - raisedWidth) / 2, b.Bottom - raisedHeight, raisedWidth, raisedHeight);
+			var margin = Px(10);
+			var left = b.Left + margin;
 			var commandWidth = Px(328);
-			var commandLeft = radarLeft - Px(16) - commandWidth;
-			SelectionArea = new Rectangle(left, Top + Px(12), commandLeft - left - Px(12), Px(124));
-			CommandArea = new Rectangle(commandLeft, Top + Px(47), commandWidth, Px(88));
-			ControlsArea = new Rectangle(commandLeft, Top + Px(12), commandWidth, Px(27));
-			RadarArea = new Rectangle(radarLeft, Top + Px(10), Px(118), Px(127));
+			var commandLeft = b.Right - margin - commandWidth;
+			SelectionArea = new Rectangle(left, ShelfBounds.Top + Px(12), b.Width / 3 - margin, Px(124));
+			CommandArea = new Rectangle(commandLeft, ShelfBounds.Top + Px(47), commandWidth, Px(88));
+			ControlsArea = new Rectangle(commandLeft, ShelfBounds.Top + Px(12), commandWidth, Px(27));
+			RadarArea = new Rectangle(RaisedBounds.Left + margin, RaisedBounds.Top + margin,
+				RaisedBounds.Width - 2 * margin, RaisedBounds.Height - 2 * margin);
 		}
 
 		public override void Draw()
 		{
-			Fill(dock, Shell);
-			Fill(new Rectangle(dock.Left, Top, dock.Width, Math.Max(1, (int)(2 * Scale))), Trim);
+			var trimHeight = Math.Max(1, (int)(2 * Scale));
+			Fill(ShelfBounds, Shell);
+			Fill(new Rectangle(ShelfBounds.Left, ShelfBounds.Top, ShelfBounds.Width, trimHeight), Trim);
+			Fill(RaisedBounds, Shell);
+			Fill(new Rectangle(RaisedBounds.Left, RaisedBounds.Top, RaisedBounds.Width, trimHeight), Trim);
 
 			Fill(SelectionArea, Well);
 			Fill(CommandArea, Well);
@@ -79,7 +86,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override bool HandleMouseInput(MouseInput mi) => EventBoundsContains(mi.Location);
 
-		public override bool EventBoundsContains(int2 location) => dock.Contains(location);
+		public override bool EventBoundsContains(int2 location) => ShelfBounds.Contains(location) || RaisedBounds.Contains(location);
 	}
 
 	// HUD tracks and badges are decorative, including when they sit inside clickable portraits.
