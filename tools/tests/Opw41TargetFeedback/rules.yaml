@@ -1,0 +1,60 @@
+world:
+	ActorMap:
+	ScreenMap:
+	PathFinder:
+	PwPrimarySelection:
+	PwTargetFeedback:
+	ControlGroups:
+	BuildingInfluence:
+	Faction@primitive:
+		Name: Primitive
+		InternalName: primitive
+	Locomotor@foot:
+		Name: foot
+		TerrainSpeeds:
+			Clear: 100
+player:
+	Shroud:
+^sprite:
+	Immobile:
+	BodyOrientation:
+		QuantizedFacings: 8
+	RenderSprites:
+		Image: bush
+		Palette: fixture
+	WithSpriteBody:
+	Interactable:
+		Bounds: 1024, 1024
+bush:
+	Inherits: ^sprite
+	BerryBush:
+	Targetable:
+		TargetTypes: BerryBush
+enemy:
+	Inherits: ^sprite
+	Health:
+		HP: 100
+	HitShape:
+	HiddenUnderFog:
+		Type: CenterPosition
+	Targetable:
+		TargetTypes: Ground
+unit:
+	BodyOrientation:
+		QuantizedFacings: 8
+	Mobile:
+		Locomotor: foot
+		Speed: 60
+	Selectable:
+	Health:
+		HP: 100
+	HitShape:
+	BerryGatherer:
+	AttackMove:
+	Armament:
+		Weapon: fixture
+		TargetRelationships: Enemy, Neutral
+	AttackFrontal:
+		FacingTolerance: 512
+		OutsideRangeCursor: attackoutsiderange
+		Cursor: attack

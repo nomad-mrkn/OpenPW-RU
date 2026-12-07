@@ -1,0 +1,7 @@
+fixture:
+	Range: 2c0
+	ValidTargets: Ground
+	Projectile: InstantHit
+	Warhead@damage: SpreadDamage
+		Damage: 1
+		ValidTargets: Ground

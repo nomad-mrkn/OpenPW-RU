@@ -9,8 +9,12 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Orders
 {
@@ -19,8 +23,67 @@ namespace OpenRA.Mods.Pw.Orders
 	public class PwAttackMoveOrderGenerator : AttackMoveOrderGenerator
 	{
 		protected override MouseActionType ActionType => TargetingButtons.ActionType;
+		internal bool FromWorldViewport { private get; set; }
 
 		public PwAttackMoveOrderGenerator(World world, IEnumerable<Actor> subjects)
 			: base(world, subjects) { }
+
+		public override string GetCursor(World world, CPos cell, int2 worldPixel, MouseInput mi)
+		{
+			var ground = base.GetCursor(world, cell, worldPixel, mi);
+			if (ground == null || ground.EndsWith("-blocked", StringComparison.Ordinal))
+				return ground;
+
+			var target = TargetForInput(world, cell, worldPixel, mi);
+			return AttackCursor(world, target, mi, world.Selection.Actors) ?? ground;
+		}
+
+		protected override IEnumerable<Order> OrderInner(World world, CPos cell, int2 worldPixel, MouseInput mi)
+		{
+			foreach (var order in base.OrderInner(world, cell, worldPixel, mi))
+			{
+				// The radar uses the same grouped order. Only a viewport confirmation can point at an actor.
+				if (FromWorldViewport && TargetingButtons.IsConfirm(mi) && !order.SuppressVisualFeedback && world.Map.Contains(cell)
+					&& base.GetCursor(world, cell, worldPixel, mi) is { } ground && !ground.EndsWith("-blocked", StringComparison.Ordinal))
+				{
+					var target = TargetForInput(world, cell, worldPixel, mi);
+					if (AttackCursor(world, target, mi, order.GroupedActors) != null)
+						PwTargetFeedback.ConfirmAttack(world, target.Actor);
+				}
+
+				yield return order;
+			}
+		}
+
+		static string AttackCursor(World world, in Target target, MouseInput mi, IEnumerable<Actor> actors)
+		{
+			if (target.Type != TargetType.Actor || world.IsGameOver)
+				return null;
+
+			var modifiers = TargetModifiers.None;
+			if (mi.Modifiers.HasModifier(Modifiers.Ctrl))
+				modifiers |= TargetModifiers.ForceAttack;
+			if (mi.Modifiers.HasModifier(Modifiers.Alt))
+				modifiers |= TargetModifiers.ForceMove;
+			if (mi.Modifiers.HasModifier(Modifiers.Shift))
+				modifiers |= TargetModifiers.ForceQueue;
+
+			foreach (var actor in actors)
+			{
+				if (actor.Owner != world.LocalPlayer || actor.IsDead || !actor.IsInWorld
+					|| !target.IsValidFor(actor) || !actor.Info.HasTraitInfo<AttackMoveInfo>())
+					continue;
+
+				foreach (var targeter in actor.TraitsImplementing<AttackBase>().SelectMany(a => ((IIssueOrder)a).Orders))
+				{
+					var targetModifiers = modifiers;
+					string cursor = null;
+					if (targeter.CanTarget(actor, target, ref targetModifiers, ref cursor))
+						return cursor;
+				}
+			}
+
+			return null;
+		}
 	}
 }
