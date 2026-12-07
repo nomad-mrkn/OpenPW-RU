@@ -13,7 +13,7 @@ using OpenRA.Server;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
-public static class StartupHook
+public static partial class StartupHook
 {
 	const string Phrase = "eat berry berry.";
 	const string Control = "eat berry berry!";
@@ -32,6 +32,8 @@ public static class StartupHook
 	public static void Initialize()
 	{
 		Game.AfterGameStart += Probe;
+		if (Mode.StartsWith("replay-unlock-", StringComparison.Ordinal))
+			Game.OnShellmapLoaded += () => Game.RunAfterTick(() => Game.JoinReplay(Environment.GetEnvironmentVariable("OPENPW_UNLOCK_REPLAY")));
 		if (!Mode.StartsWith("replay-", StringComparison.Ordinal))
 			Game.OnShellmapLoaded += () => Game.RunAfterTick(() =>
 			{
@@ -47,6 +49,12 @@ public static class StartupHook
 
 	static void Start()
 	{
+		if (IsUnlockFixture)
+		{
+			StartUnlockFixture();
+			return;
+		}
+
 		var campaign = Mode == "local" || Mode == "resume" || Mode == "resume-opw32-effects"
 			|| Mode.StartsWith("opw32-", StringComparison.Ordinal);
 		var mapFolder = campaign ? "primitive-01" : "2-one-vs-one";
@@ -108,6 +116,12 @@ public static class StartupHook
 		Check(Game.IsHeadless, "null renderer");
 		Check(world.LobbyInfo.NonBotClients.Count() == 1, "one human in the session");
 		var player = world.Players.Single(p => !p.IsBot && !p.NonCombatant && p.PlayerReference.Playable);
+		if (IsUnlockFixture)
+		{
+			ProbeUnlockFixture(world, player);
+			return;
+		}
+
 		var cash = player.PlayerActor.Trait<PlayerResources>();
 		var initialCash = cash.Cash;
 		Check(world.WorldActor.TraitOrDefault<DevCommands>() == null, "developer chat commands are absent");

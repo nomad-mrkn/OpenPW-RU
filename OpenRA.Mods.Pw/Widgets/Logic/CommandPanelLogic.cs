@@ -401,6 +401,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var builder = builderActor.Trait<Builder>();
 			var resources = builderActor.Owner.PlayerActor.Trait<PlayerResources>();
 			var techTree = builderActor.Owner.PlayerActor.Trait<TechTree>();
+			var buildingsUnlocked = PwReleaseCheats.BuildingsUnlocked(builderActor.Owner);
 			var types = builder.Info.Types
 				.Select(t => world.Map.Rules.Actors[t])
 				.OrderBy(a => a.TraitInfoOrDefault<BuildableInfo>()?.BuildPaletteOrder ?? 9999)
@@ -423,7 +424,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			{
 				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 				var buildable = actorInfo.TraitInfoOrDefault<BuildableInfo>();
-				var available = buildable == null || buildable.Prerequisites.Length == 0 || techTree.HasPrerequisites(buildable.Prerequisites);
+				var available = buildingsUnlocked || buildable == null || buildable.Prerequisites.Length == 0
+					|| techTree.HasPrerequisites(buildable.Prerequisites);
 
 				Show(slot, actorInfo, cost, () => "");
 				var missing = Missing(buildable, techTree);

@@ -69,6 +69,10 @@ decompiled executable.
 period. It is available in private local campaign and skirmish sessions with one human player, including in
 release builds.
 
+In those OpenPW sessions, enter `unlock buildings.` to unlock the invoking player's worker rosters for the
+rest of the game. Workers can build entries with unmet tech requirements or campaign building restrictions.
+Placement rules, berry costs, training and research requirements, and campaign progression still apply.
+
 ## Combat
 
 Damage per hit (C, `0x457cc4`):

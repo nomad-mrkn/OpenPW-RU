@@ -28,6 +28,7 @@ namespace OpenRA.Mods.Pw.Traits
 		const string BerryOrder = "PwCheatGrantBerries";
 		const string PowerOrder = "PwCheatPower";
 		const string RevealOrder = "PwCheatReveal";
+		const string UnlockBuildingsOrder = "PwCheatUnlockBuildings";
 		const string StageOrder = "PwCheatStage";
 		const string StagePrefix = "go stage #";
 		const uint SkipStage = 0;
@@ -35,6 +36,10 @@ namespace OpenRA.Mods.Pw.Traits
 
 		bool changingStage;
 		[VerifySync] bool revealed;
+		bool buildingsUnlocked;
+
+		internal static bool BuildingsUnlocked(Player player) =>
+			player.PlayerActor.TraitOrDefault<PwReleaseCheats>()?.buildingsUnlocked == true;
 
 		internal static bool TrySubmit(World world, string text)
 		{
@@ -59,6 +64,9 @@ namespace OpenRA.Mods.Pw.Traits
 					break;
 				case "where am i ?":
 					order = new Order(RevealOrder, subject, false);
+					break;
+				case "unlock buildings.":
+					order = new Order(UnlockBuildingsOrder, subject, false);
 					break;
 				case "skip the scenario.":
 					order = new Order(StageOrder, subject, false) { ExtraData = SkipStage };
@@ -89,7 +97,7 @@ namespace OpenRA.Mods.Pw.Traits
 			var player = self.Owner;
 
 			// Recorded simulation orders apply during replay and save reconstruction.
-			if (order.OrderString is not (BerryOrder or PowerOrder or RevealOrder or StageOrder)
+			if (order.OrderString is not (BerryOrder or PowerOrder or RevealOrder or UnlockBuildingsOrder or StageOrder)
 				|| changingStage || !CanUseCheats(world, player)
 				|| (!world.IsReplay && player != world.LocalPlayer) || !PwPrivateCheatSession.AllowsCheats(world))
 				return;
@@ -98,6 +106,9 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				case BerryOrder:
 					self.Trait<PlayerResources>().GiveCash(10000);
+					break;
+				case UnlockBuildingsOrder:
+					buildingsUnlocked = true;
 					break;
 				case PowerOrder:
 					var actor = world.GetActorById(order.ExtraData);
