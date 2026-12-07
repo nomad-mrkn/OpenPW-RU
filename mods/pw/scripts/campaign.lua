@@ -334,9 +334,16 @@ local Actions = {
 			end
 		end
 	end,
-	[20] = function(a)
+	[20] = function(a, trigger, index)
 		local members = Team(a[1])
 		if #members > 0 then
+			-- D08's first action 20 reveals the Elf scout's sight for the transmission.
+			-- The preceding location action sets the camera.
+			if index == 1 and PwCampaign.MissionId == "demon-08" then
+				PwCampaign.RevealSight(Human, members[1], Mission.Triggers[2].Duration * PwTime.TicksPerOriginal)
+				return
+			end
+
 			Look(Pixel(members[1]))
 		end
 	end,
