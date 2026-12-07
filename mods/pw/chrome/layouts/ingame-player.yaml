@@ -122,7 +122,7 @@ Container@PLAYER_WIDGETS:
 				HudColor@PORTRAIT_FRAME:
 					Visible: false
 					Color: 0B151B
-				Sprite@PORTRAIT:
+				SelectionPortrait@PORTRAIT:
 					Width: 50
 					Height: 50
 				HudColor@LEVEL_BADGE:
@@ -235,7 +235,7 @@ Container@PLAYER_WIDGETS:
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: BUTTON_TOOLTIP
 					Children:
-						Sprite@ICON:
+						SelectionPortrait@ICON:
 						HudColor@HP_BACK:
 							Color: 0B151B
 						HudColor@HP:

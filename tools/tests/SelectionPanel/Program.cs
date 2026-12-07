@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using OpenRA;
+using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -14,6 +15,7 @@ using OpenRA.Widgets;
 
 Console.OutputEncoding = Encoding.UTF8;
 var (engine, modSearchPaths, support, log) = (args[0], args[1], args[2], args[3]);
+var capturePortraits = args.Skip(4).Contains("--capture-portraits");
 const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
 const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 foreach (var field in new[] { "systemSupportPath", "modernUserSupportPath", "legacyUserSupportPath" })
@@ -23,7 +25,8 @@ var orderManager = typeof(Game).GetField("OrderManager", PrivateStatic);
 OrderManager Manager() => (OrderManager)orderManager.GetValue(null);
 typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 	[new Arguments([
-		"Game.Mod=pw", "Game.Platform=Null", "Game.FetchNews=false", "Game.EnableDiscordService=false",
+		"Game.Mod=pw", capturePortraits ? "Game.Platform=Default" : "Game.Platform=Null",
+		"Game.FetchNews=false", "Game.EnableDiscordService=false",
 		"Debug.CheckVersion=false", "Game.IntroductionPromptVersion=2", "Debug.SystemInformationVersionPrompt=999",
 		$"Engine.EngineDir={engine}", $"Engine.SupportDir={support}", $"Engine.ModSearchPaths={modSearchPaths}",
 		$"Engine.LogDir={log}", $"Engine.ReplayDir={log}",
@@ -44,6 +47,19 @@ const string Disguise = "Маскировка динозавров";
 
 try
 {
+	if (args.Skip(4).Contains("--portrait-health"))
+	{
+		RunPortraitHealthChecks();
+		if (capturePortraits)
+		{
+			Game.Exit();
+			typeof(Game).GetMethod("Run", PrivateStatic).Invoke(null, null);
+		}
+
+		Console.WriteLine("OPW41_PORTRAIT_HEALTH_TINT_FOCUSED PASS");
+		Environment.Exit(0);
+	}
+
 	RunChecks();
 	Console.WriteLine("OPW36_SELECTION_PANEL_FOCUSED PASS");
 	Environment.Exit(0);
@@ -52,6 +68,100 @@ catch (Exception error)
 {
 	Console.Error.WriteLine(error);
 	Environment.Exit(1);
+}
+
+void RunPortraitHealthChecks()
+{
+	StartMission("elf", "ELF");
+	var actor = Find("elf-whiteelf");
+	var teammate = Find("elf-redelf");
+	var health = actor.Trait<IHealth>();
+	Check(health.HP == health.MaxHP, "The WhiteElf starts at full health");
+	Select(actor);
+	ExercisePortrait("single", selection.Get("PORTRAIT"));
+
+	Select(actor, teammate);
+	var group = Enumerable.Range(0, 2).Select(i => selection.Get($"UNIT_{i}")).ToArray();
+	var whiteElf = group.Single(w => ((string)((dynamic)w).GetTooltipText()).EndsWith($"({health.HP}/{health.MaxHP})", StringComparison.Ordinal));
+	var other = group.Single(w => w != whiteElf).Get("ICON");
+	ExercisePortrait("group", whiteElf.Get("ICON"), other);
+
+	Game.Disconnect();
+	if (!capturePortraits)
+		Log.Dispose();
+	Check(!Directory.EnumerateFiles(log, "exception*.log", SearchOption.AllDirectories).Any(), "No exception logs");
+
+	void ExercisePortrait(string form, Widget widget, Widget other = null)
+	{
+		Check(widget.IsVisible(), $"{form} portrait is visible");
+		Sprite ReadSprite(Widget portrait) => portrait == null ? null : ((dynamic)portrait).GetSprite();
+		var healthy = ReadSprite(widget);
+		var bounds = widget.RenderBounds;
+		if (!capturePortraits)
+		{
+			// NullPlatform cannot read back uploaded atlas pixels. Seed an opaque
+			// pixel in the CPU copy so this run also checks the red ramp.
+			var data = healthy.Sheet.GetData();
+			var p = 4 * (healthy.Bounds.Top * healthy.Sheet.Size.Width + healthy.Bounds.Left);
+			data[p] = 33;
+			data[p + 1] = 70;
+			data[p + 2] = 75;
+			data[p + 3] = 255;
+		}
+
+		var normal = ReadPortrait(healthy);
+		Check(normal.Where((_, i) => i % 4 == 3).Any(a => a != 0), $"{form} has visible source pixels");
+		var teammateSprite = ReadSprite(other);
+		foreach (var (state, hp, red) in new[]
+		{
+			("healthy", health.MaxHP, 0),
+			("intermediate", health.MaxHP * 52 / 100, 123),
+			("critical", health.MaxHP * 16 / 100, 222),
+			("recovered", health.MaxHP * 52 / 100, 123),
+			("healed", health.MaxHP, 0),
+		})
+		{
+			if (health.HP != hp)
+				health.InflictDamage(actor, actor, new Damage(health.HP - hp), true);
+			Check(health.HP == hp, $"{state} uses the actor's live HP");
+
+			// Read the same sprite delegate that the widget draws, even before the next UI tick.
+			var actual = ReadSprite(widget);
+			var pixels = ReadPortrait(actual);
+			var matches = pixels.Length == normal.Length;
+			for (var p = 0; matches && p < pixels.Length; p += 4)
+				matches = pixels[p] == normal[p] && pixels[p + 1] == normal[p + 1] && pixels[p + 3] == normal[p + 3]
+					&& pixels[p + 2] == Math.Min(normal[p + 3], normal[p + 2] + red);
+
+			Check(matches && (red == 0 ? actual == healthy : actual != healthy), $"{form} {state} uses the expected red step");
+			Check(actual.Size == healthy.Size && widget.RenderBounds == bounds, $"{form} {state} retains portrait size and bounds");
+			Check(ReadSprite(other) == teammateSprite, $"{form} {state} preserves the healthy teammate's portrait");
+			if (capturePortraits)
+			{
+				UpdatePanel();
+				typeof(Game).GetMethod("RenderTick", PrivateStatic).Invoke(null, null);
+				var screenshot = Path.Combine(log, $"{form}-{state}.png");
+				Game.Renderer.SaveScreenshot(screenshot);
+				Check(SpinWait.SpinUntil(() => new FileInfo(screenshot) is { Exists: true, Length: > 0 },
+					TimeSpan.FromSeconds(8)), $"{form} {state} screenshot saved");
+			}
+
+			Console.WriteLine($"{form} {state}: {health.HP}/{health.MaxHP}");
+		}
+	}
+}
+
+static byte[] ReadPortrait(Sprite sprite)
+{
+	Check(sprite?.Channel == TextureChannel.RGBA, "The existing portrait is a color sprite");
+	var pixels = sprite.Sheet.GetData();
+	var bounds = sprite.Bounds;
+	var rowLength = 4 * bounds.Width;
+	var result = new byte[rowLength * bounds.Height];
+	for (var y = 0; y < bounds.Height; y++)
+		Array.Copy(pixels, 4 * ((bounds.Top + y) * sprite.Sheet.Size.Width + bounds.Left), result, y * rowLength, rowLength);
+
+	return result;
 }
 
 void RunChecks()

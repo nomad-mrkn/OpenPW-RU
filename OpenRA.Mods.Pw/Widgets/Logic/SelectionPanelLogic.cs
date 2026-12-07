@@ -40,7 +40,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly WorldRenderer worldRenderer;
 		readonly Widget panel;
 		InterfaceBarWidget bar;
-		readonly SpriteWidget portrait;
+		readonly SelectionPortraitWidget portrait;
 		readonly ButtonWidget portraitButton;
 		readonly Widget portraitFrame, levelBadge;
 		readonly ColorBlockWidget healthBack, healthFill;
@@ -59,7 +59,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			this.world = world;
 			this.worldRenderer = worldRenderer;
 			panel = widget;
-			portrait = widget.Get<SpriteWidget>("PORTRAIT");
+			portrait = widget.Get<SelectionPortraitWidget>("PORTRAIT");
 			portrait.GetSprite = () => null;
 			portraitFrame = widget.Get("PORTRAIT_FRAME");
 			levelBadge = widget.Get("LEVEL_BADGE");
@@ -93,7 +93,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			{
 				var index = i;
 				var icon = icons[i];
-				icon.Get<SpriteWidget>("ICON").GetSprite = () => null;
+				icon.Get<SelectionPortraitWidget>("ICON").GetSprite = () => null;
 				icon.OnClick = () =>
 				{
 					if (index < shown.Length && IsSelected(shown[index]))
@@ -125,13 +125,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		static Color HealthColor(IHealth health) =>
 			health.HP * 2 > health.MaxHP ? HealthGood : health.HP * 4 > health.MaxHP ? HealthHurt : HealthLow;
-
-		static void SetPortrait(SpriteWidget widget, Sprite sprite)
-		{
-			widget.GetSprite = () => sprite;
-			widget.GetScale = () => sprite == null ? 1f :
-				Math.Min(widget.Bounds.Width / sprite.Size.X, widget.Bounds.Height / sprite.Size.Y);
-		}
 
 		static void SetLevel(Widget badge, PwLevels levels, int x, int y)
 		{
@@ -216,7 +209,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var portraitY = (height - size) / 2;
 			portraitFrame.Bounds = portraitButton.Bounds = new WidgetBounds(pad, portraitY, size, size);
 			portrait.Bounds = new WidgetBounds(pad + 2, portraitY + 2, size - 4, size - 4);
-			SetPortrait(portrait, Sequence(actor, "portrait") ?? Sequence(actor, "icon"));
+			var health = actor.TraitOrDefault<IHealth>();
+			portrait.Bind(Sequence(actor, "portrait") ?? Sequence(actor, "icon"), health);
 			var levels = actor.TraitOrDefault<PwLevels>();
 			SetLevel(levelBadge, levels, pad - 2, portraitY - 3);
 
@@ -238,7 +232,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			name.GetText = () => WidgetUtils.TruncateText(title, textWidth, Game.Renderer.Fonts[name.Font]);
 			name.GetTooltipText = () => owner.PlayerName == "Creeps" || owner.NonCombatant ? title : $"{title} ({owner.ResolvedPlayerName})";
 
-			var health = actor.TraitOrDefault<IHealth>();
 			healthBack.Visible = healthFill.Visible = health != null;
 			var mana = actor.TraitOrDefault<PwMana>();
 			var manaMax = mana?.Max ?? 0;
@@ -404,12 +397,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 				var actor = shown[i];
 				icon.Bounds = new WidgetBounds(pad + i % columns * (size + pad), pad + i / columns * (size + pad), size, size);
-				var iconWidget = icon.Get<SpriteWidget>("ICON");
+				var iconWidget = icon.Get<SelectionPortraitWidget>("ICON");
 				iconWidget.Bounds = new WidgetBounds(2, 2, size - 4, size - 9);
-				SetPortrait(iconWidget, Sequence(actor, "icon") ?? Sequence(actor, "portrait"));
-				SetLevel(icon.Get("LEVEL_BADGE"), actor.TraitOrDefault<PwLevels>(), 1, 1);
-
 				var health = actor.TraitOrDefault<IHealth>();
+				iconWidget.Bind(Sequence(actor, "icon") ?? Sequence(actor, "portrait"), health);
+				SetLevel(icon.Get("LEVEL_BADGE"), actor.TraitOrDefault<PwLevels>(), 1, 1);
 				SetGroupTrack(icon, "HP", size, size - 5, health?.HP ?? 0, health?.MaxHP ?? 0,
 					health == null ? HealthGood : HealthColor(health));
 				var mana = actor.TraitOrDefault<PwMana>();
