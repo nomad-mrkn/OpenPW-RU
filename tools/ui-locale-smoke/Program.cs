@@ -36,6 +36,7 @@ var manifest = mods["pw"];
 using var creator = new ObjectCreator(manifest, mods);
 var extended = args.Length == 6;
 var polish = args.Length == 4 && args[3] == "--ru-ui-polish";
+var desktopStrings = args.Length == 4 && args[3] == "--wave1-desktop-strings";
 var debugLog = Path.Combine(Platform.LogDir, "fluent-check.log");
 var logOpen = extended;
 if (logOpen)
@@ -43,6 +44,15 @@ if (logOpen)
 
 try
 {
+	if (desktopStrings)
+	{
+		Console.OutputEncoding = System.Text.Encoding.UTF8;
+		CheckLocale("en", false);
+		CheckLocale("ru", true);
+		Console.WriteLine("OPW40_RU_DESKTOP_STRINGS_FOCUSED PASS");
+		return 0;
+	}
+
 	Equal("pw-ui|ui.ftl", manifest.FluentMessages.Last());
 	CheckLocale(null, false);
 	CheckLocale("en", false);
@@ -88,6 +98,11 @@ void CheckLocale(string locale, bool russian)
 		FieldLoader.Load(loader, manifest.FileSystem);
 		loader.Mount(manifest, files, creator);
 		FluentProvider.Initialize(manifest, files);
+		if (desktopStrings)
+		{
+			CheckDesktopStrings(files, locale);
+			return;
+		}
 
 		Equal(russian ? "Вступление" : "Intro", FluentProvider.GetMessage("button-main-menu-intro"));
 		Equal(russian ? "Настройки" : "Settings", FluentProvider.GetMessage("button-settings-title"));
@@ -125,6 +140,31 @@ void CheckLocale(string locale, bool russian)
 	finally
 	{
 		files.UnmountAll();
+	}
+}
+
+static void CheckDesktopStrings(FS files, string locale)
+{
+	Check(Description("buildings", "primitive-stonetower"), "Defence tower", "Оборонительная башня");
+	Check(Description("units", "primitive-buildman"), "Worker, builds and gathers", "Рабочий: строит здания и собирает ягоды");
+	Check("label-tag-flying", "Flying", "Полет");
+
+	string Description(string rulesFile, string actor)
+	{
+		var path = $"pw|rules/primitive/{rulesFile}.yaml";
+		using var stream = files.Open(path);
+		return MiniYaml.FromStream(stream, path).Single(node => node.Key == actor).Value
+			.NodeWithKey("Buildable").Value.NodeWithKey("Description").Value.Value;
+	}
+
+	void Check(string key, string english, string russian)
+	{
+		var expected = locale == "ru" ? russian : english;
+		var actual = FluentProvider.GetMessage(key);
+		if (actual != expected)
+			throw new InvalidDataException($"{locale} {key}: expected '{expected}', got '{actual}'.");
+
+		Console.WriteLine($"{locale} {key} = {actual}");
 	}
 }
 
