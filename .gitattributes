@@ -21,3 +21,4 @@ tools/patches/openra-singleplayer-messages.patch eol=lf whitespace=-blank-at-eol
 tools/patches/openra-ru-ui-polish.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-high-resolution-world-rendering.patch eol=lf
 tools/patches/openra-sprite-texture-scale.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-local-campaign-ack-drain.patch eol=lf whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof

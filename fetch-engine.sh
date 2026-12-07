@@ -40,7 +40,8 @@ CURRENT_ENGINE_VERSION=$(cat "${ENGINE_DIRECTORY}/VERSION" 2> /dev/null)
 apply_engine_ui_patches() {
 	engine_patch_dir="--directory=$1"
 	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch openra-ru-ui-polish.patch \
-		openra-high-resolution-world-rendering.patch openra-sprite-texture-scale.patch openra-language-settings.patch; do
+		openra-high-resolution-world-rendering.patch openra-sprite-texture-scale.patch openra-language-settings.patch \
+		openra-local-campaign-ack-drain.patch; do
 		set -- "$engine_patch_dir"
 		# Existing Windows checkouts may still have a CRLF copy of the renderer patch.
 		if [ "$patch" = openra-high-resolution-world-rendering.patch ]; then

@@ -1,0 +1,30 @@
+diff --git a/OpenRA.Game/Server/Connection.cs b/OpenRA.Game/Server/Connection.cs
+--- a/OpenRA.Game/Server/Connection.cs
++++ b/OpenRA.Game/Server/Connection.cs
+@@ -88,8 +88,10 @@
+ 			{
+ 				while (true)
+ 				{
+-					// Wait up to 100ms for data to arrive before checking for data to send
+-					if (socket.Poll(100000, SelectMode.SelectRead))
++					// In a started local mission, wait on the send queue so a pending ACK can wake the writer.
++					var localMission = server.Type == ServerType.Local && server.State == ServerState.GameStarted &&
++						server.Map.Visibility.HasFlag(MapVisibility.MissionSelector);
++					if (socket.Poll(localMission ? 0 : 100000, SelectMode.SelectRead))
+ 					{
+ 						var read = socket.Receive(receiveBuffer);
+ 						if (read == 0)
+@@ -178,9 +180,11 @@
+ 						}
+ 					}
+ 
+-					// Send all data immediately, we will block again on read
+-					while (sendQueue.TryTake(out var data, 0))
++					// Check for reads again after a short idle wait. Once awake, drain the FIFO without waiting.
++					var sendWait = localMission ? 1 : 0;
++					while (sendQueue.TryTake(out var data, sendWait))
+ 					{
++						sendWait = 0;
+ 						var start = 0;
+ 						var length = data.Length;
+ 
