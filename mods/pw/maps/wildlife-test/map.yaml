@@ -123,3 +123,18 @@ Rules:
 			Image: wild-galimimus
 		PwRespawns:
 			Delay: 200
+	hunt-fixture-prey:
+		Inherits: wild-galimimus
+		RenderSprites:
+			Image: wild-galimimus
+		-Wanders:
+		-PwFleeWhenHit:
+		-PwRespawns:
+		Health:
+			HP: 18
+	hunt-fixture-priority-prey:
+		Inherits: hunt-fixture-prey
+		RenderSprites:
+			Image: wild-galimimus
+		PwHuntPrey:
+			Priority: 75

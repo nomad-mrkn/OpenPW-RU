@@ -199,6 +199,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public static bool IsMeat(Actor a) => a != null && !a.IsDead && a.IsInWorld && a.TraitOrDefault<PwMeat>() is PwMeat m && !m.Taken;
 
+		internal bool CanFindMeat(Actor a) => a != dropped && IsMeat(a);
+
 		void ITick.Tick(Actor self)
 		{
 			if (Meat <= 0 || health.HP >= health.MaxHP)
@@ -217,12 +219,15 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void INotifyIdle.TickIdle(Actor self)
 		{
+			if (self.TraitOrDefault<PwHunter>() is { Hunting: true, IsTraitDisabled: false })
+				return;
+
 			if (++searchTicks < info.SearchInterval)
 				return;
 
 			searchTicks = 0;
 			var meat = self.World.FindActorsInCircle(self.CenterPosition, info.SearchRange)
-				.Where(a => IsMeat(a) && a != dropped)
+				.Where(CanFindMeat)
 				.OrderBy(a => (a.CenterPosition - self.CenterPosition).LengthSquared)
 				.FirstOrDefault();
 

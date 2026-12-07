@@ -8,6 +8,8 @@ primitive-buildman:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwHunter:
+		Radius: 6c0
 	PwPositionMode:
 	Passenger:
 		Weight: 1
@@ -177,6 +179,8 @@ primitive-knight:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
 	Inherits@morale: ^Morale
+	PwHunter:
+		Radius: 9c0
 	-PwAttackVoice:
 	Passenger:
 		Weight: 4
@@ -220,6 +224,8 @@ primitive-bowmachine:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
 	Inherits@morale: ^Morale
+	PwHunter:
+		Radius: 12c0
 	# .chr 0x13d0 = 0: no body, a machine (nothing to raise).
 	PwBody:
 		Ticks: 0
@@ -258,6 +264,8 @@ primitive-chief:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	Inherits@morale: ^Morale
+	PwHunter:
+		Radius: 9c0
 	PwPositionMode:
 	Passenger:
 		Weight: 12
@@ -503,6 +511,8 @@ primitive-squadron:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
 	Inherits@morale: ^Morale
+	PwHunter:
+		Radius: 10c0
 	UsesPopulation:
 		Amount: 3
 	Buildable:
@@ -539,6 +549,8 @@ primitive-flattop:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
 	Inherits@morale: ^Morale
+	PwHunter:
+		Radius: 11c0
 	UsesPopulation:
 		Amount: 10
 	Buildable:

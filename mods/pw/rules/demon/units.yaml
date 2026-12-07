@@ -10,6 +10,8 @@ demon-insect:
 	Inherits@hover: ^Hovering
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 7c0
 	PwKillPoints:
 	Passenger:
 		Weight: 1
@@ -57,6 +59,8 @@ demon-skeleton:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
+	PwHunter:
+		Radius: 7c0
 	PwPositionMode:
 	Passenger:
 		Weight: 1
@@ -100,6 +104,8 @@ demon-mudman:
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
 	Inherits@stealth: ^Invisible
+	PwHunter:
+		Radius: 5c0
 	Passenger:
 		Weight: 2
 	# Level.lvt has a row 5 bonus for it, which no code reads (docs/game/rules.md).
@@ -143,6 +149,8 @@ demon-kelpa:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 7c0
 	-Crushable:
 	Passenger:
 		Weight: 4
@@ -196,6 +204,8 @@ demon-kingdemon:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 10c0
 	-Crushable:
 	Passenger:
 		Weight: 6
@@ -238,6 +248,8 @@ demon-devil:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
+	PwHunter:
+		Radius: 9c0
 	PwPositionMode:
 	-Crushable:
 	Passenger:
@@ -317,6 +329,8 @@ demon-devil:
 
 demon-risezombie1:
 	Inherits: ^Zombie
+	PwHunter:
+		Radius: 7c0
 	PwPositionMode:
 	-PwAttackVoice:
 	RenderSprites:
@@ -460,6 +474,8 @@ demon-darkbat:
 	Inherits: ^FlyingFiend
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
+	PwHunter:
+		Radius: 11c0
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 27
@@ -498,6 +514,8 @@ demon-gargoyle:
 	Inherits: ^FlyingFiend
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
+	PwHunter:
+		Radius: 11c0
 	# Level.lvt has a row 5 bonus for it, which no code reads (docs/game/rules.md).
 	PwLevels:
 		XpPerLevel: 18

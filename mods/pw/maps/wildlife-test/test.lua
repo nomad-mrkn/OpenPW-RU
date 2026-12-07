@@ -364,7 +364,65 @@ do
     Sections[#Sections + 1] = WorldLoaded
 end
 
+local function HuntBehavior()
+	local hunterOwner = Player.GetPlayer("Hunting")
+	local creeps = Player.GetPlayer("Creeps")
+	local function Spawn(kind, owner, x, y)
+		return Actor.Create(kind, true, { Owner = owner, Location = CPos.New(x, y) })
+	end
+
+	local origin = CPos.New(39, 70)
+	local soldier = Spawn("primitive-soldier", hunterOwner, origin.X, origin.Y)
+	local near = Spawn("hunt-fixture-prey", creeps, 42, 70)
+	local preferred = Spawn("hunt-fixture-priority-prey", creeps, 46, 74)
+	Later(2, function() PwTest.Hunt(soldier, true) end)
+	Trigger.OnKilled(preferred, function()
+		BaseCheck(not near.IsDead and near.Health == near.MaxHealth,
+			"Hunt priority wins at the inclusive 7-by-4 diagonal boundary")
+	end)
+	BaseWaitFor("Hunt kills both eligible prey and carries their meat", 1400, function()
+		return preferred.IsDead and near.IsDead and PwTest.CarriedMeat(soldier) >= 40 and soldier.IsIdle
+	end, function(ok)
+		if not ok then return end
+		local settled = soldier.Location
+		Later(100, function()
+			BaseCheck(soldier.Location == settled and settled ~= origin and PwTest.Hunting(soldier),
+				"Hunt stays by the last pickup and remains active")
+		end)
+	end)
+
+	local buildman = Spawn("primitive-buildman", hunterOwner, 50, 18)
+	local destination = CPos.New(49, 18)
+	local distant = Spawn("hunt-fixture-prey", creeps, 56, 18)
+	Later(2, function()
+		PwTest.Hunt(buildman, true)
+		buildman.Move(destination)
+	end)
+	BaseWaitFor("ordinary Move still completes with Hunt active", 240, function()
+		return buildman.Location == destination and buildman.IsIdle
+	end, function(ok)
+		if not ok then return end
+		Later(80, function()
+			BaseCheck(PwTest.Hunting(buildman) and buildman.Location == destination and distant.Health == distant.MaxHealth,
+				"BuildMan leaves prey one cell beyond its Hunt radius alone")
+			local meat = Spawn("meat-small", creeps, 43, 24)
+			PwTest.SetMeatAmount(meat, 500)
+			BaseWaitFor("Hunt picks up meat six cells away on both axes", 360, function()
+				return PwTest.CarriedMeat(buildman) > 0
+			end, function(pickedUp)
+				if not pickedUp then return end
+				PwTest.AttackMove(buildman, destination)
+				BaseCheck(not PwTest.Hunting(buildman), "the executed attack-move clears Hunt")
+				BaseWaitFor("attack-move still reaches the ordered cell", 360, function()
+					return buildman.Location == destination and buildman.IsIdle
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
-    for _, start in ipairs(Sections) do start() end
+	for _, start in ipairs(Sections) do start() end
+	HuntBehavior()
     BaseFinish("WILDLIFE", Deadline)
 end

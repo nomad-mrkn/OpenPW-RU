@@ -51,5 +51,8 @@ namespace OpenRA.Mods.Pw.Traits
 			var groupWise = source != AttackSource.Default;
 			return new MeleeAttack(self, this, newTarget, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, groupWise);
 		}
+
+		internal Activity Hunt(Actor self, in Target target) =>
+			new MeleeAttack(self, this, target, false, null, info.SearchRadius, info.CheckInterval, false, hunting: true);
 	}
 }

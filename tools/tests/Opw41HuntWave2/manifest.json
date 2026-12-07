@@ -1,0 +1,277 @@
+{
+  "receipt": ".runtime/opw41c-wave2-fixture-1537/receipt.json",
+  "fixture_check": "OPW41_HUNT_WAVE2_FIXTURE_FOCUSED PASS",
+  "wave2_base_commit": "05cead3dd9585197f1667cd307d9d4e50416e34c",
+  "wave2_base_tree": "22d9b6c6845ebc1ed2c97713149c30e89f5e2013",
+  "hunt_port": "a337668c98d8c6449c05f2d4478627c97d93c9c6",
+  "hunt_parent": "e1bfc9771b30fe738d8587d171ad8d7e63c64e44",
+  "repeat_hunt_authentication_sha256": "751cb323b625ecf0f05c37f68ae6be12f30a2e68a2679b6f4ef0cbd9731d5713",
+  "archived_combined_program_sha256": "77323ec0ab6cc50670feda324d2e71cdd57ce2cbdacace6ef25b52b4118a1300",
+  "sources": {
+    "tools/tests/UnitPositionCommands/Program.cs": {
+      "bytes": 14728,
+      "sha256": "2d8169498340fd463309efef7f335eb6dd1b5051c71e7e56c2a64c08ca80334e"
+    },
+    "tools/tests/UnitPositionCommands/UnitPositionCommands.csproj": {
+      "bytes": 339,
+      "sha256": "b43e195a52d23712e52f7796abedadbdf239f6cbb01b727a6f0a706c5131548d"
+    },
+    "tools/tests/CombinedSelectionCommands/position-commands.patch": {
+      "bytes": 1087,
+      "sha256": "9a43129c8e814817059fbb34c4dc773683842bc27cae18ed2b96b5ea4359e2fb"
+    },
+    "tools/tests/CombinedSelectionCommands/run_focused.py": {
+      "bytes": 7057,
+      "sha256": "8eb4ed9d4a7d138c811433a81adbaa74fa41990533004b1496e29a7b49e54791"
+    },
+    "tools/tests/Opw41HuntWave2/Program.cs": {
+      "bytes": 17079,
+      "sha256": "e9bfb66ad458c728d435fbb93192bbdb71ace66821bf9a758d4e5a2ed2a742f5"
+    },
+    "tools/tests/Opw41HuntWave2/Opw41HuntWave2.csproj": {
+      "bytes": 407,
+      "sha256": "e7856b1dcc1ee3b5de9760dedddcc43a5002f321a45642a10aa8f6f00eacfade"
+    },
+    "tools/tests/SelectionPanel/Program.cs": {
+      "bytes": 13144,
+      "sha256": "d6e11a577e7bb1f34664bac21ae36af3929dfc903f9e345caebf3c7e7edc7166"
+    },
+    "tools/tests/SelectionPanel/SelectionPanel.csproj": {
+      "bytes": 339,
+      "sha256": "b43e195a52d23712e52f7796abedadbdf239f6cbb01b727a6f0a706c5131548d"
+    },
+    "tools/tests/Opw41HuntRepeat/Program.cs": {
+      "bytes": 6453,
+      "sha256": "83459420fdc57750e4b0d88d6ab9216a6c84454f6f8ed4647f60f855f7d16f50"
+    },
+    "tools/tests/Opw41HuntRepeat/Opw41HuntRepeat.csproj": {
+      "bytes": 437,
+      "sha256": "7bfdeaa78bf52f46e50d3a41831496f64089b6e97fa015226515f47e8f69278b"
+    }
+  },
+  "runtime": {
+    "engine_commit": "c544bb8307000ad8d9c5e4ae5647cba2297ab933",
+    "engine_archive_sha256": "d1312617cb20d19d67307d278349c5e3069bcc3e91d555b698ee110749b20c47",
+    "version": "c544bb8307000ad8d9c5e4ae5647cba2297ab933-opw7.1-opw6.697\\n",
+    "version_file": {
+      "VERSION": {
+        "bytes": 58,
+        "sha256": "f472830eaf9e7a33c6928293cd9cf7466821bb789c7d47b67877280b256c85d5"
+      }
+    },
+    "overlay_sha256": {
+      "openra-1.0.5-opw7.1.patch": "9d1404ac8b113f2194c33a44b6ec99855a37c7558574bddf6464b0233cc1c5f5",
+      "openra-1.0.23-opw6.697.patch": "fe36dfab3c81a7d111eee8872558758bc4f731fd703781655271cec05cb46b67",
+      "openra-campaign-settings-ui.patch": "b5b939b044d064c8555b9615eeb27111eb13671b760e225e2c1008ecd4c5a46f",
+      "openra-singleplayer-messages.patch": "21cb21b83137a121166b50e1eb34eac79d8ee1c5ad1c980d46ee147d990d77cb",
+      "openra-ru-ui-polish.patch": "0a2175fd2eb8202a2d98a5e41b23b52427073f099d732879f365baf7f0f623a2",
+      "openra-high-resolution-world-rendering.patch": "c7532b79328f8dbf48f7c54fda8e2324f694db237ab61aa7d4a78b73fab18751",
+      "openra-sprite-texture-scale.patch": "655ff5a4ab5a38ac822ecbec7f022ee43e71c29bf1e40b3124035f1ff1d64f49",
+      "openra-language-settings.patch": "7b65686ec7acd8dd6b3a313a3570f030a1509efa1fec31368c2d3648330264f0",
+      "openra-local-campaign-ack-drain.patch": "8fbbab50e489c69975a438b15a3edb8651b9eb3f993387f38174e85b1fdc610a",
+      "openra-viewport-edge-scroll.patch": "e272ba66a9596d58e22c3d8fd0d57f570a7e81617fa91a9f9b56e301793e25b0",
+      "openra-skirmish-lobby-locale.patch": "f1429af6074663f79bbda1abe927ea636db7fc3443618ea738e573b1923d6bcd",
+      "openra-settings-values-fluent.patch": "57189d1b43a9f248d35b90e8b5f41ffa17de799e3017f40453f5017b7ff87f75"
+    },
+    "dotnet_exe_sha256": "b74c001a6f6f5c979f88eda19a8f782346ee17ecea6add3647ad05f5c6e2b8bd",
+    "converted_content_inventory_sha256": "5453a1ea649c184564df870d24f854a9a3b845c00fb3c2cb8cc1803823c46fb0",
+    "completion_marker_sha256": "d09d782680aa169a68155f45e6e2e129b7c6b2845683fa4cd3de09876b2012c6",
+    "candidate_bin": {
+      "OpenRA.Game.dll": {
+        "bytes": 929792,
+        "sha256": "683b91fe4ce89b0cfc7cdbc7d49aa76f700088a1efc3c3cbf77bbcbaa6e9faa8"
+      },
+      "OpenRA.Game.deps.json": {
+        "bytes": 4647,
+        "sha256": "ce2eeb16136b73fb88ba7761fcf85d79dfff137f3ce458659839261d74b231df"
+      },
+      "OpenRA.Mods.Common.dll": {
+        "bytes": 3688448,
+        "sha256": "5b47e12cf28176f00487adf26f2003db97441a689a4fd90c2f1f2b638477bcc7"
+      },
+      "OpenRA.Platforms.Null.dll": {
+        "bytes": 12288,
+        "sha256": "12e8d8cc59ce932327ef1cd498a26190561b13328310e2c620894e6c4810080b"
+      },
+      "OpenRA.Mods.Pw.dll": {
+        "bytes": 1193472,
+        "sha256": "8a0eb944d00802a65613f27b87dbe8220e900dcb6b379a103a327101f067922e"
+      },
+      "OpenRA.Mods.Pw.deps.json": {
+        "bytes": 8703,
+        "sha256": "3aced3c1c6f8d14dd88bf6ea61be54d489ba0129c35f88343a4d2cf8fbadfcf3"
+      },
+      "Eluant.dll": {
+        "bytes": 71168,
+        "sha256": "cbe4f6b31d62e327cd44e97d191ca3c9eb5697ef753e1b293b3f537596e573b3"
+      },
+      "MP3Sharp.dll": {
+        "bytes": 163328,
+        "sha256": "f98cc86e6170360fdc95dc3080d42f5cfd5fb220adc9d10aab4cbf13a18d62f4"
+      },
+      "OpenPW.dll": {
+        "bytes": 10240,
+        "sha256": "1cbe8be1016e3b9ac78f34d5ffe13494108558fad5b581e563aa8a6b7a80354f"
+      },
+      "OpenPW.deps.json": {
+        "bytes": 5578,
+        "sha256": "74e01b3e2c73eda5da92bb25ef494cb7e5bc26e6647e7ca8835a8f73009a3d27"
+      },
+      "OpenPW.runtimeconfig.json": {
+        "bytes": 342,
+        "sha256": "c230a317a54dd960bcbeb5f347f52e18dc665a26f7efda2159fced9a5ac7e097"
+      },
+      "Opw41HuntWave2.dll": {
+        "bytes": 40960,
+        "sha256": "6cd5c61f36dd9640ddac40a392af5504c7a474420f7373466ac72053569804b9"
+      },
+      "Opw41HuntWave2.deps.json": {
+        "bytes": 3207,
+        "sha256": "0cffbc2c10c13a9da1c33730aa1e156f1b2c7a6c3cd5a2f5b2c074ab8e5edf80"
+      },
+      "SelectionPanel.dll": {
+        "bytes": 28160,
+        "sha256": "a74bd142355678940ace12501156489757319076cc72e5d89fafa2881ffc5321"
+      },
+      "SelectionPanel.deps.json": {
+        "bytes": 3175,
+        "sha256": "2fbaad1a6d78dfe25a37a515020dd15d35efaec2905849fd569b16c2018adedc"
+      },
+      "Opw41HuntRepeat.dll": {
+        "bytes": 15360,
+        "sha256": "140b712998af650d94b483a455b217ab2a9db075c2b1005628dcfcc0126d6b5d"
+      },
+      "Opw41HuntRepeat.deps.json": {
+        "bytes": 6451,
+        "sha256": "4587908fa163716040eda1284aa4aea6ed96317102a2117acf8d15acc2ed2973"
+      },
+      "ProbeEntry.dll": {
+        "bytes": 5632,
+        "sha256": "d21df0cd6b4252c69e82afdbf2c7ac39ab869390725ad0ba7cfb7c96ba2960a6"
+      },
+      "ProbeEntry.deps.json": {
+        "bytes": 424,
+        "sha256": "e94fbdb163b48a39cb7559dc4ad6bc44a94254334d16540450ad8b06fe07d0b2"
+      },
+      "ProbeEntry.runtimeconfig.json": {
+        "bytes": 342,
+        "sha256": "c230a317a54dd960bcbeb5f347f52e18dc665a26f7efda2159fced9a5ac7e097"
+      }
+    },
+    "baseline_bin": {
+      "OpenRA.Game.dll": {
+        "bytes": 929792,
+        "sha256": "683b91fe4ce89b0cfc7cdbc7d49aa76f700088a1efc3c3cbf77bbcbaa6e9faa8"
+      },
+      "OpenRA.Game.deps.json": {
+        "bytes": 4647,
+        "sha256": "ce2eeb16136b73fb88ba7761fcf85d79dfff137f3ce458659839261d74b231df"
+      },
+      "OpenRA.Mods.Common.dll": {
+        "bytes": 3688448,
+        "sha256": "5b47e12cf28176f00487adf26f2003db97441a689a4fd90c2f1f2b638477bcc7"
+      },
+      "OpenRA.Platforms.Null.dll": {
+        "bytes": 12288,
+        "sha256": "12e8d8cc59ce932327ef1cd498a26190561b13328310e2c620894e6c4810080b"
+      },
+      "OpenRA.Mods.Pw.dll": {
+        "bytes": 1193472,
+        "sha256": "876e92f77f876341c9c141e35bbdc32090d69276985b22ad130100facd0ae53c"
+      },
+      "OpenRA.Mods.Pw.deps.json": {
+        "bytes": 8703,
+        "sha256": "3aced3c1c6f8d14dd88bf6ea61be54d489ba0129c35f88343a4d2cf8fbadfcf3"
+      },
+      "Eluant.dll": {
+        "bytes": 71168,
+        "sha256": "cbe4f6b31d62e327cd44e97d191ca3c9eb5697ef753e1b293b3f537596e573b3"
+      },
+      "MP3Sharp.dll": {
+        "bytes": 163328,
+        "sha256": "f98cc86e6170360fdc95dc3080d42f5cfd5fb220adc9d10aab4cbf13a18d62f4"
+      },
+      "OpenPW.dll": {
+        "bytes": 10240,
+        "sha256": "1cbe8be1016e3b9ac78f34d5ffe13494108558fad5b581e563aa8a6b7a80354f"
+      },
+      "OpenPW.deps.json": {
+        "bytes": 5578,
+        "sha256": "74e01b3e2c73eda5da92bb25ef494cb7e5bc26e6647e7ca8835a8f73009a3d27"
+      },
+      "OpenPW.runtimeconfig.json": {
+        "bytes": 342,
+        "sha256": "c230a317a54dd960bcbeb5f347f52e18dc665a26f7efda2159fced9a5ac7e097"
+      },
+      "Opw41HuntRepeat.dll": {
+        "bytes": 15360,
+        "sha256": "140b712998af650d94b483a455b217ab2a9db075c2b1005628dcfcc0126d6b5d"
+      },
+      "Opw41HuntRepeat.deps.json": {
+        "bytes": 6451,
+        "sha256": "4587908fa163716040eda1284aa4aea6ed96317102a2117acf8d15acc2ed2973"
+      },
+      "ProbeEntry.dll": {
+        "bytes": 5632,
+        "sha256": "d21df0cd6b4252c69e82afdbf2c7ac39ab869390725ad0ba7cfb7c96ba2960a6"
+      },
+      "ProbeEntry.deps.json": {
+        "bytes": 424,
+        "sha256": "e94fbdb163b48a39cb7559dc4ad6bc44a94254334d16540450ad8b06fe07d0b2"
+      },
+      "ProbeEntry.runtimeconfig.json": {
+        "bytes": 342,
+        "sha256": "c230a317a54dd960bcbeb5f347f52e18dc665a26f7efda2159fced9a5ac7e097"
+      }
+    }
+  },
+  "modes": [
+    {
+      "name": "pinned-focus-position-commands",
+      "required_markers": [
+        "OPW34_OPW36_COMMAND_GRID PASS",
+        "OPW41_HUNT_WAVE2_INPUT PASS",
+        "OPW34_GUARD_TARGET_LOSS PASS",
+        "OPW34_DEMON_POSITION_COMMANDS PASS",
+        "OPW34_POSITION_COMMANDS_FOCUSED PASS"
+      ],
+      "exit": 0,
+      "matched": true,
+      "expected_failure": null
+    },
+    {
+      "name": "pinned-focus-selection-lifetime",
+      "required_markers": [
+        "OPW34_SELECTION_LIFETIME PASS"
+      ],
+      "exit": 0,
+      "matched": true,
+      "expected_failure": null
+    },
+    {
+      "name": "pinned-focus-selection-panel",
+      "required_markers": [
+        "OPW36_SELECTION_PANEL_FOCUSED PASS"
+      ],
+      "exit": 0,
+      "matched": true,
+      "expected_failure": null
+    },
+    {
+      "name": "pinned-focus-baseline-repeat",
+      "required_markers": [],
+      "exit": 1,
+      "matched": true,
+      "expected_failure": true
+    },
+    {
+      "name": "pinned-focus-candidate-repeat",
+      "required_markers": [
+        "OPW41_HUNT_REPEAT_FOCUSED PASS"
+      ],
+      "exit": 0,
+      "matched": true,
+      "expected_failure": null
+    }
+  ]
+}

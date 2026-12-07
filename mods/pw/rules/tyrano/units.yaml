@@ -9,6 +9,8 @@ tyrano-dinos:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 5c0
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -51,6 +53,8 @@ tyrano-masos:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 7c0
 	PwPositionMode:
 	Passenger:
 		Weight: 1
@@ -93,6 +97,8 @@ tyrano-velocis:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
 	Inherits@disguise: ^Disguisable
+	PwHunter:
+		Radius: 7c0
 	-PwAttackVoice:
 	Passenger:
 		Weight: 2
@@ -186,6 +192,8 @@ tyrano-dilophos:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	Inherits@disguise: ^Disguisable
+	PwHunter:
+		Radius: 7c0
 	PwPositionMode:
 	Passenger:
 		Weight: 2
@@ -290,6 +298,8 @@ tyrano-eggthrower:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
+	PwHunter:
+		Radius: 12c0
 	Passenger:
 		Weight: 4
 	UsesPopulation:
@@ -326,6 +336,8 @@ tyrano-tyranos:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
+	PwHunter:
+		Radius: 11c0
 	Passenger:
 		Weight: 12
 	PwLevels:
@@ -368,6 +380,8 @@ tyrano-rhamphos:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	Inherits@disguise: ^DisguisableArmedHoverer
+	PwHunter:
+		Radius: 9c0
 	# Its art leaves no body (.chr 0x13d0 = 0): an unseen mark where it fell, which Resurrect can raise, shown as a
 	# grey dot only to a player with an AngelElf (mod change).
 	PwBody:
@@ -464,6 +478,8 @@ tyrano-pteras:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
 	Inherits@disguise: ^DisguisableArmedFlyer
+	PwHunter:
+		Radius: 10c0
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 36
@@ -557,6 +573,8 @@ tyrano-mutant:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
+	PwHunter:
+		Radius: 11c0
 	-Buildable:
 	PwLevels:
 		XpPerLevel: 30

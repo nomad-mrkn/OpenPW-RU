@@ -11,6 +11,8 @@ elf-wizard:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
+	PwHunter:
+		Radius: 5c0
 	# Its art leaves no body (.chr 0x13d0 = 0): an unseen mark where it fell, which Resurrect can raise, shown as a
 	# grey dot only to a player with an AngelElf (mod change).
 	PwBody:
@@ -220,6 +222,8 @@ elf-ranger:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 7c0
 	Passenger:
 		Weight: 2
 	PwLevels:
@@ -286,6 +290,8 @@ elf-blueelf:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Melee
+	PwHunter:
+		Radius: 9c0
 	-Crushable:
 	Passenger:
 		Weight: 4
@@ -544,6 +550,8 @@ elf-phoenix:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
+	PwHunter:
+		Radius: 10c0
 	PwLevels:
 		XpPerLevel: 12
 		AttackGain: 45
@@ -582,6 +590,8 @@ elf-dragon:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
+	PwHunter:
+		Radius: 11c0
 	PwLevels:
 		XpPerLevel: 20
 		AttackGain: 45
@@ -620,6 +630,8 @@ elf-angelelf:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
+	PwHunter:
+		Radius: 10c0
 	PwLevels:
 		XpPerLevel: 30
 		AttackGain: 54

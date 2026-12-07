@@ -511,6 +511,8 @@ wild-alien2:
 wild-alien3:
 	Inherits: ^WildFlyer
 	Inherits@attack: ^WildAirPredator
+	PwHuntPrey:
+		Priority: 50
 	# Hostile: no meat, no coming back, no running off.
 	-PwDropsMeat:
 	-PwRespawns:

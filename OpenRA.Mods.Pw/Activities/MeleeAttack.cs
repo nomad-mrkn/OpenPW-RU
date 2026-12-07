@@ -59,6 +59,7 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly int searchRadius;
 		readonly int checkInterval;
 		readonly bool groupWise;
+		readonly bool hunting;
 
 		bool attackedOrdered;
 		int ticksToCheck;
@@ -69,7 +70,7 @@ namespace OpenRA.Mods.Pw.Activities
 		Actor IMeleeEngagement.Engaged => engaged;
 
 		public MeleeAttack(Actor self, AttackFrontal attack, in Target target, bool forceAttack, Color? targetLineColor, int searchRadius, int checkInterval,
-			bool groupWise)
+			bool groupWise, bool hunting = false)
 		{
 			this.attack = attack;
 			ordered = target;
@@ -82,8 +83,9 @@ namespace OpenRA.Mods.Pw.Activities
 			this.searchRadius = searchRadius;
 			this.checkInterval = checkInterval;
 			this.groupWise = groupWise;
+			this.hunting = hunting;
 			mobile = self.Trait<Mobile>();
-			devilArmament = !groupWise && !forceAttack ? self.TraitOrDefault<PwDevilArmament>() : null;
+			devilArmament = !groupWise && !forceAttack && !hunting ? self.TraitOrDefault<PwDevilArmament>() : null;
 		}
 
 		public override bool Tick(Actor self)
@@ -129,6 +131,9 @@ namespace OpenRA.Mods.Pw.Activities
 				QueueAttack(self, ordered, forceAttack);
 				return false;
 			}
+
+			if (hunting)
+				return true;
 
 			attackedOrdered = false;
 			var other = NearestReachableEnemy(self);

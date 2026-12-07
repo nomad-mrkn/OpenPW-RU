@@ -186,6 +186,7 @@
 ^Wild:
 	Inherits: ^Beast
 	Inherits@move: ^FootMovement
+	PwHuntPrey:
 	Targetable:
 		TargetTypes: Ground, Beast, Wild
 	-Buildable:
@@ -213,6 +214,8 @@
 	Inherits: ^Melee
 	-PwHunter:
 	-PwWithTextDecoration@HUNTING:
+	PwHuntPrey:
+		Priority: 75
 	# Hostile: units and towers fight these on their own (^Melee's AutoTargetPriority@PREDATORS).
 	Targetable@PREDATOR:
 		TargetTypes: Predator

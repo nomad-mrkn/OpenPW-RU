@@ -9,8 +9,10 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Primitives;
@@ -18,25 +20,17 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
-	[Desc("Hunting, toggled per unit (the command panel's Hunt button, order PwHunt). While on, the unit, whenever it is",
-		"idle, fetches a Blacksmith item it can use (one that equips its type) lying within ItemRadius and wears it,",
-		"else picks up meat lying within Radius, else attacks the wild creature within Radius it can hit: aggressive",
-		"ones (armed) first, then the nearest. After a kill it is idle again, so it takes the meat and goes for the next.",
-		"Other orders still work and hunting carries on when the unit is idle again, except a player's attack order on a",
-		"target, which turns hunting off. Hunting stays on when the unit becomes the item's type. A new design, not the",
-		"original's.")]
+	[Desc("While Hunt is active, idle units look for usable pickups and then wildlife they can attack.",
+		"Movement preserves Hunt. A player attack order clears it.")]
 	public class PwHunterInfo : ConditionalTraitInfo, Requires<AttackBaseInfo>
 	{
-		[Desc("How far around the unit it looks for prey and meat.")]
+		[Desc("Prey search radius (original CHR 0x19c).")]
 		public readonly WDist Radius = WDist.FromCells(8);
 
-		[Desc("Ticks between looks while idle.")]
-		public readonly int ScanInterval = PwTime.Ticks(15);
+		[Desc("Ticks between search opportunities.")]
+		public readonly int ScanInterval = PwTime.Ticks(32);
 
-		[Desc("How far around the unit it looks for a Blacksmith item it can use (PwItemUser: one that equips its type).")]
-		public readonly WDist ItemRadius = WDist.FromCells(20);
-
-		[Desc("Ticks a creature it gave up on (out of reach, flew off) is left alone.")]
+		[Desc("Ticks a creature or pickup it gave up on is left alone.")]
 		public readonly int GiveUpTicks = PwTime.Ticks(500);
 
 		[GrantedConditionReference]
@@ -49,7 +43,15 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwHunter(init, this); }
 	}
 
-	// Hunting carried over when the unit becomes another type (an item picked up).
+	[Desc("A creature eligible for Hunt (original CHR kind 1). Lower priority values are selected first.")]
+	public class PwHuntPreyInfo : TraitInfo<PwHuntPreyInfo.Unused>
+	{
+		public class Unused { }
+
+		public readonly int Priority = 100;
+	}
+
+	// Hunting is carried over when a unit equips an item and transforms.
 	public class PwHuntingInit : ValueActorInit<bool>, ISingleInstanceInit
 	{
 		public PwHuntingInit(bool value)
@@ -60,33 +62,29 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		public const string OrderID = "PwHunt";
 
-		readonly Dictionary<Actor, int> givenUp = [];
-		readonly bool huntingAtStart;
-		int scanTicks, token = Actor.InvalidConditionToken;
-		Actor prey, fetching;
+		const int PickupRadius = 6;
+		const int WorldUnitsPerOriginalPixel = 32;
+
+		readonly Dictionary<Actor, int> givenUp = new();
+		int token = Actor.InvalidConditionToken;
+		Actor prey;
+		Actor fetching;
+
+		public bool Hunting { get; private set; }
 
 		public PwHunter(ActorInitializer init, PwHunterInfo info)
 			: base(info)
 		{
-			huntingAtStart = init.GetValue<PwHuntingInit, bool>(false);
+			if (init.GetValue<PwHuntingInit, bool>(false))
+				SetHunting(init.Self, true);
 		}
 
-		public bool Hunting { get; private set; }
-
-		protected override void Created(Actor self)
-		{
-			base.Created(self);
-			if (huntingAtStart)
-				SetHunting(self, true);
-		}
-
-		void ITransformActorInitModifier.ModifyTransformActorInit(Actor self, TypeDictionary init)
+		void ITransformActorInitModifier.ModifyTransformActorInit(Actor self, TypeDictionary inits)
 		{
 			if (Hunting)
-				init.Add(new PwHuntingInit(true));
+				inits.Add(new PwHuntingInit(true));
 		}
 
-		// The order the Hunt button sends: ExtraData 1 turns hunting on, 0 off.
 		public static Order Toggle(Actor self, bool on) => new(OrderID, self, false) { ExtraData = on ? 1u : 0u };
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
@@ -94,20 +92,18 @@ namespace OpenRA.Mods.Pw.Traits
 			if (IsTraitDisabled)
 				return;
 
-			// A player's attack order on a target ends hunting: the unit was given its own fight. Bots keep theirs
-			// (their hunting module turns it on and off by where the unit is).
-			if (Hunting && !self.Owner.IsBot && (order.OrderString == "Attack" || order.OrderString == "ForceAttack"))
-			{
+			// Bots control Hunt through their own hunting module.
+			if (Hunting && !self.Owner.IsBot && order.OrderString is "Attack" or "ForceAttack" or "AttackMove" or "AssaultMove")
 				SetHunting(self, false);
-				return;
-			}
-
-			if (order.OrderString == OrderID)
+			else if (order.OrderString == OrderID)
 				SetHunting(self, order.ExtraData != 0);
 		}
 
 		void SetHunting(Actor self, bool on)
 		{
+			if (Hunting == on)
+				return;
+
 			Hunting = on;
 			prey = fetching = null;
 			if (Hunting && token == Actor.InvalidConditionToken && !string.IsNullOrEmpty(Info.HuntingCondition))
@@ -119,72 +115,84 @@ namespace OpenRA.Mods.Pw.Traits
 		string IOrderVoice.VoicePhraseForOrder(Actor self, Order order) =>
 			order.OrderString == OrderID && order.ExtraData != 0 ? Info.Voice : null;
 
-		// Wild creatures that leave meat: owned by a non-combatant enemy (Creeps).
+		// Keep the attack announcement filter on meat-dropping prey. Hunt also targets marked wildlife without meat.
 		public static bool IsPrey(Actor self, Actor a) =>
 			a != null && !a.IsDead && a.IsInWorld && a.Owner.NonCombatant && a.Info.HasTraitInfo<PwDropsMeatInfo>()
 			&& self.Owner.RelationshipWith(a.Owner) == PlayerRelationship.Enemy;
 
+		static bool IsEnemyWildlife(Actor self, Actor a) => a.IsInWorld && !a.IsDead && a.Owner.NonCombatant
+			&& self.Owner.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<PwHuntPreyInfo>();
+
+		static int PreyDistance(WVec delta)
+		{
+			var x = Math.Abs(delta.X) / WorldUnitsPerOriginalPixel;
+			var y = Math.Abs(delta.Y) / WorldUnitsPerOriginalPixel;
+			return Math.Max(x, y) + Math.Min(x, y) / 4;
+		}
+
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			if (!Hunting || IsTraitDisabled || self.TraitOrDefault<PwPositionMode>()?.Holding == true || ++scanTicks < Info.ScanInterval)
+			if (!Hunting || IsTraitDisabled || self.TraitOrDefault<PwPositionMode>()?.Holding == true
+				|| !self.IsIdle && self.CurrentActivity is not FlyIdle { NextActivity: null }
+				|| (self.World.WorldTick + self.ActorID) % Info.ScanInterval != 0)
 				return;
 
-			scanTicks = 0;
+			var attacks = self.TraitsImplementing<AttackBase>().Where(a => !a.IsTraitDisabled && !a.IsTraitPaused).ToArray();
+			if (attacks.Length == 0)
+				return;
+
 			var now = self.World.WorldTick;
-
-			// Idle again while the last prey lives: it couldn't be reached (or got away). Leave it for a while.
-			if (prey != null && IsPrey(self, prey))
+			var eater = self.TraitOrDefault<PwMeatEater>();
+			if (prey != null && IsEnemyWildlife(self, prey))
 				givenUp[prey] = now + Info.GiveUpTicks;
-
-			// The same for an item it went for and didn't get.
-			if (fetching != null && PwItemUser.CanPickUp(self, fetching))
+			if (fetching != null && (PwItemUser.CanPickUp(self, fetching) || eater?.CanFindMeat(fetching) == true))
 				givenUp[fetching] = now + Info.GiveUpTicks;
-
 			prey = fetching = null;
-			foreach (var gone in givenUp.Where(g => g.Value <= now || g.Key.IsDead).Select(g => g.Key).ToList())
-				givenUp.Remove(gone);
 
-			// An item from the Blacksmith it can use first: only one that equips its own type (PwItemUser.CanPickUp), and
-			// not one another unit is already on its way to.
-			if (self.Info.HasTraitInfo<PwItemUserInfo>())
+			foreach (var a in givenUp.Where(g => g.Value <= now || g.Key.IsDead).Select(g => g.Key).ToList())
+				givenUp.Remove(a);
+
+			// The pickup search measures the maximum axis distance between cell origins.
+			var canUseItems = self.Info.HasTraitInfo<PwItemUserInfo>();
+			if (canUseItems || eater != null)
 			{
-				var item = self.World.FindActorsInCircle(self.CenterPosition, Info.ItemRadius)
-					.Where(a => PwItemUser.CanPickUp(self, a) && !a.Trait<PwItem>().IsClaimedByOther(self) && !givenUp.ContainsKey(a))
-					.MinByOrDefault(a => (a.CenterPosition - self.CenterPosition).LengthSquared);
-				if (item != null)
+				var center = self.World.Map.CenterOfCell(self.Location);
+				var span = new WVec(1024 * PickupRadius, 1024 * PickupRadius, 0);
+				fetching = self.World.ActorMap.ActorsInBox(center - span, center + span)
+					.Where(a => !givenUp.ContainsKey(a) && (eater?.CanFindMeat(a) == true
+						|| canUseItems && PwItemUser.CanPickUp(self, a) && !a.Trait<PwItem>().IsClaimedByOther(self)))
+					.OrderBy(a => (a.CenterPosition - center).HorizontalLengthSquared).ThenBy(a => a.ActorID)
+					.FirstOrDefault();
+				if (fetching != null)
 				{
-					fetching = item;
-					self.QueueActivity(new PickUpItem(self, item));
+					self.QueueActivity(PwMeatEater.IsMeat(fetching) ? new PickUpMeat(self, fetching) : new PickUpItem(self, fetching));
 					return;
 				}
 			}
 
-			var around = self.World.FindActorsInCircle(self.CenterPosition, Info.Radius).ToList();
-
-			// Then the meat (a living unit carries it and eats it when hurt).
-			if (self.TraitOrDefault<PwMeatEater>() != null)
-			{
-				var meat = around.Where(PwMeatEater.IsMeat).MinByOrDefault(a => (a.CenterPosition - self.CenterPosition).LengthSquared);
-				if (meat != null)
-				{
-					self.QueueActivity(new PickUpMeat(self, meat));
-					return;
-				}
-			}
-
-			var attacks = self.TraitsImplementing<AttackBase>().Where(a => !a.IsTraitDisabled).ToList();
-			var next = around
-				.Where(a => IsPrey(self, a) && !givenUp.ContainsKey(a) && a.CanBeViewedByPlayer(self.Owner)
-					&& attacks.Any(ab => ab.HasAnyValidWeapons(Target.FromActor(a))))
-				.OrderBy(a => a.Info.HasTraitInfo<AttackBaseInfo>() ? 0 : 1)
-				.ThenBy(a => (a.CenterPosition - self.CenterPosition).LengthSquared)
+			var position = self.CenterPosition;
+			var radius = Info.Radius.Length / WorldUnitsPerOriginalPixel;
+			var reach = Info.Radius.Length + WorldUnitsPerOriginalPixel - 1;
+			var box = new WVec(reach, reach, 0);
+			prey = self.World.ActorMap.ActorsInBox(position - box, position + box)
+				.Where(a => IsEnemyWildlife(self, a) && !givenUp.ContainsKey(a))
+				.Select(a => (Actor: a, Distance: PreyDistance(a.CenterPosition - position)))
+				.Where(p => p.Distance <= radius && p.Actor.CanBeViewedByPlayer(self.Owner)
+					&& attacks.Any(ab => ab.HasAnyValidWeapons(Target.FromActor(p.Actor))))
+				.OrderBy(p => p.Actor.Info.TraitInfo<PwHuntPreyInfo>().Priority)
+				.ThenBy(p => p.Distance).ThenBy(p => p.Actor.ActorID)
+				.Select(p => p.Actor)
 				.FirstOrDefault();
-			if (next == null)
+
+			if (prey == null)
 				return;
 
-			prey = next;
-			var target = Target.FromActor(next);
-			attacks.First(ab => ab.HasAnyValidWeapons(target)).AttackTarget(target, AttackSource.Default, false, true);
+			var target = Target.FromActor(prey);
+			var attack = attacks.First(ab => ab.HasAnyValidWeapons(target));
+			if (attack is PwMeleeAttack melee)
+				self.QueueActivity(melee.Hunt(self, target));
+			else
+				attack.AttackTarget(target, AttackSource.Default, true, true);
 		}
 	}
 }

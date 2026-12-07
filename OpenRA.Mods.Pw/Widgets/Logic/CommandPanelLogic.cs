@@ -374,7 +374,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.Key = patrolKey;
 		}
 
-		// A toggle: lit while every selected hunter hunts; a click turns hunting on for all of them (off when all hunt).
+		// Lit while every selected hunter hunts. Clicking Hunt arms them.
 		void ShowHunt(ButtonWidget slot, Actor[] hunters)
 		{
 			var icon = CommandIcon("command-hunt");
@@ -390,9 +390,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
 			slot.OnClick = () =>
 			{
-				var on = !AllHunting();
 				foreach (var h in hunters.Where(h => !h.IsDead))
-					world.IssueOrder(PwHunter.Toggle(h, on));
+					world.IssueOrder(PwHunter.Toggle(h, true));
 			};
 		}
 
