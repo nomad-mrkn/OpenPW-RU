@@ -85,6 +85,7 @@ namespace OpenRA.Mods.Pw
 			if (PwHdPack.Category(path) == PwHdCategory.None || mount.Value == null || !mount.Value.TryResolve(path, out var outputPath, out var pin))
 				return standard.TryParseSprite(s, filename, out frames, out metadata);
 
+			(Game.ModData?.LoadScreen as PwLoadScreen)?.BeginHdSheet();
 			var start = s.Position;
 			var inputMatches = PwHdPack.MatchesHash(SHA256.HashData(s), pin.InputSha256);
 			s.Position = start;

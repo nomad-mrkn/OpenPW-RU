@@ -6,6 +6,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="../../../OpenRA.Mods.Pw/PwPngSheetLoader.cs" />
+		<Compile Include="../../../OpenRA.Mods.Pw/PwLoadScreen.cs" />
 		<Compile Include="../../../OpenRA.Mods.Pw/PwHdPack.cs" />
 		<Compile Include="../../../OpenRA.Mods.Pw/PwHdSettings.cs" />
 		<Compile Include="../../../OpenRA.Mods.Pw/PwPackMount.cs" />

@@ -11,3 +11,4 @@ FluentMessages:
 	pw-ui|ui.ftl
 	pw-ui|unit-position-commands.ftl
 	pw-ui|selection-panel.ftl
+	pw-ui|hd-startup.ftl
