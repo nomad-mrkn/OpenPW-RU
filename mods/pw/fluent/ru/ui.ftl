@@ -67,6 +67,7 @@ label-stat-construction = Строительство { $percent }%
 notification-construction-completed = Строительство завершено: { $name }
 notification-research-completed = Исследование завершено: { $name }
 notification-under-attack = На нас напали!
+notification-defense-invalid-target = Недопустимая цель
 notification-training-completed = Подготовка завершена: { $name }
 label-end-elapsed = Прошло времени: { $time }
 label-end-continue = Щёлкните, чтобы продолжить

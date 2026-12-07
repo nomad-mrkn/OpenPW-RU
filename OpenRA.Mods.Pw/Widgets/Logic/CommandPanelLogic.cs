@@ -96,7 +96,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var selected = world.Selection.Actors.Where(CanCommand).ToArray();
 			var builder = selected.FirstOrDefault(a => a.TraitOrDefault<Builder>() != null);
 			var producer = selected.Length == 1 ? selected[0] : null;
-			var finished = producer?.TraitOrDefault<UnderConstruction>()?.IsComplete ?? true;
+			var construction = producer?.TraitOrDefault<UnderConstruction>();
+			var finished = construction?.IsComplete ?? true;
 			var queue = finished ? producer?.TraitsImplementing<ProductionQueue>().FirstOrDefault(q => q.Enabled) : null;
 
 			if (positionCommands != null)
@@ -120,6 +121,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				slot.Key = NoKey;
 			}
 
+			if (!finished)
+			{
+				ShowCancel(slots[0], () => construction.CanCancel(producer),
+					() => world.IssueOrder(new Order(UnderConstruction.CancelOrderID, producer, false)));
+				return;
+			}
+
 			if (queue != null && builder == null)
 			{
 				ShowTraining(producer, queue);
@@ -129,6 +137,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var attackers = selected.Where(a => a.Info.HasTraitInfo<IMoveInfo>() && a.Info.HasTraitInfo<AttackBaseInfo>()).ToArray();
 			if (attackers.Length > 0)
 				ShowAttack(slots[0], attackers);
+			else if (producer?.TraitOrDefault<PwDefenseAttack>() is { } defense && defense.CanAim(producer))
+				ShowDefenseAttack(slots[0], producer, defense);
 
 			var hunters = selected.Where(a => a.TraitOrDefault<PwHunter>() is PwHunter h && !h.IsTraitDisabled).ToArray();
 			if (hunters.Length > 0)
@@ -355,6 +365,27 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.Key = attackMoveKey;
 		}
 
+		void ShowDefenseAttack(SlotButtonWidget slot, Actor tower, PwDefenseAttack defense)
+		{
+			if (world.OrderGenerator is DefenseAttackOrderGenerator targeting && targeting.Tower == tower)
+			{
+				ShowCancel(slot, () => true, world.CancelInputMode);
+				return;
+			}
+
+			var icon = CommandIcon("command-attack");
+			slot.Visible = true;
+			slot.GetText = () => "";
+			slot.IsDisabled = () => !defense.CanAim(tower);
+			slot.IsHighlighted = () => false;
+			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage("label-attack"), attackMoveKey);
+			slot.GetTooltipDesc = () => "";
+			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
+			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
+			slot.OnClick = () => world.OrderGenerator = new DefenseAttackOrderGenerator(tower, defense);
+			slot.Key = attackMoveKey;
+		}
+
 		// Then a click on the map: the units go back and forth between where they are and there, attacking every enemy
 		// they meet (PwPatrol). Lit while they are all patrolling, as Hunt is while they hunt (a one-off order such as
 		// Attack or Unload isn't lit).
@@ -481,9 +512,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				var name = actorInfo.Name;
 				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 
+				var research = actorInfo.HasTraitInfo<PwUpgradeInfo>();
 				Show(slot, actorInfo, cost, () =>
 				{
-					var queued = queue.AllQueued().Where(q => q.Item == name).ToList();
+					var ordered = queue.AllQueued().ToArray();
+					var position = Array.FindIndex(ordered, q => q.Item == name);
+					if (research && position > 0)
+						return $"#{position}";
+
+					var queued = ordered.Where(q => q.Item == name).ToList();
 					if (queued.Count == 0)
 						return "";
 
@@ -512,6 +549,24 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				};
 				slot.OnRightClick = () => world.IssueOrder(Order.CancelProduction(producer, name, 1));
 			}
+
+			var active = queue.CurrentItem();
+			if (active != null && items.Length < slots.Length && world.Map.Rules.Actors[active.Item].HasTraitInfo<PwUpgradeInfo>())
+				ShowCancel(slots[items.Length], () => queue.CurrentItem() == active,
+					() => world.IssueOrder(Order.CancelProduction(producer, active.Item, 1)));
+		}
+
+		static void ShowCancel(ButtonWidget slot, Func<bool> canCancel, Action cancel)
+		{
+			slot.Visible = true;
+			slot.GetText = () => "×";
+			slot.IsHighlighted = () => false;
+			slot.IsDisabled = () => !canCancel();
+			slot.GetTooltipText = () => FluentProvider.GetMessage("button-cancel");
+			slot.GetTooltipDesc = () => "";
+			slot.Get<SpriteWidget>("ICON").GetSprite = () => null;
+			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
+			slot.OnClick = cancel;
 		}
 
 		// What a building or unit is for (Buildable.Description, as OpenSYW's build palette), as the tooltip's first line;

@@ -127,6 +127,7 @@ notification-population-limit = Population limit reached: build more Houses or N
 notification-construction-completed = Construction complete: { $name }
 notification-research-completed = Research complete: { $name }
 notification-under-attack = We are under attack!
+notification-defense-invalid-target = Invalid target
 notification-training-completed = { $name } ready.
 
 ## The interface bar

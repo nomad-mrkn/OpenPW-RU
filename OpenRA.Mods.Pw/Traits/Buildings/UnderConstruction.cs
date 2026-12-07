@@ -42,8 +42,10 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new UnderConstruction(init, this); }
 	}
 
-	public class UnderConstruction : ITick, INotifyRemovedFromWorld
+	public class UnderConstruction : ITick, INotifyRemovedFromWorld, IResolveOrder
 	{
+		public const string CancelOrderID = "PwCancelConstruction";
+
 		public readonly UnderConstructionInfo Info;
 		readonly Health health;
 		int worked;
@@ -120,11 +122,24 @@ namespace OpenRA.Mods.Pw.Traits
 				conditionToken = self.RevokeCondition(conditionToken);
 
 			PwCompletionIndicators.NotifyCompleted(self, self.Info, PwCompletionIndicators.Kind.Construction);
-			ReleaseBuilder(self);
+			ReleaseBuilder(self, true);
 		}
 
-		// The worker comes out on a free cell beside the building and announces it (.chr sound group 8).
-		void ReleaseBuilder(Actor self)
+		public bool CanCancel(Actor self) => !IsComplete && self.IsInWorld && !self.IsDead && !self.WillDispose;
+
+		void IResolveOrder.ResolveOrder(Actor self, Order order)
+		{
+			if (order.OrderString != CancelOrderID || !CanCancel(self))
+				return;
+
+			var cost = self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+			self.Owner.PlayerActor.Trait<PlayerResources>().RefundCash((int)(3L * cost / 4));
+			ReleaseBuilder(self, false);
+			self.Dispose();
+		}
+
+		// The inside worker comes out beside the site, with a voice cue on completion.
+		void ReleaseBuilder(Actor self, bool completed)
 		{
 			if (Builder == null)
 				return;
@@ -145,7 +160,8 @@ namespace OpenRA.Mods.Pw.Traits
 					worker.Trait<IPositionable>().SetPosition(worker, cell);
 				}
 
-				PwEventAnnouncements.ConstructionCompleted(worker);
+				if (completed)
+					PwEventAnnouncements.ConstructionCompleted(worker);
 			});
 		}
 

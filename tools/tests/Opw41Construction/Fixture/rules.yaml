@@ -1,0 +1,102 @@
+world:
+	ActorMap:
+	ScreenMap:
+	PathFinder:
+	Selection:
+	ControlGroups:
+	BuildingInfluence:
+	Faction@primitive:
+		Name: Primitive
+		InternalName: primitive
+	Locomotor@foot:
+		Name: foot
+		TerrainSpeeds:
+			Clear: 100
+player:
+	PlayerResources:
+		DefaultCash: 1000
+	DeveloperMode:
+	TechTree:
+	Shroud:
+	PwUpgrades:
+worker:
+	BodyOrientation:
+	Mobile:
+		Locomotor: foot
+		Speed: 80
+	Builder:
+		Types: house, tower
+house:
+	Building:
+		RequiresBaseProvider: false
+		TerrainTypes: Clear
+	BodyOrientation:
+		QuantizedFacings: 1
+	Health:
+		HP: 1000
+	HitShape:
+	UnderConstruction:
+		Duration: 40
+	Valued:
+		Cost: 200
+factory:
+	Building:
+		RequiresBaseProvider: false
+	BodyOrientation:
+		QuantizedFacings: 1
+	HitShape:
+	Production:
+		Produces: Training
+	PwProductionQueue:
+		Type: Training
+	Exit:
+		ExitCell: 1, 0
+research-a:
+	Buildable:
+		Queue: Training
+		BuildDuration: 12
+		BuildDurationModifier: 100
+	Valued:
+		Cost: 100
+	PwUpgrade:
+research-b:
+	Inherits: research-a
+	Valued:
+		Cost: 500
+research-c:
+	Inherits: research-a
+	Valued:
+		Cost: 300
+research-a2:
+	Inherits: research-a
+	Buildable:
+		Prerequisites: research-a
+	PwUpgrade:
+		Level: 2
+trainee:
+	Immobile:
+	Buildable:
+		Queue: Training
+		BuildDuration: 4
+		BuildDurationModifier: 100
+	Valued:
+		Cost: 80
+tower:
+	Inherits: house
+	AttackOmni:
+		RequiresCondition: !constructing
+	PwDefenseAttack:
+	Armament:
+		Weapon: Stone
+		RequiresCondition: !constructing
+victim:
+	Immobile:
+	BodyOrientation:
+		QuantizedFacings: 1
+	Selectable:
+		Bounds: 768, 768
+	Health:
+		HP: 100
+	HitShape:
+	Targetable:
+		TargetTypes: Ground

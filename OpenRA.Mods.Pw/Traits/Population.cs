@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
@@ -95,7 +96,6 @@ namespace OpenRA.Mods.Pw.Traits
 
 		protected override void BeginProduction(ProductionItem item, bool hasPriority)
 		{
-			// An upgrade level is researched once: not again, and not in two queues at the same time.
 			var unit = Actor.World.Map.Rules.Actors[item.Item];
 			if (unit.HasTraitInfo<PwUpgradeInfo>())
 			{
@@ -104,6 +104,21 @@ namespace OpenRA.Mods.Pw.Traits
 					.Any(q => q.Actor.Owner == Actor.Owner && q.Trait.AllQueued().Any(i => i.Item == item.Item));
 				if (upgrades.IsResearched(item.Item) || queued)
 					return;
+
+				// Research reserves its full cost on entry, including when it joins the tail.
+				// Store the payment on the item so the engine returns both balances on cancellation.
+				if (!Info.PayUpFront)
+				{
+					var resourcesPaid = Math.Min(playerResources.Resources, item.TotalCost);
+					if (!playerResources.TakeCash(item.TotalCost, true))
+						return;
+
+					item.ResourcesPaid = resourcesPaid;
+					item.RemainingCost = 0;
+				}
+
+				base.BeginProduction(item, false);
+				return;
 			}
 
 			if (!PwPopulation.HasRoomFor(Actor.Owner, unit))
@@ -113,6 +128,29 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			base.BeginProduction(item, hasPriority);
+		}
+
+		protected override void TickInner(Actor self, bool allProductionPaused)
+		{
+			CancelUnbuildableItems();
+			if (Queue.Count == 0 || allProductionPaused)
+				return;
+
+			var item = Queue[0];
+			var unit = self.World.Map.Rules.Actors[item.Item];
+			if (Info.PayUpFront || !unit.HasTraitInfo<PwUpgradeInfo>() || item.Paused || item.Done)
+			{
+				item.Tick(playerResources);
+				return;
+			}
+
+			// The engine ticks a mixed queue in installments. Give its clock the expected
+			// installment balance for this tick so it advances without charging again.
+			var time = item.Started ? item.TotalTime : Math.Max(1, GetBuildTime(unit, unit.TraitInfo<BuildableInfo>()));
+			var remaining = item.Started ? item.RemainingTime : time;
+			item.RemainingCost = remaining == 1 ? 0 : item.TotalCost * remaining / time;
+			item.Tick(playerResources);
+			item.RemainingCost = 0;
 		}
 
 		// A finished upgrade is recorded on the player, and a finished item laid beside the building (even on an occupied

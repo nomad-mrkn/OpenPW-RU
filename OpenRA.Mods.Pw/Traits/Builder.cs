@@ -79,7 +79,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public bool CanResume(Actor self, Actor site)
 		{
-			if (site == null || site.IsDead || !site.IsInWorld || site.Owner != self.Owner || !CanBuild(site.Info.Name))
+			if (site == null || site.IsDead || !site.IsInWorld || site.WillDispose || site.Owner != self.Owner || !CanBuild(site.Info.Name))
 				return false;
 
 			var underConstruction = site.TraitOrDefault<UnderConstruction>();
@@ -165,7 +165,7 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
-			if (order.OrderString != OrderID || !CanBuild(order.TargetString))
+			if (order.OrderString != OrderID || order.Target.Type != TargetType.Terrain || !CanBuild(order.TargetString))
 				return;
 
 			var world = self.World;
@@ -183,18 +183,22 @@ namespace OpenRA.Mods.Pw.Traits
 				&& !techTree.HasPrerequisites(buildable.Prerequisites))
 				return;
 
-			var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
-			if (!self.Owner.PlayerActor.Trait<PlayerResources>().TakeCash(cost, true))
-				return;
-
-			var faction = self.Owner.Faction.InternalName;
+			var owner = self.Owner;
 			world.AddFrameEndTask(w =>
 			{
+				if (!self.IsInWorld || self.IsDead || self.WillDispose || self.Owner != owner
+					|| !CanPlace(w, self, actorInfo, buildingInfo, cell))
+					return;
+
+				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+				if (!owner.PlayerActor.Trait<PlayerResources>().TakeCash(cost, true))
+					return;
+
 				var site = w.CreateActor(order.TargetString,
 				[
 					new LocationInit(cell),
-					new OwnerInit(self.Owner),
-					new FactionInit(faction),
+					new OwnerInit(owner),
+					new FactionInit(owner.Faction.InternalName),
 					new HealthInit(1),
 					new UnderConstructionInit(),
 				]);

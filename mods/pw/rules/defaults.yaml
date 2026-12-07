@@ -596,6 +596,7 @@
 	Inherits: ^Building
 	AttackOmni:
 		RequiresCondition: !constructing
+	PwDefenseAttack:
 	AutoTarget:
 		MinimumScanTimeInterval: 6
 		MaximumScanTimeInterval: 16
