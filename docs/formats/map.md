@@ -97,10 +97,11 @@ game shows the same. The installer converts it as it is and adds `(6) Dino Hunti
 walkable plateau cells touching walkable lowland made unwalkable (7 cells), the liquid material replaced where there
 is no water bit, and no Plesiosaurs or Peleneustes.
 
-The installer writes each map's preview (`map.png`, one pixel per cell, `Maps.cs`) with the original minimap's
-formula (`FUN_00407be0`): the first pixel of the cell's six material tiles summed and shifted right by 3, or, under an
-overlay, mixed half with the overlay's pixel (approximated by the hilltop material); plus `2 · height + 2` when the
-height is not 0 (twice that for 6-bit green); times a grain of 6-8 eighths (random in the original, a hash here).
+The installer writes each map's preview (`map.png`, one pixel per cell, `Maps.cs`) with the stock minimap's
+RGB565 tile summaries (`FUN_0040b3b0`) and color mix (`FUN_00407be0`). It sums the six material colors,
+adds eight times the layer-zero overlay color when present, then shifts each channel by 3 without overlay
+or 4 with overlay. Nonzero height adds `2 * height + 2` (twice that for green). The converter applies the
+stock startup grain sequence at 6-8 eighths and samples the first liquid frame.
 
 ### `MAP1`: ground
 

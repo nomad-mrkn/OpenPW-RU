@@ -47,6 +47,13 @@ Game.Sound.Initialize(mod.SoundLoaders, mod.ModFiles);
 FluentProvider.Initialize(mod.Manifest, mod.ModFiles);
 Ui.Initialize(mod);
 
+if (args.Length == 4)
+{
+	CheckP01Terrain(args[3], mods, mod);
+	Log.Dispose();
+	return;
+}
+
 var mapPath = Path.Combine(mods, "minimap", "maps", "fixture");
 Directory.CreateDirectory(mapPath);
 using var folder = new Folder(mapPath);

@@ -464,6 +464,9 @@ namespace OpenRA.Mods.Pw.Traits
 			43, 243, 161, 361, 46, 246, 49, 249, 80, 280
 		};
 
+		internal static int? OverlayTileIndex(int piece, int variant) =>
+			piece * 4 < OverlayTiles.Length ? OverlayBase + OverlayTiles[piece * 4 + variant] : null;
+
 		static readonly int[] OverlayTiles =
 		{
 			0, 0, 0, 0, 23, 33, 223, 233, 24, 34, 224, 234, 25, 35, 225, 235, 26, 36, 226, 236,
