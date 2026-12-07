@@ -14,23 +14,38 @@ using OpenRA.Mods.Common.AudioLoaders;
 
 namespace OpenRA.Mods.Pw.AudioLoaders
 {
-	// The engine's MP3 loader (mod.yaml SoundFormats: PwMp3 in its place) with the channel count fixed: MP3Sharp's stream
-	// always gives 16-bit stereo, but Mp3Format reports the file's own channels, so a mono MP3 (the campaign's
-	// narrations, <prefix>_S.MP3 and _E.MP3: MPEG-1 layer III, 44.1 kHz mono) played at half speed, an octave low.
+	// Keep stereo reporting for the engine loader path. OpenRA's probe accepts ID3 and MPEG-1.
+	// For the raw MPEG-2 ending, use the pinned decoder's native PCM format directly.
 	public class PwMp3Loader : ISoundLoader
 	{
 		readonly ISoundLoader engine = new Mp3Loader();
 
 		bool ISoundLoader.TryParseSound(Stream stream, out ISoundFormat sound)
 		{
-			if (!engine.TryParseSound(stream, out var mp3))
+			try
 			{
-				sound = null;
-				return false;
+				var start = stream.Position;
+				var mpeg2 = stream.ReadByte() == 0xff && stream.ReadByte() == 0xf3;
+				stream.Position = start;
+				if (mpeg2)
+				{
+					sound = new Mp3Format(stream);
+					return true;
+				}
+
+				if (engine.TryParseSound(stream, out var mp3))
+				{
+					sound = new StereoMp3(mp3);
+					return true;
+				}
+			}
+			catch
+			{
+				// The stream is unreadable or the decoder rejected it.
 			}
 
-			sound = new StereoMp3(mp3);
-			return true;
+			sound = null;
+			return false;
 		}
 
 		sealed class StereoMp3 : ISoundFormat

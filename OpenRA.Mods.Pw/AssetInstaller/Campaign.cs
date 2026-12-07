@@ -167,12 +167,13 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		static readonly int[] NarrationBitRates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+		static readonly int[] NarrationMpeg2BitRates = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 		static readonly int[] NarrationSampleRates = [44100, 48000, 32000];
 
 		static int NarrationFrameSize(ReadOnlySpan<byte> data)
 		{
-			// Raw MPEG-1 Layer III frame sync recognized by OpenRA's MP3 loader.
-			if (data.Length < 4 || data[0] != 0xff || data[1] != 0xfb)
+			// Raw Layer III without CRC: MPEG-1 for most tracks and MPEG-2 for the E02 ending.
+			if (data.Length < 4 || data[0] != 0xff || data[1] is not (0xfb or 0xf3))
 				return 0;
 
 			var bitRate = data[2] >> 4;
@@ -180,7 +181,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (bitRate == 0 || bitRate == 15 || sampleRate == 3 || (data[3] & 3) == 2)
 				return 0;
 
-			var size = 144000 * NarrationBitRates[bitRate] / NarrationSampleRates[sampleRate] + ((data[2] >> 1) & 1);
+			// MPEG-2 halves both the samples per frame and the sample rate.
+			var rates = data[1] == 0xf3 ? NarrationMpeg2BitRates : NarrationBitRates;
+			var size = 144000 * rates[bitRate] / NarrationSampleRates[sampleRate] + ((data[2] >> 1) & 1);
 			return size <= data.Length ? size : 0;
 		}
 
@@ -193,7 +196,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var firstFrame = NarrationFrameSize(mp3);
 
 			// Confirm the following frame boundary before discarding the slot.
-			if (firstFrame == 0 || (offset != 0 && NarrationFrameSize(mp3[firstFrame..]) == 0))
+			if (firstFrame == 0 || (offset != 0 && (mp3[1] != 0xfb || NarrationFrameSize(mp3[firstFrame..]) == 0)))
 				throw new InvalidDataException($"campaign: {name} has no valid MP3 frame at the expected boundary");
 
 			return offset == 0 ? data : mp3.ToArray();

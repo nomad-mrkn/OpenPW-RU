@@ -203,6 +203,23 @@ def test_campaign_mp3_strips_only_the_reserved_prefix(tmp_path):
     assert (mission / "outro.mp3").read_bytes() == MP3
 
 
+def test_campaign_decodes_raw_mpeg2_ending(tmp_path):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    # 24 kbps, 16 kHz, mono MPEG-2 Layer III with zero side information and payload.
+    outro = (bytes.fromhex("fff338c0") + bytes(104)) * 5
+    make_campaign(source, "cp949", "Title", "Scout", "Sample line.", outro=outro)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (output / "maps/primitive-01/outro.mp3").read_bytes() == outro
+    receipt = json.loads(
+        (output / "audio-decode-receipt.json").read_text(encoding="utf-8")
+    )
+    audio = {entry["path"]: entry for entry in receipt["files"]}
+    assert audio["maps/primitive-01/outro.mp3"]["error"] is None
+    assert audio["maps/primitive-01/outro.mp3"]["pcmBytes"] == 5 * 576 * 2
+
+
 @pytest.mark.parametrize(
     "track",
     [
