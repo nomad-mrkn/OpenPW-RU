@@ -4,6 +4,10 @@ pw-map-category-campaign = Кампания
 pw-mission-objective-primary = Главная
 pw-mission-objective-speaker = Задание
 
+description-primitive-stonetower = Оборонительная башня
+description-primitive-buildman = Рабочий: строит здания и собирает ягоды
+label-tag-flying = Полет
+
 actor-primitive-buildman =
     .name = Строитель
 actor-primitive-powerman =
