@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using OpenRA.Mods.Pw;
 using OpenRA.Mods.Pw.Widgets;
 
 const string Text = "Ёи\u0306!";
@@ -47,6 +48,41 @@ if (!wrapped.SequenceEqual(new[] { "Абв", "Где", "", "Ёж" }))
 	throw new InvalidOperationException("Briefing wrap lost a word or an authored line break.");
 
 Console.WriteLine("Briefing crawl clock, viewport, line pitch and advances passed.");
+
+const int CellWidth = 3;
+const int CellHeight = 2;
+const int GlyphIndex = 0xc0;
+var syntheticFont = new byte[256 * (1 + CellWidth * CellHeight)];
+var syntheticPalette = new byte[256 * 4];
+syntheticFont[GlyphIndex] = 2;
+var start = 256 + GlyphIndex * CellWidth * CellHeight;
+syntheticFont[start + 1] = 9;
+syntheticFont[start + 3] = 255;
+syntheticPalette[9 * 4] = 255;
+syntheticPalette[9 * 4 + 1] = 64;
+syntheticPalette[9 * 4 + 2] = 16;
+syntheticPalette[255 * 4 + 2] = 255;
+
+var bitmap = PwBitmapFontData.Decode(syntheticFont, syntheticPalette, CellWidth, CellHeight, 1251);
+if (bitmap.GlyphIndex('А') != GlyphIndex || bitmap.GlyphIndex('A') != 65
+	|| bitmap.GlyphIndex('я') != 255 || bitmap.GlyphIndex('界') != null || bitmap.Advance(GlyphIndex) != 2)
+	throw new InvalidOperationException("Incorrect bitmap code page or advance table.");
+
+var pixels = Enumerable.Repeat((byte)0xcc, 32).ToArray();
+bitmap.CopyGlyph(GlyphIndex, pixels, 16);
+byte[] expectedPixels = [
+	0, 0, 0, 0, 16, 65, 255, 255, 0, 0, 0, 0, 0xcc, 0xcc, 0xcc, 0xcc,
+	255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0xcc, 0xcc, 0xcc, 0xcc];
+if (!pixels.SequenceEqual(expectedPixels))
+	throw new InvalidOperationException("The indexed glyph was copied with incorrect color, transparency or stride.");
+
+if (PwBitmapFontData.Decode(null, syntheticPalette, CellWidth, CellHeight, 1251) != null
+	|| PwBitmapFontData.Decode(syntheticFont[..^1], syntheticPalette, CellWidth, CellHeight, 1251) != null
+	|| PwBitmapFontData.Decode(syntheticFont, null, CellWidth, CellHeight, 1251) != null
+	|| PwBitmapFontData.Decode(syntheticFont, syntheticPalette[..^1], CellWidth, CellHeight, 1251) != null)
+	throw new InvalidOperationException("A missing or truncated font or palette must leave the fallback available.");
+
+Console.WriteLine("Bitmap glyph indices, advance, palette, transparency and missing-font decoding passed.");
 
 void Check(long elapsedMs, string expected)
 {

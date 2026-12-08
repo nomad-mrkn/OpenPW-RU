@@ -15,6 +15,7 @@ using System.Linq;
 using System.Numerics;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.AssetInstaller;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
@@ -38,6 +39,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly Rectangle headerArea, textArea, buttonArea;
 		readonly List<Sheet> sheets = [];
 		readonly bool crawlStory;
+		readonly PwBitmapFont bitmapFont;
 		((string Text, int X)[] Glyphs, int Width)[] storyLines, headerLines;
 		long? pageStartedAt;
 		int storyWidth, headerWidth;
@@ -45,7 +47,12 @@ namespace OpenRA.Mods.Pw.Widgets
 		bool hover;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
-			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose) { crawlStory = true; }
+			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose)
+		{
+			crawlStory = true;
+			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem) is { } data)
+				bitmapFont = new PwBitmapFont(data);
+		}
 
 		internal PwBriefingWidget(World world, string header, string story, Action onClose)
 			: this(world, header, StoryPages(story), onClose) { }
@@ -147,9 +154,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			var storyColor = Color.FromArgb(245, 235, 215);
 			if (crawlStory)
 			{
-				DrawTitle(titleFont, titleArea, titleColor);
-				var crawlArea = OnWindow(new Rectangle(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1));
-				DrawCrawl(storyFont, text, crawlArea, storyColor);
+				DrawTitle(titleFont, bitmapFont == null ? titleArea : headerArea, titleColor);
+				var crawlArea = new Rectangle(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
+				DrawCrawl(storyFont, text, bitmapFont == null ? OnWindow(crawlArea) : crawlArea, storyColor);
 			}
 			else
 			{
@@ -175,7 +182,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			foreach (var (glyphs, width) in headerLines)
 			{
 				DrawGlyphs(font, glyphs, area.X + (area.Width - width) / 2, top, color);
-				top += font.Measure("").Y + 2;
+				top += bitmapFont == null ? font.Measure("").Y + 2 : PwBriefingCrawl.LinePitch;
 			}
 		}
 
@@ -193,7 +200,7 @@ namespace OpenRA.Mods.Pw.Widgets
 				return;
 
 			var top = area.Bottom - 3 - travel;
-			Game.Renderer.EnableScissor(area);
+			Game.Renderer.EnableScissor(bitmapFont == null ? area : OnWindow(area));
 			try
 			{
 				foreach (var (glyphs, _) in storyLines)
@@ -213,9 +220,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 		}
 
-		static ((string Text, int X)[] Glyphs, int Width)[] Layout(SpriteFont font, string text, int width)
+		((string Text, int X)[] Glyphs, int Width)[] Layout(SpriteFont font, string text, int width)
 		{
-			int Advance(char c) => PwBriefingCrawl.ReferenceAdvance(c) ?? font.Measure(c.ToString()).X;
+			int Advance(char c) => bitmapFont?.Advance(c) ?? PwBriefingCrawl.ReferenceAdvance(c) ?? font.Measure(c.ToString()).X;
 
 			return PwBriefingCrawl.Wrap(text, width, Advance).Select(line =>
 			{
@@ -231,8 +238,25 @@ namespace OpenRA.Mods.Pw.Widgets
 			}).ToArray();
 		}
 
-		static void DrawGlyphs(SpriteFont font, (string Text, int X)[] glyphs, int left, int top, Color color)
+		void DrawGlyphs(SpriteFont font, (string Text, int X)[] glyphs, int left, int top, Color color)
 		{
+			if (bitmapFont != null)
+			{
+				var (scale, screenX, screenY) = Screen();
+				foreach (var (text, x) in glyphs)
+				{
+					var position = new Vector3(screenX + (left + x) * scale, screenY + top * scale, 0);
+					if (!bitmapFont.Draw(text[0], position, scale))
+					{
+						var p = new Vector2(position.X, position.Y);
+						font.DrawText(text, p + Vector2.One, Color.Black);
+						font.DrawText(text, p, color);
+					}
+				}
+
+				return;
+			}
+
 			foreach (var (text, x) in glyphs)
 				font.DrawText(text, new Vector2(left + x + 1, top + 1), Color.Black);
 
@@ -317,6 +341,7 @@ namespace OpenRA.Mods.Pw.Widgets
 				Parent?.RemoveChild(this);
 				foreach (var sheet in sheets)
 					sheet.Dispose();
+				bitmapFont?.Dispose();
 
 				sheets.Clear();
 			});

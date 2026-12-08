@@ -25,6 +25,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("The lines at the top: the stage, title and objective (\\n between lines).")]
 		public readonly string Header = "";
 
+		[Desc("Use the local Cyrillic bitmap font when available.")]
+		public readonly bool UseBitmapFont = false;
+
 		[Desc("The pages in order: \"<picture file>|<text>\" (\\n between paragraphs).")]
 		public readonly Dictionary<int, string> Pages = [];
 

@@ -122,6 +122,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var image = Maps.ImageNames(c);
 			var scenarios = Scenarios(archive);
 			Encoding textEncoding = null;
+			var useBitmapFont = false;
 			var russian = false;
 			foreach (var (prefix, folder) in Missions)
 			{
@@ -141,9 +142,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				}
 
 				var scenario = Section("P_SCENA");
-				textEncoding ??= CampaignTextEncoding(scenario);
-				russian = textEncoding.CodePage == 1251;
-				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding);
+				if (textEncoding == null)
+				{
+					textEncoding = CampaignTextEncoding(scenario);
+					russian = textEncoding.CodePage == 1251;
+					useBitmapFont = russian && BriefingFont.Export(c);
+				}
+
+				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding, useBitmapFont);
 			}
 
 			// The mission browser's campaign group, under the race's name in the source edition's own words.
@@ -203,7 +209,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image,
-			byte[] scenario, Encoding textEncoding)
+			byte[] scenario, Encoding textEncoding, bool useBitmapFont)
 		{
 			var map = Maps.Read(section);
 			var playe = section("P_PLAYE");
@@ -354,6 +360,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var pages = story.Take(1).Select(p => (p.Picture, Text: string.Join("\n\n", story.Select(q => q.Text)))).ToList();
 			s.Append(CultureInfo.InvariantCulture,
 				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine(briefingHeader)}\n");
+			if (useBitmapFont)
+				s.Append("\t\t\tUseBitmapFont: True\n");
+
 			s.Append("\t\t\tPages:\n");
 			for (var p = 0; p < pages.Count; p++)
 			{

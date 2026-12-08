@@ -4,6 +4,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="../../../OpenRA.Mods.Pw/PwBitmapFontData.cs" Link="PwBitmapFontData.cs" />
 		<Compile Include="../../../OpenRA.Mods.Pw/Widgets/PwBriefingLine.cs" Link="PwBriefingLine.cs" />
 		<Compile Include="../../../OpenRA.Mods.Pw/Widgets/PwBriefingCrawl.cs" Link="PwBriefingCrawl.cs" />
 	</ItemGroup>

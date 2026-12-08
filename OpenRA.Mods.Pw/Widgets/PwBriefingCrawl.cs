@@ -23,7 +23,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		public const int PixelIntervalMs = 80;
 		const int LastLineTravel = 114;
 
-		// Advance measurements in Unicode order. Glyph outlines come from OpenRA's licensed FreeSans.
+		// Advance measurements in Unicode order for the FreeSans fallback.
 		static readonly byte[] CyrillicUpper = [9, 10, 9, 9, 10, 11, 12, 9, 9, 9, 8, 8, 11, 9, 11, 9,
 			9, 9, 10, 9, 11, 10, 9, 8, 12, 11, 11, 11, 10, 11, 12, 10];
 		static readonly byte[] CyrillicLower = [8, 8, 6, 6, 7, 7, 10, 7, 7, 8, 8, 7, 10, 8, 7, 8,

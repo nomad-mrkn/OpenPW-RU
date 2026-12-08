@@ -74,6 +74,12 @@ and selected in-game translations. For example, run
 `OPENPW_UI_LOCALE=ru ./launch-game.sh` on Linux or macOS. English is the default
 and supplies any messages missing from the Russian catalog.
 
+Russian campaign conversion imports the briefing bitmap font and its palette
+from the player's installation into local OpenPW content. For existing
+content, rerun `install-assets.cmd [PATH TO PRIMITIVE WARS]` to enable the
+bitmap face. Briefings use the bundled FreeSans faces when the local bitmap
+font or palette is unavailable.
+
 ## License
 
 GPLv3, see [COPYING](COPYING). Primitive Wars and its assets belong to their respective owners.

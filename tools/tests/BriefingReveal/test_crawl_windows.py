@@ -1,8 +1,11 @@
 """Replay the Wave 2 P01 crawl assertions against fresh Windows captures."""
 
+import hashlib
 import json
 import os
 import re
+import struct
+import zlib
 from functools import cache
 from itertools import pairwise
 from pathlib import Path
@@ -116,7 +119,11 @@ def analyze_run(run, color):
 
 @pytest.fixture(scope="module")
 def timings(pair):
-    return {name: analyze_run(pair[name], color) for name, color in COLORS.items()}
+    return {name: analyze_run(pair[name], story_color(pair[name], name)) for name in COLORS}
+
+
+def story_color(run, name):
+    return tuple(run.get("story_color", COLORS[name]))
 
 
 def interval_gap(a, b):
@@ -158,7 +165,7 @@ def fit(mask, points, xs):
 
 def test_cyrillic_advances_and_line_pitch_in_both_renders(pair, timings, record_property):
     evidence = {}
-    for name, color in COLORS.items():
+    for name in COLORS:
         run, clock = pair[name], timings[name]
         fonts = pair["typography"]
         capture_time = clock["entry_ns"][1] + 7_000_000_000
@@ -169,7 +176,7 @@ def test_cyrillic_advances_and_line_pitch_in_both_renders(pair, timings, record_
         for profile in fonts[name]:
             title = profile["title"]
             region = tuple(run["header"]) if title else (175, 375, 580, 440)
-            mask = foreground(image, region, tuple(run["title_color"]) if title else color)
+            mask = foreground(image, region, tuple(run["title_color"]) if title else story_color(run, name))
             xs = range(mask.width) if title else [180 - region[0]]
             text = profile["text"]
             glyphs = profile["glyphs"]
@@ -204,7 +211,7 @@ def test_early_continue_completed_enter_and_escape_reach_play(pair, timings):
         assert not has_title(play, run)
         assert press["up"]["end_ns"] < run["samples"][run["play"]]["begin_ns"]
         assert any(re.search(r"campaign: tick [1-9]\d*, trigger", row) for row in run["gameplay_lines"])
-        story = foreground(before, STORY, COLORS["candidate"])
+        story = foreground(before, STORY, story_color(run, "candidate"))
         if route == "complete":
             assert press["down"]["message"] == 0x100 and press["down"]["wparam"] == 13
             assert run["samples"][run["before"]]["begin_ns"] - timings["candidate"]["completion_ns"][1] >= 3_400_000_000
@@ -218,3 +225,108 @@ def test_early_continue_completed_enter_and_escape_reach_play(pair, timings):
                 assert has_title(frame_at(run, run["outside"]), run)
             else:
                 assert press["down"]["message"] == 0x100 and press["down"]["wparam"] == 27
+
+
+def pinned_bytes(pin):
+    data = Path(pin["path"]).read_bytes()
+    assert len(data) == pin["bytes"]
+    assert hashlib.sha256(data).hexdigest() == pin["sha256"]
+    return data
+
+
+def trc_member(archive, name):
+    magic, count, _, offset = struct.unpack_from("<4sIII", archive)
+    assert magic == b"TRC\x1a"
+    assert offset == 32 + 32 * count
+    entries = [struct.unpack_from("<12sIII", archive, 32 + 32 * i) for i in range(count)]
+    (entry,) = [e for e in entries if e[0].rstrip(b"\0") == name]
+    _, start, size, packed = entry
+    data = archive[offset + start:offset + start + packed]
+    data = data if size == packed else zlib.decompress(data)
+    assert len(data) == size
+    return data
+
+
+def expand_channel(value, bits):
+    reduced = value >> (8 - bits)
+    return reduced << (8 - bits) | reduced >> (2 * bits - 8)
+
+
+def test_licensed_bitmap_masks_and_advances(pair, timings, record_property):
+    if "licensed_font" not in pair:
+        pytest.skip("The historical pair predates the licensed renderer")
+
+    source = pair["licensed_font"]
+    archive = pinned_bytes(source["archive"])
+    font = trc_member(archive, b"Fe1218rd.fnt")
+    palette = trc_member(archive, b"Font.pnt")
+    assert hashlib.sha256(font).hexdigest() == "e9bd3b188a9387145cf4e83c10aee73353b17cc978c825acac58c48f247410ee"
+    assert font == pinned_bytes(source["installed_font"])
+    assert palette == pinned_bytes(source["installed_palette"])
+    assert len(font) == 256 + 256 * 12 * 18 and len(palette) == 256 * 4
+
+    rgb = [tuple(expand_channel(palette[4 * i + k], bits) for k, bits in enumerate((5, 6, 5))) for i in range(256)]
+    backdrop = capture_image(source["candidate_picture"])
+    evidence = {}
+    for name in COLORS:
+        run, clock = pair[name], timings[name]
+        capture_time = clock["entry_ns"][1] + 7_000_000_000
+        sample = next(i for i, row in enumerate(run["samples"]) if row["begin_ns"] >= capture_time)
+        image = frame_at(run, sample)
+        assert image.size == (800, 600)
+        pixels = image.load()
+        blank = frame_at(run, clock["first"] - 1)
+        bindings = []
+        for profile in pair["typography"]["stock"]:
+            title = profile["title"]
+            region = tuple(run["header"]) if title else (175, 375, 580, 440)
+            opaque = foreground(image, region, rgb[1])
+            origins, outlines, painting, advance, core = [], [], {}, 0, []
+            text = profile["text"]
+            for code in text.encode("cp1251"):
+                start = 256 + 12 * 18 * code
+                outline = [(i % 12, i // 12, v) for i, v in enumerate(font[start:start + 12 * 18]) if v]
+                origins.append(advance)
+                outlines.append(outline)
+                painting.update({(advance + x, y): rgb[v] for x, y, v in outline})
+                core.extend((advance + x, y) for x, y, v in outline if v == 1)
+                advance += font[code]
+            xs = range(opaque.width) if title else [180 - region[0]]
+            hits, dx, dy = fit(opaque, core, xs)
+            assert hits == len(core)
+            left = dx + region[0]
+            top = dy + region[1] - min(y for _, y in core)
+            glyphs = []
+            for char, x, mask in zip(text, origins, outlines, strict=True):
+                if not mask:
+                    assert char == " "
+                    continue
+                # Locate each glyph independently using its palette pixels.
+                placements = [
+                    origin for origin in range(left + x - 4, left + x + 5)
+                    if all(pixels[origin + a, top + b] == rgb[v] for a, b, v in mask)
+                ]
+                assert placements == [left + x], (name, char, left + x, placements)
+                glyphs.append({
+                    "character": char, "x": placements[0], "pixels": len(mask),
+                    "source_advance": font[char.encode("cp1251")[0]],
+                })
+
+            base = backdrop if name == "candidate" else blank if not title else None
+            if base is not None:
+                # Compare the composited text, including untouched backdrop pixels.
+                for y in range(18):
+                    for x in range(advance):
+                        expected = painting.get((x, y), base.getpixel((left + x, top + y)))
+                        assert pixels[left + x, top + y] == expected, (name, title, left + x, top + y, expected)
+            else:
+                painted_core = {
+                    (x, y) for y in range(18) for x in range(advance) if pixels[left + x, top + y] == rgb[1]
+                }
+                assert painted_core == set(core)
+
+            for a, b in pairwise(glyphs):
+                a["advance_to_next"] = b["x"] - a["x"]
+            bindings.append({"title": title, "origin": [left, top], "glyphs": glyphs, "opaque": len(core)})
+        evidence[name] = {"frame": run["samples"][sample]["frame"], "bindings": bindings}
+    record_property("licensed_font", json.dumps(evidence))

@@ -84,10 +84,16 @@ each), hands, and the animated move marker. `Mousec.dat` (122 bytes) looks scram
 
 ## Fonts: `.fnt`
 
-256 glyphs of `1 + w × h` bytes, in ASCII order, with grey levels 0–11 and palette `Font.pnt`:
-`Fe0809rd` (8 × 9), `Fe1011rd` (10 × 11), `Fe1218rd` (12 × 18). `Fh1818ad` holds 2,400 Korean 18 × 18 glyphs.
-The glyphs render but drift slightly, so the byte per glyph is not fully understood. The mod uses TrueType fonts,
-so this is not needed.
+`Fe0809rd` (8 × 9), `Fe1011rd` (10 × 11) and `Fe1218rd` (12 × 18) store
+256 metric bytes followed by 256 row-major indexed cells. `Fh1818ad`
+holds 2,400 Korean 18 × 18 glyphs.
+
+In the Russian briefing, `Fe1218rd.fnt` selects cells by Windows-1251
+byte and uses the corresponding metric byte as its horizontal advance.
+Index zero leaves the backdrop visible. Other indices select opaque
+colors from `Font.pnt` (RGB plus one unused byte per entry). The stock
+Windows render expands those colors from RGB565. The campaign importer
+copies the face and palette from the player's `Jw2_01.trc` for local use.
 
 ## Confirmed by
 
