@@ -37,15 +37,15 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly Sprite button, buttonHover;
 		readonly Rectangle headerArea, textArea, buttonArea;
 		readonly List<Sheet> sheets = [];
-		readonly bool revealStory;
-		PwBriefingLine[] storyLines;
+		readonly bool crawlStory;
+		((string Text, int X)[] Glyphs, int Width)[] storyLines, headerLines;
 		long? pageStartedAt;
-		int storyWidth;
+		int storyWidth, headerWidth;
 		int page;
 		bool hover;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
-			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose) { revealStory = true; }
+			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose) { crawlStory = true; }
 
 		internal PwBriefingWidget(World world, string header, string story, Action onClose)
 			: this(world, header, StoryPages(story), onClose) { }
@@ -140,14 +140,22 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (picture != null)
 				Game.Renderer.RgbaSpriteRenderer.DrawSprite(picture, new Vector3(x, y, 0), scale);
 
-			DrawLines(Game.Renderer.Fonts["Bold"], header, OnWindow(headerArea), Color.FromArgb(255, 230, 160), true);
-			var bodyFont = Game.Renderer.Fonts["Regular"];
-			var bodyArea = OnWindow(textArea);
-			var bodyColor = Color.FromArgb(245, 235, 215);
-			if (revealStory)
-				DrawStory(bodyFont, text, bodyArea, bodyColor);
+			var titleFont = Game.Renderer.Fonts["Bold"];
+			var storyFont = Game.Renderer.Fonts["Regular"];
+			var titleArea = OnWindow(headerArea);
+			var titleColor = Color.FromArgb(255, 230, 160);
+			var storyColor = Color.FromArgb(245, 235, 215);
+			if (crawlStory)
+			{
+				DrawTitle(titleFont, titleArea, titleColor);
+				var crawlArea = OnWindow(new Rectangle(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1));
+				DrawCrawl(storyFont, text, crawlArea, storyColor);
+			}
 			else
-				DrawLines(bodyFont, text, bodyArea, bodyColor, false);
+			{
+				DrawLines(titleFont, header, titleArea, titleColor, true);
+				DrawLines(storyFont, text, OnWindow(textArea), storyColor, false);
+			}
 
 			var area = OnWindow(buttonArea);
 			var image = hover ? buttonHover : button;
@@ -155,39 +163,81 @@ namespace OpenRA.Mods.Pw.Widgets
 				new Vector3(area.Width, area.Height, 0) / new Vector3(image.Size.X, image.Size.Y, 1));
 		}
 
-		void DrawStory(SpriteFont font, string text, Rectangle area, Color color)
+		void DrawTitle(SpriteFont font, Rectangle area, Color color)
 		{
+			if (headerLines == null || headerWidth != area.Width)
+			{
+				headerLines = Layout(font, header, area.Width);
+				headerWidth = area.Width;
+			}
+
+			var top = area.Y;
+			foreach (var (glyphs, width) in headerLines)
+			{
+				DrawGlyphs(font, glyphs, area.X + (area.Width - width) / 2, top, color);
+				top += font.Measure("").Y + 2;
+			}
+		}
+
+		void DrawCrawl(SpriteFont font, string text, Rectangle area, Color color)
+		{
+			var now = Game.RunTime;
+			pageStartedAt ??= now;
 			if (storyLines == null || storyWidth != area.Width)
 			{
-				storyLines = text.Split('\n')
-					.SelectMany(paragraph => WidgetUtils.WrapText(paragraph, area.Width, font).Split('\n'))
-					.Select(line => new PwBriefingLine(line)).ToArray();
+				storyLines = Layout(font, text, area.Width);
 				storyWidth = area.Width;
 			}
 
-			var now = Game.RunTime;
-			pageStartedAt ??= now;
-			var elapsed = now - pageStartedAt.Value;
-			var top = area.Y;
-			var lineHeight = font.Measure("A").Y;
-			foreach (var line in storyLines)
+			if (PwBriefingCrawl.Travel(now - pageStartedAt.Value, storyLines.Length) is not int travel)
+				return;
+
+			var top = area.Bottom - 3 - travel;
+			Game.Renderer.EnableScissor(area);
+			try
 			{
-				if (line.IsEmpty)
+				foreach (var (glyphs, _) in storyLines)
 				{
-					top += lineHeight / 2;
-					continue;
+					if (top >= area.Bottom)
+						break;
+
+					if (top + PwBriefingCrawl.LinePitch > area.Top)
+						DrawGlyphs(font, glyphs, area.X, top, color);
+
+					top += PwBriefingCrawl.LinePitch;
+				}
+			}
+			finally
+			{
+				Game.Renderer.DisableScissor();
+			}
+		}
+
+		static ((string Text, int X)[] Glyphs, int Width)[] Layout(SpriteFont font, string text, int width)
+		{
+			int Advance(char c) => PwBriefingCrawl.ReferenceAdvance(c) ?? font.Measure(c.ToString()).X;
+
+			return PwBriefingCrawl.Wrap(text, width, Advance).Select(line =>
+			{
+				var x = 0;
+				var glyphs = new (string Text, int X)[line.Length];
+				for (var i = 0; i < line.Length; i++)
+				{
+					glyphs[i] = (line[i].ToString(), x);
+					x += Advance(line[i]);
 				}
 
-				var visible = line.VisibleText(elapsed);
-				if (visible.Length != 0)
-					font.DrawTextWithContrast(visible, new Vector2(area.X, top), color, Color.Black, 2);
+				return (glyphs, x);
+			}).ToArray();
+		}
 
-				if (elapsed < PwBriefingLine.DurationMs)
-					break;
+		static void DrawGlyphs(SpriteFont font, (string Text, int X)[] glyphs, int left, int top, Color color)
+		{
+			foreach (var (text, x) in glyphs)
+				font.DrawText(text, new Vector2(left + x + 1, top + 1), Color.Black);
 
-				top += PwBriefingLine.LineSpacing;
-				elapsed -= PwBriefingLine.DurationMs;
-			}
+			foreach (var (text, x) in glyphs)
+				font.DrawText(text, new Vector2(left + x, top), color);
 		}
 
 		// The text, wrapped to the area's width, from its top (centred for the header), with a dark outline over the picture.

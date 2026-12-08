@@ -698,7 +698,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return text.Length > 0 && "[*.".Contains(text[0]) ? $"{{\"{text[0]}\"}}{text[1..]}" : text;
 		}
 
-		// The intro story's pages: each "#<n>" line starts one, shown over picture n, its paragraphs as Story's.
+		// The intro story's pages: each "#<n>" line starts one. The crawl uses the authored line breaks.
 		static List<(int Picture, string Text)> Pages(string text)
 		{
 			var pages = new List<(int Picture, string Text)>();
@@ -707,7 +707,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			void Flush()
 			{
 				if (picture >= 0)
-					pages.Add((picture, Story(string.Join("\n", lines))));
+					pages.Add((picture, string.Join('\n', lines).Trim()));
 
 				lines.Clear();
 			}
@@ -720,8 +720,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					Flush();
 					picture = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
 				}
-				else
-					lines.Add(line);
+				else if (!line.TrimStart().StartsWith('#') && line.Trim() != "@")
+					lines.Add(Clean(line));
 			}
 
 			Flush();
