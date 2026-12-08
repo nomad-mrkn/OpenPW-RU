@@ -34,6 +34,30 @@ that assumption. Button art uses its recovered width around the existing
 center and the hitbox follows the art. Locale switches continue to use
 the art from the installed content edition.
 
+### Trailing Elf and Exit glyphs
+
+Tick 1639 showed a dark fragment beside the selected Elf and highlighted
+Exit. The retained captures match the converted selector PNG composed
+with the centered overlays. The background frame itself contains the
+dark labels. A texture sampling defect would put the fragment at the
+sprite edge. The matching pixels extend beyond that edge into the
+background draw.
+
+Matching the idle label to the background over the glyph mask gives
+Elf at (614, 254) and Exit at (610, 495). Matching just the border of the
+sprite instead favors unrelated texture patches and leaves part of the
+label exposed. The repair uses the glyph alignment when the atlas has
+the observed Russian button widths. The packaged locale switch uses
+this same atlas in Russian and English.
+
+`check_selector_glyphs.py` compares complete rows through the right
+letterbox, with separate assertions over the strip that exposed the
+dark label. The older `check_frames.py` still pins the centered Elf and
+Exit rectangles. At those rectangles the repaired frame exceeds its
+mean error threshold of 9 (Elf 12.87, Exit 14.27). The two assertions
+and their source and destination pins remain intact for coordinator
+review.
+
 ## Pause and abort confirmation
 
 The stock in-game menu's `LOGO` points to the first 256×256 region of

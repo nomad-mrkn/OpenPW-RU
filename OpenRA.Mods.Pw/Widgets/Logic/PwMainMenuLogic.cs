@@ -269,7 +269,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (button)
 				{
 					var width = tribeAtlas.GetImage(name).Bounds.Width;
-					r = new Rectangle(r.X + (r.Width - width) / 2, r.Y, width, r.Height);
+					// The wider Russian Elf and Exit art must cover the labels baked into its background.
+					r = (name, width) switch
+					{
+						("elf", 113) => new Rectangle(614, 254, width, r.Height),
+						("exit", 110) => new Rectangle(610, 495, width, r.Height),
+						_ => new Rectangle(r.X + (r.Width - width) / 2, r.Y, width, r.Height),
+					};
 				}
 				var x = left + (int)(r.X * scale);
 				var y = top + (int)(r.Y * scale);
