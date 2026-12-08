@@ -56,10 +56,10 @@ def main():
 
     failing = frame(args.failing, "campaign-picker")
     fixed = frame(args.fixed, "campaign-picker")
-    compare_sprite(failing, fixed, atlas, (1377, 0, 113, 33), (591, 253))
+    compare_sprite(failing, fixed, atlas, (1377, 0, 113, 33), (614, 254))
     compare_sprite(failing, fixed, atlas, (1833, 0, 155, 39), (575, 333))
     compare_sprite(failing, fixed, atlas, (468, 601, 141, 33), (583, 420))
-    compare_sprite(failing, fixed, atlas, (1036, 601, 110, 35), (601, 495))
+    compare_sprite(failing, fixed, atlas, (1036, 601, 110, 35), (610, 495))
 
     failing = frame(args.failing, "primitive-missions")
     fixed = frame(args.fixed, "primitive-missions")
