@@ -13,6 +13,7 @@ using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Orders;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
 using OpenRA.Widgets;
@@ -71,12 +72,19 @@ namespace OpenRA.Mods.Pw.Widgets
 				mi = mi with { MultiTapCount = 2 };
 			}
 
+			var attack = World.OrderGenerator as PwAttackMoveOrderGenerator;
+			if (attack != null)
+				attack.FromWorldViewport = true;
+
 			try
 			{
 				return base.HandleMouseInput(mi);
 			}
 			finally
 			{
+				if (attack != null)
+					attack.FromWorldViewport = false;
+
 				selection.FromMouse = false;
 				selection.Clicked = null;
 				selection.SameType = null;

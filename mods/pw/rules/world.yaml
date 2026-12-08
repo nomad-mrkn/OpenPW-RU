@@ -116,6 +116,7 @@
 
 world:
 	Inherits: ^baseworld
+	PwTargetFeedback:
 	# The player's race music (MusicPlaylist in ^baseworld).
 	PwRaceMusic:
 		Start:
