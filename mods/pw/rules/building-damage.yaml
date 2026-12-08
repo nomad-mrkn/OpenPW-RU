@@ -1,0 +1,206 @@
+# CHR anchor order from fields 0x13e0/0x170c/0x180c/0x190c. Values are x, y, family.
+primitive-sanctuary:
+	PwBuildingDamage:
+		Anchors:
+			0: 59, 93, 1
+			1: 112, 73, 3
+primitive-house:
+	PwBuildingDamage:
+		Anchors:
+			0: 33, 6, 0
+primitive-stonetower:
+	PwBuildingDamage:
+		Anchors:
+			0: 30, 43, 3
+primitive-powerhouse:
+	PwBuildingDamage:
+		Anchors:
+			0: 99, 68, 1
+			1: 53, 43, 3
+primitive-soldierhouse:
+	PwBuildingDamage:
+		Anchors:
+			0: 41, 68, 3
+			1: 105, 57, 3
+primitive-skyhouse:
+	PwBuildingDamage:
+		Anchors:
+			0: 97, 17, 1
+			1: 57, 67, 3
+primitive-blacksmith:
+	PwBuildingDamage:
+		Anchors:
+			0: 45, 42, 3
+			1: 98, 71, 1
+primitive-landincreaser:
+	PwBuildingDamage:
+		Anchors:
+			0: 99, 47, 1
+			1: 49, 70, 3
+primitive-skyincreaser:
+	PwBuildingDamage:
+		Anchors:
+			0: 104, 43, 1
+			1: 46, 62, 3
+elf-heaven:
+	PwBuildingDamage:
+		Anchors:
+			0: 68, 54, 5
+			1: 125, 39, 6
+elf-elftree:
+	PwBuildingDamage:
+		Anchors:
+			0: 32, 11, 6
+elf-bubble:
+	PwBuildingDamage:
+		Anchors:
+			0: 32, -6, 5
+elf-redhall:
+	PwBuildingDamage:
+		Anchors:
+			0: 52, 38, 8
+			1: 108, 57, 8
+elf-bluehall:
+	PwBuildingDamage:
+		Anchors:
+			0: 42, 52, 5
+			1: 82, 18, 5
+elf-manahall:
+	PwBuildingDamage:
+		Anchors:
+			0: 112, 57, 6
+			1: 52, 34, 5
+elf-skyhall:
+	PwBuildingDamage:
+		Anchors:
+			0: 68, 27, 8
+elf-elflibrary:
+	PwBuildingDamage:
+		Anchors:
+			0: 89, 13, 7
+			1: 40, 2, 5
+elf-skylibrary:
+	PwBuildingDamage:
+		Anchors:
+			0: 67, 36, 7
+			1: 55, 11, 7
+elf-manalibrary:
+	PwBuildingDamage:
+		Anchors:
+			0: 52, 60, 5
+			1: 79, 40, 6
+tyrano-tyranonest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 93, 101, 1
+			1: 55, 69, 4
+			2: 128, 46, 4
+tyrano-nest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 53, 35, 2
+tyrano-ascomoid:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 30, 33, 1
+tyrano-eggnest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 45, 25, 1
+			1: 88, 37, 4
+tyrano-landnest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 54, 63, 3
+			1: 103, 16, 4
+tyrano-skynest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 78, 21, 1
+			1: 60, 76, 3
+tyrano-thrownest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 29, 64, 1
+			1: 66, 31, 4
+			2: 109, 57, 4
+tyrano-upgradenest:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 38, 50, 3
+			1: 109, 74, 1
+tyrano-landnisdos:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 79, 2, 4
+			1: 40, 72, 0
+			2: 104, 66, 1
+tyrano-skynisdos:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 37, 78, 2
+			1: 78, -19, 3
+			2: 96, 71, 3
+demon-demonden:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 48, 66, 0
+			1: 100, 106, 3
+			2: 153, 77, 0
+demon-tomb:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 51, 42, 1
+demon-volcano:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 32, 11, 0
+demon-deathden:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 51, 40, 1
+			1: 101, 25, 3
+demon-flyden:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 83, 43, 1
+			1: 52, 96, 3
+demon-magicden:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 51, 30, 1
+			1: 105, 20, 3
+demon-hell:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 60, 25, 1
+			1: 99, 50, 3
+demon-dirtyportal:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 56, 39, 1
+			1: 106, 57, 3
+demon-highportal:
+	PwBuildingDamage:
+		Darken: true
+		Anchors:
+			0: 47, 51, 3
+			1: 86, 63, 1

@@ -26,6 +26,7 @@ Rules:
 	pw|rules/demon/units.yaml
 	pw|rules/demon/buildings.yaml
 	pw|rules/demon/upgrades.yaml
+	pw|rules/building-damage.yaml
 	pw|rules/objects.yaml
 	pw|rules/meat.yaml
 	pw|rules/wild.yaml

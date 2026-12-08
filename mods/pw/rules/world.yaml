@@ -44,6 +44,7 @@
 		DefeatMusic: defeat
 	ScreenMap:
 	PwPrimarySelection:
+	PwBuildingDamageFrames:
 	PwTerrainRenderer:
 		Tilesets:
 			JUNGLE: content|tilesets/jungle.trt

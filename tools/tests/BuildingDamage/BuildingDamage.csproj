@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>OpwBuildingDamageCheck</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(EngineBin)/OpenRA.Game.dll;$(EngineBin)/OpenRA.Mods.Common.dll;$(EngineBin)/Eluant.dll" Private="false" />
+  </ItemGroup>
+</Project>
