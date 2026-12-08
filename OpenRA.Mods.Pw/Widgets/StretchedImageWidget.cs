@@ -29,6 +29,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		public string TooltipContainer;
 		public Func<string> GetTooltipText;
 		public Func<string> GetImageName;
+		public Func<string, Sprite> GetImage;
 
 		readonly Lazy<TooltipContainerWidget> tooltipContainer;
 
@@ -48,6 +49,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			TooltipContainer = other.TooltipContainer;
 			GetTooltipText = other.GetTooltipText;
 			GetImageName = other.GetImageName;
+			GetImage = other.GetImage;
 			tooltipContainer = new Lazy<TooltipContainerWidget>(() => Ui.Root.Get<TooltipContainerWidget>(TooltipContainer));
 		}
 
@@ -55,7 +57,8 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override void Draw()
 		{
-			var sprite = ChromeProvider.GetImage(ImageCollection, GetImageName());
+			var name = GetImageName();
+			var sprite = GetImage == null ? ChromeProvider.GetImage(ImageCollection, name) : GetImage(name);
 			if (sprite == null)
 				return;
 

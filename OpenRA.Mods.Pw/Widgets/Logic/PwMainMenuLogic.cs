@@ -27,6 +27,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	public class PwMainMenuLogic : ChromeLogic
 	{
 		const string Collection = "main-menu";
+		const string CampaignCollection = "campaign-select";
 		const int ScreenWidth = 800;
 		const int ScreenHeight = 600;
 		const int MissionsPerRace = 12;
@@ -41,6 +42,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly Widget tribe, tribeSurround, tribeBackground, tribeMissions, tribePanel;
 		readonly LabelWidget tribeTitle;
 		readonly StretchedImageWidget tribePicture;
+		readonly PwCampaignAtlas tribeAtlas;
 		readonly (ButtonWidget Button, string Image, string Race)[] tribeButtons;
 		readonly ButtonWidget[] missionButtons;
 		bool tribeOpen;
@@ -125,6 +127,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			};
 
 			tribe.IsVisible = () => tribeOpen;
+			tribeAtlas = new PwCampaignAtlas(Game.ModData.DefaultFileSystem, CampaignCollection);
+			tribePicture.GetImage = tribeAtlas.GetImage;
 			bool Hover(ButtonWidget b) => Ui.MouseOverWidget == b || b.Children.Contains(Ui.MouseOverWidget);
 			tribePicture.GetImageName = () =>
 			{
@@ -139,7 +143,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			foreach (var (button, image, r) in tribeButtons)
 			{
 				var b = button;
-				b.Get<StretchedImageWidget>("ART").GetImageName = () =>
+				var art = b.Get<StretchedImageWidget>("ART");
+				art.GetImage = tribeAtlas.GetImage;
+				art.GetImageName = () =>
 				{
 					if (b.IsDisabled())
 						return image + "-disabled";
@@ -257,9 +263,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		// chosen tribe on a panel over the bottom of its picture, three to a row.
 		void LayoutTribeSelect(Size window, float scale, int left, int top)
 		{
-			Rectangle Area(string name)
+			Rectangle Area(string name, bool button = false)
 			{
-				var r = ChromeProvider.TryGetImage("campaign-select", "area-" + name)?.Bounds ?? Rectangle.Empty;
+				var r = ChromeProvider.Collections[CampaignCollection].Regions["area-" + name];
+				if (button)
+				{
+					var width = tribeAtlas.GetImage(name).Bounds.Width;
+					r = new Rectangle(r.X + (r.Width - width) / 2, r.Y, width, r.Height);
+				}
 				var x = left + (int)(r.X * scale);
 				var y = top + (int)(r.Y * scale);
 				return new Rectangle(x, y, left + (int)(r.Right * scale) - x, top + (int)(r.Bottom * scale) - y);
@@ -272,7 +283,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			tribePicture.Bounds = Bounds(picture);
 			foreach (var (button, image, _) in tribeButtons)
 			{
-				button.Bounds = Bounds(Area(image));
+				button.Bounds = Bounds(Area(image, button: true));
 				button.Get("ART").Bounds = new WidgetBounds(0, 0, button.Bounds.Width, button.Bounds.Height);
 			}
 

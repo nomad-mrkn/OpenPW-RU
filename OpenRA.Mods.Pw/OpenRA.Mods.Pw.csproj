@@ -9,6 +9,7 @@
 	<ItemGroup>
 		<InternalsVisibleTo Include="MinimapAttackIndicator" />
 		<InternalsVisibleTo Include="Opw41TeamColorsOffline" />
+		<InternalsVisibleTo Include="Inc028ReleaseRepair" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="OpenRA.Game" HintPath="$(GameDir)/OpenRA.Game.dll" />
+		<Reference Include="OpenRA.Mods.Common" HintPath="$(GameDir)/OpenRA.Mods.Common.dll" />
+		<Reference Include="OpenRA.Mods.Pw" HintPath="$(GameDir)/OpenRA.Mods.Pw.dll" />
+		<Reference Include="Linguini.Bundle" HintPath="$(GameDir)/Linguini.Bundle.dll" />
+		<Reference Include="Linguini.Shared" HintPath="$(GameDir)/Linguini.Shared.dll" />
+		<Reference Include="Linguini.Syntax" HintPath="$(GameDir)/Linguini.Syntax.dll" />
+	</ItemGroup>
+</Project>

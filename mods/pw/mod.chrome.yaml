@@ -29,7 +29,7 @@ ChromeLayout:
 	common|chrome/ingame-infoobjectives.yaml
 	common|chrome/ingame-infoscripterror.yaml
 	common|chrome/ingame-infostats.yaml
-	common|chrome/ingame-menu.yaml
+	pw|chrome/layouts/ingame-menu.yaml
 	common|chrome/ingame-perf.yaml
 	pw|chrome/ingame-observer.yaml
 	pw|chrome/layouts/ingame-player.yaml
