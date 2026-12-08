@@ -37,11 +37,15 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly Sprite button, buttonHover;
 		readonly Rectangle headerArea, textArea, buttonArea;
 		readonly List<Sheet> sheets = [];
+		readonly bool revealStory;
+		PwBriefingLine[] storyLines;
+		long? pageStartedAt;
+		int storyWidth;
 		int page;
 		bool hover;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
-			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose) { }
+			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose) { revealStory = true; }
 
 		internal PwBriefingWidget(World world, string header, string story, Action onClose)
 			: this(world, header, StoryPages(story), onClose) { }
@@ -137,12 +141,53 @@ namespace OpenRA.Mods.Pw.Widgets
 				Game.Renderer.RgbaSpriteRenderer.DrawSprite(picture, new Vector3(x, y, 0), scale);
 
 			DrawLines(Game.Renderer.Fonts["Bold"], header, OnWindow(headerArea), Color.FromArgb(255, 230, 160), true);
-			DrawLines(Game.Renderer.Fonts["Regular"], text, OnWindow(textArea), Color.FromArgb(245, 235, 215), false);
+			var bodyFont = Game.Renderer.Fonts["Regular"];
+			var bodyArea = OnWindow(textArea);
+			var bodyColor = Color.FromArgb(245, 235, 215);
+			if (revealStory)
+				DrawStory(bodyFont, text, bodyArea, bodyColor);
+			else
+				DrawLines(bodyFont, text, bodyArea, bodyColor, false);
 
 			var area = OnWindow(buttonArea);
 			var image = hover ? buttonHover : button;
 			Game.Renderer.RgbaSpriteRenderer.DrawSprite(image, new Vector3(area.X, area.Y, 0),
 				new Vector3(area.Width, area.Height, 0) / new Vector3(image.Size.X, image.Size.Y, 1));
+		}
+
+		void DrawStory(SpriteFont font, string text, Rectangle area, Color color)
+		{
+			if (storyLines == null || storyWidth != area.Width)
+			{
+				storyLines = text.Split('\n')
+					.SelectMany(paragraph => WidgetUtils.WrapText(paragraph, area.Width, font).Split('\n'))
+					.Select(line => new PwBriefingLine(line)).ToArray();
+				storyWidth = area.Width;
+			}
+
+			var now = Game.RunTime;
+			pageStartedAt ??= now;
+			var elapsed = now - pageStartedAt.Value;
+			var top = area.Y;
+			var lineHeight = font.Measure("A").Y;
+			foreach (var line in storyLines)
+			{
+				if (line.IsEmpty)
+				{
+					top += lineHeight / 2;
+					continue;
+				}
+
+				var visible = line.VisibleText(elapsed);
+				if (visible.Length != 0)
+					font.DrawTextWithContrast(visible, new Vector2(area.X, top), color, Color.Black, 2);
+
+				if (elapsed < PwBriefingLine.DurationMs)
+					break;
+
+				top += PwBriefingLine.LineSpacing;
+				elapsed -= PwBriefingLine.DurationMs;
+			}
 		}
 
 		// The text, wrapped to the area's width, from its top (centred for the header), with a dark outline over the picture.
@@ -197,7 +242,11 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			Game.Sound.PlayNotification(world.Map.Rules, null, "Sounds", "ClickSound", null);
 			if (page + 1 < pages.Count)
+			{
 				page++;
+				pageStartedAt = null;
+				storyLines = null;
+			}
 			else
 				Close();
 		}
