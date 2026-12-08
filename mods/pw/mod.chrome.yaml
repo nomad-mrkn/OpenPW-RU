@@ -2,6 +2,7 @@ Chrome:
 	pw|chrome/chrome.yaml
 	pw|chrome/main-menu.yaml
 	pw|chrome/briefing.yaml
+	pw|chrome/level-badges.yaml
 	pw|chrome/campaign-select.yaml
 
 ChromeLayout:

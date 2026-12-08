@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using OpenRA;
+using OpenRA.FileFormats;
 using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Primitives;
@@ -16,6 +19,7 @@ using OpenRA.Widgets;
 Console.OutputEncoding = Encoding.UTF8;
 var (engine, modSearchPaths, support, log) = (args[0], args[1], args[2], args[3]);
 var capturePortraits = args.Skip(4).Contains("--capture-portraits");
+var badgeCheck = Array.IndexOf(args, "--level-badges");
 const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
 const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 foreach (var field in new[] { "systemSupportPath", "modernUserSupportPath", "legacyUserSupportPath" })
@@ -47,6 +51,18 @@ const string Disguise = "Маскировка динозавров";
 
 try
 {
+	if (badgeCheck >= 0)
+	{
+		Check(capturePortraits, "The level badge check requires the windowed renderer for live portrait pixels");
+		RunLevelBadgeChecks(args[badgeCheck + 1]);
+		Game.Disconnect();
+		Game.Exit();
+		typeof(Game).GetMethod("Run", PrivateStatic).Invoke(null, null);
+		Check(!Directory.EnumerateFiles(log, "exception*.log", SearchOption.AllDirectories).Any(), "No exception logs");
+		Console.WriteLine("OPW35A_LEVEL_BADGE_FOCUSED PASS");
+		Environment.Exit(0);
+	}
+
 	if (args.Skip(4).Contains("--portrait-health"))
 	{
 		RunPortraitHealthChecks();
@@ -68,6 +84,107 @@ catch (Exception error)
 {
 	Console.Error.WriteLine(error);
 	Environment.Exit(1);
+}
+
+void RunLevelBadgeChecks(string referenceDirectory)
+{
+	StartMission("elf", "ELF");
+	var actor = Find("elf-whiteelf");
+	var teammate = Find("elf-redelf");
+	var health = actor.Trait<IHealth>();
+	dynamic levels = Trait(actor, "PwLevels");
+	Check(levels.Level == 0 && health.HP == health.MaxHP, "WhiteElf starts at displayed level 1 and full HP");
+	Widget groupCard = null;
+	for (var level = 1; level <= 10; level++)
+	{
+		if (level > 1)
+			levels.GiveExperience((int)levels.ExperiencePerLevel);
+		Check(levels.Level == level - 1, $"Earned displayed level {level}");
+		Select(actor);
+		CheckBadge("single", selection, selection.Get("PORTRAIT"), level, 50, 30, 30, 17, 266 + level);
+		Select(actor, teammate);
+		groupCard = selection.Get($"UNIT_{Array.IndexOf(world.Selection.Actors.ToArray(), actor)}");
+		CheckBadge("group", groupCard, groupCard.Get("ICON"), level, 38, 23, 24, 15, 256 + level);
+		Check(groupCard.Get("MANA_BACK").IsVisible() &&
+			groupCard.Get("LEVEL_BADGE").RenderBounds.Bottom <= groupCard.Get("MANA_BACK").RenderBounds.Top,
+			"The group badge leaves the mana track visible");
+		var otherCard = selection.Get($"UNIT_{Array.IndexOf(world.Selection.Actors.ToArray(), teammate)}");
+		Check(((dynamic)otherCard.Get("LEVEL_BADGE")).GetImageName() == "1", "The teammate retains its own level");
+	}
+
+	var badgeBounds = groupCard.Get("LEVEL_BADGE").RenderBounds;
+	Press(groupCard, new int2(badgeBounds.Left + badgeBounds.Width / 2, badgeBounds.Top + badgeBounds.Height / 2));
+	Check(world.Selection.Actors.Single() == actor, "Clicking the badge narrows the group to its actor");
+
+	void CheckBadge(string form, Widget card, Widget portraitWidget, int level, int portraitSize, int x, int y, int size, int member)
+	{
+		dynamic badge = card.Get("LEVEL_BADGE");
+		dynamic portrait = portraitWidget;
+		Check(card.IsVisible() && portraitWidget.IsVisible() && badge.IsVisible() && !badge.Get("VALUE").IsVisible(),
+			$"{form} level {level} shows the sprite");
+		var imageName = (string)badge.GetImageName();
+		Check(imageName == level.ToString(CultureInfo.InvariantCulture), $"{form} badge uses current level {level}");
+		var sprite = ChromeProvider.GetImage((string)badge.ImageCollection, imageName);
+		Check(sprite.Bounds.Width == size && sprite.Bounds.Height == size, $"{form} level {level} native dimensions");
+		using var referenceStream = File.OpenRead(Path.Combine(referenceDirectory, $"frame-{member}.png"));
+		var reference = new Png(referenceStream);
+		Check(reference.Width == size && reference.Height == size && reference.PixelStride is 3 or 4, $"Reference {member} format");
+		var pixels = ReadPortrait(sprite);
+		for (var i = 0; i < size * size; i++)
+		{
+			var p = i * reference.PixelStride;
+			Check(pixels[4 * i] == reference.Data[p + 2] && pixels[4 * i + 1] == reference.Data[p + 1] &&
+				pixels[4 * i + 2] == reference.Data[p] && pixels[4 * i + 3] == (reference.PixelStride == 4 ? reference.Data[p + 3] : 255),
+				$"{form} level {level} member {member}, pixel ({i % size}, {i / size})");
+		}
+
+		var healthy = (Sprite)portrait.GetSprite();
+		var scale = (float)portrait.GetScale();
+		var artWidth = healthy.Size.X * scale;
+		var artHeight = healthy.Size.Y * scale;
+		var bounds = portraitWidget.RenderBounds;
+		var (left, top) = (bounds.X + (bounds.Width - artWidth) / 2, bounds.Y + (bounds.Height - artHeight) / 2);
+		int X(int n) => (int)Math.Round(left + n * (artWidth / portraitSize), MidpointRounding.AwayFromZero);
+		int Y(int n) => (int)Math.Round(top + n * (artHeight / portraitSize), MidpointRounding.AwayFromZero);
+		var expected = Rectangle.FromLTRB(X(x), Y(y), X(x + size), Y(y + size));
+		Check((Rectangle)badge.RenderBounds == expected, $"{form} level {level} badge is at its portrait-relative position");
+		Console.WriteLine($"{form} level {level}: member {member}, {size * size} exact pixels, bounds {expected}");
+
+		if (level is not (1 or 10))
+			return;
+
+		Capture($"{form}-level-{level}-full");
+		var normal = ReadPortrait(healthy);
+		var injuredHp = health.MaxHP * 76 / 100;
+		health.InflictDamage(actor, actor, new Damage(health.HP - injuredHp), true);
+		Check(health.HP == injuredHp, $"{form} uses live damaged HP");
+		var damaged = ReadPortrait((Sprite)portrait.GetSprite());
+	var step = 31 - 31 * injuredHp / health.MaxHP;
+		Check(damaged.Length == normal.Length && !damaged.SequenceEqual(normal), $"{form} portrait pixels change with HP");
+		for (var p = 0; p < normal.Length; p += 4)
+			Check(damaged[p] == normal[p] && damaged[p + 1] == normal[p + 1] && damaged[p + 3] == normal[p + 3] &&
+			damaged[p + 2] == Math.Min(normal[p + 3], normal[p + 2] + step * normal[p + 3] / 31), $"{form} portrait red tint at pixel {p / 4}");
+		Check(((string)badge.GetImageName()) == imageName && pixels.SequenceEqual(ReadPortrait(sprite)), $"{form} retains the badge at damaged HP");
+		Capture($"{form}-level-{level}-hurt");
+		health.InflictDamage(actor, actor, new Damage(health.HP - health.MaxHP), true);
+		Check(health.HP == health.MaxHP && (Sprite)portrait.GetSprite() == healthy, $"{form} recovers its original portrait");
+
+		void Capture(string name)
+		{
+			UpdatePanel();
+			typeof(Game).GetMethod("RenderTick", PrivateStatic).Invoke(null, null);
+			var screenshot = Path.Combine(log, $"{name}.png");
+			Game.Renderer.SaveScreenshot(screenshot);
+			Check(SpinWait.SpinUntil(() => new FileInfo(screenshot) is { Exists: true, Length: > 0 }, TimeSpan.FromSeconds(8)),
+				$"{name} screenshot saved");
+			Console.WriteLine(JsonSerializer.Serialize(new
+			{
+				Capture = name, health.HP, health.MaxHP, Member = member,
+				Badge = new[] { expected.X, expected.Y, expected.Width, expected.Height },
+				Portrait = new[] { left, top, artWidth, artHeight },
+			}));
+		}
+	}
 }
 
 void RunPortraitHealthChecks()
@@ -388,12 +505,12 @@ void Select(params Actor[] actors)
 
 void UpdatePanel() => Sync.RunUnsynced(world, Ui.Tick);
 
-void Press(Widget button)
+void Press(Widget button, int2? position = null)
 {
 	Check(button.IsVisible() && !((dynamic)button).IsDisabled(), $"{button.Id} visible and enabled");
 	var input = new DefaultInputHandler(world);
 	var bounds = button.RenderBounds;
-	var point = new int2(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+	var point = position ?? new int2(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
 	input.OnMouseInput(new MouseInput(MouseInputEvent.Move, MouseButton.None, point, default, Modifiers.None, 0));
 	input.OnMouseInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, point, default, Modifiers.None, 1));
 	Check(button.HasMouseFocus, $"{button.Id} receives input at {point}");

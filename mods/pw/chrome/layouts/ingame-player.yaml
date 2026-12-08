@@ -125,14 +125,13 @@ Container@PLAYER_WIDGETS:
 				SelectionPortrait@PORTRAIT:
 					Width: 50
 					Height: 50
-				HudColor@LEVEL_BADGE:
+				StretchedImage@LEVEL_BADGE:
 					Visible: false
-					Color: E6BD7E
+					IgnoreMouseOver: true
+					ImageCollection: single-level-badges
 					Children:
 						Label@VALUE:
-							Font: TinyBold
-							Align: Center
-							TextColor: 18242B
+							Visible: false
 				Button@PORTRAIT_BUTTON:
 					Visible: false
 					Background:
@@ -244,14 +243,13 @@ Container@PLAYER_WIDGETS:
 							Color: 0B151B
 						HudColor@MANA:
 							Color: 67BBE9
-						HudColor@LEVEL_BADGE:
+						StretchedImage@LEVEL_BADGE:
 							Visible: false
-							Color: E6BD7E
+							IgnoreMouseOver: true
+							ImageCollection: group-level-badges
 							Children:
 								Label@VALUE:
-									Font: TinyBold
-									Align: Center
-									TextColor: 18242B
+									Visible: false
 		# The current unit being trained, beside the selection panel.
 		Container@TRAINING_PANEL:
 			Width: 72
