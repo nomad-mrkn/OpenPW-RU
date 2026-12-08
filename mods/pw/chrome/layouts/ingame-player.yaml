@@ -86,33 +86,39 @@ Container@PLAYER_WIDGETS:
 			Key: escape
 			Width: 106
 			Height: 27
-			Background: hud-button
+			Background:
 			Font: TinyBold
-			TextColor: D7ECE7
-			Text: button-bar-menu
+			VisualHeight: 0
 			TooltipText: button-bar-menu
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_TOOLTIP
+			Children:
+				StretchedImage@ART:
+					IgnoreMouseOver: true
 		Button@ALLIES_BUTTON:
 			Width: 106
 			Height: 27
-			Background: hud-button
+			Background:
 			Font: TinyBold
-			TextColor: D7ECE7
-			Text: button-bar-allies
+			VisualHeight: 0
 			TooltipText: button-bar-allies
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_TOOLTIP
+			Children:
+				StretchedImage@ART:
+					IgnoreMouseOver: true
 		Button@MSG_BUTTON:
 			Width: 106
 			Height: 27
-			Background: hud-button
+			Background:
 			Font: TinyBold
-			TextColor: D7ECE7
-			Text: button-bar-msg
+			VisualHeight: 0
 			TooltipText: button-bar-msg
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: BUTTON_TOOLTIP
+			Children:
+				StretchedImage@ART:
+					IgnoreMouseOver: true
 		# What is selected (SelectionPanelLogic), on the bar's left panel.
 		Container@SELECTION_PANEL:
 			Logic: SelectionPanelLogic

@@ -66,6 +66,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			this.world = world;
 			worldRenderer.Viewport.UnlockMinimumZoom(ZoomOutScale);
 			bar = widget.Get<InterfaceBarWidget>("INTERFACE_BAR");
+			var collection = $"bar-{world.LocalPlayer?.Faction.InternalName}";
+			if (ChromeProvider.Collections.ContainsKey(collection))
+				bar.Collection = collection;
 			radar = widget.Get<RadarWidget>("RADAR");
 			selection = widget.Get("SELECTION_PANEL");
 			training = widget.Get("TRAINING_PANEL");
@@ -94,6 +97,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				widget.Get<ButtonWidget>("ALLIES_BUTTON"),
 				widget.Get<ButtonWidget>("MSG_BUTTON"),
 			};
+			var buttonImages = new[] { "menu", "allies", "msg" };
+			for (var i = 0; i < buttons.Length; i++)
+			{
+				var button = buttons[i];
+				var image = buttonImages[i];
+				var art = button.Get<StretchedImageWidget>("ART");
+				art.ImageCollection = bar.Collection + "-buttons";
+				art.GetImageName = () => button.Depressed || button.IsHighlighted() ? image + "-pressed" : image;
+			}
 
 			var cash = widget.Get<LabelWithTooltipWidget>("CASH");
 			cash.GetText = () =>
@@ -203,6 +215,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				var x = controls.X + i * controls.Width / buttons.Length;
 				var rightEdge = controls.X + (i + 1) * controls.Width / buttons.Length;
 				buttons[i].Bounds = new WidgetBounds(x, controls.Y, rightEdge - x - 1, controls.Height);
+				buttons[i].Get("ART").Bounds = new WidgetBounds(0, 0, rightEdge - x - 1, controls.Height);
 			}
 
 			// Keep command cells in the same row and column at every bar scale.

@@ -420,16 +420,9 @@ editor:
 		history: 136, 51, 16, 16
 		erase: 50, 187, 16, 16
 
-# The races' interface bars (chrome/bar-<race>.png, written by the installer from JW2_02 Intfbg.spr), drawn by
-# InterfaceBarWidget on the window's bottom edge: the pieces, at the art's own height (Primitive 161, Elf 164,
-# Tyrano 179, Demon 148; the middle is kept whole, one section of each lower panel repeats to fill the width; the
-# repeated sections are the ones whose ends join seamlessly), and areas that are not drawn but place the other
-# widgets (minimap hole, panels, buttons) or say where the bar is solid (solid-sides, solid-middle: from their top
-# edge down, the bar takes the clicks). The pieces are in the art's own pixels; the areas are in an 800 x 161 frame
-# whose bottom is the bar's bottom (a race's own y + 161 - its height), the extra height of the taller bars being
-# decoration above. Every race's art has its hole and panels at about the same place from the bottom, so all share
-# one minimap area (the square inside every race's hole) and the same panels; the buttons (on the blank plaques of
-# the art, found by matching the button art against it) and solid edges are each race's own.
+# The installer exports these sheets from JW2_02 Intfbg.spr. InterfaceBarWidget fits hud-left and hud-right to
+# the shelf and hud-radar to its raised center. The side crops start at the shelf lip in each source image.
+# The older piece and area coordinates use the art's native dimensions or the shared bottom-aligned 800 x 161 frame.
 ^bar:
 	Regions:
 		center: 213, 0, 352, 161
@@ -441,6 +434,9 @@ bar-primitive:
 	Inherits: ^bar
 	Image: chrome/bar-primitive.png
 	Regions:
+		hud-left: 0, 56, 310, 105
+		hud-radar: 310, 0, 152, 161
+		hud-right: 462, 56, 338, 105
 		menu: 460, 25, 82, 32
 		allies: 230, 25, 37, 32
 		msg: 273, 25, 41, 32
@@ -457,6 +453,9 @@ bar-tyrano:
 	Inherits: ^bar
 	Image: chrome/bar-tyrano.png
 	Regions:
+		hud-left: 0, 68, 310, 111
+		hud-radar: 310, 0, 152, 179
+		hud-right: 462, 68, 338, 111
 		center: 213, 0, 352, 179
 		menu: 468, 25, 81, 28
 		allies: 227, 25, 45, 28
@@ -474,6 +473,9 @@ bar-elf:
 	Inherits: ^bar
 	Image: chrome/bar-elf.png
 	Regions:
+		hud-left: 0, 56, 310, 108
+		hud-radar: 310, 0, 152, 164
+		hud-right: 462, 56, 338, 108
 		center: 213, 0, 352, 164
 		menu: 460, 28, 85, 31
 		allies: 229, 28, 40, 31
@@ -491,6 +493,9 @@ bar-demon:
 	Inherits: ^bar
 	Image: chrome/bar-demon.png
 	Regions:
+		hud-left: 0, 30, 310, 118
+		hud-radar: 310, 0, 152, 148
+		hud-right: 462, 30, 338, 118
 		center: 213, 0, 352, 148
 		menu: 457, 29, 87, 27
 		allies: 227, 29, 39, 27

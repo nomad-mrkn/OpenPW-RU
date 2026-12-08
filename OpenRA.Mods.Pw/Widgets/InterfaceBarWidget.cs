@@ -10,6 +10,7 @@
 
 using System;
 using System.Numerics;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
@@ -18,11 +19,7 @@ namespace OpenRA.Mods.Pw.Widgets
 {
 	public class InterfaceBarWidget : Widget
 	{
-		static readonly Color Shell = Color.FromArgb(16, 24, 30);
-		static readonly Color Well = Color.FromArgb(25, 39, 46);
-		static readonly Color RadarWell = Color.FromArgb(8, 16, 22);
-		static readonly Color Trim = Color.FromArgb(74, 130, 120);
-
+		public string Collection { get; set; } = "bar-primitive";
 		public float Scale { get; private set; } = 1f;
 		public int Top => RaisedBounds.Top;
 		public Rectangle ShelfBounds { get; private set; }
@@ -36,7 +33,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		public InterfaceBarWidget() { }
 
 		protected InterfaceBarWidget(InterfaceBarWidget other)
-			: base(other) { }
+			: base(other)
+		{
+			Collection = other.Collection;
+		}
 
 		public override Widget Clone() => new InterfaceBarWidget(this);
 
@@ -64,24 +64,18 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override void Draw()
 		{
-			var trimHeight = Math.Max(1, (int)(2 * Scale));
-			Fill(ShelfBounds, Shell);
-			Fill(new Rectangle(ShelfBounds.Left, ShelfBounds.Top, ShelfBounds.Width, trimHeight), Trim);
-			Fill(RaisedBounds, Shell);
-			Fill(new Rectangle(RaisedBounds.Left, RaisedBounds.Top, RaisedBounds.Width, trimHeight), Trim);
-
-			Fill(SelectionArea, Well);
-			Fill(CommandArea, Well);
-			Fill(ControlsArea, Well);
-			var inset = Math.Max(1, (int)(3 * Scale));
-			Fill(new Rectangle(RadarArea.X - inset, RadarArea.Y - inset,
-				RadarArea.Width + 2 * inset, RadarArea.Height + 2 * inset), Trim);
-			Fill(RadarArea, RadarWell);
+			DrawArt("hud-left", new Rectangle(ShelfBounds.Left, ShelfBounds.Top,
+				RaisedBounds.Left - ShelfBounds.Left, ShelfBounds.Height));
+			DrawArt("hud-right", new Rectangle(RaisedBounds.Right, ShelfBounds.Top,
+				ShelfBounds.Right - RaisedBounds.Right, ShelfBounds.Height));
+			DrawArt("hud-radar", RaisedBounds);
 		}
 
-		static void Fill(Rectangle rect, Color color)
+		void DrawArt(string region, Rectangle rect)
 		{
-			Game.Renderer.RgbaColorRenderer.FillRect(new Vector3(rect.Left, rect.Top, 0), new Vector3(rect.Right, rect.Bottom, 0), color);
+			var sprite = ChromeProvider.GetImage(Collection, region);
+			var scale = new Vector3(rect.Width / sprite.Size.X, rect.Height / sprite.Size.Y, 1);
+			Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite, new Vector3(rect.X, rect.Y, 0), scale);
 		}
 
 		public override bool HandleMouseInput(MouseInput mi) => EventBoundsContains(mi.Location);
