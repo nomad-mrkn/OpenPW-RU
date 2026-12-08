@@ -48,6 +48,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly List<(MPos Cell, uint Ink)> mobiles = [];
 		readonly CellLayer<uint> buildings;
 		readonly bool campaign;
+		readonly Profile teamColors;
 		RadarWidget radar;
 		Player viewer;
 		Png terrainPreview;
@@ -64,6 +65,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			terrainLayers = world.WorldActor.TraitsImplementing<IRadarTerrainLayer>().ToArray();
 			buildings = new CellLayer<uint>(map);
 			campaign = map.Categories.Contains("Campaign");
+			teamColors = Profile.Load(map);
 		}
 
 		public override void Initialize(WidgetArgs args)
@@ -189,19 +191,10 @@ namespace OpenRA.Mods.Pw.Widgets
 			return cached != null && cached.IsInitialized ? cached[uv].Left : PlayerRadarTerrain.GetColor(map, terrainLayers, uv).Left;
 		}
 
-		uint PlayerInk(Player owner, Color engineColor, bool building)
-		{
-			if (owner == viewer && !owner.Spectating)
-				return Expand565(building ? 0x05e2u : 0x07c2u);
-
-			if (owner.NonCombatant)
-				return Expand565(building ? 0x6b6du : 0x8430u);
-
-			if (campaign && CampaignInk.TryGetValue(owner.PlayerReference.Color, out var ink))
-				return Expand565(building ? ink.Building : ink.Mobile);
-
-			return engineColor.ToArgb();
-		}
+		uint PlayerInk(Player owner, Color engineColor, bool building) =>
+			RadarInk(owner == viewer && !owner.Spectating, owner.NonCombatant, campaign,
+				viewer != null && owner.RelationshipWith(viewer) == PlayerRelationship.Enemy,
+				owner.InternalName, owner.PlayerReference.Color, Player.GetColor(owner), engineColor, building, teamColors);
 
 		static uint Dim(uint argb)
 		{

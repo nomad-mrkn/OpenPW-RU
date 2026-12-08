@@ -26,6 +26,7 @@
 	QuantizeFacingsFromSequence:
 		Sequence: walk
 	RenderSprites:
+	PwTeamColorSprites:
 
 # A unit, without a movement trait: the movement mixins below add one.
 ^Unit:

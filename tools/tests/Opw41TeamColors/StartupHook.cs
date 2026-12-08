@@ -166,6 +166,11 @@ public static class StartupHook
 	{
 		var sources = Environment.GetEnvironmentVariable("OPW_TEAM_ARCHIVES").Split(Path.PathSeparator);
 		var loader = Game.ModData.SpriteLoaders.Single(l => l.GetType().Name == "PwPngSheetLoader");
+		CheckArchives(loader, sources);
+	}
+
+	internal static void CheckArchives(ISpriteLoader loader, IEnumerable<string> sources)
+	{
 		foreach (var path in sources)
 		{
 			var archive = new TrcArchive(path);

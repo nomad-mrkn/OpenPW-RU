@@ -56,7 +56,7 @@ SoundFormats: Wav, PwMp3
 
 TerrainFormat: DefaultTerrain
 
-SpriteSequenceFormat: DefaultSpriteSequence
+SpriteSequenceFormat: PwTeamSpriteSequence
 
 DefaultOrderGenerator: PwUnitOrderGenerator
 

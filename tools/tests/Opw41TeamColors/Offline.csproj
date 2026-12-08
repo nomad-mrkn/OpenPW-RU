@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Opw41TeamColorsOffline</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Offline.cs;StartupHook.cs" />
+    <Reference Include="$(EngineBin)/*.dll" Exclude="$(EngineBin)/OpenRA.Mods.Pw.dll" />
+    <Reference Include="$(ModBin)/OpenRA.Mods.Pw.dll" />
+  </ItemGroup>
+</Project>
