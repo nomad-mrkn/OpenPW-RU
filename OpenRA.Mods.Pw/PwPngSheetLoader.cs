@@ -16,6 +16,7 @@ using System.Security.Cryptography;
 using OpenRA.FileFormats;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.SpriteLoaders;
+using OpenRA.Mods.Pw.AssetInstaller;
 using OpenRA.Primitives;
 
 namespace OpenRA.Mods.Pw
@@ -82,14 +83,27 @@ namespace OpenRA.Mods.Pw
 		public bool TryParseSprite(Stream s, string filename, out ISpriteFrame[] frames, out TypeDictionary metadata)
 		{
 			var path = filename.StartsWith("content|", StringComparison.Ordinal) ? filename[8..] : filename;
+			if (!TryParseSheet(s, path, out frames, out metadata))
+				return false;
+
+			if (path.StartsWith("units/", StringComparison.Ordinal))
+				foreach (var frame in frames)
+					if (frame.Type == SpriteFrameType.Rgba32)
+						Units.NormalizeDarkTeamShades(frame.Data);
+
+			return true;
+		}
+
+		bool TryParseSheet(Stream s, string path, out ISpriteFrame[] frames, out TypeDictionary metadata)
+		{
 			if (PwHdPack.Category(path) == PwHdCategory.None || mount.Value == null || !mount.Value.TryResolve(path, out var outputPath, out var pin))
-				return standard.TryParseSprite(s, filename, out frames, out metadata);
+				return standard.TryParseSprite(s, path, out frames, out metadata);
 
 			(Game.ModData?.LoadScreen as PwLoadScreen)?.BeginHdSheet();
 			var start = s.Position;
 			var inputMatches = PwHdPack.MatchesHash(SHA256.HashData(s), pin.InputSha256);
 			s.Position = start;
-			if (!standard.TryParseSprite(s, filename, out frames, out metadata))
+			if (!standard.TryParseSprite(s, path, out frames, out metadata))
 				return false;
 
 			if (!inputMatches || !File.Exists(outputPath))

@@ -24,8 +24,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 {
 	// Every unit and building type of JW2_09.TRC (docs/formats/chr.md) as an RGBA sprite sheet, units/<image>.png, with
 	// per-frame offsets; and their sequences, generated into mods/pw/sequences/<race>.yaml (kept in git).
-	// - Colours: the player colour ramp (palette 245-254) moves into PlayerColorShift's hue band (rules/palettes.yaml),
-	//   other pixels in that band are nudged out of it; index 1 (shadow) becomes half-transparent black.
+	// - Colours: encode the player ramp (palette 245-254) in magenta; index 1 becomes half-transparent black.
 	// - Directions: a group stores N, NE, E, SE, S; SW, W and NW are written as mirrored copies of SE, E, NE.
 	// - Timing: each sequence lists the original frame per animation step (one original tick each; Tick 40 is one world tick).
 	public static class Units
@@ -343,6 +342,22 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			colors[0] = Color.Transparent;
 			colors[1] = Color.FromArgb(128, 0, 0, 0);
 			return colors;
+		}
+
+		internal static void NormalizeDarkTeamShades(byte[] rgba)
+		{
+			// These six legacy ramp colors round to equal red and blue. Give them a distinct linear-space hue.
+			// The English and Russian CHR palettes use these exact colors only in the remap range.
+			for (var i = 0; i < rgba.Length; i += 4)
+			{
+				var red = rgba[i];
+				if (red is 12 or 24 or 25 or 27 or 39 or 42 && rgba[i + 1] == 0 && rgba[i + 2] == red && rgba[i + 3] == 255)
+				{
+					// At 12, one blue step is too large for the band. Move to its lowest practical value.
+					rgba[i] = Math.Max(red, (byte)18);
+					rgba[i + 2] = (byte)(rgba[i] - 1);
+				}
+			}
 		}
 
 		// Shelf-packed frames with a one pixel gap; Frame[i] = region;anchor (below). Chrome images need a

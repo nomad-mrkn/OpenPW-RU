@@ -24,6 +24,7 @@ using OpenRA.Orders;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 using OpenRA.Widgets;
+using static OpenRA.Mods.Pw.Traits.PwTeamColors;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
@@ -38,19 +39,6 @@ namespace OpenRA.Mods.Pw.Widgets
 		static readonly FieldInfo SheetField = typeof(RadarWidget).GetField("radarSheet", RadarFields);
 		static readonly FieldInfo DataField = typeof(RadarWidget).GetField("radarData", RadarFields);
 		static readonly FieldInfo PlayerField = typeof(RadarWidget).GetField("currentPlayer", RadarFields);
-
-		// The authored campaign colors identify the slots of the retained P01 radar ink table.
-		static readonly Dictionary<Color, (ushort Mobile, ushort Building)> CampaignInk = new()
-		{
-			{ Color.FromArgb(0xffe02020), (0xf585, 0xfca1) },
-			{ Color.FromArgb(0xff2050e0), (0x6b5d, 0x31b8) },
-			{ Color.FromArgb(0xff20c020), (0xea85, 0xe9c4) },
-			{ Color.FromArgb(0xffe0c020), (0xa296, 0x8173) },
-			{ Color.FromArgb(0xff20c0c0), (0x9a23, 0x7961) },
-			{ Color.FromArgb(0xffc020c0), (0xe6e3, 0xd5e2) },
-			{ Color.FromArgb(0xffe08020), (0xedf4, 0xccb0) },
-			{ Color.FromArgb(0xffa0a0a0), (0x35f2, 0x1d2e) },
-		};
 
 		readonly World world;
 		readonly WorldRenderer worldRenderer;
@@ -219,14 +207,6 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			var rgb565 = ((argb >> 8) & 0xf800) | ((argb >> 5) & 0x07e0) | ((argb >> 3) & 0x001f);
 			return Expand565((rgb565 & 0xf7de) >> 1);
-		}
-
-		static uint Expand565(uint word)
-		{
-			var r = (word >> 11) & 31;
-			var g = (word >> 5) & 63;
-			var b = word & 31;
-			return 0xff000000 | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
 		}
 
 		CPos TargetCell(int2 pixel)

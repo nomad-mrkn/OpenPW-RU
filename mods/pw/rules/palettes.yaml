@@ -10,23 +10,22 @@
 		Name: greyscale
 	PlayerColorPalette@player:
 		BasePalette: greyscale
-	# The installer moves the original player colour ramp (palette 245-254) into this hue band
-	# (OpenRA.Mods.Pw/AssetInstaller/Units.cs); keep the two in step.
-	PlayerColorShift:
+	# The unit loader keeps the converted ramp (CHR indices 245–254) in this linear-space band.
+	PwPlayerColorShift:
 		BasePalette: player
-		MinHue: 0.825
-		MaxHue: 0.845
-		ReferenceHue: 0.835
+		MinHue: 0.834
+		MaxHue: 0.846
+		ReferenceHue: 0.837
 		ReferenceSaturation: 1
-		ReferenceValue: 0.95
+		ReferenceValue: 1
 	ColorPickerPalette@colorpicker:
 		Name: colorpicker
 		BasePalette: greyscale
 		AllowModifiers: false
 	ColorPickerColorShift:
 		BasePalette: colorpicker
-		MinHue: 0.825
-		MaxHue: 0.845
-		ReferenceHue: 0.835
+		MinHue: 0.834
+		MaxHue: 0.846
+		ReferenceHue: 0.837
 		ReferenceSaturation: 1
-		ReferenceValue: 0.95
+		ReferenceValue: 1
