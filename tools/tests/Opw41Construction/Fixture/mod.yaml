@@ -28,7 +28,10 @@ Rules:
 	fixture|rules.yaml
 Weapons:
 	fixture|weapons.yaml
+Sequences:
+	fixture|panel-sequences.yaml
 ChromeMetrics:
 	fixture|metrics.yaml
+	fixture|panel-metrics.yaml
 FluentMessages:
 	fixture|chrome.ftl

@@ -552,8 +552,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			var active = queue.CurrentItem();
 			if (active != null && items.Length < slots.Length && world.Map.Rules.Actors[active.Item].HasTraitInfo<PwUpgradeInfo>())
-				ShowCancel(slots[items.Length], () => queue.CurrentItem() == active,
-					() => world.IssueOrder(Order.CancelProduction(producer, active.Item, 1)));
+				ShowCancel(slots[items.Length], () => queue.CurrentItem() == active, () =>
+				{
+					var latest = queue.AllQueued().LastOrDefault(item => world.Map.Rules.Actors[item.Item].HasTraitInfo<PwUpgradeInfo>());
+					if (latest != null)
+						world.IssueOrder(Order.CancelProduction(producer, latest.Item, 1));
+				});
 		}
 
 		static void ShowCancel(ButtonWidget slot, Func<bool> canCancel, Action cancel)

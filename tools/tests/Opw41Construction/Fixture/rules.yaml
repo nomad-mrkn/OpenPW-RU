@@ -73,6 +73,10 @@ research-a2:
 		Prerequisites: research-a
 	PwUpgrade:
 		Level: 2
+research-panel:
+	Inherits: research-a
+	Valued:
+		Cost: 500
 trainee:
 	Immobile:
 	Buildable:

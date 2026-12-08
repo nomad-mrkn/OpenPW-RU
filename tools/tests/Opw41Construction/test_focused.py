@@ -16,6 +16,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 MARKER = "OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS"
+PANEL_MARKER = "OPW41_CONSTRUCTION_PANEL_CANCEL PASS"
 ENGINE = "a539bcd57def6eab4319c2a34c46635d46a57fd3-opw7.1-opw6.697"
 PINS = {
     "OpenRA.Game.dll": "45355d7045a16e94c7ac0d21cd6f620e01af2a5bdffd13b60aee6e621daa52b7",
@@ -163,3 +164,4 @@ def build_and_run(bin_files, archive, dotnet, recipe, out, record):
         out, mods, out / "support",
     )
     assert MARKER in result.splitlines(), result
+    assert PANEL_MARKER in result.splitlines(), result

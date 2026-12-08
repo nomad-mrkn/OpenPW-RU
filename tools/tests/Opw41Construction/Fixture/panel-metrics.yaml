@@ -1,0 +1,20 @@
+Panel:
+	ButtonDepth: 0
+	ButtonFont: Regular
+	ButtonTextColor: FFFFFF
+	ButtonTextColorDisabled: 808080
+	ButtonTextContrast: false
+	ButtonTextShadow: false
+	ButtonTextContrastColorDark: 000000
+	ButtonTextContrastColorLight: FFFFFF
+	ButtonTextContrastRadius: 0
+	ButtonCursor: default
+	ClickSound:
+	ClickDisabledSound:
+	TextFont: Regular
+	TextColor: FFFFFF
+	TextContrast: false
+	TextShadow: false
+	TextContrastColorDark: 000000
+	TextContrastColorLight: FFFFFF
+	TextContrastRadius: 0

@@ -7,8 +7,11 @@ using OpenRA;
 using OpenRA.FileSystem;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets;
+using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Network;
 using OpenRA.Orders;
 using OpenRA.Primitives;
@@ -102,6 +105,7 @@ var queue = factory.Trait<PwProductionQueue>();
 var upgrades = local.PlayerActor.Trait<PwUpgrades>();
 var techTree = local.PlayerActor.Trait<TechTree>();
 techTree.Update();
+CheckResearchPanel();
 money.Cash = 900;
 money.AddStorageCapacity(100);
 money.GiveResources(100);
@@ -196,6 +200,86 @@ Tick(8);
 Require(Health(hostile) < 100 && Health(distant) == 100, "Tower retargets an enemy in reach and ignores distant targets");
 Console.WriteLine("Defense: targeting controls, friendly fire, enemy retargeting, range and incomplete defenses");
 Console.WriteLine("OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS");
+Console.WriteLine("OPW41_CONSTRUCTION_PANEL_CANCEL PASS");
+
+void CheckResearchPanel()
+{
+	const string ActiveResearch = "research-panel";
+	const string PendingResearch = "research-b";
+	var widget = new ContainerWidget();
+	var templateSlot = new SlotButtonWidget(mod) { Id = "SLOT_0" };
+	templateSlot.AddChild(new ContainerWidget { Id = "DIM" });
+	templateSlot.AddChild(new ContainerWidget { Id = "OUTLINE" });
+	templateSlot.AddChild(new SpriteWidget(renderer) { Id = "ICON" });
+	templateSlot.AddChild(new LabelWidget(mod) { Id = "PROGRESS" });
+	widget.AddChild(templateSlot);
+	var panel = new CommandPanelLogic(widget, world, mod);
+	world.Selection.Add(factory);
+	var issued = (List<Order>)typeof(OrderManager).GetField("localOrders", Internal).GetValue(manager);
+
+	void ApplyPanelAction(Action action)
+	{
+		action();
+		var order = issued.Single();
+		issued.Clear();
+		Require(order.Subject == factory && order.OrderString == "CancelProduction" && order.ExtraData == 1,
+			"Panel issues one cancellation for the selected factory");
+		factory.ResolveOrder(order);
+	}
+
+	SlotButtonWidget CancelButton()
+	{
+		panel.Tick();
+		var button = widget.Children.OfType<SlotButtonWidget>().Single(s => s.Visible && s.GetText() == "\u00d7");
+		Require(!button.IsDisabled(), "Shared research Cancel is enabled");
+		return button;
+	}
+
+	money.Cash = 1000;
+	Require(money.Resources == 0, "Panel refund fixture starts with 1000 cash and no stored berries");
+	Start(factory, ActiveResearch);
+	Require(money.Cash == 500, "Active panel research debits 500");
+	Start(factory, PendingResearch);
+	Require(money.Cash == 0 && Names().SequenceEqual([ActiveResearch, PendingResearch]), "Pending panel research debits 500");
+	Tick(5);
+	var active = queue.CurrentItem();
+	var remaining = active.RemainingTime;
+	Require(remaining > 0 && remaining < active.TotalTime, "Active panel research is in progress");
+	var cancel = CancelButton();
+	ApplyPanelAction(cancel.OnClick);
+	Require(money.Cash == 500 && money.Resources == 0 && Names().SequenceEqual([ActiveResearch]),
+		"First shared Cancel refunds 500 and removes the pending research");
+	Require(queue.CurrentItem() == active && active.RemainingTime == remaining, "First shared Cancel preserves active research progress");
+	Require(CancelButton() == cancel, "The second click uses the same shared Cancel control");
+	ApplyPanelAction(cancel.OnClick);
+	Require(queue.CurrentItem() == null && money.Cash == 1000 && money.Resources == 0, "Second shared Cancel refunds 500 and clears the active item");
+
+	Start(factory, ActiveResearch);
+	Start(factory, PendingResearch);
+	Tick(5);
+	active = queue.CurrentItem();
+	remaining = active.RemainingTime;
+	panel.Tick();
+	var pending = widget.Children.OfType<SlotButtonWidget>().Single(s => s.Visible && s.Get<LabelWidget>("PROGRESS").GetText() == "#1");
+	ApplyPanelAction(pending.OnRightClick);
+	Require(money.Cash == 500 && money.Resources == 0 && Names().SequenceEqual([ActiveResearch])
+		&& queue.CurrentItem() == active && active.RemainingTime == remaining,
+		"Targeted right-click refunds pending research and preserves the active item and progress");
+	Cancel(factory, ActiveResearch);
+
+	money.Cash = 1400;
+	Start(factory, "research-a");
+	Start(factory, PendingResearch);
+	Start(factory, "research-c");
+	Start(factory, "trainee");
+	Require(Names().SequenceEqual(["research-a", PendingResearch, "research-c", "trainee"]), "Mixed queue has two pending upgrades and a trainee");
+	ApplyPanelAction(CancelButton().OnClick);
+	Require(Names().SequenceEqual(["research-a", PendingResearch, "trainee"]), "Shared Cancel removes the latest pending upgrade and leaves training queued");
+	Cancel(factory, PendingResearch);
+	Cancel(factory, "research-a");
+	Cancel(factory, "trainee");
+	world.Selection.Remove(factory);
+}
 
 Actor Spawn(string type, Player owner, int x, int y) =>
 	world.CreateActor(type, [new OwnerInit(owner), new LocationInit(new CPos(x, y))]);
