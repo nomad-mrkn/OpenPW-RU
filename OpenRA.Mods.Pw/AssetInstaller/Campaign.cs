@@ -150,6 +150,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				}
 
 				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding, useBitmapFont);
+				ExportNarration(c, archive, folder, prefix, scenario);
 			}
 
 			// The mission browser's campaign group, under the race's name in the source edition's own words.
@@ -206,6 +207,23 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				throw new InvalidDataException($"campaign: {name} has no valid MP3 frame at the expected boundary");
 
 			return offset == 0 ? data : mp3.ToArray();
+		}
+
+		static void ExportNarration(InstallContext c, TrcArchive archive, string folder, string prefix, byte[] scenario)
+		{
+			// Pw.exe reads the active act from P_SCENA before selecting narration. The Elf IX request selects act XII.
+			var act = BitConverter.ToInt32(scenario, 0);
+			if (act < 0 || act >= 12)
+				throw new InvalidDataException($"campaign {folder}: invalid narration act {act}");
+
+			// The selected entries are named for the active act and the requested race in both source editions.
+			var activePrefix = $"{prefix[0]}{act + 1:D2}";
+			var introName = $"{activePrefix}_S.MP3";
+			var outroName = $"{activePrefix}_E.MP3";
+			var intro = NormalizeNarration(archive.Read(introName), introName);
+			var outro = NormalizeNarration(archive.Read(outroName), outroName);
+			c.WriteFile($"maps/{folder}/intro.mp3", intro);
+			c.WriteFile($"maps/{folder}/outro.mp3", outro);
 		}
 
 		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image,
@@ -393,12 +411,6 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append("\tintro:\n\t\tTitle: Briefing\n\t\tExtension: mp3\n\t\tHidden: true\n");
 			s.Append("\toutro:\n\t\tTitle: Ending\n\t\tExtension: mp3\n\t\tHidden: true\n");
 
-			var introName = $"{prefix}_S.MP3";
-			var outroName = $"{prefix}_E.MP3";
-			var intro = NormalizeNarration(section(introName), introName);
-			var outro = NormalizeNarration(section(outroName), outroName);
-			c.WriteFile($"maps/{folder}/intro.mp3", intro);
-			c.WriteFile($"maps/{folder}/outro.mp3", outro);
 			Maps.WriteTerrain(c, $"maps/{folder}", map);
 			c.WriteText($"maps/{folder}/map.yaml", s.ToString());
 
