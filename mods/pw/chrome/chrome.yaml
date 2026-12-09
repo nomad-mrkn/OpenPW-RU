@@ -420,9 +420,8 @@ editor:
 		history: 136, 51, 16, 16
 		erase: 50, 187, 16, 16
 
-# The installer exports these sheets from JW2_02 Intfbg.spr. InterfaceBarWidget fits hud-left and hud-right to
-# the shelf and hud-radar to its raised center. The side crops start at the shelf lip in each source image.
-# The older piece and area coordinates use the art's native dimensions or the shared bottom-aligned 800 x 161 frame.
+# The installer exports these sheets from JW2_02 Intfbg.spr. The pieces use each race's native art
+# dimensions, and the interactive regions use a shared bottom-aligned 800 x 161 frame.
 ^bar:
 	Regions:
 		center: 213, 0, 352, 161

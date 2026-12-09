@@ -29,6 +29,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	public class InterfaceBarLogic : ChromeLogic
 	{
 		const int SlotSize = 40;
+		static readonly string[] ButtonImages = ["menu", "allies", "msg"];
 
 		// The camera zooms out this much past the default view (the engine stops there otherwise, as it does for
 		// players; spectators get 0.5).
@@ -97,11 +98,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				widget.Get<ButtonWidget>("ALLIES_BUTTON"),
 				widget.Get<ButtonWidget>("MSG_BUTTON"),
 			};
-			var buttonImages = new[] { "menu", "allies", "msg" };
 			for (var i = 0; i < buttons.Length; i++)
 			{
 				var button = buttons[i];
-				var image = buttonImages[i];
+				var image = ButtonImages[i];
 				var art = button.Get<StretchedImageWidget>("ART");
 				art.ImageCollection = bar.Collection + "-buttons";
 				art.GetImageName = () => button.Depressed || button.IsHighlighted() ? image + "-pressed" : image;
@@ -209,13 +209,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				(int)(progressWidth * trainingProgress), progressHeight);
 			commands.Bounds = Bounds(bar.CommandArea);
 
-			var controls = bar.ControlsArea;
 			for (var i = 0; i < buttons.Length; i++)
 			{
-				var x = controls.X + i * controls.Width / buttons.Length;
-				var rightEdge = controls.X + (i + 1) * controls.Width / buttons.Length;
-				buttons[i].Bounds = new WidgetBounds(x, controls.Y, rightEdge - x - 1, controls.Height);
-				buttons[i].Get("ART").Bounds = new WidgetBounds(0, 0, rightEdge - x - 1, controls.Height);
+				var plaque = bar.Area(ButtonImages[i]);
+				buttons[i].Bounds = Bounds(plaque);
+				buttons[i].Get("ART").Bounds = new WidgetBounds(0, 0, plaque.Width, plaque.Height);
 			}
 
 			// Keep command cells in the same row and column at every bar scale.

@@ -237,23 +237,25 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var tagList = Tags(actor);
 			var tagText = string.Join(", ", tagList.Select(t => FluentProvider.GetMessage($"label-tag-{t}")));
 			tags.Visible = tagList.Count > 0;
-			tags.Bounds = new WidgetBounds(x, pad + 17, textWidth, 14);
-			tags.GetText = () => WidgetUtils.TruncateText(tagText, textWidth, Game.Renderer.Fonts[tags.Font]);
+			var tagWidth = Math.Min(textWidth / 2, Game.Renderer.Fonts[tags.Font].Measure(tagText).X);
+			var nameWidth = textWidth - tagWidth - (tags.Visible ? pad : 0);
+			tags.Bounds = new WidgetBounds(x + textWidth - tagWidth, pad / 2, tagWidth, 18);
+			tags.GetText = () => WidgetUtils.TruncateText(tagText, tagWidth, Game.Renderer.Fonts[tags.Font]);
 			tags.GetTooltipText = () => string.Join("\n", tagList.Select(t => FluentProvider.GetMessage($"tooltip-tag-{t}")));
 
 			name.Visible = true;
-			name.Bounds = new WidgetBounds(x, pad, textWidth, 18);
+			name.Bounds = new WidgetBounds(x, pad / 2, nameWidth, 18);
 			var title = Name(actor.Info);
 			var owner = actor.Owner;
-			name.GetText = () => WidgetUtils.TruncateText(title, textWidth, Game.Renderer.Fonts[name.Font]);
+			name.GetText = () => WidgetUtils.TruncateText(title, nameWidth, Game.Renderer.Fonts[name.Font]);
 			name.GetTooltipText = () => owner.PlayerName == "Creeps" || owner.NonCombatant ? title : $"{title} ({owner.ResolvedPlayerName})";
 
 			healthBack.Visible = healthFill.Visible = health != null;
 			var mana = actor.TraitOrDefault<PwMana>();
 			var manaMax = mana?.Max ?? 0;
 			manaBack.Visible = manaFill.Visible = manaMax > 0;
-			var resourceY = pad + 33;
-			var resourceHeight = Math.Max(13, (int)(16 * k));
+			var resourceY = name.Bounds.Y + name.Bounds.Height + 1;
+			var resourceHeight = Math.Max(13, (int)(13 * k));
 			var trackHeight = Math.Max(3, (int)(5 * k));
 
 			// Compact stats under the resource tracks, with a full-width row for level and experience.
@@ -299,7 +301,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			var resourceRows = (health != null ? 1 : 0) + (manaMax > 0 ? 1 : 0);
 			var top = resourceY + resourceRows * resourceHeight + 2;
-			var lineHeight = Math.Max(1, (height - top - pad) / 3);
+			var levelRows = levels == null ? 0 : 1;
+			var detailRows = (entries.Count - resourceRows - levelRows + 1) / 2 + levelRows;
+			var lineHeight = Math.Clamp((height - top - 2) / Math.Max(1, detailRows), 1, resourceHeight);
 			var detailIndex = 0;
 			for (var i = 0; i < lines.Length; i++)
 			{

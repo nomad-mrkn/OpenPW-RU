@@ -19,6 +19,13 @@ namespace OpenRA.Mods.Pw.Widgets
 {
 	public class InterfaceBarWidget : Widget
 	{
+		const int ReferenceHeight = 161;
+		const float HeightShare = 0.21f;
+
+		Sprite leftFixed, leftTile, leftJoin, center, rightJoin, rightTile, rightFixed;
+		string loaded;
+		float centerLeft, artTop;
+
 		public string Collection { get; set; } = "bar-primitive";
 		public float Scale { get; private set; } = 1f;
 		public int Top => RaisedBounds.Top;
@@ -42,45 +49,119 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public void Layout()
 		{
-			var b = RenderBounds;
-			var shelfHeight = (int)Math.Round(b.Height * 0.17);
-			var raisedHeight = (int)Math.Round(b.Height * 0.25);
-			Scale = Math.Min(shelfHeight / 148f, b.Width / 880f);
-			int Px(int n) => (int)(n * Scale);
+			if (loaded != Collection)
+			{
+				leftFixed = ChromeProvider.GetImage(Collection, "left-fixed");
+				leftTile = ChromeProvider.GetImage(Collection, "left-tile");
+				leftJoin = ChromeProvider.GetImage(Collection, "left-join");
+				center = ChromeProvider.GetImage(Collection, "center");
+				rightJoin = ChromeProvider.GetImage(Collection, "right-join");
+				rightTile = ChromeProvider.GetImage(Collection, "right-tile");
+				rightFixed = ChromeProvider.GetImage(Collection, "right-fixed");
+				loaded = Collection;
+			}
 
-			ShelfBounds = new Rectangle(b.Left, b.Bottom - shelfHeight, b.Width, shelfHeight);
-			var raisedWidth = Px(182);
-			RaisedBounds = new Rectangle(b.Left + (b.Width - raisedWidth) / 2, b.Bottom - raisedHeight, raisedWidth, raisedHeight);
-			var margin = Px(10);
-			var left = b.Left + margin;
-			var commandWidth = Px(328);
-			var commandLeft = b.Right - margin - commandWidth;
-			SelectionArea = new Rectangle(left, ShelfBounds.Top + Px(12), b.Width / 3 - margin, Px(124));
-			CommandArea = new Rectangle(commandLeft, ShelfBounds.Top + Px(47), commandWidth, Px(88));
-			ControlsArea = new Rectangle(commandLeft, ShelfBounds.Top + Px(12), commandWidth, Px(27));
-			RadarArea = new Rectangle(RaisedBounds.Left + margin, RaisedBounds.Top + margin,
-				RaisedBounds.Width - 2 * margin, RaisedBounds.Height - 2 * margin);
+			var b = RenderBounds;
+			Scale = Math.Min(Math.Max(1f, b.Height * HeightShare / ReferenceHeight), (float)b.Width / rightFixed.Bounds.Right);
+			artTop = b.Bottom - center.Size.Y * Scale;
+			centerLeft = b.X + (b.Width - center.Size.X * Scale) / 2;
+
+			RaisedBounds = Rectangle.FromLTRB(Pixel(centerLeft), Pixel(artTop), Pixel(centerLeft + center.Size.X * Scale), b.Bottom);
+			ShelfBounds = Rectangle.FromLTRB(b.Left, FrameY(Region("solid-sides").Top), b.Right, b.Bottom);
+			SelectionArea = Area("left-panel");
+			RadarArea = Area("hole");
+			ControlsArea = Rectangle.Union(Rectangle.Union(Area("allies"), Area("msg")), Area("menu"));
+
+			// Keep the command grid at its native width next to the minimap.
+			var panel = Region("right-panel");
+			CommandArea = new Rectangle(ArtX(panel.Left), FrameY(panel.Top), Pixel(panel.Width * Scale),
+				FrameY(panel.Bottom) - FrameY(panel.Top));
+		}
+
+		Rectangle Region(string name) => ChromeProvider.GetImage(Collection, name).Bounds;
+
+		static int Pixel(float value) => (int)MathF.Floor(value + 0.5f);
+
+		// The shared 800 x 161 area frame is bottom-aligned with each race's art.
+		int FrameY(int y) => Pixel(RenderBounds.Bottom - (ReferenceHeight - y) * Scale);
+		int ArtX(int x) => Pixel(centerLeft + (x - center.Bounds.Left) * Scale);
+
+		public Rectangle Area(string name)
+		{
+			var region = Region(name);
+			var b = RenderBounds;
+			var c = center.Bounds;
+			var centerRight = centerLeft + c.Width * Scale;
+			var barWidth = rightFixed.Bounds.Right;
+
+			int X(int x)
+			{
+				if (x < c.Left)
+					return Pixel(b.Left + (centerLeft - b.Left) * x / c.Left);
+				if (x > c.Right)
+					return Pixel(b.Right - (b.Right - centerRight) * (barWidth - x) / (barWidth - c.Right));
+
+				return ArtX(x);
+			}
+
+			return Rectangle.FromLTRB(X(region.Left), FrameY(region.Top), X(region.Right), FrameY(region.Bottom));
 		}
 
 		public override void Draw()
 		{
-			DrawArt("hud-left", new Rectangle(ShelfBounds.Left, ShelfBounds.Top,
-				RaisedBounds.Left - ShelfBounds.Left, ShelfBounds.Height));
-			DrawArt("hud-right", new Rectangle(RaisedBounds.Right, ShelfBounds.Top,
-				ShelfBounds.Right - RaisedBounds.Right, ShelfBounds.Height));
-			DrawArt("hud-radar", RaisedBounds);
+			var b = RenderBounds;
+			var leftEnd = b.Left + leftFixed.Size.X * Scale;
+			var leftJoinX = centerLeft - leftJoin.Size.X * Scale;
+			var rightJoinX = centerLeft + center.Size.X * Scale;
+			var rightStart = rightJoinX + rightJoin.Size.X * Scale;
+			var rightFixedX = b.Right - rightFixed.Size.X * Scale;
+
+			DrawArt(leftFixed, b.Left);
+			DrawTiles(leftTile, leftEnd, leftJoinX);
+			DrawArt(leftJoin, leftJoinX);
+			DrawArt(center, centerLeft);
+			DrawArt(rightJoin, rightJoinX);
+			DrawTiles(rightTile, rightStart, rightFixedX);
+			DrawArt(rightFixed, rightFixedX);
 		}
 
-		void DrawArt(string region, Rectangle rect)
+		void DrawTiles(Sprite tile, float left, float right)
 		{
-			var sprite = ChromeProvider.GetImage(Collection, region);
-			var scale = new Vector3(rect.Width / sprite.Size.X, rect.Height / sprite.Size.Y, 1);
-			Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite, new Vector3(rect.X, rect.Y, 0), scale);
+			var width = tile.Size.X * Scale;
+			var pairs = Math.Max(0, (int)MathF.Floor((right - left - width) / (2 * width)));
+			var count = 2 * pairs + 1;
+			var start = right - count * width;
+
+			// Mirror repeats so each join meets the same edge of the source tile.
+			// A mirrored pair of partial tiles fills the remainder and keeps both original outer edges.
+			var middle = (left + start) / 2;
+			DrawClipped(tile, left, left, middle, false);
+			DrawClipped(tile, start, middle, start, true);
+			for (var i = 0; i < count; i++)
+			{
+				var mirrored = i % 2 != 0;
+				DrawArt(tile, start + (mirrored ? i + 1 : i) * width, mirrored);
+			}
+		}
+
+		void DrawClipped(Sprite tile, float x, float left, float right, bool mirrored)
+		{
+			if (Pixel(right) <= Pixel(left))
+				return;
+
+			Game.Renderer.EnableScissor(Rectangle.FromLTRB(Pixel(left), Top, Pixel(right), RenderBounds.Bottom));
+			DrawArt(tile, x, mirrored);
+			Game.Renderer.DisableScissor();
+		}
+
+		void DrawArt(Sprite sprite, float x, bool mirrored = false)
+		{
+			Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite, new Vector3(x, artTop, 0), new Vector3(mirrored ? -Scale : Scale, Scale, 1));
 		}
 
 		public override bool HandleMouseInput(MouseInput mi) => EventBoundsContains(mi.Location);
-
-		public override bool EventBoundsContains(int2 location) => ShelfBounds.Contains(location) || RaisedBounds.Contains(location);
+		public override bool EventBoundsContains(int2 location) => ShelfBounds.Contains(location) ||
+			(RaisedBounds.Contains(location) && location.Y >= FrameY(Region("solid-middle").Top));
 	}
 
 	// HUD tracks and badges are decorative, including when they sit inside clickable portraits.
