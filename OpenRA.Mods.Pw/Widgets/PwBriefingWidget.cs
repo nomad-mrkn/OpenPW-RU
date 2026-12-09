@@ -22,9 +22,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
-	// A campaign mission's briefing over the whole window (the original's Brief.mnt): the page's 800x600 picture (a file of
-	// the map) as large as fits, black around it; the header in the screen's first area, the page's text in the second,
-	// the CONTINUE button in the third (chrome collection "briefing": its images and the three areas, from Brief.mnt).
+	// The campaign mission's briefing fits the 800x600 picture and controls into the window.
 	// CONTINUE, Enter or Space turns the page, and after the last closes it; Escape closes it at once.
 	public class PwBriefingWidget : Widget
 	{
@@ -36,7 +34,9 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly List<(Sprite Picture, string Text)> pages = [];
 		readonly Action onClose;
 		readonly Sprite button, buttonHover;
+		readonly Sprite raceBackground;
 		readonly Rectangle headerArea, textArea, buttonArea;
+		readonly Rectangle crawlArea = new(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
 		readonly List<Sheet> sheets = [];
 		readonly bool crawlStory;
 		readonly PwBitmapFont bitmapFont;
@@ -47,7 +47,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		bool hover;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
-			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose)
+			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose, world.LocalPlayer?.Faction.InternalName)
 		{
 			crawlStory = true;
 			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem) is { } data)
@@ -57,7 +57,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		internal PwBriefingWidget(World world, string header, string story, Action onClose)
 			: this(world, header, StoryPages(story), onClose) { }
 
-		PwBriefingWidget(World world, string header, IEnumerable<(string File, string Text)> content, Action onClose)
+		PwBriefingWidget(World world, string header, IEnumerable<(string File, string Text)> content, Action onClose, string race = null)
 		{
 			this.world = world;
 			this.onClose = onClose;
@@ -65,11 +65,27 @@ namespace OpenRA.Mods.Pw.Widgets
 			foreach (var (file, text) in content)
 				pages.Add((LoadPicture(file), text));
 
-			button = ChromeProvider.GetImage("briefing", "continue");
-			buttonHover = ChromeProvider.GetImage("briefing", "continue-hover");
-			headerArea = Area("area-0", new Rectangle(99, 25, 602, 76));
+			var collection = $"briefing-{race}";
+			// Older content installations only have the common Brief.mnt sheet.
+			if (race != null && Game.ModData.DefaultFileSystem.Exists($"content|chrome/{collection}.png"))
+				raceBackground = ChromeProvider.TryGetImage(collection, "background");
+
+			if (raceBackground != null)
+			{
+				button = buttonHover = ChromeProvider.GetImage(collection, "continue");
+				headerArea = ChromeProvider.GetImage(collection, "area-0").Bounds;
+				crawlArea = ChromeProvider.GetImage(collection, "area-1").Bounds;
+				buttonArea = ChromeProvider.GetImage(collection, "area-2").Bounds;
+			}
+			else
+			{
+				button = ChromeProvider.GetImage("briefing", "continue");
+				buttonHover = ChromeProvider.GetImage("briefing", "continue-hover");
+				headerArea = Area("area-0", new Rectangle(99, 25, 602, 76));
+				buttonArea = Area("area-2", new Rectangle(336, 532, 130, 32));
+			}
+
 			textArea = Area("area-1", new Rectangle(99, 120, 602, 391));
-			buttonArea = Area("area-2", new Rectangle(336, 532, 130, 32));
 			FitWindow();
 		}
 
@@ -144,6 +160,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			WidgetUtils.FillRectWithColor(new Rectangle(0, 0, size.Width, size.Height), Color.Black);
 			var (scale, x, y) = Screen();
 			var (picture, text) = pages[page];
+			picture ??= raceBackground;
 			if (picture != null)
 				Game.Renderer.RgbaSpriteRenderer.DrawSprite(picture, new Vector3(x, y, 0), scale);
 
@@ -155,7 +172,6 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (crawlStory)
 			{
 				DrawTitle(titleFont, bitmapFont == null ? titleArea : headerArea, titleColor);
-				var crawlArea = new Rectangle(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
 				DrawCrawl(storyFont, text, bitmapFont == null ? OnWindow(crawlArea) : crawlArea, storyColor);
 			}
 			else
@@ -179,10 +195,15 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 
 			var top = area.Y;
+			var linePitch = raceBackground != null ? 20 : bitmapFont == null ? font.Measure("").Y + 2 : PwBriefingCrawl.LinePitch;
 			foreach (var (glyphs, width) in headerLines)
 			{
-				DrawGlyphs(font, glyphs, area.X + (area.Width - width) / 2, top, color);
-				top += bitmapFont == null ? font.Measure("").Y + 2 : PwBriefingCrawl.LinePitch;
+				if (raceBackground != null && top + linePitch > area.Bottom)
+					break;
+
+				var left = raceBackground == null ? area.X + (area.Width - width) / 2 : area.X;
+				DrawGlyphs(font, glyphs, left, top, color);
+				top += linePitch;
 			}
 		}
 
