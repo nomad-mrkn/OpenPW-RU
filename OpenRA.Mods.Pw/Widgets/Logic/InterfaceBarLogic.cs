@@ -29,7 +29,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	public class InterfaceBarLogic : ChromeLogic
 	{
 		const int SlotSize = 40;
-		static readonly string[] ButtonImages = ["menu", "allies", "msg"];
+		const int SlotRows = 2;
 
 		// The camera zooms out this much past the default view (the engine stops there otherwise, as it does for
 		// players; spectators get 0.5).
@@ -39,6 +39,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		const int ChatAboveWindowBottom = 56;
 		const int ChatGap = 4;
 		const int NoticeClearance = 214;
+		static readonly string[] ButtonImages = ["menu", "allies", "msg"];
 
 		readonly World world;
 		readonly InterfaceBarWidget bar;
@@ -54,8 +55,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		float trainingProgress;
 		Rectangle radarArea;
 		readonly ButtonWidget[] slots;
-		readonly Widget positionCommands;
 		readonly ButtonWidget[] buttons;
+		readonly Widget ordersDivider;
 		readonly Widget worldRoot, menuRoot, chatRoot;
 		Widget noticePanel;
 		WidgetBounds originalNoticeBounds;
@@ -83,8 +84,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			trainingIcon.GetScale = () => bar.Scale;
 			trainingIcon.GetSprite = () => null;
 			commands = widget.Get("COMMAND_PANEL");
-			slots = commands.Children.OfType<ButtonWidget>().Where(b => b.Id.StartsWith("SLOT_", System.StringComparison.Ordinal)).ToArray();
-			positionCommands = commands.GetOrNull("UNIT_POSITION_COMMANDS");
+			slots = commands.Children.OfType<ButtonWidget>()
+				.Where(b => b.Id.StartsWith("SLOT_", System.StringComparison.Ordinal))
+				.OrderBy(b => int.Parse(b.Id.AsSpan(5), System.Globalization.CultureInfo.InvariantCulture))
+				.ToArray();
+			ordersDivider = commands.Get("ORDERS_DIVIDER");
 			foreach (var slot in slots)
 			{
 				var icon = slot.Get<SpriteWidget>("ICON");
@@ -216,27 +220,33 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				buttons[i].Get("ART").Bounds = new WidgetBounds(0, 0, plaque.Width, plaque.Height);
 			}
 
-			// Keep command cells in the same row and column at every bar scale.
-			var columns = CommandPanelLogic.SlotColumns;
-			var cellWidth = commands.Bounds.Width / columns;
-			var cellHeight = commands.Bounds.Height / CommandPanelLogic.SlotRows;
-			var size = Math.Min((int)(SlotSize * bar.Scale), Math.Min(cellWidth, cellHeight));
+			// The slots, each the original 38 px icon scaled with the bar, in two rows: the Orders group (the first
+			// CommandPanelLogic.OrderSlots, three columns, the same commands always in the same places), a divider, then the
+			// unit's own actions in as many columns as fit.
+			var size = (int)(SlotSize * bar.Scale);
+			var gap = (commands.Bounds.Height - SlotRows * size) / (SlotRows + 1);
+			const int OrderColumns = CommandPanelLogic.OrderSlots / SlotRows;
+
+			// Half a slot between the groups, the divider in its middle.
+			var dividerWidth = Math.Max(1, (int)(2 * bar.Scale));
+			var dividerX = OrderColumns * (size + gap) + size / 4;
+			ordersDivider.Bounds = new WidgetBounds(dividerX, gap, dividerWidth, commands.Bounds.Height - 2 * gap);
+			var actionsX = dividerX + dividerWidth + size / 4;
+			var actionColumns = Math.Max(1, (commands.Bounds.Width - actionsX) / (size + gap));
 			for (var i = 0; i < slots.Length; i++)
 			{
 				var slot = slots[i];
-				slot.Bounds = new WidgetBounds(i % columns * cellWidth + (cellWidth - size) / 2,
-					i / columns * cellHeight + (cellHeight - size) / 2, size, size);
+				var order = i < CommandPanelLogic.OrderSlots;
+				var j = order ? i : i - CommandPanelLogic.OrderSlots;
+				var columns = order ? OrderColumns : actionColumns;
+				var x = order ? gap : actionsX;
+				slot.Bounds = new WidgetBounds(x + j % columns * (size + gap), gap + j / columns * (size + gap), size, size);
 				slot.Get<SpriteWidget>("ICON").Bounds = new WidgetBounds(1, 1, size - 2, size - 2);
 				slot.Get("DIM").Bounds = new WidgetBounds(1, 1, size - 2, size - 2);
 				slot.Get("OUTLINE").Bounds = new WidgetBounds(0, 0, size, size);
 				slot.Get<LabelWidget>("PROGRESS").Bounds = new WidgetBounds(0, size - 16, size, 14);
-			}
-
-			if (positionCommands != null)
-			{
-				positionCommands.Bounds = new WidgetBounds(0, 0, commands.Bounds.Width, commands.Bounds.Height);
-				positionCommands.Get<ButtonWidget>("GUARD_POSITION").Bounds = slots[CommandPanelLogic.GuardSlot].Bounds;
-				positionCommands.Get<ButtonWidget>("HOLD_POSITION").Bounds = slots[CommandPanelLogic.HoldSlot].Bounds;
+				if (!order && j >= actionColumns * SlotRows)
+					slot.Visible = false;
 			}
 		}
 

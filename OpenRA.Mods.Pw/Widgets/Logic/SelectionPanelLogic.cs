@@ -27,7 +27,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 {
 	// The left panel of the interface bar: what is selected. One actor: its large portrait (the image's "portrait"
 	// sequence), name, health bar, and its numbers (HP, level and experience, attack, armour, the meat it carries, mana,
-	// a building's construction). Several: their small portraits with health bars; a click selects that one alone.
+	// a building's construction). Several: their small portraits with health and mana bars, and the level badge
+	// (chrome/level-badges.png, levels 1-10) in the top-right corner of each portrait; a click selects that one alone.
 	// Every part has a tooltip. InterfaceBarLogic places the panel; this lays it out inside, scaled with the bar.
 	public class SelectionPanelLogic : ChromeLogic
 	{
@@ -156,7 +157,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		}
 
 		static int FillWidth(int width, int value, int max) =>
-			(int)(width * Math.Clamp((float)value / Math.Max(1, max), 0f, 1f));
+			(int)MathF.Round(width * Math.Clamp((float)value / Math.Max(1, max), 0f, 1f), MidpointRounding.AwayFromZero);
 
 		// The attack it deals per hit: its weapon's attack plus levels and upgrades, with morale and other modifiers.
 		static int Attack(Actor actor)
@@ -430,7 +431,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				SetGroupTrack(icon, "MANA", size, size - 8, mana?.Mana ?? 0, mana?.Max ?? 0, manaFill.Color);
 
 				var title = Name(actor.Info);
-				icon.GetTooltipText = () => health != null ? $"{title} ({health.HP}/{health.MaxHP})" : title;
+				icon.GetTooltipText = () =>
+				{
+					var text = health != null ? $"{title} ({health.HP}/{health.MaxHP}" : title;
+					if (mana?.Max > 0)
+						text += FluentProvider.GetMessage("label-portrait-mana", "mana", mana.Mana, "max", mana.Max);
+
+					return health != null ? text + ")" : text;
+				};
 			}
 		}
 

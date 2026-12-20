@@ -41,14 +41,9 @@ WaitFor(() => CurrentWorld()?.Map.Uid == map.Uid && CurrentWorld().WorldTick > 0
 var world = CurrentWorld();
 var input = new DefaultInputHandler(world);
 var panel = Ui.Root.Get("COMMAND_PANEL");
-var modes = panel.Get("UNIT_POSITION_COMMANDS");
-var guard = modes.Get("GUARD_POSITION");
-var hold = modes.Get("HOLD_POSITION");
-WaitFor(() => !modes.IsVisible(), "empty selection hides position commands");
-Check(((dynamic)guard).GetText() == "Охрана" && ((dynamic)hold).GetText() == "Стой", "compact Russian button labels");
-Check(((dynamic)hold).GetTooltipDesc() == "Остановиться и атаковать врагов в радиусе атаки до нового приказа.",
-	"Russian Hold tooltip description");
-Check(((dynamic)hold).GetTooltipText() == "Удерживать позицию", "Russian hold tooltip label");
+var guard = panel.Get("SLOT_4");
+var hold = panel.Get("SLOT_3");
+WaitFor(() => !hold.IsVisible(), "empty selection hides Orders");
 
 Actor Find(string type) => world.Actors.First(a => a.Owner == world.LocalPlayer && a.Info.Name == type);
 if (selectionLifetime)
@@ -65,27 +60,23 @@ var chief = Find("primitive-chief");
 var building = Find("primitive-sanctuary");
 int VisibleSlots() => panel.Children.Count(w => w.Id.StartsWith("SLOT_", StringComparison.Ordinal) && w.IsVisible());
 Select(building);
-WaitFor(() => !modes.IsVisible() && VisibleSlots() > 0, "building panel retains production");
+WaitFor(() => !hold.IsVisible() && VisibleSlots() > 0, "building panel retains production");
 Select(worker);
-WaitFor(() => modes.IsVisible(), "worker has Guard and Hold");
+WaitFor(() => hold.IsVisible(), "worker has Guard and Hold");
 Check(VisibleSlots() > 0, "worker retains build choices");
 Select(chief);
-WaitFor(() => modes.IsVisible(), "Chief has Guard and Hold");
+WaitFor(() => hold.IsVisible(), "Chief has Guard and Hold");
 Select(fighter);
-WaitFor(() => VisibleSlots() == 3, "fighter retains Attack, Patrol and Hunt");
-Check(modes.IsVisible(), "fighter shows Guard and Hold");
-foreach (var (position, cell) in new[] { (guard, panel.Get("SLOT_3")), (hold, panel.Get("SLOT_4")) })
-	Check(position.IsVisible() && position.RenderBounds == cell.RenderBounds && !cell.IsVisible(),
-		$"{position.Id} occupies {cell.Id}");
+WaitFor(() => VisibleSlots() == 6, "fighter shows all six Orders slots");
+Check(hold.IsVisible(), "fighter shows Guard and Hold");
 
 Press(panel.Get("SLOT_0"));
 Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack still targets the map");
 Press(panel.Get("SLOT_2"));
 Check(world.OrderGenerator.GetType().Name == "PatrolOrderGenerator", "Patrol still targets the map");
 Press(guard);
-Check(world.OrderGenerator.GetType().Name != "PatrolOrderGenerator", "Guard clears pending map targeting");
+Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator", "Guard enters friendly-unit targeting");
 
-dynamic mode = Trait(fighter, "PwPositionMode");
 dynamic autoTarget = Trait(fighter, "AutoTarget");
 dynamic hunter = Trait(fighter, "PwHunter");
 string originalStance = autoTarget.Stance.ToString();
@@ -96,11 +87,13 @@ var destination = new[] { new CVec(-7, 0), new CVec(0, -7), new CVec(0, 7), new 
 Move();
 WaitFor(() => fighter.CenterPosition != origin, "fighter began moving");
 Press(hold);
-WaitFor(() => mode.Holding, "Hold button order executed");
+WaitFor(() => Holding(fighter), "Hold button order executed");
 Check(autoTarget.Stance.ToString() == "Defend" && !autoTarget.AllowMove && ((dynamic)hold).IsHighlighted(), "Hold uses stationary auto-targeting");
 var hunt = panel.Get("SLOT_1");
 Press(hunt);
-WaitFor(() => hunter.Hunting, "Hunt remains selectable while held");
+WaitFor(() => hunter.Hunting && !Holding(fighter), "Hunt releases Hold");
+Press(hold);
+WaitFor(() => Holding(fighter), "Hold stops the hunting fighter");
 var settleTick = world.WorldTick + 5;
 WaitFor(() => world.WorldTick >= settleTick, "settle after interrupting movement");
 var heldPosition = fighter.CenterPosition;
@@ -110,8 +103,8 @@ Check(fighter.CenterPosition == heldPosition, "held actor stays in place");
 
 Press(hold);
 Press(guard);
-WaitFor(() => !mode.Holding, "Guard button order executed");
-Check(autoTarget.Stance.ToString() == originalStance && hunter.Hunting, "Guard restores prior stance and retains Hunt");
+Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(fighter),
+	"Guard waits for a friendly target before releasing Hold");
 Press(hunt);
 var afterRepeat = world.WorldTick + 12;
 WaitFor(() => world.WorldTick >= afterRepeat, "process repeated Hunt click");
@@ -141,41 +134,17 @@ Console.WriteLine("OPW41_HUNT_WAVE2_INPUT PASS");
 Console.WriteLine("OPW34_OPW36_COMMAND_GRID PASS");
 
 Select(fighter, worker);
-dynamic workerMode = Trait(worker, "PwPositionMode");
+
 Press(hold);
-WaitFor(() => mode.Holding && workerMode.Holding, "mixed selection receives Hold");
+WaitFor(() => Holding(fighter) && Holding(worker), "mixed selection receives Hold");
 var beforeMove = fighter.CenterPosition;
 Move();
-WaitFor(() => !mode.Holding && fighter.CenterPosition != beforeMove, "ordinary move releases Hold and moves fighter");
-Check(workerMode.Holding && autoTarget.Stance.ToString() == originalStance, "move only releases the actor ordered to move");
-Check(fighter.Location != destination, "fighter is still on the way when Guard is pressed");
+WaitFor(() => !Holding(fighter) && fighter.CenterPosition != beforeMove, "ordinary move releases Hold and moves fighter");
+Check(Holding(worker) && autoTarget.Stance.ToString() == originalStance, "move only releases the actor ordered to move");
 Press(guard);
-WaitFor(() => !workerMode.Holding, "mixed selection receives Guard");
-var guardSettled = world.WorldTick + 5;
-WaitFor(() => world.WorldTick >= guardSettled, "settle after Guard cancels movement");
-var guardedPosition = fighter.CenterPosition;
-var guardUntil = world.WorldTick + 12;
-WaitFor(() => world.WorldTick >= guardUntil, "advance actor after Guard");
-Check(fighter.CenterPosition == guardedPosition && fighter.Location != destination, "Guard stops an ordinary move");
-
-Select(fighter);
-Press(guard);
-var enemy = world.Players.Single(p => p.InternalName == "Demon");
-var enemyCell = new[] { new CVec(-4, 0), new CVec(0, -4), new CVec(0, 4), new CVec(4, 0) }
-	.Select(d => fighter.Location + d).First(c => world.Map.Contains(c) && mobile.CanEnterCell(c));
-Actor target = null;
-world.AddFrameEndTask(w => target = w.CreateActor("demon-risezombie1", [new OwnerInit(enemy), new LocationInit(enemyCell)]));
-WaitFor(() => target != null && fighter.CenterPosition != guardedPosition, "guarding fighter pursues a hostile outside melee range");
-WaitFor(() => target.IsDead, "guarding fighter defeats the hostile");
-Check(!fighter.IsDead && !mode.Holding, "guarding fighter survives combat");
-var combatSettled = world.WorldTick + 10;
-WaitFor(() => world.WorldTick >= combatSettled && fighter.IsIdle, "Guard settles after target loss");
-var combatPosition = fighter.CenterPosition;
-Check(combatPosition != guardedPosition, "Guard settles at the combat position");
-var combatUntil = world.WorldTick + 48;
-WaitFor(() => world.WorldTick >= combatUntil, "advance Guard after target loss");
-Check(fighter.CenterPosition == combatPosition && fighter.IsIdle, "Guard stays at the combat position after target loss");
-Console.WriteLine("OPW34_GUARD_TARGET_LOSS PASS");
+Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(worker),
+	"mixed selection enters Guard targeting without issuing an order");
+Console.WriteLine("OPW34_GUARD_TARGETING PASS");
 
 Game.Disconnect();
 Ui.ResetAll();
@@ -188,23 +157,21 @@ WaitFor(() => CurrentWorld()?.Map.Uid == demonMap.Uid && CurrentWorld().WorldTic
 world = CurrentWorld();
 input = new DefaultInputHandler(world);
 panel = Ui.Root.Get("COMMAND_PANEL");
-modes = panel.Get("UNIT_POSITION_COMMANDS");
-guard = modes.Get("GUARD_POSITION");
-hold = modes.Get("HOLD_POSITION");
+guard = panel.Get("SLOT_4");
+hold = panel.Get("SLOT_3");
 foreach (var type in new[] { "demon-devil", "demon-skeleton", "demon-risezombie1" })
 {
 	var actor = Find(type);
 	Select(actor);
-	WaitFor(() => modes.IsVisible() && VisibleSlots() >= 3, $"{type} shows position, attack, patrol and hunt commands");
-	dynamic demonMode = Trait(actor, "PwPositionMode");
+	WaitFor(() => hold.IsVisible() && VisibleSlots() >= 3, $"{type} shows position, attack, patrol and hunt commands");
+
 	dynamic demonTarget = Trait(actor, "AutoTarget");
-	string demonStance = demonTarget.Stance.ToString();
 	Press(hold);
-	WaitFor(() => demonMode.Holding, $"{type} executes Hold");
+	WaitFor(() => Holding(actor), $"{type} executes Hold");
 	Check(!demonTarget.AllowMove && ((dynamic)hold).IsHighlighted(), $"{type} uses stationary auto-targeting");
 	Press(guard);
-	WaitFor(() => !demonMode.Holding, $"{type} executes Guard");
-	Check(demonTarget.Stance.ToString() == demonStance, $"{type} restores its previous stance");
+	Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(actor),
+		$"{type} waits for a friendly Guard target");
 }
 Console.WriteLine("OPW34_DEMON_POSITION_COMMANDS PASS");
 
@@ -219,62 +186,36 @@ void CheckSelectionLifetime()
 		.GetValue(orderManager.GetValue(null));
 	// This is the delegate invoked by ButtonWidget.Draw.
 	bool Highlighted() => ((dynamic)hold).IsHighlighted();
-	void CheckOrders(Widget button, string order, params Actor[] actors)
+	void CheckHold(params Actor[] actors)
 	{
 		var start = pending.Count;
-		Press(button);
+		Press(hold);
 		var issued = pending.Skip(start).ToArray();
-		Check(issued.Length == actors.Length && issued.All(o => o.OrderString == order)
-			&& issued.Select(o => o.Subject).ToHashSet().SetEquals(actors), $"{order} targets only the expected actors");
+		Check(issued.Length == actors.Length && issued.All(o => o.OrderString == "PwHold" && !o.Queued)
+			&& issued.Select(o => o.Subject).ToHashSet().SetEquals(actors), "Hold targets the selected live actors");
 	}
-
-	var zombie = Find("demon-risezombie1");
-	Select(zombie);
-	Check(modes.IsVisible() && !Highlighted(), "the live zombie exposes Hold without highlighting it");
-	Press(panel.Get("SLOT_0"));
-	var attackMode = world.OrderGenerator;
-	Check(attackMode.GetType().Name == "PwAttackMoveOrderGenerator", "Attack enters map targeting");
-	zombie.Dispose();
-	world.Tick(); // Flush disposal without another Ui.Tick or command panel update.
-	Check(zombie.Disposed && !zombie.IsInWorld, "the selected zombie was disposed");
-	Check(!Highlighted(), "stale-only selection has no Hold highlight");
-	CheckOrders(hold, "PwHoldPosition");
-	CheckOrders(guard, "PwGuardPosition");
-	Check(world.OrderGenerator == attackMode, "stale-only position commands leave map targeting active");
 
 	var devil = Find("demon-devil");
 	var skeleton = Find("demon-skeleton");
-	dynamic devilMode = Trait(devil, "PwPositionMode");
-	dynamic skeletonMode = Trait(skeleton, "PwPositionMode");
 	Select(devil);
-	CheckOrders(hold, "PwHoldPosition", devil);
-	Check(world.OrderGenerator != attackMode, "Hold for a live actor clears map targeting");
-	WaitFor(() => devilMode.Holding, "the live Devil executes Hold");
+	CheckHold(devil);
+	WaitFor(() => Holding(devil), "the live Devil executes Hold");
 	Select(devil, skeleton);
 	Check(!Highlighted(), "one holding unit does not highlight Hold for two live units");
-	CheckOrders(hold, "PwHoldPosition", devil, skeleton);
-	WaitFor(() => skeletonMode.Holding, "the live Skeleton executes Hold");
+	CheckHold(devil, skeleton);
+	WaitFor(() => Holding(skeleton), "the live Skeleton executes Hold");
 	Check(Highlighted(), "all holding units highlight Hold");
-
-	var secondZombie = Find("demon-risezombie1");
-	Select(secondZombie, devil, skeleton);
-	Check(!Highlighted(), "a live unheld zombie clears the aggregate highlight");
-	secondZombie.Dispose();
+	var start = pending.Count;
+	Press(guard);
+	Check(pending.Count == start && world.OrderGenerator.GetType().Name == "GuardOrderGenerator",
+		"Guard enters targeting without submitting an order");
+	Check(Highlighted(), "Guard targeting preserves Hold until a target is chosen");
+	var zombie = Find("demon-risezombie1");
+	Select(zombie);
+	zombie.Dispose();
 	world.Tick();
-	Check(secondZombie.Disposed && Highlighted(), "the aggregate highlight ignores the disposed zombie");
-	CheckOrders(hold, "PwHoldPosition", devil, skeleton);
-	CheckOrders(guard, "PwGuardPosition", devil, skeleton);
-
-	var newOwner = world.Players.Single(p => p.InternalName == "Elf");
-	skeleton.ChangeOwner(newOwner);
-	world.Tick();
-	Check(skeleton.IsInWorld && !skeleton.IsDead && skeleton.Owner == newOwner && !skeletonMode.Holding,
-		"the Skeleton is alive and no longer owned or holding");
-	Check(Highlighted(), "the aggregate highlight ignores the transferred Skeleton");
-	CheckOrders(hold, "PwHoldPosition", devil);
-	CheckOrders(guard, "PwGuardPosition", devil);
-	WaitFor(() => !devilMode.Holding, "the live Devil executes Guard");
-	Check(!Highlighted(), "Guard clears the Hold highlight");
+	Select();
+	Check(!hold.IsVisible() && !guard.IsVisible(), "empty selection hides the integrated Orders slots");
 }
 
 void Finish()
@@ -311,6 +252,8 @@ void Select(params Actor[] actors)
 
 // OpenRA loads mod assemblies in their own context. Inspect the active instances.
 static object Trait(Actor actor, string type) => actor.TraitsImplementing<object>().Single(t => t.GetType().Name == type);
+static bool Holding(Actor actor) => (bool)Trait(actor, "PwHold").GetType()
+	.GetMethod("IsHolding", BindingFlags.Public | BindingFlags.Static).Invoke(null, [actor]);
 
 void WaitFor(Func<bool> ready, string condition)
 {

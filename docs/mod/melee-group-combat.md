@@ -2,7 +2,7 @@
 
 How OpenPW makes groups of melee units fight well in OpenRA: what goes wrong with the engine's stock attack, the
 rules we settled on, the code that does it, and the tests that hold it in place. Written so another OpenRA mod
-(OpenSYW first) can take it over. Engine: OpenRA bleed (`a539bcd`); the APIs used also exist in release-20250330,
+(OpenSYW first) can take it over. Engine: OpenRA bleed (our fork, `c544bb8`); the APIs used also exist in release-20250330,
 but check the signatures named below against your engine.
 
 ## The problems

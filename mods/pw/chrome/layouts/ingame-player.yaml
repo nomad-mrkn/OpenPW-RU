@@ -309,3 +309,10 @@ Container@PLAYER_WIDGETS:
 							Align: Center
 							Font: TinyBold
 							Contrast: true
+				# Between the Orders group (SLOT_0-5: Attack, Hunt, Patrol, Hold, Guard, Share meat, in fixed places) and the unit's
+				# own actions (SLOT_6 on: build list, training, abilities, Unload, Tyrano commands). InterfaceBarLogic places it.
+				ColorBlock@ORDERS_DIVIDER:
+					Width: 2
+					Height: 80
+					Color: B08A58
+					Visible: false

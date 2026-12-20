@@ -114,7 +114,7 @@ player:
 			tyrano-twinrhamphos: 1
 	SquadManagerBotModule@easy:
 		RequiresCondition: enable-easy-ai
-		# Twice the engine's ticks: the world runs two ticks per original tick (tickrate-plan.md).
+		# Twice the engine's ticks: the world runs two ticks per original tick (docs/history/tickrate-plan.md).
 		AssignRolesInterval: 100
 		AttackForceInterval: 150
 		RushInterval: 1200
@@ -229,7 +229,7 @@ player:
 			tyrano-twinrhamphos: 3
 	SquadManagerBotModule@medium:
 		RequiresCondition: enable-medium-ai
-		# Twice the engine's ticks: the world runs two ticks per original tick (tickrate-plan.md).
+		# Twice the engine's ticks: the world runs two ticks per original tick (docs/history/tickrate-plan.md).
 		AssignRolesInterval: 100
 		AttackForceInterval: 150
 		RushInterval: 1200

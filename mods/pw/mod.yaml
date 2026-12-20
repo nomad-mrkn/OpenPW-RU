@@ -61,13 +61,12 @@ SpriteSequenceFormat: PwTeamSpriteSequence
 DefaultOrderGenerator: PwUnitOrderGenerator
 
 # Primitive Wars runs its game logic in ticks of 71 ms at normal speed (Pw.exe 0x563ac4, docs/game/rules.md). The mod
-# runs two world ticks for each (tickrate-plan.md, PwTime): 36 ms at normal speed, close to OpenRA's 40, with every
-# timing kept. The rules hold world ticks: durations are twice the original's, speeds half; docs/game keeps the
-# original's.
-# OrderLatency: in a multiplayer game an order is carried out this many network frames after it is given, so that every
-# player runs it on the same tick; a skirmish keeps 3 ticks (engine fork). NetFrameInterval: ticks per network frame,
-# the engine's 3. OrderLatency gives about 0.4 s at each speed, as the engine's own mods have (RA: 0.36-0.48 s):
-# Timestep x NetFrameInterval x OrderLatency. Fewer would feel quicker but stall more on a slow line.
+# runs two world ticks for each (docs/history/tickrate-plan.md, PwTime): 36 ms at normal speed, close to OpenRA's 40,
+# with every timing kept. The rules hold world ticks: durations are twice the original's, speeds half; docs/game keeps
+# the original's. OrderLatency: in a multiplayer game an order is carried out this many network frames after it is
+# given, so that every player runs it on the same tick; a skirmish keeps 3 ticks (engine fork). NetFrameInterval: ticks
+# per network frame, the engine's 3. OrderLatency gives about 0.4 s at each speed, as the engine's own mods have (RA:
+# 0.36-0.48 s): Timestep x NetFrameInterval x OrderLatency. Fewer would feel quicker but stall more on a slow line.
 GameSpeeds:
 	DefaultSpeed: default
 	Speeds:

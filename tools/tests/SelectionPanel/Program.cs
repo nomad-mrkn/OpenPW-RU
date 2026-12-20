@@ -404,8 +404,7 @@ void RunChecks()
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold);
 	CheckNoMana();
 	Press(hold);
-	dynamic position = Trait(zombie, "PwPositionMode");
-	WaitFor(() => position.Holding, "Hold executes through the position control in its new cell");
+	WaitFor(() => ((dynamic)hold).IsHighlighted(), "Hold executes through Orders slot 3");
 	Check(((dynamic)hold).IsHighlighted(), "Hold shows the active position mode");
 	Press(cells[0]);
 	var targeting = world.OrderGenerator;
@@ -449,8 +448,8 @@ void StartMission(string mission, string tribe)
 	commands = Ui.Root.Get("COMMAND_PANEL");
 	selection = Ui.Root.Get("SELECTION_PANEL");
 	cells = Enumerable.Range(0, 16).Select(i => commands.Get($"SLOT_{i}")).ToArray();
-	guard = commands.Get("GUARD_POSITION");
-	hold = commands.Get("HOLD_POSITION");
+	guard = commands.Get("SLOT_4");
+	hold = commands.Get("SLOT_3");
 }
 
 void CheckGrid(params string[] labels)

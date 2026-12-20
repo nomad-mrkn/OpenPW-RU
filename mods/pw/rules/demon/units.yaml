@@ -61,7 +61,6 @@ demon-skeleton:
 	Inherits@attack: ^Ranged
 	PwHunter:
 		Radius: 7c0
-	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -250,7 +249,6 @@ demon-devil:
 	Inherits@attack: ^Ranged
 	PwHunter:
 		Radius: 9c0
-	PwPositionMode:
 	-Crushable:
 	Passenger:
 		Weight: 12
@@ -331,7 +329,6 @@ demon-risezombie1:
 	Inherits: ^Zombie
 	PwHunter:
 		Radius: 7c0
-	PwPositionMode:
 	-PwAttackVoice:
 	RenderSprites:
 		Image: demon-risezombie1

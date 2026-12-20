@@ -176,7 +176,7 @@ positions. `Three Bridge` has no bridge objects: its bridges are sand crossings 
 The terrain cannot be a classic tileset. Across all 17 maps there are 1,397 distinct plain cells but 91,013
 distinct blended or overlaid ones. The mod therefore needs its own terrain renderer that blends the
 materials with the mask tiles at run time (a shader over the tileset texture, or chunks rendered on the CPU),
-fed from the three per-cell values. See [plan.md](../../plan.md) §4, Phase 1.
+fed from the three per-cell values. See [plan.md](../history/plan.md) §4, Phase 1.
 
 ## Confirmed by
 

@@ -112,7 +112,7 @@ command-unload-demon:
 		Start: 31
 
 # Tyrano commands (Action.trt; which icon is which is read from the art): combine (10, arrows inward), mutate (27, the
-# Mutant), split (36, arrows outward), disguise (17, a wild dinosaur) and turning back (0, the round arrows).
+# Mutant), split (36, arrows outward), disguise (17, a wild dinosaur) and turning back (19, a rider).
 command-merge:
 	icon:
 		Filename: chrome/actions-tyrano.png
@@ -136,6 +136,48 @@ command-disguise:
 command-undisguise:
 	icon:
 		Filename: chrome/actions-tyrano.png
+		Start: 19
+
+# Hold (PwHold): the original's Stop or Hold button, Action.trt 33 (a bar in a circle); Guard (the engine's Guard order:
+# follow a friendly unit and protect it), 0 (the round arrows). In each race's frame style, as the other commands.
+command-hold:
+	icon:
+		Filename: chrome/actions-primitive.png
+		Start: 33
+
+command-hold-tyrano:
+	icon:
+		Filename: chrome/actions-tyrano.png
+		Start: 33
+
+command-hold-elf:
+	icon:
+		Filename: chrome/actions-elf.png
+		Start: 33
+
+command-hold-demon:
+	icon:
+		Filename: chrome/actions-demon.png
+		Start: 33
+
+command-guard:
+	icon:
+		Filename: chrome/actions-primitive.png
+		Start: 0
+
+command-guard-tyrano:
+	icon:
+		Filename: chrome/actions-tyrano.png
+		Start: 0
+
+command-guard-elf:
+	icon:
+		Filename: chrome/actions-elf.png
+		Start: 0
+
+command-guard-demon:
+	icon:
+		Filename: chrome/actions-demon.png
 		Start: 0
 
 # The Demon spells (chrome/magic-demon.png: Magic.trt, one icon per JW2_11 record).

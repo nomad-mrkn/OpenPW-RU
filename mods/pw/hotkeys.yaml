@@ -2,3 +2,17 @@ Patrol: P
 	Description: hotkey-description-patrol
 	Types: Unit
 	Contexts: player
+
+# The original's keys (its manual, ShortKey.htm): H Stop or Hold, Z Hunt. H was the engine's camera jump to the base,
+# which moves to Home.
+Hold: H
+	Description: hotkey-description-hold
+	Types: Unit
+	Contexts: player
+
+Hunt: Z
+	Description: hotkey-description-hunt
+	Types: Unit
+	Contexts: player
+
+CycleBase: HOME

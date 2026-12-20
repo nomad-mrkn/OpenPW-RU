@@ -132,8 +132,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			if (!Hunting || IsTraitDisabled || self.TraitOrDefault<PwPositionMode>()?.Holding == true
-				|| !self.IsIdle && self.CurrentActivity is not FlyIdle { NextActivity: null }
+			if (!Hunting || IsTraitDisabled || PwHold.IsHolding(self)
+				|| (!self.IsIdle && self.CurrentActivity is not FlyIdle { NextActivity: null })
 				|| (self.World.WorldTick + self.ActorID) % Info.ScanInterval != 0)
 				return;
 

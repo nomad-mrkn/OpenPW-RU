@@ -54,6 +54,10 @@ tooltip-patrol = Укажите точку. Отряд будет ходить �
 label-unload = Высадить
 tooltip-unload = Укажите место, где транспорт остановится или приземлится и высадит пассажиров.
 tooltip-unload-empty = На борту никого нет.
+label-hold = Удерживать
+tooltip-hold = Остановиться и атаковать врагов в радиусе атаки до нового приказа.
+label-guard = Охранять
+tooltip-guard = Укажите дружественный отряд или здание. Отряды будут следовать за целью и атаковать тех, кто на неё нападает.
 label-share-meat = Поделиться мясом
 tooltip-share-meat = Выбранные отряды соберутся и разделят мясо поровну. Всего { $total }, отрядов { $units }, по { $each } каждому.
 tooltip-berries = Рабочие собирают ягоды с кустов. Ягоды нужны для строительства, найма и исследований.
@@ -69,6 +73,7 @@ label-stat-level = Уровень { $level } (опыт { $xp }/{ $next })
 label-stat-attack = Атака { $attack }
 label-stat-armor = Броня { $armor }
 label-stat-mana = Мана { $mana }/{ $max }
+label-portrait-mana = , { $mana }/{ $max } маны
 label-stat-construction = Строительство { $percent }%
 notification-construction-completed = Строительство завершено: { $name }
 notification-research-completed = Исследование завершено: { $name }
@@ -78,6 +83,8 @@ notification-training-completed = Подготовка завершена: { $na
 label-end-elapsed = Прошло времени: { $time }
 label-end-continue = Щёлкните, чтобы продолжить
 hotkey-description-patrol = Патрулировать
+hotkey-description-hold = Удерживать
+hotkey-description-hunt = Охота
 
 ## OpenRA engine UI
 

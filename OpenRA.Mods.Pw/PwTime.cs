@@ -11,8 +11,8 @@
 
 namespace OpenRA.Mods.Pw
 {
-	// The original game's ticks and the world's (tickrate-plan.md). The rules hold world ticks; docs/game holds the
-	// original's. A value the code takes from the original (Pw.exe) goes through here.
+	// The original game's ticks and the world's (docs/history/tickrate-plan.md). The rules hold world ticks; docs/game
+	// holds the original's. A value the code takes from the original (Pw.exe) goes through here.
 	public static class PwTime
 	{
 		// World ticks in one original tick.

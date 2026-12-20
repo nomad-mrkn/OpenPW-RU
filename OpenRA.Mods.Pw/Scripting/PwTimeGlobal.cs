@@ -19,7 +19,8 @@ namespace OpenRA.Mods.Pw.Scripting
 		public PwTimeGlobal(ScriptContext context)
 			: base(context) { }
 
-		[Desc("World ticks in one original tick (tickrate-plan.md): the campaign's and the tests' times are original ticks.")]
+		[Desc("World ticks in one original tick (docs/history/tickrate-plan.md): the campaign's and the tests' times are",
+			"original ticks.")]
 		public int TicksPerOriginal => PwTime.TicksPerOriginal;
 
 		[Desc("The world ticks of an original duration.")]

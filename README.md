@@ -2,7 +2,7 @@
 
 A restoration of **Primitive Wars** (Arxel Tribe, Wizard Soft, 2001) on the [OpenRA](https://www.openra.net)
 engine, built with the OpenRA Mod SDK. The engine is downloaded automatically by the first build, from our fork
-[iakraptis/OpenRA](https://github.com/iakraptis/OpenRA) (branch `netframe`: upstream OpenRA `bleed` plus our engine
+[iakraptis/OpenRA](https://github.com/iakraptis/OpenRA) (branch `headless-rl`: upstream OpenRA `bleed` plus our engine
 fixes, pinned by commit in `mod.config`).
 
 This repository holds only code, rules and documentation. No original game files are included: the asset installer
@@ -31,7 +31,7 @@ computer players following the original's AI scripts. A won mission opens the ne
 between games (`pw-campaign.yaml` in the OpenRA support folder). They are not
 playtested, and balance will be off.
 The decoded file formats are documented in [docs/formats/](docs/formats/), the game rules recovered from the
-original in [docs/game/](docs/game/), and the roadmap in [plan.md](plan.md).
+original in [docs/game/](docs/game/).
 
 ## Installing
 
@@ -65,6 +65,7 @@ install-assets.cmd [PATH TO PRIMITIVE WARS]
 launch-game.cmd       # start the mod (Linux/macOS: ./launch-game.sh)
 make.cmd test         # YAML and lint checks
 make.cmd check        # C# style checks
+python run_tests.py   # the test suite: Lua test maps run headless (--only map1,map2 for some)
 ```
 
 

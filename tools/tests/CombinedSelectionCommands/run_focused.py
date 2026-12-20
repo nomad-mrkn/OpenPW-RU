@@ -16,8 +16,7 @@ ENGINE_BINARIES = {
     "OpenRA.Mods.Common.dll": "8c8eb2770883f0424fecf5cd0fb10597eacd9544c1c78c5672d5863d0c0b28f1",
     "OpenRA.Platforms.Null.dll": "715998676d37b41f49029cf8e63a9d2a6e444c041645f88aff377d9d73d053c9",
 }
-HISTORICAL_PROGRAM = "2d8169498340fd463309efef7f335eb6dd1b5051c71e7e56c2a64c08ca80334e"
-COMBINED_PROGRAM = "77323ec0ab6cc50670feda324d2e71cdd57ce2cbdacace6ef25b52b4118a1300"
+COMBINED_PROGRAM = "b5731748a1479df97e06aed4e75b1dcaae66fe93feb8e5362a49603bcada3e12"
 COMPILE_RECIPE = "d3073ac57428db3cf051865953439b0d4ad67012b168b7dbbff9fc85f3307ef6"
 
 
@@ -39,10 +38,10 @@ def main():
     support_input = args.replay_root.resolve() / "support"
     dotnet = args.dotnet.resolve(strict=True)
     mod_recipe = args.compile_recipe.resolve(strict=True)
-    old_probe = HERE.parent / "UnitPositionCommands"
+    command_probe = HERE.parent / "UnitPositionCommands"
     if (engine_input / "VERSION").read_text(encoding="utf-8").strip() != ENGINE_VERSION:
         raise SystemExit("Engine version mismatch")
-    require_hash(old_probe / "Program.cs", HISTORICAL_PROGRAM)
+    require_hash(command_probe / "Program.cs", COMBINED_PROGRAM)
     require_hash(mod_recipe, COMPILE_RECIPE)
     for name, digest in ENGINE_BINARIES.items():
         require_hash(engine_input / "bin" / name, digest)
@@ -123,19 +122,15 @@ def main():
     compile_project(private_recipe, "compile-mod")
     shutil.copyfile(build / "compiled/OpenRA.Mods.Pw.dll", bin_dir / "OpenRA.Mods.Pw.dll")
 
-    position = stage_project(old_probe)
+    position = stage_project(command_probe)
     panel = stage_project(HERE.parent / "SelectionPanel")
-    patch = build / "position-commands.patch"
-    patch.write_text((HERE / patch.name).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    run("apply-presentation", ["git", "apply", "--no-index", "--unidiff-zero", patch], position.parent)
-    require_hash(position.parent / "Program.cs", COMBINED_PROGRAM)
     for project in (position, panel):
         compile_project(project, f"compile-{project.stem}")
         for artifact in (project.parent / "bin/Release/net10.0").glob(f"{project.stem}.*"):
             shutil.copyfile(artifact, bin_dir / artifact.name)
 
     replay("position-commands", position, (
-        "OPW34_OPW36_COMMAND_GRID PASS", "OPW34_GUARD_TARGET_LOSS PASS",
+        "OPW34_OPW36_COMMAND_GRID PASS", "OPW34_GUARD_TARGETING PASS",
         "OPW34_DEMON_POSITION_COMMANDS PASS", "OPW34_POSITION_COMMANDS_FOCUSED PASS",
     ))
     replay("selection-lifetime", position, ("OPW34_SELECTION_LIFETIME PASS",), "--selection-lifetime")

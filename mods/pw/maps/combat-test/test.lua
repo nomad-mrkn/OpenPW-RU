@@ -17,7 +17,7 @@ do
     local function Check(ok, message) return BaseCheck(ok, "Combat: " .. message) end
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("Combat: " .. message, timeout, cond, andThen) end
     local function FinishWhenDone(_, deadline) Deadline = math.max(Deadline, deadline) end
-    local AttackMove, ControlGroups, Exposure, FirstHit, RangedStandOff, GroupAttack, GroupEngage, GroupFocus, MeleeAround, Patrolling, MeleeBlocked, MissileModes, Repairing, Voices, WorldLoaded, enemy, me
+    local AttackMove, ControlGroups, Exposure, Holding, FirstHit, RangedStandOff, GroupAttack, GroupEngage, GroupFocus, MeleeAround, Patrolling, MeleeBlocked, MissileModes, Repairing, Voices, WorldLoaded, enemy, me
     -- Combat. Damage is the original rule: attack minus the target's armour, at least 1 (docs/game/rules.md).
     -- 1. A melee hit (Powerman, attack 25) takes 25 from a Buildman (armour 0).
     -- 2. An arrow (Soldier, attack 20) takes 17 from a Powerman (armour 3).
@@ -41,6 +41,9 @@ do
     --    first hits it from more than 3 cells away (a melee unit walks next to it).
     -- 13. Control groups, with the keys: Ctrl+1 makes a group of the selected Powerman, Ctrl+2 of two others; 1 and 2
     --    then select each group again, whatever is selected before.
+    -- 14. Hold (the command panel's Orders, key H): a selected Powerman on its way stops where it is and stays, and the
+    --    next order ends the hold. The Orders group keeps its places: Attack, Hunt, Patrol, Hold, Guard; a building
+    --    selected alone has none, only what it trains.
     WorldLoaded = function()
         me = Player.GetPlayer("Combat")
         enemy = Player.GetPlayer("Creeps")
@@ -60,6 +63,7 @@ do
         Later(5, Voices)
         Later(5, RangedStandOff)
         Later(5, ControlGroups)
+        Later(5, Holding)
         Exposure()
         Later(200, Repairing)
         FinishWhenDone("COMBAT", 2500)
@@ -77,6 +81,43 @@ do
     end
 
     -- Groups hold only the local player's units (the map's playable Multi0).
+    -- Groups, Hold's key and the panel answer only for the local player's units (the map's playable Multi0).
+    Holding = function()
+        local player = Player.GetPlayer("Multi0")
+        local holder = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(20, 32) })
+        Later(1, function()
+            PwTest.Select(holder)
+            local slots = PwTest.CommandSlots()
+            Check(string.find(slots, "^Attack %(A%),Hunt %(off%) %(Z%),Patrol %(P%),Hold %(H%),Guard %(D%),%-|") ~= nil,
+                "the Orders group keeps its places (" .. slots .. ")")
+            holder.Move(At(34, 32))
+        end)
+        -- Under way, H: it stops where it is (the order arrives a frame later) and stays.
+        local stopped
+        -- Other sections select their own units meanwhile: select it again first.
+        Later(20, function()
+            PwTest.Select(holder)
+            Check(PwTest.PressHotkey("Hold"), "H is handled")
+            Later(3, function()
+                Check(PwTest.Holding(holder), "H puts the selected Powerman on hold")
+                stopped = holder.Location
+                Check(stopped.X < At(34, 32).X, "it stops short of where it was going (" .. tostring(stopped) .. ")")
+            end)
+        end)
+        Later(120, function()
+            Check(holder.Location == stopped, "the holding Powerman stays where it stopped (" .. tostring(holder.Location) .. ")")
+            PwTest.MoveOrder(holder, At(20, 34))
+            Later(2, function() Check(not PwTest.Holding(holder), "the next order ends the hold") end)
+        end)
+        local sanctuary = Actor.Create("primitive-sanctuary", true, { Owner = player, Location = At(30, 37) })
+        Later(2, function()
+            PwTest.Select(sanctuary)
+            local slots = PwTest.CommandSlots()
+            Check(string.find(slots, "^%-,%-,%-,%-,%-,%-|.+") ~= nil, "a building alone has no Orders, only what it trains (" .. slots .. ")")
+            PwTest.Select(holder)
+        end)
+    end
+
     ControlGroups = function()
         local player = Player.GetPlayer("Multi0")
         local one = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(36, 22) })
@@ -611,7 +652,9 @@ do
     local DinosaurKill, Kill, LevelNine, LevelUp, LongRange, MachineKill, WorldLoaded, enemy, me
     -- Levels (docs/game/rules.md). A kill gives the killer the victim's population as experience: units, machines and
     -- wild creatures alike. Every XpPerLevel is a level, up to 9; attack and armour grow to their caps, and Level.lvt
-    -- adds range (Soldier +160 px at level 9).
+    -- adds range (Soldier +160 px at level 9). The selection panel shows levels from 1, on the Level line and as a badge on
+    -- each portrait of a unit that gains levels (large and in a group), updated as it levels.
+    -- In a group, a unit with mana has a mana bar on its portrait.
     WorldLoaded = function()
         me = Player.GetPlayer("Levels")
         enemy = Player.GetPlayer("Creeps")
@@ -667,6 +710,35 @@ do
             Check(PwTest.Level(man) == maxLevel and PwTest.Experience(man) == 0, "levels stop at " .. maxLevel .. ", with no experience left over")
             stats = PwTest.SelectionStats()
             Check(string.find(stats, "Level " .. (maxLevel + 1) .. " (", 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
+        end)
+
+        -- The level badge on the portraits: a new unit shows 1; a level gained while selected shows at once; the top level
+        -- shows 10 and stays there; in a group, each unit that gains levels has its own, a building none.
+        local fresh = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(30, 3) })
+        local house = Actor.Create("primitive-house", true, { Owner = me, Location = At(32, 6) })
+        Later(1, function()
+            PwTest.Select(fresh)
+            local badges = PwTest.LevelBadges()
+            Check(badges == "1|", "a new unit's portrait shows level 1 (" .. badges .. ")")
+            PwTest.GiveExperience(fresh, PwTest.ExperiencePerLevel(fresh))
+            badges = PwTest.LevelBadges()
+            Check(badges == "2|", "a level gained while selected shows at once (" .. badges .. ")")
+            PwTest.GiveLevels(fresh, maxLevel)
+            PwTest.GiveExperience(fresh, 10 * PwTest.ExperiencePerLevel(fresh))
+            badges = PwTest.LevelBadges()
+            Check(badges == (maxLevel + 1) .. "|", "the top level shows " .. (maxLevel + 1) .. " and stays (" .. badges .. ")")
+            PwTest.SelectAll({ fresh, man, house })
+            badges = PwTest.LevelBadges()
+            Check(badges == "|" .. (maxLevel + 1) .. "," .. (maxLevel + 1) .. ",-", "in a group each unit shows its level, a building none (" .. badges .. ")")
+
+            -- A unit with mana has a mana bar on its group portrait, as full as its mana; the others none.
+            local chief = Actor.Create("primitive-chief", true, { Owner = me, Location = At(30, 8) })
+            Later(1, function()
+                PwTest.SetMana(chief, PwTest.MaxMana(chief) / 2)
+                PwTest.SelectAll({ chief, fresh })
+                local bars = PwTest.GroupManaBars()
+                Check(bars == "50,-", "a Chief at half mana has a half-full mana bar, a PowerMan none (" .. bars .. ")")
+            end)
         end)
     end
 

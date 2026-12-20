@@ -77,6 +77,11 @@ tooltip-patrol = Click a place: they go back and forth between where they are an
 label-unload = Unload
 tooltip-unload = Click the ground where the transports should land or stop and let their passengers out.
 tooltip-unload-empty = Nothing on board.
+tooltip-command-unavailable = None of the selected units can do this.
+label-hold = Hold
+tooltip-hold = They stop where they are and stay, attacking only enemies within reach, until given another order.
+label-guard = Guard
+tooltip-guard = Click a friendly unit or building: they follow it and fight what attacks it.
 label-share-meat = Share meat
 tooltip-share-meat = The selected units meet and split their meat evenly: { $total } among { $units }, { $each } each.
 label-ability-fall-out-locked = Fall out: research Improve Fall out for Chief at the Sanctuary
@@ -168,6 +173,7 @@ tooltip-drop-meat = { $meat ->
    *[other] Drop the { $meat } meat it carries.
 }
 label-stat-mana = Mana { $mana }/{ $max }
+label-portrait-mana = , { $mana }/{ $max } mana
 tooltip-stat-mana = Mana for abilities; it refills over time.
 label-stat-construction = Building { $percent }%
 tooltip-stat-construction = Under construction: a Buildman inside is building it.
@@ -191,6 +197,8 @@ label-end-continue = Click to continue
 
 ## hotkeys.yaml
 hotkey-description-patrol = Patrol
+hotkey-description-hold = Hold
+hotkey-description-hunt = Hunt
 
 ## Skirmish lobby display names (OPW-15). label-skirmish-game names the local server that
 ## Game.CreateLocalServer opens for a skirmish (the lobby title). map-title-<slug> and

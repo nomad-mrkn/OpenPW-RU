@@ -17,7 +17,7 @@ local HasCue = function(player, kind)
 end
 
 local HasLine = function(text)
-    return string.find(PwTest.NotificationLines(), text, 1, true) ~= nil
+    return string.find(PwTest.CompletionNotices(), text, 1, true) ~= nil
 end
 
 local FindHouse = function(player, cell)
@@ -91,12 +91,11 @@ WorldLoaded = function()
                     function() return PwTest.QueueLength(Sanctuary) == 0 end,
                     function()
                         Check(PwTest.Researched(player, GrantedUpgrade), "the scripted grant is retained")
-                        local lines = PwTest.NotificationLines()
                         PwTest.Train(Sanctuary, Worker)
                         WaitFor("a trained BuildMan adds a training pulse", trainTime + 200,
                             function() return HasCue(player, "Training") end,
                             function(trained)
-                                if trained then Check(PwTest.NotificationLines() == lines, "training adds no text line") end
+                                if trained then Check(PwTest.CompletionNotices() == "", "training adds no text line (" .. PwTest.CompletionNotices() .. ")") end
                             end)
                     end)
             end)

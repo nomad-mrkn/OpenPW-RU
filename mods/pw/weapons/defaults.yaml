@@ -1,7 +1,7 @@
-# Weapon templates (plan.md §3.3). Concrete weapons set damage (the unit's attack), range, reload and projectile
-# speed only. Original values convert as: pixels x 32 = WDist (32 px = 1c0), ticks = ticks.
-# Projectile speeds match the original: an arrow of 18 px a tick flies 576 WDist (about 8 cells a second).
-# Damage is the original rule, attack minus armour and at least 1 (SubtractArmorDamage, docs/game/rules.md).
+# Weapon templates (docs/history/plan.md §3.3). Concrete weapons set damage (the unit's attack), range, reload and
+# projectile speed only. Original values convert as: pixels x 32 = WDist (32 px = 1c0), ticks = ticks. Projectile speeds
+# match the original: an arrow of 18 px a tick flies 576 WDist (about 8 cells a second). Damage is the original rule,
+# attack minus armour and at least 1 (SubtractArmorDamage, docs/game/rules.md).
 
 # Missiles follow the original's modes (PwBullet, docs/formats/effect.md): mode 2 tracks its unit and hands the damage straight
 # to it (nobody beside it is hurt; with splash, the damage spreads around it); mode 4 pierces enemies along its path;

@@ -349,7 +349,7 @@ static bool HasLine(Widget display, string text) => display.Children.Any(line =>
 
 Actor Find(string type) => world.Actors.First(a => a.Owner == world.LocalPlayer && a.Info.Name == type);
 
-bool ActiveCommands() => slots.Any(s => s.IsVisible()) || commands.Get("UNIT_POSITION_COMMANDS").IsVisible();
+bool ActiveCommands() => slots.Any(s => s.IsVisible());
 
 void CheckEmpty()
 {

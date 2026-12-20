@@ -55,7 +55,6 @@ tyrano-masos:
 	Inherits@attack: ^Melee
 	PwHunter:
 		Radius: 7c0
-	PwPositionMode:
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -194,7 +193,6 @@ tyrano-dilophos:
 	Inherits@disguise: ^Disguisable
 	PwHunter:
 		Radius: 7c0
-	PwPositionMode:
 	Passenger:
 		Weight: 2
 	# Level.lvt has a row 4 bonus for it, which no code reads (docs/game/rules.md).

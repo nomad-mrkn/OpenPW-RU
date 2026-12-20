@@ -60,6 +60,9 @@ namespace OpenRA.Mods.Pw.Tests
 		public void OrderOn(Actor actor, string order, Actor target) =>
 			Resolve(actor, new Order(order, actor, Target.FromActor(target), false));
 
+		[Desc("Give the unit the Move order to a cell, as a right click does (Lua's Move skips the order).")]
+		public void MoveOrder(Actor unit, CPos cell) => Resolve(unit, new Order("Move", unit, Target.FromCell(unit.World, cell), false));
+
 		[Desc("Send a unit with the Attack command to a place, as the command panel's button and a click do (the real ",
 			"AttackMove order; Lua's AttackMove queues the activity itself, without the order).")]
 		public void AttackMove(Actor unit, CPos cell) => Resolve(unit, new Order("AttackMove", unit, Target.FromCell(unit.World, cell), false));
@@ -200,6 +203,15 @@ namespace OpenRA.Mods.Pw.Tests
 		public string CompletionCues(Player player) =>
 			string.Join(",", player.PlayerActor.TraitOrDefault<PwCompletionIndicators>()?.Cues.Select(c => c.Type.ToString()) ?? []);
 
+		[Desc("The completion notices visible over the minimap now, as ExposureRadarWidget draws them from PwCompletionIndicators", "(construction and research; training shows no text), oldest first, separated by |.")]
+		public string CompletionNotices()
+		{
+			var world = Context.World;
+			return string.Join("|", world.LocalPlayer?.PlayerActor.TraitOrDefault<PwCompletionIndicators>()?.Cues
+				.Where(c => c.Type != PwCompletionIndicators.Kind.Training && PwCompletionIndicators.NoticeVisibleAt(world.WorldTick - c.StartTick))
+				.Select(c => c.NoticeText()) ?? []);
+		}
+
 		[Desc("How many attack markers (PwAttackAnnouncement) show on the player's minimap now.")]
 		public int AttackMarkers(Player player)
 		{
@@ -274,6 +286,9 @@ namespace OpenRA.Mods.Pw.Tests
 			if (!Game.ModData.Hotkeys.Definitions.Any(d => d.Name == name))
 				return false;
 
+			// The panels set their buttons' keys as they update: let them see the current selection first, as the frames
+			// between a click and a key press do.
+			OpenRA.Widgets.Ui.Tick();
 			var key = Game.ModData.Hotkeys[name].GetValue();
 			var handled = OpenRA.Widgets.Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = key.Key, Modifiers = key.Modifiers, MultiTapCount = 1 });
 			OpenRA.Widgets.Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Up, Key = key.Key, Modifiers = key.Modifiers, MultiTapCount = 1 });
@@ -287,6 +302,49 @@ namespace OpenRA.Mods.Pw.Tests
 			return string.Join("|", OpenRA.Widgets.Ui.Root.Get("SELECTION_PANEL").Children
 				.OfType<OpenRA.Mods.Common.Widgets.LabelWithTooltipWidget>()
 				.Where(w => w.Id.StartsWith("LINE_", System.StringComparison.Ordinal) && w.IsVisible()).Select(w => w.GetText()));
+		}
+
+		[Desc("The level badges the selection panel shows after an interface update: the large portrait's (empty when hidden),",
+			"then | and each visible grid portrait's, comma separated (- for a portrait without one).")]
+		public string LevelBadges()
+		{
+			OpenRA.Widgets.Ui.Tick();
+			var panel = OpenRA.Widgets.Ui.Root.Get("SELECTION_PANEL");
+			var portrait = panel.Get<OpenRA.Mods.Pw.Widgets.StretchedImageWidget>("LEVEL_BADGE");
+			var grid = panel.Children.Where(w => w.Id.StartsWith("UNIT_", System.StringComparison.Ordinal) && w.IsVisible())
+				.Select(w => w.Get<OpenRA.Mods.Pw.Widgets.StretchedImageWidget>("LEVEL_BADGE"))
+				.Select(b => b.IsVisible() ? b.GetImageName() : "-");
+			return (portrait.IsVisible() ? portrait.GetImageName() : "") + "|" + string.Join(",", grid);
+		}
+
+		[Desc("Whether the unit is holding its place (PwHold, the Hold command).")]
+		public bool Holding(Actor actor) => PwHold.IsHolding(actor);
+
+		[Desc("The command panel's slots after an interface update: each visible slot's tooltip title, with ! when it is",
+			"greyed out, or - for a hidden slot; | between the Orders group (the first six) and the unit's own actions.")]
+		public string CommandSlots()
+		{
+			OpenRA.Widgets.Ui.Tick();
+			var slots = OpenRA.Widgets.Ui.Root.Get("COMMAND_PANEL").Children.OfType<OpenRA.Mods.Common.Widgets.ButtonWidget>()
+				.Where(b => b.Id.StartsWith("SLOT_", System.StringComparison.Ordinal)).ToArray();
+			static string Name(OpenRA.Mods.Common.Widgets.ButtonWidget b) =>
+				!b.IsVisible() ? "-" : (b.IsDisabled() ? "!" : "") + (b.GetTooltipText?.Invoke() ?? "");
+			var orders = slots.Take(OpenRA.Mods.Pw.Widgets.Logic.CommandPanelLogic.OrderSlots).Select(Name);
+			var actions = slots.Skip(OpenRA.Mods.Pw.Widgets.Logic.CommandPanelLogic.OrderSlots).Where(b => b.IsVisible()).Select(Name);
+			return string.Join(",", orders) + "|" + string.Join(",", actions);
+		}
+
+		[Desc("The mana bars on the group's portraits after an interface update: each visible portrait's bar as a percentage of",
+			"its full width, comma separated (- for a portrait without one).")]
+		public string GroupManaBars()
+		{
+			OpenRA.Widgets.Ui.Tick();
+			var panel = OpenRA.Widgets.Ui.Root.Get("SELECTION_PANEL");
+			return string.Join(",", panel.Children.Where(w => w.Id.StartsWith("UNIT_", System.StringComparison.Ordinal) && w.IsVisible())
+				.Select(w => (Bar: w.Get("MANA"), Back: w.Get("MANA_BACK")))
+				.Select(p => p.Bar.IsVisible()
+					? (p.Bar.Bounds.Width * 100 / System.Math.Max(1, p.Back.Bounds.Width)).ToString(System.Globalization.CultureInfo.InvariantCulture)
+					: "-"));
 		}
 
 		[Desc("Whether exactly these actors are selected.")]

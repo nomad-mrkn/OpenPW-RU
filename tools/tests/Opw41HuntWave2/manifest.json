@@ -9,8 +9,8 @@
   "archived_combined_program_sha256": "77323ec0ab6cc50670feda324d2e71cdd57ce2cbdacace6ef25b52b4118a1300",
   "sources": {
     "tools/tests/UnitPositionCommands/Program.cs": {
-      "bytes": 14728,
-      "sha256": "2d8169498340fd463309efef7f335eb6dd1b5051c71e7e56c2a64c08ca80334e"
+      "bytes": 11198,
+      "sha256": "b5731748a1479df97e06aed4e75b1dcaae66fe93feb8e5362a49603bcada3e12"
     },
     "tools/tests/UnitPositionCommands/UnitPositionCommands.csproj": {
       "bytes": 339,
@@ -21,20 +21,20 @@
       "sha256": "9a43129c8e814817059fbb34c4dc773683842bc27cae18ed2b96b5ea4359e2fb"
     },
     "tools/tests/CombinedSelectionCommands/run_focused.py": {
-      "bytes": 7057,
-      "sha256": "8eb4ed9d4a7d138c811433a81adbaa74fa41990533004b1496e29a7b49e54791"
+      "bytes": 6509,
+      "sha256": "92f250c45f833c00b9da7f24ae632369ccdd0e467488b5d70fafc4205bef0e71"
     },
     "tools/tests/Opw41HuntWave2/Program.cs": {
-      "bytes": 17079,
-      "sha256": "e9bfb66ad458c728d435fbb93192bbdb71ace66821bf9a758d4e5a2ed2a742f5"
+      "bytes": 13036,
+      "sha256": "5b4c6d79e885aa65e138f5b9f3d99f80ca9e5e467acc7ceb0591d8c9728e0e94"
     },
     "tools/tests/Opw41HuntWave2/Opw41HuntWave2.csproj": {
       "bytes": 407,
       "sha256": "e7856b1dcc1ee3b5de9760dedddcc43a5002f321a45642a10aa8f6f00eacfade"
     },
     "tools/tests/SelectionPanel/Program.cs": {
-      "bytes": 13144,
-      "sha256": "d6e11a577e7bb1f34664bac21ae36af3929dfc903f9e345caebf3c7e7edc7166"
+      "bytes": 23760,
+      "sha256": "a12b57f66cea0f6626b61928cc49018980a9ef46703f5a4a8be1fce58dbd508e"
     },
     "tools/tests/SelectionPanel/SelectionPanel.csproj": {
       "bytes": 339,
@@ -273,5 +273,6 @@
       "matched": true,
       "expected_failure": null
     }
-  ]
+  ],
+  "source_description": "Integrated Orders slots: Hold in SLOT_3, Guard targeting in SLOT_4. Source hashes updated; runtime receipts describe the archived run and have not been rerun."
 }
