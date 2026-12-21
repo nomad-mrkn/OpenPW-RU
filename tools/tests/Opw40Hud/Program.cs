@@ -59,7 +59,9 @@ var renderer = (WorldRenderer)typeof(Game).GetField("worldRenderer", PrivateStat
 var hud = Ui.Root.Get<InterfaceBarWidget>("INTERFACE_BAR");
 var selection = Ui.Root.Get("SELECTION_PANEL");
 var commands = Ui.Root.Get("COMMAND_PANEL");
-var slots = Enumerable.Range(0, 16).Select(i => commands.Get<SlotButtonWidget>($"SLOT_{i}")).ToArray();
+// Orders use separate widgets over the action grid, in stock screen order.
+var orders = new[] { 0, 1, 2, 4, 3, 5 }.Select(i => commands.Get<SlotButtonWidget>($"SLOT_{i}")).ToArray();
+var slots = Enumerable.Range(6, 16).Select(i => commands.Get<SlotButtonWidget>($"SLOT_{i}")).ToArray();
 var training = Ui.Root.Get("TRAINING_PANEL");
 var group = Enumerable.Range(0, 24).Select(i => selection.Get<ButtonWidget>($"UNIT_{i}")).ToArray();
 var chief = Find("primitive-chief");
@@ -77,6 +79,7 @@ Check(Ui.Root.Get("RADAR").Bounds.ToRectangle() == hud.RadarArea, "Radar uses th
 Check(slots.Take(8).All(s => s.Bounds.Y == slots[0].Bounds.Y) &&
 	slots.Skip(8).All(s => s.Bounds.Y == slots[8].Bounds.Y) && slots[8].Bounds.Y > slots[0].Bounds.Y,
 	"The 16 published command slots retain two aligned rows");
+Check(orders.All(slot => hud.CommandArea.Contains(slot.RenderBounds)), "All Orders fit their well");
 for (var i = 0; i < 8; i++)
 	Check(slots[i].Bounds.X == slots[i + 8].Bounds.X && (i == 0 || slots[i - 1].RenderBounds.Right <= slots[i].RenderBounds.Left),
 		"Command cells align by column and do not overlap");
@@ -90,24 +93,36 @@ CheckCoreCommands();
 Check(slots[5].IsVisible() && slots[5].IsDisabled(), "Chief's locked ability remains in its published slot");
 CheckWorldCue(chief, true);
 Badge(selection, chief.Trait<PwLevels>().Level + 1);
+var chiefLevels = chief.Trait<PwLevels>();
+var levelLabel = selection.Get<LabelWithTooltipWidget>("LEVEL");
+var xpLabel = selection.Get<LabelWithTooltipWidget>("EXPERIENCE");
+Check(levelLabel.IsVisible() && levelLabel.GetText() == FluentProvider.GetMessage("label-selection-level", "level", chiefLevels.Level + 1)
+	&& xpLabel.IsVisible() && xpLabel.GetText() == FluentProvider.GetMessage("label-selection-xp", "xp", chiefLevels.Experience, "next", chiefLevels.ExperiencePerLevel),
+	"Visible level and XP labels match the selected Chief");
 var health = chief.Trait<IHealth>();
 var mana = chief.Trait<PwMana>();
-var healthWidth = selection.Get("HEALTH_FILL").Bounds.Width;
-var manaWidth = selection.Get("MANA_FILL").Bounds.Width;
+var portraitBounds = selection.Get("PORTRAIT").RenderBounds;
+var healthLabel = selection.Get<LabelWithTooltipWidget>("HEALTH_VALUE");
+var manaLabel = selection.Get<LabelWithTooltipWidget>("MANA_VALUE");
+Check(healthLabel.RenderBounds.Top >= portraitBounds.Bottom && manaLabel.RenderBounds.Top >= healthLabel.RenderBounds.Bottom &&
+	Math.Abs(Center(healthLabel.RenderBounds).X - Center(portraitBounds).X) <= 1 &&
+	Math.Abs(Center(manaLabel.RenderBounds).X - Center(portraitBounds).X) <= 1,
+	"HP and mana are centered in consecutive rows below the portrait");
+Check(healthLabel.GetColor() == Color.FromArgb(0, 255, 0) && manaLabel.GetColor() == Color.FromArgb(0, 255, 255),
+	"Full HP is green and mana is cyan");
+if (size == "800,600")
+	Check(portraitBounds == new Rectangle(19, 518, 50, 50) && selection.Get("NAME").RenderBounds.Left == 75 &&
+		selection.Get("LEVEL").RenderBounds.Left == 79 && selection.Get("EXPERIENCE").RenderBounds.Left == 139,
+		"Native portrait, title and stat columns match the stock panel");
 CheckStats("label-stat-hp", "hp", health.HP, health.MaxHP);
 CheckStats("label-stat-mana", "mana", mana.Mana, mana.Max);
-Check(selection.Get("MANA_BACK").IsVisible() && manaWidth > 0, "A caster has a visible, filled mana track");
 chief.InflictDamage(chief, new Damage(15));
 Check(mana.Spend(mana.Mana / 2), "Spend part of the caster's mana");
 TickUi();
-Check(selection.Get("HEALTH_FILL").Bounds.Width < healthWidth && selection.Get("MANA_FILL").Bounds.Width < manaWidth,
-	"Both resource fills update after live state changes");
 CheckStats("label-stat-hp", "hp", health.HP, health.MaxHP);
 CheckStats("label-stat-mana", "mana", mana.Mana, mana.Max);
 Check(mana.Spend(mana.Mana), "Spend the remaining mana");
 TickUi();
-Check(selection.Get("MANA_BACK").IsVisible() && selection.Get("MANA_FILL").Bounds.Width == 0,
-	"A caster with empty mana still has its mana track");
 CheckStats("label-stat-mana", "mana", 0, mana.Max);
 
 renderer.Viewport.Center(world.Map.CenterOfCell(new CPos(48, 48)));
@@ -120,7 +135,7 @@ Console.WriteLine("Caster portrait, center click, full/partial/empty mana, damag
 
 Select(fighter);
 CheckCoreCommands();
-Check(!selection.Get("MANA_BACK").IsVisible() && !selection.Get("MANA_FILL").IsVisible(), "Fighter has no mana track");
+Check(!manaLabel.IsVisible() && !selection.Get("MEAT_ICON").IsVisible(), "Fighter hides mana and empty inventory");
 CheckWorldCue(fighter, true);
 Game.Settings.Game.StatusBars = StatusBarsType.DamageShow;
 world.Selection.SetRollover([chief]);
@@ -129,11 +144,11 @@ Game.Settings.Game.StatusBars = StatusBarsType.AlwaysShow;
 CheckWorldCue(chief, false);
 Game.Settings.Game.StatusBars = StatusBarsType.Standard;
 world.Selection.SetRollover([]);
-Press(slots[0]);
+Press(orders[0]);
 Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack enters its published targeting mode");
-Press(slots[2]);
+Press(orders[2]);
 Check(world.OrderGenerator.GetType().Name == "PatrolOrderGenerator", "Patrol enters its published targeting mode");
-Press(commands.Get<ButtonWidget>("GUARD_POSITION"));
+Press(orders[3]);
 Check(world.OrderGenerator.GetType().Name != "PatrolOrderGenerator", "Guard clears pending patrol targeting");
 
 Select(fighter, secondFighter);
@@ -141,6 +156,16 @@ CheckWorldCue(fighter, true);
 CheckWorldCue(secondFighter, true);
 Badge(group[0], 1);
 Badge(group[1], 1);
+var eater = fighter.Trait<PwMeatEater>();
+var initialMeat = eater.Meat;
+eater.Store(1);
+TickUi();
+CheckCoreCommands();
+Check(orders.All(o => o.IsVisible()) && !orders[5].IsDisabled() &&
+	orders[5].GetTooltipText() == FluentProvider.GetMessage("label-share-meat") &&
+	orders[5].RenderBounds == slots[5].RenderBounds && !slots.Any(s => s.IsVisible()),
+	"Two eligible fighters carrying meat show all six Orders with Share meat in cell six");
+eater.SetMeat(initialMeat);
 Select(fighter, chief);
 Check(group.Take(2).All(w => w.IsVisible()) && !group[2].IsVisible() && !selection.Get("PORTRAIT").IsVisible(),
 	"Two portraits replace the single card");
@@ -153,9 +178,22 @@ for (var i = 0; i < groupActors.Length; i++)
 {
 	var actor = groupActors[i];
 	Badge(group[i], actor.Trait<PwLevels>().Level + 1);
-	Check(group[i].Get("HP").IsVisible() && group[i].Get("MANA_BACK").IsVisible() == (actor == chief),
-		"Group tracks distinguish the caster from the fighter");
+	Check(group[i].Children.Count == 4 && group[i].Get("ICON").IsVisible() &&
+		group[i].RenderBounds.Contains(group[i].Get("LEVEL_BADGE").RenderBounds), "Group portrait and badge fit their button");
+	var back = group[i].Get("MANA_BACK");
+	var manaFill = group[i].Get("MANA");
+	Check(back.IsVisible() == (actor == chief) && manaFill.IsVisible() == (actor == chief), "Only the caster shows a mana track");
+	if (actor == chief)
+		Check(back.RenderBounds.Top >= group[i].Get("ICON").RenderBounds.Bottom && group[i].RenderBounds.Contains(back.RenderBounds)
+			&& back.Bounds.Width > 0 && manaFill.Bounds.Width == back.Bounds.Width * mana.Mana / mana.Max,
+			"The caster's current mana fits below the portrait");
 }
+
+Check(group[0].Bounds.X == group[1].Bounds.X && group[0].RenderBounds.Bottom <= group[1].RenderBounds.Top,
+	"Group fills the first column from top to bottom");
+if (size == "800,600")
+	Check(group[0].Get("ICON").RenderBounds == new Rectangle(15, 513, 38, 38) &&
+		group[1].Get("ICON").RenderBounds == new Rectangle(15, 554, 38, 38), "Native group coordinates match stock");
 
 var fighterLevels = fighter.Trait<PwLevels>();
 var levelBefore = fighterLevels.Level;
@@ -172,7 +210,7 @@ TickUi();
 Badge(selection, fighterLevels.Level + 1);
 CheckWorldCue(fighter, true);
 CheckWorldCue(chief, false);
-Console.WriteLine("Fighter commands, hover suppression, per-actor group badges and tracks, XP refresh and portrait narrowing");
+Console.WriteLine("Fighter commands, hover suppression, per-actor group badges and vertical grid, XP refresh and portrait narrowing");
 
 Select(builder);
 CheckCoreCommands();
@@ -182,8 +220,8 @@ TickUi();
 Check(slots.Skip(5).Count(s => s.IsVisible()) == 4, "Base palette has two build choices and two category controls");
 
 Select(house);
-Check(selection.Get("PORTRAIT").IsVisible() && selection.Get("HEALTH_BACK").IsVisible(), "House shows portrait and HP");
-Check(!selection.Get("LEVEL_BADGE").IsVisible() && !selection.Get("MANA_BACK").IsVisible(), "House has no level or mana");
+Check(selection.Get("PORTRAIT").IsVisible() && selection.Get("HEALTH_VALUE").IsVisible(), "House shows portrait and HP");
+Check(!selection.Get("LEVEL_BADGE").IsVisible() && !selection.Get("MANA_VALUE").IsVisible(), "House has no level or mana");
 Check(!ActiveCommands(), "The sampled non-producer House has no commands");
 var houseDecorations = house.Trait<PwSelectionDecorations>();
 Check(((IRenderAnnotations)houseDecorations).RenderAnnotations(house, renderer).Any(r => r is SelectionBoxAnnotationRenderable),
@@ -191,7 +229,11 @@ Check(((IRenderAnnotations)houseDecorations).RenderAnnotations(house, renderer).
 Check(!((IRender)houseDecorations).Render(house, renderer).Any(), "The House has no unit ring");
 
 Select(producer);
-Check(!selection.Get("LEVEL_BADGE").IsVisible() && !selection.Get("MANA_BACK").IsVisible(), "Sanctuary has no level or mana");
+var capacity = producer.TraitsImplementing<ProvidesPopulation>().Sum(p => p.Amount);
+Check(selection.Get("SUPPLY").IsVisible() && selection.Get<LabelWidget>("SUPPLY").GetText() ==
+	FluentProvider.GetMessage("label-selection-supply", "amount", capacity) && !selection.Get("ARMOR").IsVisible(),
+	"Finished Sanctuary displays supply without a zero armor row");
+Check(!selection.Get("LEVEL_BADGE").IsVisible() && !selection.Get("MANA_VALUE").IsVisible(), "Sanctuary has no level or mana");
 Check(slots[0].IsVisible() && !slots[0].IsDisabled() && !training.Get("ICON").IsVisible(),
 	"Idle producer shows its available BuildMan command");
 Press(slots[0]);
@@ -214,6 +256,35 @@ Console.WriteLine("Builder category, House edge, Sanctuary commands, live traini
 if (args.Length > 4)
 	CheckPlacement();
 
+var site = world.CreateActor("primitive-house", [new OwnerInit(world.LocalPlayer), new LocationInit(fighter.Location),
+	new UnderConstructionInit(), new HealthInit(1)]);
+var work = site.Trait<UnderConstruction>();
+work.TryAssignBuilder(builder, false);
+((ITick)work).Tick(site);
+Select(site);
+var progress = selection.Get<SelectionConstructionWidget>("CONSTRUCTION");
+Check(progress.IsVisible() && progress.Progress > 0 && progress.Progress == work.Progress &&
+	healthLabel.GetColor() == Color.Red && !selection.Get("SUPPLY").IsVisible(), "Construction shows progress and critical HP without supply");
+if (size == "800,600")
+	Check(progress.RenderBounds == new Rectangle(126, 534, 133, 9), "Native construction track matches stock");
+
+Select(house);
+Check(!progress.IsVisible(), "Construction clears when switching to a completed building");
+var wounded = fighter.Trait<IHealth>();
+wounded.InflictDamage(fighter, fighter, new Damage(wounded.HP - wounded.MaxHP / 2), true);
+Select(fighter);
+Check(healthLabel.GetColor() == Color.FromArgb(247, 243, 0), "Half HP is yellow");
+fighterLevels.GiveExperience(9 * fighterLevels.ExperiencePerLevel);
+TickUi();
+var bonus = selection.Get<LabelWidget>("ATTACK_BONUS");
+Check(bonus.IsVisible() && bonus.GetText().StartsWith("+", StringComparison.Ordinal) &&
+	bonus.RenderBounds.Left >= selection.Get("ATTACK").RenderBounds.Right &&
+	bonus.RenderBounds.Right <= selection.Get("ARMOR").RenderBounds.Left, "Earned attack bonus fits between the base stat and armor");
+eater.Store(1);
+TickUi();
+Check(selection.Get("MEAT_BUTTON").IsVisible() && selection.Get("MEAT_ICON").IsVisible(), "Carried meat exposes the drop button");
+Select();
+CheckEmpty();
 Console.WriteLine("OPW40_HUD_FOCUSED PASS");
 Environment.Exit(0);
 
@@ -349,12 +420,12 @@ static bool HasLine(Widget display, string text) => display.Children.Any(line =>
 
 Actor Find(string type) => world.Actors.First(a => a.Owner == world.LocalPlayer && a.Info.Name == type);
 
-bool ActiveCommands() => slots.Any(s => s.IsVisible());
+bool ActiveCommands() => orders.Concat(slots).Any(s => s.IsVisible());
 
 void CheckEmpty()
 {
 	Check(!selection.Get("PORTRAIT").IsVisible() && !selection.Get("LEVEL_BADGE").IsVisible() &&
-		!selection.Get("HEALTH_BACK").IsVisible() && !selection.Get("MANA_BACK").IsVisible() &&
+		!selection.Get("HEALTH_VALUE").IsVisible() && !selection.Get("MANA_VALUE").IsVisible() &&
 		group.All(w => !w.IsVisible()) && !ActiveCommands() && !training.Get("ICON").IsVisible(), "Empty selection clears HUD data");
 	Check(new[] { "OPTIONS_BUTTON", "ALLIES_BUTTON", "MSG_BUTTON" }.All(id => Ui.Root.Get(id).IsVisible()),
 		"Fixed controls remain visible with an empty selection");
@@ -362,23 +433,25 @@ void CheckEmpty()
 
 void CheckCoreCommands()
 {
-	foreach (var (index, key) in new[] { (0, "label-attack"), (1, "label-hunt-off"), (2, "label-patrol") })
-		Check(slots[index].IsVisible() && !slots[index].IsDisabled() &&
-			slots[index].GetTooltipText().StartsWith(FluentProvider.GetMessage(key), StringComparison.Ordinal),
-			$"Slot {index} exposes {key}");
-
-	foreach (var id in new[] { "GUARD_POSITION", "HOLD_POSITION" })
+	var keys = new[] { "label-attack", "label-hunt-off", "label-patrol", "label-guard", "label-hold" };
+	for (var index = 0; index < keys.Length; index++)
 	{
-		var button = commands.Get<ButtonWidget>(id);
-		Check(button.Parent.IsVisible() && button.IsVisible() && !button.IsDisabled(), $"{id} is available");
+		var button = orders[index];
+		Check(button.Parent.IsVisible() && button.IsVisible() && !button.IsDisabled() &&
+			button.GetTooltipText().StartsWith(FluentProvider.GetMessage(keys[index]), StringComparison.Ordinal),
+			$"Slot {index} exposes {keys[index]}");
+		Check(button.RenderBounds == slots[index].RenderBounds && !slots[index].IsVisible(),
+			$"Only {keys[index]} occupies cell {index}");
 	}
 }
 
 void CheckStats(string fluentKey, string valueKey, int value, int max)
 {
 	var expected = FluentProvider.GetMessage(fluentKey, valueKey, value, "max", max);
-	Check(selection.Children.OfType<LabelWithTooltipWidget>().Any(w => w.IsVisible() && w.GetText() == expected),
-		$"Selected resource caption shows {expected}");
+	var label = valueKey == "hp" ? healthLabel : manaLabel;
+	Check(label.IsVisible() && label.GetText() == $"{value}/{max}" &&
+		label.GetTooltipText().StartsWith(expected + "\n", StringComparison.Ordinal),
+		$"Selected resource shows numeric value and tooltip for {expected}");
 }
 
 void CheckWorldCue(Actor actor, bool selected)

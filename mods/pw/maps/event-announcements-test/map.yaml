@@ -73,7 +73,7 @@ Rules:
 		Inherits@exits: ^AnnouncementExit
 		ExternalCondition@exit:
 			Condition: open-exit
-		Production:
+		PwProduction:
 			Produces: primitive-sanctuary, announcement-other
 		ProductionQueue@other:
 			Type: announcement-other

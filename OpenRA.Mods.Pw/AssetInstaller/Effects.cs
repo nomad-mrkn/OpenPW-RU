@@ -198,7 +198,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					return;
 
 				yaml.Append(CultureInfo.InvariantCulture, $"\t{name}:\n\t\tStart: {start}\n\t\tLength: {length}\n\t\tTick: {FrameTick}\n");
-				if (!SolidSpellParts.Contains($"{image}/{solidKey}"))
+				// WithIdleOverlay adds one depth unit. Draw the ground ring behind the recipient.
+				if (image == "spell-morale" && name == "effect")
+					yaml.Append("\t\tZOffset: -2\n\t\tBlendMode: Additive\n");
+				else if (!SolidSpellParts.Contains($"{image}/{solidKey}"))
 					yaml.Append(Glow);
 			}
 

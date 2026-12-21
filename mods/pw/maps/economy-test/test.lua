@@ -10,10 +10,10 @@ do
     local function Check(ok, message) return BaseCheck(ok, "Gathering: " .. message) end
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("Gathering: " .. message, timeout, cond, andThen) end
     local function FinishWhenDone(_, deadline) Deadline = math.max(Deadline, deadline) end
-    local Beside, EmptyAndRegrow, ItemUnitsNotTrainable, OneAtATime, SpreadOverExits, TrainAndGather, WorldLoaded, me, powerhouse, sanctuary, soldierhouse
+    local Beside, DepleteBush, ItemUnitsNotTrainable, OneAtATime, SpreadOverExits, TrainAndGather, WorldLoaded, me, powerhouse, sanctuary, soldierhouse
     -- Gathering berries. The local player (Multi0) is Primitive; GatheringBushNear lies below the Sanctuary, GatheringBushFar far to the right.
     -- 1. A Buildman fresh out of the Sanctuary takes a gather order as its first order and delivers berries.
-    -- 2. An emptied bush stays on the map and grows its berries back.
+    -- 2. A worker delivers the last load from an isolated bush. The bush stays empty on the map.
     -- 3. Trained units walk out to different cells around the building, the front row first.
     -- 4. Workers deliver from a cell right beside the Sanctuary, on the side nearest to them.
     -- 5. Units with an item (Shield of Peace, ...) can't be trained; they come from equipping at the Blacksmith.
@@ -27,7 +27,7 @@ do
         soldierhouse = Actor.Create("primitive-soldierhouse", true, { Owner = me, Location = At(2, 2) })
 
         Later(5, TrainAndGather)
-        Later(5, EmptyAndRegrow)
+        Later(5, DepleteBush)
         Later(5, ItemUnitsNotTrainable)
         Later(5, SpreadOverExits)
         Later(5, OneAtATime)
@@ -54,14 +54,27 @@ do
         end))
     end
 
-    EmptyAndRegrow = function()
+    DepleteBush = function()
         local worker = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(24, 12) })
-        PwTest.SetBerries(GatheringBushFar, 12)
+        Check(PwTest.Berries(GatheringBushFar) == 12, "isolated bush starts with 12 berries")
         Later(2, function()
             PwTest.Gather(worker, GatheringBushFar)
-            WaitFor("bush is gathered empty", 600, function() return PwTest.Berries(GatheringBushFar) == 0 end, function()
+            WaitFor("bush is gathered empty", 600, function() return PwTest.Berries(GatheringBushFar) == 0 end, function(ok)
+                if not ok then return end
                 Check(GatheringBushFar.IsInWorld and not GatheringBushFar.IsDead, "empty bush stays on the map")
-                WaitFor("empty bush grows berries back", 200, function() return PwTest.Berries(GatheringBushFar) > 0 end)
+                Check(PwTest.Carried(worker) == 12, "Buildman carries the last 12 berries")
+                WaitFor("Buildman delivers the last load and stops", 600, function()
+                    return PwTest.Carried(worker) == 0 and worker.IsIdle
+                end)
+
+                -- Sample every world tick for twice the former 60-tick interval.
+                local untilTick = DateTime.GameTime + PwTime.Ticks(120)
+                local stayedEmpty = true
+                WaitFor("bush stays empty for 120 original ticks", 200, function()
+                    stayedEmpty = stayedEmpty and GatheringBushFar.IsInWorld and not GatheringBushFar.IsDead
+                        and PwTest.Berries(GatheringBushFar) == 0
+                    return stayedEmpty and DateTime.GameTime >= untilTick
+                end)
             end)
         end)
     end
@@ -103,6 +116,7 @@ do
     end
 
     SpreadOverExits = function()
+        local exits = { }
         local types = { "primitive-powerman", "primitive-powerman", "primitive-powerman" }
         powerhouse.Build(types, Expect("Powerhouse trains three Powermen", function(units)
             local men = units
@@ -110,8 +124,12 @@ do
                 for _, m in ipairs(men) do if not m.IsIdle then return false end end
                 return true
             end, function()
-                -- A unit walking out can nudge an earlier one aside, so most (not all) end up on the front row; one
-                -- nudged a row further down (row 6) still came out of the front.
+                -- Three units have seven front exits. Probing an occupied one must not move its occupant.
+                local stayed = #exits == #men
+                for _, exit in ipairs(exits) do
+                    if exit.unit.Location ~= exit.cell then stayed = false end
+                end
+                Check(stayed, "trained Powermen keep their exits while other exits are open")
                 local seen, distinct, beside, front, cells = { }, true, true, 0, { }
                 for _, m in ipairs(men) do
                     local key = m.Location.X .. "," .. m.Location.Y
@@ -126,6 +144,10 @@ do
                 Check(front >= 2, "trained Powermen mostly use the front exits below the Powerhouse (" .. table.concat(cells, " ") .. ")")
             end)
         end))
+        -- Build refuses orders if a production callback is already registered.
+        Trigger.OnProduction(powerhouse, function(_, unit)
+            exits[#exits + 1] = { unit = unit, cell = unit.Location }
+        end)
     end
 
     ItemUnitsNotTrainable = function()

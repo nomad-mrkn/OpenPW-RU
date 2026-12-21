@@ -14,7 +14,7 @@ primitive-sanctuary:
 	Buildable:
 		Description: description-primitive-sanctuary
 		BuildPaletteOrder: 10
-	Production:
+	PwProduction:
 		Produces: primitive-sanctuary
 	PwProductionQueue:
 		Type: primitive-sanctuary
@@ -84,7 +84,7 @@ primitive-powerhouse:
 		Description: description-primitive-powerhouse
 		BuildPaletteOrder: 30
 		Prerequisites: primitive-sanctuary
-	Production:
+	PwProduction:
 		Produces: primitive-powerhouse
 	PwProductionQueue:
 		Type: primitive-powerhouse
@@ -122,7 +122,7 @@ primitive-soldierhouse:
 		Description: description-primitive-soldierhouse
 		BuildPaletteOrder: 40
 		Prerequisites: primitive-powerhouse
-	Production:
+	PwProduction:
 		Produces: primitive-soldierhouse
 	PwProductionQueue:
 		Type: primitive-soldierhouse
@@ -160,7 +160,7 @@ primitive-skyhouse:
 		Description: description-primitive-skyhouse
 		BuildPaletteOrder: 70
 		Prerequisites: primitive-blacksmith
-	Production:
+	PwProduction:
 		Produces: primitive-skyhouse
 	PwProductionQueue:
 		Type: primitive-skyhouse
@@ -198,7 +198,7 @@ primitive-blacksmith:
 		Description: description-primitive-blacksmith
 		BuildPaletteOrder: 50
 		Prerequisites: primitive-powerhouse
-	Production:
+	PwProduction:
 		Produces: primitive-blacksmith
 	PwProductionQueue:
 		Type: primitive-blacksmith
@@ -226,7 +226,7 @@ primitive-blacksmith:
 primitive-landincreaser:
 	Inherits: ^ProductionBuilding
 	Inherits@race: ^Primitive
-	Production:
+	PwProduction:
 		Produces: primitive-landincreaser
 	PwProductionQueue:
 		Type: primitive-landincreaser
@@ -260,7 +260,7 @@ primitive-landincreaser:
 primitive-skyincreaser:
 	Inherits: ^ProductionBuilding
 	Inherits@race: ^Primitive
-	Production:
+	PwProduction:
 		Produces: primitive-skyincreaser
 	PwProductionQueue:
 		Type: primitive-skyincreaser

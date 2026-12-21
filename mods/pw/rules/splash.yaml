@@ -1,0 +1,90 @@
+# Pixel offsets for damage calculations. Centers use the midpoint of the .chr rectangle
+# at 0x360. Muzzles use the eight firing directions at 0x38c, clockwise from north.
+world:
+	PwSplashGeometry:
+		Centers:
+			primitive-buildman: 2,-3
+			primitive-powerman: 1,-13
+			primitive-giant: 1,-17
+			primitive-soldier: 0,-11
+			primitive-knight: 2,-21
+			primitive-revolver: -1,-17
+			primitive-bowmachine: -1,-8
+			primitive-squadron: 1,-3
+			primitive-flattop: -1,-24
+			primitive-chief: 2,-26
+			primitive-powerman-shield-of-peace: 1,-13
+			primitive-soldier-fire-arrow: 0,-15
+			primitive-soldier-venom-arrow: 0,-15
+			primitive-knight-spear-of-justice: 2,-21
+			primitive-kalma: 3,-9
+			elf-wizard: 1,-5
+			elf-redelf: 2,-9
+			elf-whiteelf: 1,-12
+			elf-ranger: -1,-11
+			elf-blueelf: 2,-12
+			elf-unicorn: 0,-11
+			elf-pixie: -1,-15
+			elf-manaspread: -1,-21
+			elf-elfring: -1,-17
+			elf-dragon: 0,-17
+			elf-phoenix: 1,-10
+			elf-angelelf: 1,-19
+			tyrano-dinos: -1,-6
+			tyrano-masos: -1,-6
+			tyrano-velocis: 0,-7
+			tyrano-twinvelocis: 0,-12
+			tyrano-dilophos: -1,-14
+			tyrano-rhamphos: 1,-16
+			tyrano-twinrhamphos: 0,-6
+			tyrano-pteras: 0,-23
+			tyrano-trices: 1,-20
+			tyrano-dsunguri: -2,2
+			tyrano-eggthrower: -1,8
+			tyrano-mutant: -1,-42
+			tyrano-tyranos: 0,-39
+			demon-insect: 2,2
+			demon-skeleton: 1,-11
+			demon-mudman: 1,-12
+			demon-deatheye: 2,-6
+			demon-phantom: -1,-6
+			demon-gargoyle: 2,-12
+			demon-kelpa: 3,-19
+			demon-warlock: 3,-16
+			demon-kingdemon: 1,-25
+			demon-darkbat: 0,-1
+			demon-devil: 3,-27
+			demon-risezombie1: 1,-8
+			demon-risezombie2: 0,-8
+			demon-imp: 1,-10
+			wild-tyranosaurus: -3,-34
+			wild-triceratops: 0,-22
+			wild-ceratosaurus: 0,-16
+			wild-pachycephalosaurus: -1,-24
+			wild-dilophosaurus: -3,-12
+			wild-velociraptor: -2,-10
+			wild-brachiosaurus: -1,-24
+			wild-stegosaurus: 0,-8
+			wild-parasaurolophus: -1,-19
+			wild-saltasaurus: -1,-14
+			wild-protoceratops: -1,-8
+			wild-galimimus: 0,-4
+			wild-psittacosaurus: 0,-6
+			wild-pteranodon: 1,-4
+			wild-rhamphorhynchus: 0,-6
+			wild-plesiosaurs: 2,-1
+			wild-peleneustes: 0,-2
+			wild-picatyrano: -3,-34
+			wild-alien1: 0,-1
+			wild-alien2: 1,6
+			wild-alien3: 1,17
+		Muzzles:
+			primitive-giant: 22,-71, 51,-56, 50,-37, 17,-25, -20,-25, -16,-25, -47,-39, -48,-57
+			primitive-bowmachine: -1,-41, 25,-33, 28,-26, 17,-16, -2,-11, -18,-15, -27,-28, -20,-35
+			primitive-flattop: -2,-71, 53,-32, 40,2, 30,18, -1,23, -28,17, -38,1, -53,-34
+			primitive-soldier-fire-arrow: 1,-30, 18,-20, 25,-7, 18,4, 1,11, -13,4, -22,-7, -13,-20
+			primitive-soldier-venom-arrow: 1,-30, 18,-20, 25,-7, 18,4, 1,11, -13,4, -22,-7, -13,-20
+			elf-dragon: 0,-33, 36,-25, 51,-4, 36,11, -1,16, -35,12, -50,-6, -36,-26
+			tyrano-eggthrower: -2,-78, -7,-70, -13,-70, -12,-74, 1,-76, 12,-74, 17,-72, 9,-75
+			tyrano-mutant: -2,-74, 34,-70, 57,-40, 42,-20, 0,-13, -40,-21, -58,-41, -30,-70
+			demon-kelpa: 2,-35, 7,-19, 3,-17, 0,-20, 2,-17, 4,-19, 3,-19, 2,-19

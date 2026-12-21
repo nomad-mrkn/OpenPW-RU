@@ -83,7 +83,8 @@ Actors:
 		Location: 17,24
 	KeptSkeleton: demon-skeleton
 		Owner: Raider
-		Location: 14,28
+		# Keep the sentry out of the Death Den exit lanes so departing units cannot nudge it.
+		Location: 7,32
 	TargetSanctuary: primitive-sanctuary
 		Owner: Target
 		Location: 50,20

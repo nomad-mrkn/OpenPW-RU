@@ -57,10 +57,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		// A live slot of the OBC unit table: a placed unit, building or creature, at its OpenRA cell.
-		// Hp, MaxHp, Attack, Armor: the unit's own, which the campaign sets apart from its type's (OBC +0x10, +0x18, +0x1c,
-		// +0x20).
+		// OBC +0x10 holds the cap. Damage and regeneration change +0x18 (current HP).
 		public sealed record Placed(int Slot, int Type, int Owner, string Actor, int X, int Y, int Facing, int Hp = 0, int MaxHp = 0,
-			int Attack = 0, int Armor = 0);
+			int Attack = 0, int Armor = 0, (int X, int Y, int Counter)? WorkerPlacement = null);
 
 		// Original maps that also get a fixed copy (FixedCopy): the original's folder, the copy's folder and title.
 		static readonly Dictionary<string, (string Slug, string Title)> FixedCopies = new()
@@ -461,12 +460,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					continue;
 
 				var facing = Math.Clamp(BitConverter.ToInt32(obc, o + 0xa8), 1, 8);
+				var x = BitConverter.ToInt32(obc, o + 0xb8);
+				var y = BitConverter.ToInt32(obc, o + 0xbc);
 				units.Add(new Placed(slot, type, BitConverter.ToInt32(obc, o + 4), actor,
-					BitConverter.ToInt32(obc, o + 0xb8) / 32 + Border,
-					BitConverter.ToInt32(obc, o + 0xbc) / 32 + Border,
+					x / 32 + Border, y / 32 + Border,
 					(1024 - (facing - 1) * 128) % 1024,
-					BitConverter.ToInt32(obc, o + 0x10), BitConverter.ToInt32(obc, o + 0x18),
-					BitConverter.ToInt32(obc, o + 0x1c), BitConverter.ToInt32(obc, o + 0x20)));
+					BitConverter.ToInt32(obc, o + 0x18), BitConverter.ToInt32(obc, o + 0x10),
+					BitConverter.ToInt32(obc, o + 0x1c), BitConverter.ToInt32(obc, o + 0x20),
+					type == 0 ? (x % 32, y % 32, BitConverter.ToInt32(obc, o + 0x64)) : null));
 			}
 
 			return units;

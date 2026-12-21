@@ -15,7 +15,7 @@ demon-demonden:
 	Buildable:
 		Description: description-demon-demonden
 		BuildPaletteOrder: 10
-	Production:
+	PwProduction:
 		Produces: demon-demonden
 	PwProductionQueue:
 		Type: demon-demonden
@@ -85,7 +85,7 @@ demon-deathden:
 		Description: description-demon-deathden
 		BuildPaletteOrder: 30
 		Prerequisites: demon-demonden
-	Production:
+	PwProduction:
 		Produces: demon-deathden
 	PwProductionQueue:
 		Type: demon-deathden
@@ -123,7 +123,7 @@ demon-flyden:
 		Description: description-demon-flyden
 		BuildPaletteOrder: 40
 		Prerequisites: demon-deathden
-	Production:
+	PwProduction:
 		Produces: demon-flyden
 	PwProductionQueue:
 		Type: demon-flyden
@@ -161,7 +161,7 @@ demon-magicden:
 		Description: description-demon-magicden
 		BuildPaletteOrder: 50
 		Prerequisites: demon-deathden
-	Production:
+	PwProduction:
 		Produces: demon-magicden
 	PwProductionQueue:
 		Type: demon-magicden
@@ -199,7 +199,7 @@ demon-hell:
 		Description: description-demon-hell
 		BuildPaletteOrder: 60
 		Prerequisites: demon-magicden
-	Production:
+	PwProduction:
 		Produces: demon-hell
 	PwProductionQueue:
 		Type: demon-hell
@@ -233,7 +233,7 @@ demon-dirtyportal:
 		Description: description-demon-dirtyportal
 		BuildPaletteOrder: 70
 		Prerequisites: demon-deathden
-	Production:
+	PwProduction:
 		Produces: demon-dirtyportal
 	PwProductionQueue:
 		Type: demon-dirtyportal
@@ -267,7 +267,7 @@ demon-highportal:
 		Description: description-demon-highportal
 		BuildPaletteOrder: 80
 		Prerequisites: demon-magicden
-	Production:
+	PwProduction:
 		Produces: demon-highportal
 	PwProductionQueue:
 		Type: demon-highportal

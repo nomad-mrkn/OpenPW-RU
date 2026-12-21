@@ -40,7 +40,7 @@ FIELDS = {
     'PwLevels.AttackDelay': 'x', 'PwMeleeAttack.CheckInterval': 'x', 'PwHunter.ScanInterval': 'x',
     'PwHunter.GiveUpTicks': 'x',
     # Economy and upkeep.
-    'BerryBush.RegrowInterval': 'x', 'BerryGatherer.GatherTicks': 'x', 'Builder.RepairInterval': 'x',
+    'BerryGatherer.GatherTicks': 'x', 'Builder.RepairInterval': 'x',
     'PwMana.RegenInterval': 'x', 'PwManaAura.Interval': 'x', 'PwRegenerates.Interval': 'x',
     'PwFallOutVictim.Interval': 'x', 'PwMeat.RotInterval': 'x', 'PwMeatEater.SearchInterval': 'x',
     'PwRespawns.Delay': 'x', 'PwExposure.Delay': 'x', 'PwBody.Ticks': 'x', 'PwConjured.FadeOutTicks': 'x',

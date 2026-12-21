@@ -32,8 +32,8 @@ do
     -- 9. Exposure (PwExposure, its delay 100 ticks here): a player without a main building is exposed after the
     --    delay; its enemy then sees a marker on its invisible MudMan, not on the Soldier it already sees; a finished
     --    main building hides the player again.
-    -- 10. Melee reach (^Melee 1c512): eight Powermen in the eight cells around an enemy Giant all hit it, the
-    --    diagonal ones included; a Powerman holding its ground (Defend) two cells from an enemy never reaches it.
+    -- 10. Only the four side Powermen can hit a Giant until they make room for the four diagonal ones.
+    --    A Buildman must also reach a side of a House. A defending Powerman cannot hit from two cells away.
     -- 11. A group sent with Attack at one of an enemy group spreads over it: six Powermen 12 cells away all hit within
     --    135 ticks. Right-clicked onto one, they stay on it: none of its neighbours is hit before it dies; then each hits
     --    one of them within 50 ticks (automatic targeting).
@@ -52,6 +52,95 @@ do
         Later(5, function() FirstHit("primitive-soldier", "primitive-powerman", Hit("SoldierArrow", 0, "primitive-powerman"), At(4, 12), At(10, 12)) end)
         Later(5, function() FirstHit("primitive-buildman", "primitive-powerman-shield-of-peace", Hit("BuildManHit", 0, "primitive-powerman-shield-of-peace"), At(4, 20), At(5, 20)) end)
         Later(5, function() FirstHit("primitive-buildman", "primitive-powerhouse", Hit("BuildManHit", 0, "primitive-powerhouse"), At(20, 20), At(22, 14)) end)
+        -- CHR 2, 64 and 81 use weapons with the air bit set in JW2_12. CHR 13 uses ShootSword.
+        -- Reuse the Guard corner after its movement and observation window.
+        Later(800, function()
+            -- Stationary stock pairs, 96 px apart and facing east. The two-pixel
+            -- projectile step leaves a different remainder for the two hit rectangles.
+            FirstHit("primitive-flattop", "wild-galimimus", 75, At(5, 82), At(8, 82))
+            FirstHit("primitive-flattop", "wild-pteranodon", 74, At(24, 82), At(27, 82))
+            FirstHit("tyrano-mutant", "wild-galimimus", 99, At(5, 65), At(8, 65))
+            FirstHit("tyrano-mutant", "wild-pteranodon", 100, At(24, 65), At(27, 65))
+            -- Mutant still fires east at these offsets. The first is the nearest
+            -- cell to the observed (+94,-64) shot. The second tests Dir08's 2:1 boundary.
+            FirstHit("tyrano-mutant", "wild-galimimus", 99, At(40, 65), At(43, 63))
+            FirstHit("tyrano-mutant", "wild-pteranodon", 100, At(60, 44), At(64, 41))
+            FirstHit("tyrano-eggthrower", "wild-galimimus", 98, At(40, 82), At(43, 82))
+            FirstHit("elf-dragon", "wild-galimimus", 69, At(40, 54), At(43, 54))
+            FirstHit("primitive-soldier-venom-arrow", "wild-pteranodon", 34, At(40, 36), At(43, 36))
+            FirstHit("primitive-giant", "wild-pteranodon", 45, At(60, 60), At(63, 60))
+            FirstHit("wild-tyranosaurus", "wild-pteranodon", 100, At(76, 60), At(79, 60))
+            FirstHit("wild-picatyrano", "wild-pteranodon", 100, At(60, 76), At(63, 76))
+
+            -- Direct orders use the doubled CHR attack rectangle against the victim's single rectangle.
+            -- Mirroring the Triceratops pair across the horizontal axis changes the result.
+            local function Reach(kind, victim, x, y, dx, dy, inPlace)
+                local start = At(x, y)
+                local source = Actor.Create(kind, true, { Owner = me, Location = start })
+                local target = Actor.Create(victim, true, { Owner = enemy, Location = At(x + dx, y + dy) })
+                local label = kind .. " attacks " .. victim .. " at " .. dx .. "," .. dy
+                local hit
+                Trigger.OnDamaged(target, function(_, attacker)
+                    if attacker == source and not hit then hit = source.Location end
+                end)
+                Later(1, function()
+                    source.Stance = "HoldFire"
+                    PwTest.OrderOn(source, "Attack", target)
+                end)
+                WaitFor(label, 100, function() return hit ~= nil end, function(ok)
+                    if ok then Check((hit == start) == inPlace, label .. (inPlace and " in place" or " after approaching")) end
+                end)
+            end
+            Reach("wild-triceratops", "wild-galimimus", 54, 10, 1, -2, true)
+            Reach("wild-triceratops", "wild-galimimus", 54, 22, 1, 2, false)
+            Reach("wild-picatyrano", "wild-pteranodon", 66, 10, 2, -3, true)
+            Reach("wild-picatyrano", "wild-pteranodon", 66, 22, 3, 0, false)
+            Reach("tyrano-tyranos", "wild-pteranodon", 78, 10, 3, -1, true)
+            Reach("tyrano-tyranos", "wild-pteranodon", 78, 22, 4, 0, false)
+
+            -- A fixed shot takes aim after the wind-up. The Powerman moves one
+            -- cell before release and takes the same 94 as a stationary target.
+            local bow = Actor.Create("primitive-bowmachine", true, { Owner = me, Location = At(5, 72) })
+            local runner = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(11, 72) })
+            bow.Stance = "HoldFire"
+            runner.Stance = "HoldFire"
+            Later(1, function()
+                PwTest.OrderOn(bow, "Attack", runner)
+                Later(1, function() runner.Move(At(12, 72)) end)
+                Later(16, function()
+                    Check(runner.Location == At(12, 72) and runner.MaxHealth - runner.Health == 94,
+                        "BowMachine aims at the target's position after the wind-up")
+                end)
+            end)
+
+            -- Kelpa fires at two cells. Shift the target after launch and before
+            -- impact. At 32 pixels the splash deals 37 - floor(37 * 32 / 48).
+            local kelpa = Actor.Create("demon-kelpa", true, { Owner = me, Location = At(24, 72) })
+            local dodger = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(26, 72) })
+            kelpa.Stance = "HoldFire"
+            dodger.Stance = "HoldFire"
+            Later(1, function()
+                PwTest.OrderOn(kelpa, "Attack", dodger)
+                Later(9, function()
+                    Check(dodger.Health == dodger.MaxHealth, "Kelpa's fire takes time to reach its target")
+                    dodger.Teleport(At(27, 72))
+                end)
+                Later(16, function()
+                    Check(dodger.Location == At(27, 72) and dodger.MaxHealth - dodger.Health == 13,
+                        "Kelpa's fire splashes around the launch-time target position")
+                end)
+            end)
+
+            local knight = Actor.Create("primitive-knight-spear-of-justice", true, { Owner = me, Location = At(76, 76) })
+            local flyer = Actor.Create("wild-pteranodon", true, { Owner = enemy, Location = At(79, 76) })
+            Later(1, function() knight.Attack(flyer) end)
+            Later(100, function()
+                Check(not flyer.IsDead and flyer.Health == flyer.MaxHealth, "Spear of Justice cannot hit air")
+            end)
+        end)
+        Check(PwTest.Rule("tyrano-twinvelocis", "Health", "HP") == 350, "TwinVelocis starts with 350 HP")
+        Check(PwTest.Weapon("TwinVelocisHit", "Damage") == 55, "TwinVelocis deals 55 base damage")
+        Check(PwTest.Rule("tyrano-mutant", "Health", "HP") == 550, "Mutant starts with 550 HP")
         Later(5, MissileModes)
         Later(5, MeleeBlocked)
         Later(5, GroupAttack)
@@ -154,20 +243,29 @@ do
     end
 
     MeleeAround = function()
+        Check(PwTest.Weapon("PowerManHit", "Range") == 1280 and PwTest.Weapon("BuildManHit", "Range") == 1280,
+            "Powerman and Buildman inherit the 1c256 melee range")
+        Check(PwTest.Weapon("SoldierArrow", "Range") == 8192, "the Soldier keeps its 8-cell arrow range")
         local foe = Player.GetPlayer("CombatFoe")
         local giant = Actor.Create("primitive-giant", true, { Owner = foe, Location = At(10, 36) })
         local attackers, hitBy, count = { }, { }, 0
+        local sides, corners = { }, { }
         for dx = -1, 1 do
             for dy = -1, 1 do
                 if dx ~= 0 or dy ~= 0 then
-                    attackers[#attackers + 1] = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(10 + dx, 36 + dy) })
+                    local a = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(10 + dx, 36 + dy) })
+                    attackers[#attackers + 1] = a
+                    local group = (dx == 0 or dy == 0) and sides or corners
+                    group[#group + 1] = a
                 end
             end
         end
         Trigger.OnDamaged(giant, function(_, attacker)
-            if attacker and not hitBy[attacker] then
-                hitBy[attacker] = true
+            if Contains(attackers, attacker) and not Contains(hitBy, attacker) then
+                local d = attacker.Location - giant.Location
+                Check(math.abs(d.X) + math.abs(d.Y) == 1, "Powerman first hits from a side at " .. tostring(attacker.Location))
                 count = count + 1
+                hitBy[count] = attacker
             end
         end)
 
@@ -179,9 +277,39 @@ do
             holder.Stance = "Defend"
             for _, a in ipairs(attackers) do a.Attack(giant) end
         end)
+        -- Keep all four sides occupied for a full reload, then let the other four step in.
+        Later(31, function()
+            for _, a in ipairs(sides) do
+                Check(Contains(hitBy, a), "side Powerman hits the Giant from " .. tostring(a.Location))
+                a.Stop() -- Destroy queues behind the attack.
+                a.Destroy()
+            end
+            for _, a in ipairs(corners) do
+                Check(not Contains(hitBy, a), "diagonal Powerman cannot hit the Giant from " .. tostring(a.Location))
+            end
+        end)
         WaitFor("eight Powermen around an enemy all hit it, the diagonal ones too", 120, function() return count == 8 end)
         Later(150, function()
             Check(far.Health == far.MaxHealth, "a Powerman doesn't reach an enemy 2 cells away")
+        end)
+
+        -- The House occupies (30,50) and (31,50). Attack its opposite ends from a side and a corner.
+        local house = Actor.Create("primitive-house", true, { Owner = foe, Location = At(30, 50) })
+        local side = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(29, 50) })
+        local corner = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(32, 49) })
+        local sideHit, cornerHit
+        Trigger.OnDamaged(house, function(_, a)
+            if a == side then sideHit = sideHit or a.Location end
+            if a == corner then cornerHit = cornerHit or a.Location end
+        end)
+        Later(1, function()
+            side.Attack(house)
+            corner.Attack(house)
+        end)
+        WaitFor("both Buildmen hit the House", 120, function() return sideHit ~= nil and cornerHit ~= nil end, function(ok)
+            if not ok then return end
+            Check(sideHit == At(29, 50), "a Buildman can hit beside the House footprint without moving")
+            Check(cornerHit == At(31, 49) or cornerHit == At(32, 50), "a Buildman must leave the diagonal to hit the House")
         end)
     end
 
@@ -236,7 +364,7 @@ do
         local other = Actor.Create("primitive-powerman-shield-of-peace", true, { Owner = foe, Location = At(49, 26) })
         local attacker = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(45, 30) })
         local blockers = { }
-        -- Every cell in reach of the target: the 8 around it.
+        -- Surround the target, then free a side cell for the attacker.
         for dx = -1, 1 do
             for dy = -1, 1 do
                 if dx ~= 0 or dy ~= 0 then
@@ -255,7 +383,7 @@ do
             if not ok then return end
             Check(target.Health == target.MaxHealth, "the surrounded target was left alone meanwhile")
             other.Kill()
-            blockers[1].Kill()
+            blockers[2].Kill() -- West of the target (dx = -1, dy = 0).
             WaitFor("a blocked melee unit returns to its target", 400, function() return target.Health < target.MaxHealth end)
         end)
     end
@@ -448,9 +576,14 @@ do
         local pathTarget = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(23, 28) })
         local splashTarget = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(26, 28) })
         local endpointTarget = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(27, 28) })
+        local boundary = Actor.Create("primitive-soldier", true, { Owner = enemy, Location = At(28, 28) })
+        local ally = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(27, 27) })
+        bowMachine.Stance = "HoldFire"
         pathTarget.Stance = "HoldFire"
         splashTarget.Stance = "HoldFire"
         endpointTarget.Stance = "HoldFire"
+        boundary.Stance = "HoldFire"
+        ally.Stance = "HoldFire"
         Later(1, function() bowMachine.Attack(endpointTarget) end)
         WaitFor("a mode-0 arrow ignores actors along its path and splashes at its endpoint", 400, function()
             return endpointTarget.Health < endpointTarget.MaxHealth
@@ -459,6 +592,28 @@ do
             Check(pathTarget.Health == pathTarget.MaxHealth, "a mode-0 arrow does not hit an actor along its path")
             Check(splashTarget.Health < splashTarget.MaxHealth and splashTarget.Health > endpointTarget.Health,
                 "mode-0 splash damage falls with distance from the endpoint")
+            -- At (1, 1) and (31, 1) pixels from impact, first subtract 3 armour from 100 attack.
+            Check(endpointTarget.MaxHealth - endpointTarget.Health == 94, "armour precedes splash falloff at one pixel")
+            Check(splashTarget.MaxHealth - splashTarget.Health == 4, "the last pixel inside the radius takes four damage")
+            Check(boundary.Health == boundary.MaxHealth, "a unit exactly 32 pixels from impact takes no damage")
+            Check(ally.Health == ally.MaxHealth, "splash spares an ally inside the radius")
+        end)
+
+        -- Instant actor hits use the same area calculation. The diagonal is
+        -- 32 + 32 / 4 pixels away. The House edge lies outside the impact point.
+        local gargoyle = Actor.Create("demon-gargoyle", true, { Owner = me, Location = At(30, 36) })
+        local center = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(33, 36) })
+        local side = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(34, 36) })
+        local diagonal = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(34, 37) })
+        local house = Actor.Create("primitive-house", true, { Owner = enemy, Location = At(33, 35) })
+        for _, unit in ipairs({ gargoyle, center, side, diagonal }) do unit.Stance = "HoldFire" end
+        Later(1, function() gargoyle.Attack(center) end)
+        WaitFor("Red Eye hits its aimed unit", 100, function() return center.Health < center.MaxHealth end, function(ok)
+            if not ok then return end
+            Check(center.MaxHealth - center.Health == 47, "Red Eye deals full damage less armour at the centre")
+            Check(side.MaxHealth - side.Health == 22, "Red Eye splashes a unit 32 pixels from the centre")
+            Check(diagonal.MaxHealth - diagonal.Health == 16, "Red Eye uses the original diagonal distance")
+            Check(house.Health == house.MaxHealth, "splash outside a building footprint leaves it intact")
         end)
     end
 
@@ -536,9 +691,7 @@ do
     -- 3. A StoneTower still under construction doesn't shoot, and doesn't count as a prerequisite yet.
     -- 4. Stealth: a Trap is invisible to the other players (not to its owner). Their Traps see it (over their sight,
     --    7 cells); their StoneTowers only once Improve StoneTower Detection is researched (then over 11 cells).
-    -- 5. Bubble: the Elf tower's 2 damage reaches flying units (a Death Eye, seen through a Pixie beside the tower),
-    --    and outpaces a wild creature's healing (1 HP every 32 ticks): a Velociraptor loses at least 10 HP net in 400
-    --    ticks (about 18; at the old 1 damage, about 3).
+    -- 5. Bubble: the tower traps a flying Death Eye and a wild Velociraptor without damaging either one.
     WorldLoaded = function()
         me = Player.GetPlayer("Defence")
         enemy = Player.GetPlayer("Creeps")
@@ -578,16 +731,11 @@ do
         Actor.Create("elf-bubble", true, { Owner = me, Location = At(18, 51) })
         local raptor = Actor.Create("wild-velociraptor", true, { Owner = enemy, Location = At(23, 51) })
         Later(1, function() pixie.Stance = "HoldFire" end)
-        FirstHit("the Bubble hits a flying Death Eye", eye, Hit("BubbleShot", 0, "demon-deatheye"), 300)
-
-        local start
-        WaitFor("the Bubble hits a wild Velociraptor", 300, function() return raptor.Health < raptor.MaxHealth end, function(ok)
-            if not ok then return end
-            start = raptor.Health
-            Later(400, function()
-                local lost = raptor.IsDead and start or start - raptor.Health
-                Check(lost >= 10, "the Bubble outpaces a wild Velociraptor's healing (lost " .. lost .. " HP in 400 ticks)")
-            end)
+        WaitFor("the Bubble stops a flying Death Eye", 300, function() return PwTest.FlightPaused(eye) end, function(ok)
+            if ok then Check(eye.Health == eye.MaxHealth, "the Death Eye keeps its HP") end
+        end)
+        WaitFor("the Bubble traps a wild Velociraptor", 300, function() return not raptor.IsMobile end, function(ok)
+            if ok then Check(raptor.Health == raptor.MaxHealth, "the Velociraptor keeps its HP") end
         end)
     end
 
@@ -771,7 +919,57 @@ do
     Sections[#Sections + 1] = WorldLoaded
 end
 
+-- Guard interrupts a move, pursues a hostile and stays at the fight until ordered away.
+Sections[#Sections + 1] = function()
+    local me, foe = Player.GetPlayer("Combat"), Player.GetPlayer("CombatFoe")
+    local unit = Actor.Create("primitive-chief", true, { Owner = me, Location = CPos.New(68, 72) })
+    Later(1, function()
+        unit.Stance = "Defend"
+        PwTest.MoveOrder(unit, CPos.New(80, 72))
+    end)
+    Later(12, function()
+        Check(unit.Location.X > 68 and not unit.IsIdle, "Guard starts during a move")
+        PwTest.Guard(unit)
+        Later(12, function()
+            local origin = unit.Location
+            Check(unit.IsIdle and origin.X < 80, "Guard cancels the unfinished move without an escort")
+            local target = Actor.Create("primitive-buildman", true, { Owner = foe, Location = CPos.New(origin.X, origin.Y + 5) })
+            target.Stance = "HoldFire"
+            WaitFor("Guard pursues and defeats an out-of-reach enemy", 300, function() return target.IsDead end, function(ok)
+                if not ok then return end
+                local combat = unit.CenterPosition
+                Check(unit.Location.Y > origin.Y + 2, "Guard leaves its starting point to fight")
+                local untilTick = DateTime.GameTime + PwTime.Ticks(290)
+                local stayed = true
+                WaitFor("Guard stays at the combat position for 290 original ticks", 291, function()
+                    stayed = stayed and not unit.IsDead and unit.CenterPosition == combat
+                    return stayed and DateTime.GameTime >= untilTick
+                end, function(still)
+                    if not still then return end
+                    PwTest.MoveOrder(unit, origin)
+                    Check(unit.Stance == "Defend", "Move restores the stance from before Guard")
+                    WaitFor("a later Move reaches the Guard origin", 150, function() return unit.Location == origin end)
+                end)
+            end)
+        end)
+    end)
+end
+
 WorldLoaded = function()
+    -- D01 Unit19 has a 53% placed health modifier. A one-point arrow must still land.
+    local placed = Map.NamedActor("PlacedPowerMan")
+    local before = placed.Health
+    PwTest.Damage(placed, 1)
+    BaseCheck(placed.Health == before - 1, "Placed health scaling preserves minimum damage")
+    before = placed.Health
+    PwTest.Damage(placed, 10)
+    BaseCheck(placed.Health == before - 5, "Placed health scaling still truncates larger hits")
+    before = placed.Health
+    PwTest.Damage(placed, 0)
+    BaseCheck(placed.Health == before, "Zero damage remains zero")
+    before = placed.Health
+    PwTest.Damage(placed, -3)
+    BaseCheck(placed.Health == before + 3, "Placed health scaling leaves healing unchanged")
     for _, start in ipairs(Sections) do start() end
     BaseFinish("COMBAT", Deadline)
 end

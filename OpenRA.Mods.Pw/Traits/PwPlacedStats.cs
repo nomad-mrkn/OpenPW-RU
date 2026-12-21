@@ -9,42 +9,52 @@
  */
 #endregion
 
-using System.Reflection;
+using System;
+using System.Runtime.CompilerServices;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
-	// A campaign unit's own stats (OBC +0x18 hit points, +0x1c attack, +0x20 armour; docs/formats/map.md), as the
-	// installer writes them: what they add to its type's, and its type's hit points against its own.
+	// The campaign installer reads these from the unit's OBC slot (docs/formats/map.md).
 	public class PwStatsInit : CompositeActorInit, ISingleInstanceInit
 	{
+		[Desc("Maximum hit points for this unit. Zero keeps the actor type's health settings.")]
+		public readonly int MaxHP;
+
+		[Desc("Starting hit points when MaxHP is set. Zero starts at full health.")]
+		public readonly int HP;
+
 		[Desc("Added to its attack.")]
 		public readonly int Attack;
 
 		[Desc("Added to its armour.")]
 		public readonly int Armor;
 
-		[Desc("Percent of the damage it takes: its type's hit points x 100 / its own.")]
+		[Desc("Explicit damage percentage used by older maps.")]
 		public readonly int Damage = 100;
 	}
 
-	[Desc("Placed units with stats of their own (the campaign's story units: A-tamantar, 800 hit points as a Wizard): ",
-		"their attack and armour differ from their type's by PwStatsInit's, and as their hit points are their type's, ",
-		"they take damage in proportion to what they should have.")]
+	[Desc("Gives placed units their own hit points, attack and armour.")]
 	public class PwPlacedStatsInfo : TraitInfo
 	{
 		public override object Create(ActorInitializer init) { return new PwPlacedStats(init.GetOrDefault<PwStatsInit>()); }
 	}
 
-	public class PwPlacedStats : IPwStatBonus, IDamageModifier, ISync
+	public class PwPlacedStats : IPwStatBonus, IDamageModifier, INotifyCreated, INotifyDamage, ISync
 	{
-		readonly int attack, armor, damage;
+		readonly int attack, armor, damage, maxHP, hp;
 		[VerifySync]
 		int powerAttack;
 
 		[VerifySync]
 		int powerArmor;
+
+		[VerifySync]
+		int excessHP;
+
+		internal static int HealthLimit(Actor actor, IHealth health) =>
+			health == null ? 0 : health.MaxHP - (actor.TraitOrDefault<PwPlacedStats>()?.excessHP ?? 0);
 
 		public PwPlacedStats(PwStatsInit init)
 		{
@@ -57,6 +67,43 @@ namespace OpenRA.Mods.Pw.Traits
 			attack = init.Attack;
 			armor = init.Armor;
 			damage = init.Damage > 0 ? init.Damage : 100;
+			maxHP = init.MaxHP;
+			hp = init.HP;
+		}
+
+		// Health exposes no public setters. Change only this instance, without editing the
+		// HealthInfo shared by units of the same type or firing damage events at creation.
+		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<MaxHP>k__BackingField")]
+		static extern ref int Maximum(Health health);
+
+		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HP>k__BackingField")]
+		static extern ref int Current(Health health);
+
+		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DisplayHP>k__BackingField")]
+		static extern ref int Displayed(Health health);
+
+		void INotifyCreated.Created(Actor self)
+		{
+			if (maxHP <= 0 || self.TraitOrDefault<Health>() is not { } health)
+				return;
+
+			// Some placements start above the normal cap. Health clamps every hit to MaxHP.
+			excessHP = hp > maxHP ? hp - maxHP : 0;
+			Maximum(health) = maxHP + excessHP;
+			Current(health) = Displayed(health) = hp > 0 ? hp : maxHP;
+		}
+
+		void INotifyDamage.Damaged(Actor self, AttackInfo info)
+		{
+			if (excessHP == 0)
+				return;
+
+			// Spend the excess once. Healing can only restore the normal cap.
+			var health = self.Trait<Health>();
+			var limit = health.MaxHP - excessHP;
+			excessHP = Math.Max(0, health.HP - limit);
+			Maximum(health) = limit + excessHP;
+			info.DamageState = health.DamageState;
 		}
 
 		internal void ApplyPowerCheat(Actor actor)
@@ -69,15 +116,8 @@ namespace OpenRA.Mods.Pw.Traits
 			powerArmor += 100 + oldArmor - (levels?.ArmorBonus ?? 0);
 			if (actor.TraitOrDefault<Health>() is { } health)
 			{
-				// The engine's Health has no setter for its maximum (read by healing and repair): the cheat writes its backing
-				// field. Looked up here, not when the type loads, so an engine that renames it only costs this cheat its HP
-				// (cheat-test notices), not every game with placed units.
-				var maxHP = typeof(Health).GetField("<MaxHP>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
-				if (maxHP != null)
-				{
-					maxHP.SetValue(health, health.MaxHP + 100);
-					health.InflictDamage(actor, actor, new Damage(-100), true);
-				}
+				Maximum(health) += 100;
+				health.InflictDamage(actor, actor, new Damage(-100), true);
 			}
 
 			actor.TraitOrDefault<PwMana>()?.ApplyPowerCheat();
@@ -87,6 +127,10 @@ namespace OpenRA.Mods.Pw.Traits
 
 		int IPwStatBonus.ArmorBonus => armor + powerArmor;
 
-		int IDamageModifier.GetDamageModifier(Actor attacker, Damage damage) => this.damage;
+		int IDamageModifier.GetDamageModifier(Actor attacker, Damage damage)
+		{
+			// Preserve one-point hits on older maps with explicit damage percentages.
+			return damage.Value > 0 ? Math.Max(this.damage, 1 + 99 / damage.Value) : this.damage;
+		}
 	}
 }

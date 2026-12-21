@@ -88,6 +88,12 @@ public static class StartupHook
 		var remoteUnit = ActorFor(remote, false);
 		var localBuilding = ActorFor(local, true);
 		var remoteBuilding = ActorFor(remote, true);
+		// Keep both views and the radar sample on one live campaign tick. Nearby workers
+		// can otherwise walk over the skeleton's entire 2x2 marker during the captures.
+		var captureTick = world.WorldTick;
+		if (campaign)
+			world.SetLocalPauseState(true);
+
 		renderer.Viewport.Center(localUnit.CenterPosition);
 		Game.RunAfterDelay(600, () =>
 		{
@@ -97,8 +103,14 @@ public static class StartupHook
 			{
 				Game.Renderer.SaveScreenshot(Path.Combine(Output, "remote.png"));
 				if (campaign)
+				{
+					Check(world.WorldTick == captureTick, "campaign views and radar share one tick");
 					CheckArchives();
+				}
+
 				Capture(renderer, campaign, [localUnit, remoteUnit, localBuilding, remoteBuilding]);
+				if (campaign)
+					world.SetLocalPauseState(false);
 			});
 		});
 

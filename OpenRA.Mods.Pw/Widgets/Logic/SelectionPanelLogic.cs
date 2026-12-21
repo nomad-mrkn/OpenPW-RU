@@ -25,17 +25,13 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets.Logic
 {
-	// The left panel of the interface bar: what is selected. One actor: its large portrait (the image's "portrait"
-	// sequence), name, health bar, and its numbers (HP, level and experience, attack, armour, the meat it carries, mana,
-	// a building's construction). Several: their small portraits with health and mana bars, and the level badge
-	// (chrome/level-badges.png, levels 1-10) in the top-right corner of each portrait; a click selects that one alone.
-	// Every part has a tooltip. InterfaceBarLogic places the panel; this lays it out inside, scaled with the bar.
+	// The original panel uses numeric resources below the portrait and two rows of group icons.
 	public class SelectionPanelLogic : ChromeLogic
 	{
 		const int MaxIcons = 24;
-		static readonly Color HealthGood = Color.FromArgb(85, 214, 160);
-		static readonly Color HealthHurt = Color.FromArgb(230, 200, 30);
-		static readonly Color HealthLow = Color.FromArgb(220, 40, 30);
+		static readonly Color HealthGood = Color.FromArgb(0, 255, 0);
+		static readonly Color HealthHurt = Color.FromArgb(247, 243, 0);
+		static readonly Color HealthLow = Color.FromArgb(255, 0, 0);
 
 		readonly World world;
 		readonly WorldRenderer worldRenderer;
@@ -43,13 +39,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		InterfaceBarWidget bar;
 		readonly SelectionPortraitWidget portrait;
 		readonly ButtonWidget portraitButton;
-		readonly Widget portraitFrame;
 		readonly StretchedImageWidget levelBadge;
-		readonly ColorBlockWidget healthBack, healthFill;
-		readonly ColorBlockWidget manaBack, manaFill;
-		readonly LabelWithTooltipWidget name;
-		readonly LabelWithTooltipWidget tags;
-		readonly LabelWithTooltipWidget[] lines;
+		readonly LabelWithTooltipWidget name, hp, mp, level, experience, supply, meatAmount, morale;
+		readonly LabelWithTooltipWidget attack, attackBonus, armor, armorBonus;
+		readonly SelectionConstructionWidget progress;
 		readonly StretchedImageWidget meatIcon;
 		readonly ButtonWidget meatButton;
 		readonly ButtonWidget[] icons;
@@ -63,19 +56,24 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			panel = widget;
 			portrait = widget.Get<SelectionPortraitWidget>("PORTRAIT");
 			portrait.GetSprite = () => null;
-			portraitFrame = widget.Get("PORTRAIT_FRAME");
 			levelBadge = widget.Get<StretchedImageWidget>("LEVEL_BADGE");
 			portraitButton = widget.Get<ButtonWidget>("PORTRAIT_BUTTON");
 			portraitButton.OnClick = CenterSelectedActor;
-			healthBack = widget.Get<ColorBlockWidget>("HEALTH_BACK");
-			healthFill = widget.Get<ColorBlockWidget>("HEALTH_FILL");
-			manaBack = widget.Get<ColorBlockWidget>("MANA_BACK");
-			manaFill = widget.Get<ColorBlockWidget>("MANA_FILL");
 			name = widget.Get<LabelWithTooltipWidget>("NAME");
-			tags = widget.Get<LabelWithTooltipWidget>("TAGS");
+			hp = widget.Get<LabelWithTooltipWidget>("HEALTH_VALUE");
+			mp = widget.Get<LabelWithTooltipWidget>("MANA_VALUE");
+			level = widget.Get<LabelWithTooltipWidget>("LEVEL");
+			experience = widget.Get<LabelWithTooltipWidget>("EXPERIENCE");
+			attack = widget.Get<LabelWithTooltipWidget>("ATTACK");
+			armor = widget.Get<LabelWithTooltipWidget>("ARMOR");
+			attackBonus = widget.Get<LabelWithTooltipWidget>("ATTACK_BONUS");
+			armorBonus = widget.Get<LabelWithTooltipWidget>("ARMOR_BONUS");
+			supply = widget.Get<LabelWithTooltipWidget>("SUPPLY");
+			meatAmount = widget.Get<LabelWithTooltipWidget>("MEAT");
+			morale = widget.Get<LabelWithTooltipWidget>("MORALE");
+			progress = widget.Get<SelectionConstructionWidget>("CONSTRUCTION");
 			meatIcon = widget.Get<StretchedImageWidget>("MEAT_ICON");
 			meatButton = widget.Get<ButtonWidget>("MEAT_BUTTON");
-			lines = Enumerable.Range(0, 7).Select(i => widget.Get<LabelWithTooltipWidget>($"LINE_{i}")).ToArray();
 			var template = widget.Get<ButtonWidget>("UNIT_0");
 			icons = new ButtonWidget[MaxIcons];
 			icons[0] = template;
@@ -126,7 +124,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		}
 
 		static Color HealthColor(IHealth health) =>
-			health.HP * 2 > health.MaxHP ? HealthGood : health.HP * 4 > health.MaxHP ? HealthHurt : HealthLow;
+			health.HP * 3L > 2L * health.MaxHP ? HealthGood : health.HP * 3L > health.MaxHP ? HealthHurt : HealthLow;
 
 		static void SetLevel(StretchedImageWidget badge, PwLevels levels, SelectionPortraitWidget portrait, Sprite sprite,
 			int portraitSize, int x, int y, int size)
@@ -155,9 +153,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			badge.Bounds = new WidgetBounds(badgeLeft, badgeTop,
 				X(x + size) - badgeLeft, Y(y + size) - badgeTop);
 		}
-
-		static int FillWidth(int width, int value, int max) =>
-			(int)MathF.Round(width * Math.Clamp((float)value / Math.Max(1, max), 0f, 1f), MidpointRounding.AwayFromZero);
 
 		// The attack it deals per hit: its weapon's attack plus levels and upgrades, with morale and other modifiers.
 		static int Attack(Actor actor)
@@ -194,9 +189,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var r = panel.Bounds;
 			var k = bar?.Scale ?? 1f;
 			if (selected.Length == 1)
-				ShowOne(selected[0], r.Width, r.Height, k);
+				ShowOne(selected[0], r.Width, k);
 			else
-				ShowMany(selected, r.Width, r.Height, k);
+				ShowMany(selected, r.Width, k);
 		}
 
 		static void Hide(IEnumerable<Widget> widgets)
@@ -207,163 +202,142 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		void HideSingle()
 		{
-			portrait.Visible = portraitFrame.Visible = portraitButton.Visible = levelBadge.Visible = false;
-			name.Visible = tags.Visible = healthBack.Visible = healthFill.Visible = false;
-			manaBack.Visible = manaFill.Visible = meatIcon.Visible = meatButton.Visible = false;
-			Hide(lines);
+			portrait.Visible = portraitButton.Visible = levelBadge.Visible = false;
+			name.Visible = hp.Visible = mp.Visible = level.Visible = experience.Visible = false;
+			attack.Visible = attackBonus.Visible = armor.Visible = armorBonus.Visible = false;
+			supply.Visible = progress.Visible = false;
+			meatAmount.Visible = meatIcon.Visible = meatButton.Visible = morale.Visible = false;
 		}
 
-		void ShowOne(Actor actor, int width, int height, float k)
+		void ShowOne(Actor actor, int width, float k)
 		{
 			Hide(icons);
-			meatIcon.Visible = meatButton.Visible = false;
+			HideSingle();
 			shown = [];
 
-			var size = (int)(52 * k);
-			var pad = Math.Max(2, (int)(7 * k));
-			portrait.Visible = portraitFrame.Visible = portraitButton.Visible = true;
-			var portraitY = (height - size) / 2;
-			portraitFrame.Bounds = portraitButton.Bounds = new WidgetBounds(pad, portraitY, size, size);
-			portrait.Bounds = new WidgetBounds(pad + 2, portraitY + 2, size - 4, size - 4);
+			int Px(int n) => (int)MathF.Round(n * k);
+			var font = k >= 1.4f ? "Regular" : k >= 1.15f ? "Small" : "Tiny";
+			void Label(LabelWithTooltipWidget label, int x, int y, int w, string text, string tooltip)
+			{
+				label.Visible = true;
+				label.Font = font;
+				label.Bounds = new WidgetBounds(Px(x), Px(y), w, Px(10));
+				SetStatText(label, text, tooltip);
+			}
+
+			portrait.Visible = portraitButton.Visible = true;
+			portrait.Bounds = portraitButton.Bounds = new WidgetBounds(Px(2), Px(9), Px(50), Px(50));
 			var health = actor.TraitOrDefault<IHealth>();
 			var sprite = Sequence(actor, "portrait") ?? Sequence(actor, "icon");
 			portrait.Bind(sprite, health);
 			var levels = actor.TraitOrDefault<PwLevels>();
 			SetLevel(levelBadge, levels, portrait, sprite, 50, 30, 30, 17);
 
-			var x = pad * 2 + size;
-			var textWidth = width - x - pad;
-
-			// What it is besides its numbers, in gold at the right of the name row; the name takes the rest.
-			var tagList = Tags(actor);
-			var tagText = string.Join(", ", tagList.Select(t => FluentProvider.GetMessage($"label-tag-{t}")));
-			tags.Visible = tagList.Count > 0;
-			var tagWidth = Math.Min(textWidth / 2, Game.Renderer.Fonts[tags.Font].Measure(tagText).X);
-			var nameWidth = textWidth - tagWidth - (tags.Visible ? pad : 0);
-			tags.Bounds = new WidgetBounds(x + textWidth - tagWidth, pad / 2, tagWidth, 18);
-			tags.GetText = () => WidgetUtils.TruncateText(tagText, tagWidth, Game.Renderer.Fonts[tags.Font]);
-			tags.GetTooltipText = () => string.Join("\n", tagList.Select(t => FluentProvider.GetMessage($"tooltip-tag-{t}")));
-
-			name.Visible = true;
-			name.Bounds = new WidgetBounds(x, pad / 2, nameWidth, 18);
 			var title = Name(actor.Info);
 			var owner = actor.Owner;
-			name.GetText = () => WidgetUtils.TruncateText(title, nameWidth, Game.Renderer.Fonts[name.Font]);
-			name.GetTooltipText = () => owner.PlayerName == "Creeps" || owner.NonCombatant ? title : $"{title} ({owner.ResolvedPlayerName})";
+			var description = owner.PlayerName == "Creeps" || owner.NonCombatant ? title : $"{title} ({owner.ResolvedPlayerName})";
+			foreach (var tag in Tags(actor))
+				description += "\n" + FluentProvider.GetMessage($"tooltip-tag-{tag}");
 
-			healthBack.Visible = healthFill.Visible = health != null;
-			var mana = actor.TraitOrDefault<PwMana>();
-			var manaMax = mana?.Max ?? 0;
-			manaBack.Visible = manaFill.Visible = manaMax > 0;
-			var resourceY = name.Bounds.Y + name.Bounds.Height + 1;
-			var resourceHeight = Math.Max(13, (int)(13 * k));
-			var trackHeight = Math.Max(3, (int)(5 * k));
-
-			// Compact stats under the resource tracks, with a full-width row for level and experience.
-			var entries = new List<(string Text, string Tooltip)>();
-			var meatEntryIndex = -1;
-			var manaEntryIndex = -1;
+			Label(name, 58, 9, width - Px(62), title, description);
 			if (health != null)
 			{
-				// A Demon's health is its kill points.
-				var kp = actor.Info.HasTraitInfo<PwKillPointsInfo>();
-				entries.Add((FluentProvider.GetMessage(kp ? "label-stat-kp" : "label-stat-hp", "hp", health.HP, "max", health.MaxHP),
-					FluentProvider.GetMessage(kp ? "tooltip-stat-kp" : "tooltip-stat-hp")));
+				var key = actor.Info.HasTraitInfo<PwKillPointsInfo>() ? "kp" : "hp";
+				var limit = PwPlacedStats.HealthLimit(actor, health);
+				var caption = FluentProvider.GetMessage($"label-stat-{key}", "hp", health.HP, "max", limit);
+				hp.TextColor = HealthColor(health);
+				Label(hp, -6, 61, Px(66), $"{health.HP}/{limit}", caption + "\n" + FluentProvider.GetMessage($"tooltip-stat-{key}"));
 			}
 
-			if (actor.TraitsImplementing<Armament>().Any())
-				entries.Add((FluentProvider.GetMessage("label-stat-attack", "attack", Attack(actor)), FluentProvider.GetMessage("tooltip-stat-attack")));
+			var mana = actor.TraitOrDefault<PwMana>();
+			if (mana?.Max > 0)
+			{
+				var caption = FluentProvider.GetMessage("label-stat-mana", "mana", mana.Mana, "max", mana.Max);
+				Label(mp, -6, 71, Px(66), $"{mana.Mana}/{mana.Max}", caption + "\n" + FluentProvider.GetMessage("tooltip-stat-mana"));
+			}
 
-			if (actor.TraitsImplementing<PwArmor>().Any())
-				entries.Add((FluentProvider.GetMessage("label-stat-armor", "armor", Armor(actor)), FluentProvider.GetMessage("tooltip-stat-armor")));
+			if (actor.TraitOrDefault<UnderConstruction>() is { IsComplete: false } construction)
+			{
+				progress.Visible = true;
+				progress.Bounds = new WidgetBounds(Px(109), Px(25), Math.Min(Px(133), width - Px(109)), Px(9));
+				progress.Progress = construction.Progress;
+				progress.GetTooltipText = () => FluentProvider.GetMessage("label-stat-construction", "percent", (int)(construction.Progress * 100))
+					+ "\n" + FluentProvider.GetMessage("tooltip-stat-construction");
+				return;
+			}
+
+			var column = Px(58);
+			var remaining = width - Px(126);
+			if (levels != null)
+			{
+				var number = PwLevels.Shown(levels.Level);
+				var tooltip = FluentProvider.GetMessage("label-stat-level", "level", number, "xp", levels.Experience, "next", levels.ExperiencePerLevel)
+					+ "\n" + FluentProvider.GetMessage("tooltip-stat-level");
+				Label(level, 62, 22, column, FluentProvider.GetMessage("label-selection-level", "level", number), tooltip);
+				Label(experience, 122, 22, remaining, FluentProvider.GetMessage("label-selection-xp", "xp", levels.Experience, "next", levels.ExperiencePerLevel), tooltip);
+			}
+			else
+			{
+				var capacity = actor.TraitsImplementing<ProvidesPopulation>().Sum(t => t.Amount);
+				if (capacity > 0)
+					Label(supply, 62, 22, width - Px(66), FluentProvider.GetMessage("label-selection-supply", "amount", capacity),
+						FluentProvider.GetMessage("tooltip-population"));
+			}
+
+			// Stock highlights positive bonuses. Keep the effective value for reduced campaign stats.
+			void Stat(LabelWithTooltipWidget label, LabelWithTooltipWidget bonus, string key, int x, int space, int basis, int total)
+			{
+				var text = FluentProvider.GetMessage($"label-stat-{key}", key, total);
+				var tooltip = text + "\n" + FluentProvider.GetMessage($"tooltip-stat-{key}");
+				if (total > basis)
+				{
+					var original = FluentProvider.GetMessage($"label-stat-{key}", key, basis);
+					var change = "+" + (total - basis).ToString(CultureInfo.InvariantCulture);
+					var offset = Game.Renderer.Fonts[font].Measure(original).X;
+					if (offset + Game.Renderer.Fonts[font].Measure(change).X <= space)
+					{
+						Label(label, x, 33, offset, original, tooltip);
+						Label(bonus, x, 33, space - offset, change, tooltip);
+						bonus.Bounds.X += offset;
+						return;
+					}
+				}
+
+				Label(label, x, 33, space, text, tooltip);
+			}
+
+			var defense = Armor(actor);
+			var armament = actor.TraitsImplementing<Armament>().FirstOrDefault();
+			if (armament != null)
+			{
+				var damage = armament.Weapon.Warheads.OfType<SubtractArmorDamageWarhead>().FirstOrDefault()?.Damage ?? 0;
+				Stat(attack, attackBonus, "attack", 62, defense > 0 ? column : width - Px(66), damage, Attack(actor));
+			}
+
+			if (defense > 0)
+				Stat(armor, armorBonus, "armor", 122, remaining, actor.TraitsImplementing<PwArmor>().Sum(a => a.Value), defense);
 
 			var meat = actor.TraitOrDefault<PwMeatEater>();
-			if (meat != null)
+			if (meat?.Meat > 0)
 			{
-				meatEntryIndex = entries.Count;
-				entries.Add((FluentProvider.GetMessage("label-stat-meat-amount", "meat", meat.Meat),
-					FluentProvider.GetMessage("tooltip-stat-meat")));
-			}
-
-			if (manaMax > 0)
-			{
-				manaEntryIndex = entries.Count;
-				entries.Add((FluentProvider.GetMessage("label-stat-mana", "mana", mana.Mana, "max", manaMax), FluentProvider.GetMessage("tooltip-stat-mana")));
-			}
-
-			var construction = actor.TraitOrDefault<UnderConstruction>();
-			if (construction != null && !construction.IsComplete)
-				entries.Add((FluentProvider.GetMessage("label-stat-construction", "percent", (int)(construction.Progress * 100)),
-					FluentProvider.GetMessage("tooltip-stat-construction")));
-
-			if (levels != null)
-				entries.Add((FluentProvider.GetMessage("label-stat-level", "level", PwLevels.Shown(levels.Level), "xp", levels.Experience, "next", levels.ExperiencePerLevel),
-					FluentProvider.GetMessage("tooltip-stat-level")));
-
-			var resourceRows = (health != null ? 1 : 0) + (manaMax > 0 ? 1 : 0);
-			var top = resourceY + resourceRows * resourceHeight + 2;
-			var levelRows = levels == null ? 0 : 1;
-			var detailRows = (entries.Count - resourceRows - levelRows + 1) / 2 + levelRows;
-			var lineHeight = Math.Clamp((height - top - 2) / Math.Max(1, detailRows), 1, resourceHeight);
-			var detailIndex = 0;
-			for (var i = 0; i < lines.Length; i++)
-			{
-				var line = lines[i];
-				line.Visible = i < entries.Count;
-				if (!line.Visible)
-					continue;
-
-				var (text, tooltip) = entries[i];
-				var hasHealth = i == 0 && health != null;
-				if (hasHealth || i == manaEntryIndex)
+				var tooltip = FluentProvider.GetMessage("tooltip-stat-meat");
+				meatIcon.Visible = true;
+				meatIcon.Bounds = new WidgetBounds(Px(62), Px(45), Px(14), Px(14));
+				meatIcon.GetTooltipText = () => tooltip;
+				Label(meatAmount, 79, 47, width - Px(83), FluentProvider.GetMessage("label-stat-meat-amount", "meat", meat.Meat), tooltip);
+				if (actor.Owner == world.LocalPlayer)
 				{
-					var y = resourceY + (!hasHealth && health != null ? resourceHeight : 0);
-					var textSpace = Math.Min(textWidth, Game.Renderer.Fonts[line.Font].Measure(text).X + pad);
-					var resourceBack = hasHealth ? healthBack : manaBack;
-					var resourceFill = hasHealth ? healthFill : manaFill;
-					var color = hasHealth ? HealthColor(health) : manaFill.Color;
-					var trackWidth = textWidth - textSpace;
-					var trackY = y + (resourceHeight - trackHeight) / 2;
-					resourceBack.Bounds = new WidgetBounds(x + textSpace, trackY, trackWidth, trackHeight);
-					resourceFill.Bounds = new WidgetBounds(x + textSpace, trackY,
-						FillWidth(trackWidth, hasHealth ? health.HP : mana.Mana, hasHealth ? health.MaxHP : manaMax), trackHeight);
-					resourceFill.GetColor = () => color;
-					line.Bounds = new WidgetBounds(x, y, textSpace, resourceHeight);
-					line.GetColor = () => color;
-					SetStatText(line, text, tooltip);
-					continue;
+					meatButton.Visible = true;
+					meatButton.Bounds = meatIcon.Bounds;
+					meatButton.IsDisabled = () => meat.Meat <= 0;
+					meatButton.GetTooltipText = () => FluentProvider.GetMessage("tooltip-drop-meat", "meat", meat.Meat);
+					meatButton.OnClick = () => world.IssueOrder(new Order(PwMeatEater.DropOrderID, actor, false));
 				}
-
-				var levelLine = levels != null && i == entries.Count - 1;
-				var lineX = x + (levelLine ? 0 : detailIndex % 2 * (textWidth / 2));
-				var lineY = top + (levelLine ? (detailIndex + 1) / 2 : detailIndex / 2) * lineHeight;
-				var lineWidth = levelLine ? textWidth : textWidth / 2 - 2;
-				detailIndex++;
-				if (i == meatEntryIndex)
-				{
-					var iconSize = (int)(14 * k);
-					meatIcon.Visible = true;
-					meatIcon.Bounds = new WidgetBounds(lineX, lineY + (lineHeight - iconSize) / 2, iconSize, iconSize);
-					meatIcon.GetTooltipText = () => tooltip;
-
-					// One's own unit drops its meat with a click on the icon.
-					if (actor.Owner == world.LocalPlayer)
-					{
-						meatButton.Visible = true;
-						meatButton.Bounds = meatIcon.Bounds;
-						meatButton.IsDisabled = () => meat.Meat <= 0;
-						meatButton.GetTooltipText = () => FluentProvider.GetMessage("tooltip-drop-meat", "meat", meat.Meat);
-						meatButton.OnClick = () => world.IssueOrder(new Order(PwMeatEater.DropOrderID, actor, false));
-					}
-
-					lineX += iconSize + pad;
-					lineWidth -= iconSize + pad;
-				}
-
-				line.Bounds = new WidgetBounds(lineX, lineY, lineWidth, lineHeight);
-				line.GetColor = () => line.TextColor;
-				SetStatText(line, text, tooltip);
 			}
+
+			if (actor.Info.TraitInfos<ProximityExternalConditionInfo>().Any(t => t.Condition == "morale"))
+				Label(morale, 62, meat?.Meat > 0 ? 57 : 45, width - Px(66),
+					FluentProvider.GetMessage("label-tag-morale"), FluentProvider.GetMessage("tooltip-tag-morale"));
 		}
 
 		static void SetStatText(LabelWithTooltipWidget line, string text, string tooltip)
@@ -392,64 +366,61 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (actor.TraitOrDefault<Cargo>() != null)
 				list.Add("transport");
 
+			if (actor.Info.TraitInfos<ProximityExternalConditionInfo>().Any(t => t.Condition == "morale"))
+				list.Add("morale");
+
 			return list;
 		}
 
-		void ShowMany(Actor[] selected, int width, int height, float k)
+		void ShowMany(Actor[] selected, int width, float k)
 		{
 			HideSingle();
 
 			shown = selected.Take(MaxIcons).ToArray();
-			var pad = Math.Max(2, (int)(4 * k));
-			var size = (int)(45 * k);
-			int Columns(int w) => Math.Max(1, (width - pad) / (w + pad));
-			int Rows(int h) => Math.Max(1, (height - pad) / (h + pad));
-			if (shown.Length > Columns(size) * Rows(size))
-				size = (int)(31 * k);
-
-			var columns = Columns(size);
-			var rows = Rows(size);
+			// Fill each column downwards. Shrink only when a large group would overflow.
+			var columns = (shown.Length + 1) / 2;
+			var stride = Math.Min((int)MathF.Round(41 * k), width / columns);
+			var size = (int)MathF.Round(stride * 38f / 41);
 			for (var i = 0; i < icons.Length; i++)
 			{
 				var icon = icons[i];
-				icon.Visible = i < shown.Length && i < columns * rows;
+				icon.Visible = i < shown.Length;
 				if (!icon.Visible)
 					continue;
 
 				var actor = shown[i];
-				icon.Bounds = new WidgetBounds(pad + i % columns * (size + pad), pad + i / columns * (size + pad), size, size);
+				var x = (int)MathF.Round(-2 * k) + i / 2 * stride;
+				var y = (int)MathF.Round(4 * k) + i % 2 * stride;
+				icon.Bounds = new WidgetBounds(x, y, size, stride);
 				var iconWidget = icon.Get<SelectionPortraitWidget>("ICON");
-				// The small badge extends a pixel below the 38px art. Leave room before the mana track.
-				iconWidget.Bounds = new WidgetBounds(2, 0, size - 4, Math.Min(size - 9, (size - 8) * 38 / 39));
+				iconWidget.Bounds = new WidgetBounds(0, 0, size, size);
 				var health = actor.TraitOrDefault<IHealth>();
 				var sprite = Sequence(actor, "icon") ?? Sequence(actor, "portrait");
 				iconWidget.Bind(sprite, health);
 				SetLevel(icon.Get<StretchedImageWidget>("LEVEL_BADGE"), actor.TraitOrDefault<PwLevels>(), iconWidget, sprite, 38, 23, 24, 15);
-				SetGroupTrack(icon, "HP", size, size - 5, health?.HP ?? 0, health?.MaxHP ?? 0,
-					health == null ? HealthGood : HealthColor(health));
 				var mana = actor.TraitOrDefault<PwMana>();
-				SetGroupTrack(icon, "MANA", size, size - 8, mana?.Mana ?? 0, mana?.Max ?? 0, manaFill.Color);
+				var back = icon.Get("MANA_BACK");
+				var fill = icon.Get("MANA");
+				back.Visible = fill.Visible = mana?.Max > 0;
+				if (back.Visible)
+				{
+					// Keep the track in the gap below the portrait, including at compact group sizes.
+					var barWidth = size - size % 2;
+					var height = Math.Max(1, stride - size - 1);
+					back.Bounds = new WidgetBounds(0, size, barWidth, height);
+					fill.Bounds = new WidgetBounds(0, size, barWidth * mana.Mana / mana.Max, height);
+				}
 
 				var title = Name(actor.Info);
 				icon.GetTooltipText = () =>
 				{
-					var text = health != null ? $"{title} ({health.HP}/{health.MaxHP}" : title;
+					var text = health != null ? $"{title} ({health.HP}/{PwPlacedStats.HealthLimit(actor, health)}" : title;
 					if (mana?.Max > 0)
 						text += FluentProvider.GetMessage("label-portrait-mana", "mana", mana.Mana, "max", mana.Max);
 
 					return health != null ? text + ")" : text;
 				};
 			}
-		}
-
-		static void SetGroupTrack(Widget icon, string id, int size, int y, int value, int max, Color color)
-		{
-			var track = icon.Get<ColorBlockWidget>(id + "_BACK");
-			var fill = icon.Get<ColorBlockWidget>(id);
-			track.Visible = fill.Visible = max > 0;
-			track.Bounds = new WidgetBounds(2, y, size - 4, 2);
-			fill.Bounds = new WidgetBounds(2, y, FillWidth(size - 4, value, max), 2);
-			fill.GetColor = () => color;
 		}
 	}
 }

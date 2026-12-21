@@ -68,7 +68,7 @@ namespace OpenRA.Mods.Pw.Traits
 			var armor = actor.TraitsImplementing<PwArmor>().Sum(a => a.Value);
 			var bonuses = actor.TraitsImplementing<IPwStatBonus>().Sum(b => b.AttackBonus + b.ArmorBonus);
 			// The original adds an unidentified sixth field, observed as zero in the reference cases.
-			return unchecked((uint)((health?.MaxHP ?? 0) + (mana?.Max ?? 0) + (mana?.Mana ?? 0) + attack + armor + bonuses));
+			return unchecked((uint)(PwPlacedStats.HealthLimit(actor, health) + (mana?.Max ?? 0) + (mana?.Mana ?? 0) + attack + armor + bonuses));
 		}
 	}
 

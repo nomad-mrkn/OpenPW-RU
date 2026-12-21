@@ -7,6 +7,13 @@ from pathlib import Path
 from PIL import Image
 
 SHELF_CROPS = {"primitive": (56, 161), "elf": (56, 164), "tyrano": (68, 179), "demon": (30, 148)}
+# Native atlas cuts for the OPW-43 bar, in draw order. The second and sixth pieces repeat.
+BAR_CUTS = {
+    "primitive": (0, 77, 151, 213, 565, 634, 709, 800),
+    "elf": (0, 81, 161, 213, 565, 571, 677, 800),
+    "tyrano": (0, 37, 145, 213, 565, 566, 624, 800),
+    "demon": (0, 46, 105, 213, 565, 625, 684, 800),
+}
 BUTTON_CROPS = {
     "primitive": ((0, 82), (166, 37), (242, 41), 32),
     "elf": ((0, 85), (172, 40), (254, 42), 31),
@@ -47,6 +54,37 @@ def pixel_match(frame, sheet, source, dest, zone):
     return round(matches / total, 4)
 
 
+def tiled_bar(art, race, width):
+    """Reconstruct the unscaled atlas for the 1280x720 capture, including mirrored partial tiles."""
+    cuts = BAR_CUTS[race]
+    height = SHELF_CROPS[race][1]
+    assert art.width >= cuts[-1] and art.height >= height, (race, art.size)
+    bar = Image.new("RGBA", (width, height))
+    center = (width - (cuts[4] - cuts[3])) // 2
+    # The panel and both joins move together. The outer caps stay on the screen edges.
+    join_left = center - (cuts[3] - cuts[2])
+    join_right = center + cuts[5] - cuts[3]
+    cap_right = width - (cuts[7] - cuts[6])
+    bar.paste(art.crop((0, 0, cuts[1], height)), (0, 0))
+    bar.paste(art.crop((cuts[2], 0, cuts[5], height)), (join_left, 0))
+    bar.paste(art.crop((cuts[6], 0, cuts[7], height)), (cap_right, 0))
+    for piece, left, right in ((1, cuts[1], join_left), (5, join_right, cap_right)):
+        first, last = cuts[piece : piece + 2]
+        tile = last - first
+        assert right - left >= tile, (race, left, right)
+        extra = (right - left - tile) % (2 * tile)
+        for x in range(left, right):
+            offset = x - left
+            if offset < extra:
+                column = min(offset, extra - 1 - offset)
+            else:
+                phase = (offset - extra) % (2 * tile)
+                column = min(phase, 2 * tile - 1 - phase)
+            sx = first + column
+            bar.paste(art.crop((sx, 0, sx + 1, height)), (x, 0))
+    return bar
+
+
 def scene_scores(folder, chrome, race):
     world = read(folder / "world.json")
     assert world["race"] == race, world
@@ -65,16 +103,36 @@ def scene_scores(folder, chrome, race):
     y, bottom = SHELF_CROPS[race]
     left = (0, top, cx, height)
     right = (cx + cw, top, full - cx - cw, height)
-    radar = (cx, cy, cw, ch)
-    scores = {
-        "selection": pixel_match(idle, art, (0, y, 310, bottom), left, bounds["selection"]),
-        "left-shelf": pixel_match(idle, art, (0, y, 310, bottom), left, left),
-        "right-shelf": pixel_match(
-            idle, art, (462, y, 800, bottom), right, (right[0], top, bounds["controls"][0] - right[0], height)
-        ),
-        "commands": pixel_match(idle, art, (462, y, 800, bottom), right, bounds["command"]),
-        "radar-frame": pixel_match(idle, art, (310, 0, 462, bottom), radar, (cx, cy, bounds["radar"][0] - cx, ch)),
-    }
+    if "solidMiddle" in bounds:
+        # OPW-43 puts the controls inside the center, above the shelf. Check both full wings.
+        assert bounds["view"] == [0, 0, 1280, 720], bounds
+        assert bounds["raised"] == [464, 720 - bottom, 352, bottom], bounds
+        assert bounds["shelf"] == [0, cy + y, full, bottom - y], bounds
+        bar = tiled_bar(art, race, full)
+        radar_left = cx + 310 - BAR_CUTS[race][3]
+        zones = {
+            "selection": bounds["selection"],
+            "left-shelf": left,
+            "right-shelf": right,
+            "commands": bounds["command"],
+            "radar-frame": (radar_left, cy, bounds["radar"][0] - radar_left, ch),
+        }
+        scores = {
+            name: pixel_match(idle, bar, (0, 0, full, ch), (0, cy, full, ch), zone)
+            for name, zone in zones.items()
+        }
+    else:
+        # Preserve the three stretched regions in archived INC-029 before/after captures.
+        radar = (cx, cy, cw, ch)
+        scores = {
+            "selection": pixel_match(idle, art, (0, y, 310, bottom), left, bounds["selection"]),
+            "left-shelf": pixel_match(idle, art, (0, y, 310, bottom), left, left),
+            "right-shelf": pixel_match(
+                idle, art, (462, y, 800, bottom), right, (right[0], top, bounds["controls"][0] - right[0], height)
+            ),
+            "commands": pixel_match(idle, art, (462, y, 800, bottom), right, bounds["command"]),
+            "radar-frame": pixel_match(idle, art, (310, 0, 462, bottom), radar, (cx, cy, bounds["radar"][0] - cx, ch)),
+        }
     buttons = image(chrome / f"bar-{race}-buttons.png")
     *crops, button_height = BUTTON_CROPS[race]
     for name, (sx, sw), dest in zip(("menu", "allies", "messages"), crops, bounds["buttons"], strict=True):

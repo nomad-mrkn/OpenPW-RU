@@ -125,9 +125,6 @@ Container@PLAYER_WIDGETS:
 			Width: 294
 			Height: 80
 			Children:
-				HudColor@PORTRAIT_FRAME:
-					Visible: false
-					Color: 0B151B
 				SelectionPortrait@PORTRAIT:
 					Width: 50
 					Height: 50
@@ -141,18 +138,6 @@ Container@PLAYER_WIDGETS:
 				Button@PORTRAIT_BUTTON:
 					Visible: false
 					Background:
-				HudColor@HEALTH_BACK:
-					Visible: false
-					Color: 0B151B
-				HudColor@HEALTH_FILL:
-					Visible: false
-					Color: 55D6A0
-				HudColor@MANA_BACK:
-					Visible: false
-					Color: 0B151B
-				HudColor@MANA_FILL:
-					Visible: false
-					Color: 67BBE9
 				StretchedImage@MEAT_ICON:
 					Width: 14
 					Height: 14
@@ -167,87 +152,109 @@ Container@PLAYER_WIDGETS:
 					Background:
 					TooltipContainer: TOOLTIP_CONTAINER
 				LabelWithTooltip@NAME:
-					Width: 200
-					Height: 18
-					Font: Bold
-					Contrast: true
+					Visible: false
+					TextColor: F7F3F7
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				# Movement and ability tags below the name.
-				LabelWithTooltip@TAGS:
-					Width: 200
-					Height: 18
-					Font: Small
-					Align: Right
-					TextColor: FFD700
-					Contrast: true
+				LabelWithTooltip@HEALTH_VALUE:
+					Visible: false
+					TextColor: 00FF00
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_0:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+					Align: Center
+				LabelWithTooltip@MANA_VALUE:
+					Visible: false
+					TextColor: 00FFFF
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_1:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+					Align: Center
+				LabelWithTooltip@LEVEL:
+					Visible: false
+					TextColor: 00FF00
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_2:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+				LabelWithTooltip@EXPERIENCE:
+					Visible: false
+					TextColor: CEFFCE
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_3:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+				LabelWithTooltip@ATTACK:
+					Visible: false
+					TextColor: 00FF00
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_4:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+				LabelWithTooltip@ATTACK_BONUS:
+					Visible: false
+					TextColor: F7F300
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_5:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+				LabelWithTooltip@ARMOR:
+					Visible: false
+					TextColor: 00FF00
+					Contrast: false
+					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
-				LabelWithTooltip@LINE_6:
-					Width: 100
-					Height: 16
-					Font: Small
-					Contrast: true
+				LabelWithTooltip@ARMOR_BONUS:
+					Visible: false
+					TextColor: F7F300
+					Contrast: false
+					Shadow: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				LabelWithTooltip@SUPPLY:
+					Visible: false
+					TextColor: 00FF00
+					Contrast: false
+					Shadow: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				LabelWithTooltip@MEAT:
+					Visible: false
+					TextColor: F7F300
+					Contrast: false
+					Shadow: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				LabelWithTooltip@MORALE:
+					Visible: false
+					TextColor: 80FF00
+					Contrast: false
+					Shadow: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				SelectionConstruction@CONSTRUCTION:
+					Visible: false
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
 				Button@UNIT_0:
 					IgnoreChildMouseOver: true
 					Visible: false
-					Background: hud-button
+					Background:
 					VisualHeight: 0
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: BUTTON_TOOLTIP
 					Children:
 						SelectionPortrait@ICON:
-						HudColor@HP_BACK:
-							Color: 0B151B
-						HudColor@HP:
-							Color: 55D6A0
 						HudColor@MANA_BACK:
+							Visible: false
 							Color: 0B151B
 						HudColor@MANA:
+							Visible: false
 							Color: 67BBE9
 						StretchedImage@LEVEL_BADGE:
 							Visible: false
@@ -309,10 +316,3 @@ Container@PLAYER_WIDGETS:
 							Align: Center
 							Font: TinyBold
 							Contrast: true
-				# Between the Orders group (SLOT_0-5: Attack, Hunt, Patrol, Hold, Guard, Share meat, in fixed places) and the unit's
-				# own actions (SLOT_6 on: build list, training, abilities, Unload, Tyrano commands). InterfaceBarLogic places it.
-				ColorBlock@ORDERS_DIVIDER:
-					Width: 2
-					Height: 80
-					Color: B08A58
-					Visible: false

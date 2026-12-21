@@ -107,12 +107,12 @@ namespace OpenRA.Mods.Pw.Activities
 					return true;
 			}
 
-			// The bush is empty: the nearest one with berries, or wait here for this one to grow back.
+			// An empty bush stays empty. Stop if no other bush has berries in range.
 			if (gatheringToken == Actor.InvalidConditionToken && bush.Trait<BerryBush>().IsEmpty)
 			{
 				var other = gatherer.NearestBush(self, lastBushPosition);
 				if (other == null)
-					return false;
+					return true;
 
 				bush = other;
 				moveAttempts = 0;

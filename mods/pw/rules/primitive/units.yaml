@@ -40,6 +40,31 @@ primitive-buildman:
 		TurnSpeed: 256
 		Locomotor: foot-worker
 		Speed: 80
+	# Five pixels along an axis, three per component on a diagonal (CHR type 0).
+	PwDiagonalSpeed:
+		Modifier: 85
+	PwWorkerPlacement:
+	-WithInfantryBody:
+	-WithInfantryBody@CARRY:
+	PwWorkerBody:
+		MinIdleDelay: 60
+		MaxIdleDelay: 220
+		IdleSequences: stand
+		MoveSequence: walk
+		DefaultAttackSequence: attack
+		RequiresCondition: !gathering && !carrying && !repairing
+	PwWorkerBody@CARRY:
+		MinIdleDelay: 60
+		MaxIdleDelay: 220
+		IdleSequences: stand-carry-b
+		StandSequences: stand-carry-b
+		MoveSequence: walk-carry-b
+		DefaultAttackSequence: attack
+		RequiresCondition: carrying && !gathering && !repairing
+	# The CHR type 0 collision rectangle is 20 by 16 pixels at 32 pixels per cell.
+	PwWorkerSpacing:
+		Width: 0c640
+		Height: 0c512
 	RevealsShroud:
 		Range: 7c0
 	Armament:
@@ -306,6 +331,12 @@ primitive-chief:
 	ProximityExternalCondition@MORALE:
 		Condition: morale
 		Range: 5c0
+		ValidRelationships: Ally
+	# P01 shows a ring on the Powerman at (+5,-2) converted cells. The smallest
+	# range covering this pair is ceil(sqrt(29) * 1024). Keep combat unchanged.
+	ProximityExternalCondition@MORALE_GLOW:
+		Condition: morale-glow
+		Range: 5c395
 		ValidRelationships: Ally
 
 primitive-powerman-shield-of-peace:

@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Orders;
@@ -29,23 +30,37 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	//   fight only within range until the next order, PwHold), Guard (then a click on a friendly unit: follow and protect
 	//   it, the engine's Guard), and Share meat when two or more meat eaters have some. A command none of the selected
 	//   units can use is greyed out; the group is hidden when nothing selected moves.
-	// - The unit's own actions (SLOT_6 on), one after another: a worker's build list (Builder; a click enters placement
+	// - The action grid (SLOT_6 on), shared with the Orders: a worker's build list (Builder; a click enters placement
 	//   mode), what one producing building trains (click queues one, right click or Shift+click cancels one), the Chief's
 	//   Fall out with his mana and a Demon's spells, Unload for transports (then a click on the ground, PwUnloadAt), and
 	//   the Tyrano commands: a merge per recipe the selection makes up (PwMerge), Split (PwMerged) and Disguise
 	//   (PwDisguise).
 	// Icons are the original's (Action.trt, portraits); every slot has a tooltip (name and cost; time, what is missing,
-	// how to use it). InterfaceBarLogic places the panel, the groups and their divider; SelectionPanelLogic shows what is
+	// how to use it). InterfaceBarLogic places both groups in the same grid; SelectionPanelLogic shows what is
 	// selected.
 	public class CommandPanelLogic : ChromeLogic
 	{
 		public const int OrderSlots = 6;
-		public const int TotalSlots = 30;
+		internal const int SlotColumns = 8, SlotRows = 2;
+		const int TotalSlots = OrderSlots + SlotColumns * SlotRows;
+		const int FirstAbilitySlot = OrderSlots + 5;
+		const int BaseBuildingsSlot = OrderSlots + 8, WarBuildingsSlot = OrderSlots + 9;
 		const int AttackSlot = 0, HuntSlot = 1, PatrolSlot = 2, HoldSlot = 3, GuardSlot = 4, ShareMeatSlot = 5;
 
 		readonly World world;
 		readonly SlotButtonWidget[] slots;
-		readonly Widget ordersDivider;
+		readonly Func<bool> firstAbilitySlotIsVisible;
+		Actor paletteBuilder;
+		int? openBuildingGroup;
+
+		// Keep the logical hotkey order. The stock first row puts Guard before Hold.
+		internal static int GridCell(int slot) => slot switch
+		{
+			HoldSlot => 4,
+			GuardSlot => 3,
+			< OrderSlots => slot,
+			_ => slot - OrderSlots
+		};
 
 		// The Orders' keys, set in the hotkey settings: the engine's AttackMove and Guard (A, D) and PW's Hunt, Patrol and
 		// Hold (hotkeys.yaml: Z, P, H, the original's).
@@ -65,7 +80,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			huntKey = modData.Hotkeys["Hunt"];
 			holdKey = modData.Hotkeys["Hold"];
 			guardKey = modData.Hotkeys["Guard"];
-			ordersDivider = widget.Get("ORDERS_DIVIDER");
 			var template = widget.Get<SlotButtonWidget>("SLOT_0");
 			slots = new SlotButtonWidget[TotalSlots];
 			slots[0] = template;
@@ -78,6 +92,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				slots[i] = slot;
 			}
 
+			firstAbilitySlotIsVisible = slots[FirstAbilitySlot].IsVisible;
 			foreach (var slot in slots)
 			{
 				var s = slot;
@@ -96,6 +111,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var finished = construction?.IsComplete ?? true;
 			var queue = finished ? producer?.TraitsImplementing<ProductionQueue>().FirstOrDefault(q => q.Enabled) : null;
 
+			if (builder != paletteBuilder)
+			{
+				paletteBuilder = builder;
+				openBuildingGroup = null;
+			}
+
+			slots[FirstAbilitySlot].IsVisible = firstAbilitySlotIsVisible;
 			// Only training and spells cast on their own take the right button; only the Orders have keys.
 			foreach (var slot in slots)
 			{
@@ -108,11 +130,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			if (producer != null && selected.All(a => !a.Info.HasTraitInfo<IMoveInfo>())
 				&& producer.TraitOrDefault<PwDefenseAttack>() is { } defense && defense.CanAim(producer))
-				ShowDefenseAttack(slots[0], producer, defense);
+				ShowDefenseAttack(slots[OrderSlots], producer, defense);
 
 			if (!finished)
 			{
-				ShowCancel(slots[0], () => construction.CanCancel(producer),
+				ShowCancel(slots[OrderSlots], () => construction.CanCancel(producer),
 					() => world.IssueOrder(new Order(UnderConstruction.CancelOrderID, producer, false)));
 				return;
 			}
@@ -125,8 +147,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			{
 				// Its ability (the Chief's Fall out): the button shows the mana, usable once researched and paid for.
 				var fallOut = producer.TraitOrDefault<PwFallOut>();
-				if (fallOut != null && FreeAction() is { } abilitySlot)
-					ShowAbility(abilitySlot, producer, fallOut);
+				if (fallOut != null)
+					ShowAbility(slots[FirstAbilitySlot], producer, fallOut);
 
 				// A Demon's spells: each with its kill point cost, usable from its level on.
 				foreach (var spell in producer.TraitsImplementing<PwSpell>())
@@ -161,15 +183,17 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				ShowDisguise(disguiseSlot, disguisers);
 		}
 
-		// The first free slot of the unit's own actions (after the Orders group), or null when they are all taken.
-		SlotButtonWidget FreeAction() => slots.Skip(OrderSlots).FirstOrDefault(s => !s.Visible);
+		// Mobile units reserve the first five cells and share the sixth with Share meat.
+		IEnumerable<SlotButtonWidget> FreeActions() =>
+			slots.Skip(FirstAbilitySlot + (slots[ShareMeatSlot].Visible ? 1 : 0)).Where(s => !s.Visible);
+
+		SlotButtonWidget FreeAction() => FreeActions().FirstOrDefault();
 
 		// The Orders group, for the selected units that move: each command in its own place, greyed out when none of them
-		// can use it; Share meat only when it can be done. Hidden, with its divider, when nothing selected moves.
+		// can use it; Share meat only when it can be done. Hidden when nothing selected moves.
 		void ShowOrders(Actor[] selected)
 		{
 			var movers = selected.Where(a => a.Info.HasTraitInfo<IMoveInfo>()).ToArray();
-			ordersDivider.Visible = movers.Length > 0;
 			if (movers.Length == 0)
 				return;
 
@@ -231,14 +255,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.Visible = true;
 			slot.GetText = () => "";
 			slot.IsDisabled = () => false;
-			slot.IsHighlighted = () => holders.All(h => h.IsDead || PwHold.IsHolding(h));
+			slot.IsHighlighted = () => holders.Any(CanCommand) && holders.All(h => !CanCommand(h) || PwHold.IsHolding(h));
 			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage("label-hold"), holdKey);
 			slot.GetTooltipDesc = () => FluentProvider.GetMessage("tooltip-hold");
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
 			slot.OnClick = () =>
 			{
-				foreach (var h in holders.Where(h => !h.IsDead))
+				foreach (var h in holders.Where(CanCommand))
 					world.IssueOrder(new Order(PwHold.OrderID, h, false));
 			};
 			slot.Key = holdKey;
@@ -256,7 +280,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.GetTooltipDesc = () => FluentProvider.GetMessage("tooltip-guard");
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
-			slot.OnClick = () => world.OrderGenerator = new GuardOrderGenerator(world, guards.Where(g => !g.IsDead), "Guard", "guard");
+			slot.OnClick = () =>
+			{
+				var live = guards.Where(CanCommand).ToArray();
+				if (live.Length > 0)
+					world.OrderGenerator = new GuardOrderGenerator(world, live, "Guard", "guard");
+			};
 			slot.Key = guardKey;
 		}
 
@@ -476,11 +505,20 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				.OrderBy(a => a.TraitInfoOrDefault<BuildableInfo>()?.BuildPaletteOrder ?? 9999)
 				.ToArray();
 
-			var actions = slots.Skip(OrderSlots).ToArray();
-			for (var i = 0; i < actions.Length && i < types.Length; i++)
+			if (builderActor.Info.Name == "primitive-buildman")
 			{
-				var slot = actions[i];
-				var actorInfo = types[i];
+				ShowBuildingGroup(builderActor, BaseBuildingsSlot, "label-selection-base-buildings", "primitive-sanctuary");
+				ShowBuildingGroup(builderActor, WarBuildingsSlot, "label-selection-war-buildings", "primitive-powerhouse");
+				if (openBuildingGroup == null)
+					return;
+
+				// The captures establish the category buttons. Use OpenPW's economy and military roles for their contents.
+				types = types.Where(a => (a.Name is "primitive-sanctuary" or "primitive-house") == (openBuildingGroup == BaseBuildingsSlot))
+					.ToArray();
+			}
+
+			foreach (var (slot, actorInfo) in FreeActions().Zip(types))
+			{
 				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 				var buildable = actorInfo.TraitInfoOrDefault<BuildableInfo>();
 				var available = buildingsUnlocked || buildable == null || buildable.Prerequisites.Length == 0
@@ -498,6 +536,28 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				slot.IsDisabled = () => !available || resources.Cash + resources.Resources < cost;
 				slot.OnClick = () => world.OrderGenerator = new BuildAtCellOrderGenerator(world, builderActor, actorInfo.Name);
 			}
+		}
+
+		void ShowBuildingGroup(Actor builder, int index, string label, string image)
+		{
+			var slot = slots[index];
+			var icon = CommandIcon(image);
+			slot.Visible = true;
+			slot.GetText = () => "";
+			slot.IsHighlighted = () => openBuildingGroup == index;
+			slot.IsDisabled = () => !CanCommand(builder);
+			slot.GetTooltipText = () => FluentProvider.GetMessage(label);
+			slot.GetTooltipDesc = () => "";
+			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
+			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
+			slot.OnClick = () =>
+			{
+				if (!CanCommand(builder))
+					return;
+
+				world.CancelInputMode();
+				openBuildingGroup = openBuildingGroup == index ? null : index;
+			};
 		}
 
 		void ShowTraining(Actor producer, ProductionQueue queue)
@@ -612,7 +672,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			return ticks * 71 / 1000;
 		}
 
-		void ShowAbility(ButtonWidget slot, Actor caster, PwFallOut fallOut)
+		void ShowAbility(SlotButtonWidget slot, Actor caster, PwFallOut fallOut)
 		{
 			// A frame-end disposal can run between panel tick and render or input callbacks.
 			bool CasterIsLive() => caster.IsInWorld && !caster.IsDead;
@@ -623,6 +683,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				icon = world.Map.Sequences.GetSequence(fallOut.Info.Image, "icon").GetSprite(0);
 
 			slot.Visible = true;
+			slot.IsVisible = () => firstAbilitySlotIsVisible() && CasterIsLive();
 			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
 			slot.GetTooltipText = () => CasterIsLive() ? FluentProvider.GetMessage("label-ability-fall-out", "cost", fallOut.Info.Cost) : "";

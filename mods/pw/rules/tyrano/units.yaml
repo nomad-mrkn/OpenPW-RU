@@ -166,9 +166,8 @@ tyrano-twinvelocis:
 		Name: actor-tyrano-twinvelocis.name
 	Valued:
 		Cost: 0
-	# The mod's health (the original's 350): as much as its two parts, so merging isn't a loss.
 	Health:
-		HP: 375
+		HP: 350
 	PwArmor:
 		Value: 0
 	Mobile:
@@ -331,6 +330,7 @@ tyrano-eggthrower:
 # Its bite reaches flyers too (the weapon's target mask), so it picks them as targets like a ranged unit.
 tyrano-tyranos:
 	Inherits: ^Dinosaur
+	Inherits@reach: ^DinosaurReach
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
@@ -367,7 +367,7 @@ tyrano-tyranos:
 		Speed: 132
 	RevealsShroud:
 		Range: 12c0
-	Armament:
+	PwRectangleArmament:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
 		FireDelay: 14
 		Weapon: TyranosHit
@@ -588,9 +588,8 @@ tyrano-mutant:
 		Name: actor-tyrano-mutant.name
 	Valued:
 		Cost: 0
-	# The mod's health (the original's 550): more than its three parts' 730, so merging isn't a loss.
 	Health:
-		HP: 780
+		HP: 550
 	PwArmor:
 		Value: 0
 	Aircraft:

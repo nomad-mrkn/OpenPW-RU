@@ -148,11 +148,13 @@ public static class StartupHook
 		var hud = Ui.Root.Get<InterfaceBarWidget>("INTERFACE_BAR");
 		var controls = Controls.Select(Ui.Root.Get<ButtonWidget>).ToArray();
 		int[] Rect(Rectangle r) => [r.X, r.Y, r.Width, r.Height];
+		var middle = hud.Area("solid-middle");
 		var bounds = new
 		{
 			view = Rect(hud.RenderBounds),
 			shelf = Rect(hud.ShelfBounds),
 			raised = Rect(hud.RaisedBounds),
+			solidMiddle = Rect(middle),
 			selection = Rect(hud.SelectionArea),
 			command = Rect(hud.CommandArea),
 			controls = Rect(hud.ControlsArea),
@@ -162,9 +164,21 @@ public static class StartupHook
 		};
 		Require(hud.EventBoundsContains(new int2(hud.ShelfBounds.Left, hud.ShelfBounds.Top))
 			&& hud.EventBoundsContains(new int2(hud.ShelfBounds.Right - 1, hud.ShelfBounds.Bottom - 1))
-			&& hud.EventBoundsContains(new int2(hud.RaisedBounds.Left, hud.RaisedBounds.Top))
+			&& middle.Left == hud.RaisedBounds.Left && middle.Right == hud.RaisedBounds.Right
+			&& middle.Top > hud.RaisedBounds.Top && middle.Top < hud.ShelfBounds.Top
+			&& !hud.EventBoundsContains(new int2(hud.RaisedBounds.Left, hud.RaisedBounds.Top))
+			&& hud.EventBoundsContains(new int2(middle.Left, middle.Top))
+			&& hud.EventBoundsContains(new int2(middle.Right - 1, middle.Top))
+			&& !hud.EventBoundsContains(new int2(middle.Left, middle.Top - 1))
+			&& !hud.EventBoundsContains(new int2(middle.Left - 1, middle.Top))
+			&& !hud.EventBoundsContains(new int2(middle.Right, middle.Top))
 			&& !hud.EventBoundsContains(new int2(hud.RaisedBounds.Left - 1, hud.RaisedBounds.Top))
 			&& !hud.EventBoundsContains(new int2(hud.RaisedBounds.Left, hud.RaisedBounds.Top - 1)), "HUD hit bounds.");
+		foreach (var button in controls)
+		{
+			var top = new int2(button.RenderBounds.Left, button.RenderBounds.Top);
+			Require(hud.EventBoundsContains(top) && button.EventBoundsContains(top), "Plaque top edge accepts input.");
+		}
 		File.WriteAllText(Path.Combine(Output, "bounds.json"), JsonSerializer.Serialize(bounds));
 
 		void Shot(string name) => Game.Renderer.SaveScreenshot(Path.Combine(Output, name + ".png"));
@@ -195,9 +209,12 @@ public static class StartupHook
 				Game.RunAfterDelay(350, () =>
 				{
 					var panel = Ui.Root.Get("SELECTION_PANEL");
-					Require(panel.Get("HEALTH_FILL").Bounds.Width > 0 && panel.Get("MANA_FILL").Bounds.Width > 0,
+					Require(panel.Get("HEALTH_VALUE").IsVisible() && panel.Get("MANA_VALUE").IsVisible(),
 						"Selecting a caster exposes live HP and mana.");
 					Require(Ui.Root.Get("COMMAND_PANEL").Get("SLOT_0").IsVisible(), "Selection exposes commands.");
+					var slot = Ui.Root.Get("COMMAND_PANEL").Get<ButtonWidget>("SLOT_0");
+					var top = new int2(slot.RenderBounds.Left, slot.RenderBounds.Top);
+					Require(hud.EventBoundsContains(top) && slot.EventBoundsContains(top), "Command top edge accepts input.");
 					Shot("selected");
 					Finish();
 				});

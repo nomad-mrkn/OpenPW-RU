@@ -147,6 +147,31 @@ foreach (var style in new[] { MouseControlStyle.Modern, MouseControlStyle.Classi
 		"Cell-only input can still dispatch AttackMove without an actor overlay");
 }
 
+var third = Spawn("unit", local, new CPos(13, 16));
+var west = ground + new CVec(-1, 0);
+var north = ground + new CVec(0, -1);
+var northWest = ground + new CVec(-1, -1);
+AssertMoveSlots([partner, unit, third], [north, northWest, ground]);
+AssertMoveSlots([third, unit, partner], [ground, northWest, north], Modifiers.Shift);
+AssertMoveSlots([unit], [ground]);
+Spawn("unit", local, west);
+world.Tick();
+AssertMoveSlots([partner, unit], [ground, west]);
+world.Selection.Combine(world, selection, false, false);
+
+void AssertMoveSlots(Actor[] subjects, CPos[] expected, Modifiers modifiers = Modifiers.None)
+{
+	world.Selection.Combine(world, subjects, false, false);
+	Click(Game.Settings.Game.MouseControlStyle == MouseControlStyle.Modern ? MouseButton.Right : MouseButton.Left, groundPoint, modifiers);
+	var moves = pending.Skip(1).ToArray();
+	Check(pending[0].OrderString == "CreateGroup" && pending[0].ExtraActors.SequenceEqual(subjects)
+		&& moves.Select(o => o.Subject).SequenceEqual(subjects)
+		&& moves.All(o => o.OrderString == "Move" && o.Queued == modifiers.HasModifier(Modifiers.Shift))
+		&& moves.Select(o => map.CellContaining(o.Target.CenterPosition)).SequenceEqual(expected),
+		"Ground orders reserve reachable cells in stable slots and preserve the queue flag");
+	pending.Clear();
+}
+
 local.Shroud.RemoveSource("recon");
 world.Tick();
 ArmAttack();

@@ -152,7 +152,7 @@ namespace OpenRA.Mods.Pw.Traits
 			var attack = weapon?.Warheads.OfType<Warheads.SubtractArmorDamageWarhead>().FirstOrDefault()?.Damage ?? 0;
 			var armor = actor.TraitsImplementing<PwArmor>().Sum(a => a.Value);
 			var bonuses = actor.TraitsImplementing<IPwStatBonus>().Sum(b => b.AttackBonus + b.ArmorBonus);
-			return (long)(health?.MaxHP ?? 0) + (mana?.Max ?? 0) + (mana?.Mana ?? 0) + attack + armor + bonuses;
+			return (long)PwPlacedStats.HealthLimit(actor, health) + (mana?.Max ?? 0) + (mana?.Mana ?? 0) + attack + armor + bonuses;
 		}
 
 		static bool CanRaisePower(Actor actor, Player player)

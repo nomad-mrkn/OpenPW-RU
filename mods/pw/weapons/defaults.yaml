@@ -1,7 +1,7 @@
-# Weapon templates (docs/history/plan.md §3.3). Concrete weapons set damage (the unit's attack), range, reload and
-# projectile speed only. Original values convert as: pixels x 32 = WDist (32 px = 1c0), ticks = ticks. Projectile speeds
-# match the original: an arrow of 18 px a tick flies 576 WDist (about 8 cells a second). Damage is the original rule,
-# attack minus armour and at least 1 (SubtractArmorDamage, docs/game/rules.md).
+# Weapon templates (docs/history/plan.md §3.3). A pixel is 32 WDist and a cell is 32 pixels.
+# With PixelSteps, convert WPN 0x194 to world speed by multiplying by two pixels
+# and 32 WDist per pixel, then dividing by PwTime.TicksPerOriginal.
+# Damage is attack minus armour and at least 1 (SubtractArmorDamage, docs/game/rules.md).
 
 # Missiles follow the original's modes (PwBullet, docs/formats/effect.md): mode 2 tracks its unit and hands the damage straight
 # to it (nobody beside it is hurt; with splash, the damage spreads around it); mode 4 pierces enemies along its path;
@@ -15,12 +15,11 @@
 		DamageTypes: DefaultDeath
 		Spread: 100
 
-# Instant hits at touching range: 1.5 cells, so the 8 cells around a target reach it, the diagonals (1.41 cells)
-# included, but not 2 cells away (Mod change: the original reaches by rectangles, .chr 0x370; at 1c256 only the 4 side
-# cells reached, so no more than 4 units could fight one).
+# Model the original 32 px melee reach (rectangle checks, .chr 0x370) with 1c256 between cell centres.
+# A side neighbour is 1024 units away, a diagonal about 1448.
 ^Melee:
 	Inherits: ^PwWeapon
-	Range: 1c512
+	Range: 1c256
 	Projectile: InstantHit
 	# The blow lands on the target itself: no graze for whoever stands beside it.
 	Warhead@1Dam: SubtractArmorDamage

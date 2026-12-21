@@ -308,7 +308,7 @@ public static partial class StartupHook
 	{
 		world.Selection.Combine(world, [worker], false, false);
 		Sync.RunUnsynced(world, Ui.Tick);
-		var group = Ui.Root.Get("COMMAND_PANEL").Get<SlotButtonWidget>("SLOT_9");
+		var group = Ui.Root.Get("COMMAND_PANEL").Get<SlotButtonWidget>("SLOT_15");
 		Check(group.IsVisible() && !group.IsDisabled(), "selected worker offers the military building group");
 		if (!group.IsHighlighted())
 			Sync.RunUnsynced(world, group.OnClick);
@@ -321,7 +321,7 @@ public static partial class StartupHook
 		var info = world.Map.Rules.Actors[building];
 		var name = FluentProvider.GetMessage(info.TraitInfo<TooltipInfo>().Name);
 		var tooltip = FluentProvider.GetMessage("tooltip-slot", "name", name, "cost", Cost(world, building));
-		return Enumerable.Range(0, 16).Select(i => panel.Get<SlotButtonWidget>($"SLOT_{i}"))
+		return Enumerable.Range(6, 16).Select(i => panel.Get<SlotButtonWidget>($"SLOT_{i}"))
 			.Single(s => s.IsVisible() && s.GetTooltipText() == tooltip);
 	}
 

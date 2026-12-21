@@ -40,6 +40,7 @@ World world = null;
 Widget commands = null;
 Widget selection = null;
 Widget[] cells = null;
+Widget[] orders = null;
 Widget guard = null;
 Widget hold = null;
 const string Attack = "Атаковать";
@@ -105,9 +106,8 @@ void RunLevelBadgeChecks(string referenceDirectory)
 		Select(actor, teammate);
 		groupCard = selection.Get($"UNIT_{Array.IndexOf(world.Selection.Actors.ToArray(), actor)}");
 		CheckBadge("group", groupCard, groupCard.Get("ICON"), level, 38, 23, 24, 15, 256 + level);
-		Check(groupCard.Get("MANA_BACK").IsVisible() &&
-			groupCard.Get("LEVEL_BADGE").RenderBounds.Bottom <= groupCard.Get("MANA_BACK").RenderBounds.Top,
-			"The group badge leaves the mana track visible");
+		Check(groupCard.RenderBounds.Contains(groupCard.Get("LEVEL_BADGE").RenderBounds) &&
+			groupCard.Children.Count == 4 && groupCard.Get("ICON").IsVisible(), "Group card fits the portrait, badge and mana widgets");
 		var otherCard = selection.Get($"UNIT_{Array.IndexOf(world.Selection.Actors.ToArray(), teammate)}");
 		Check(((dynamic)otherCard.Get("LEVEL_BADGE")).GetImageName() == "1", "The teammate retains its own level");
 	}
@@ -199,7 +199,9 @@ void RunPortraitHealthChecks()
 
 	Select(actor, teammate);
 	var group = Enumerable.Range(0, 2).Select(i => selection.Get($"UNIT_{i}")).ToArray();
-	var whiteElf = group.Single(w => ((string)((dynamic)w).GetTooltipText()).EndsWith($"({health.HP}/{health.MaxHP})", StringComparison.Ordinal));
+	var whiteElf = group[Array.IndexOf(world.Selection.Actors.ToArray(), actor)];
+	Check(((string)((dynamic)whiteElf).GetTooltipText()).Contains($"({health.HP}/{health.MaxHP}", StringComparison.Ordinal),
+		"Group tooltip includes live health before optional mana");
 	var other = group.Single(w => w != whiteElf).Get("ICON");
 	ExercisePortrait("group", whiteElf.Get("ICON"), other);
 
@@ -281,21 +283,36 @@ static byte[] ReadPortrait(Sprite sprite)
 	return result;
 }
 
+static bool MoraleVisible(Actor actor)
+{
+	dynamic glow = actor.TraitsImplementing<object>().Single(t => t.GetType().Name == "WithIdleOverlay"
+		&& ((dynamic)t).Info.Image == "spell-morale" && ((dynamic)t).Info.Sequence == "effect");
+	return !glow.IsTraitDisabled;
+}
+
 void RunChecks()
 {
 	StartMission("primitive", "PRI");
 	var chief = Find("primitive-chief");
+	var fighters = world.Actors.Where(a => a.Owner == world.LocalPlayer && a.Info.Name == "primitive-powerman")
+		.OrderBy(a => (a.CenterPosition - chief.CenterPosition).HorizontalLengthSquared).ToArray();
+	var nearby = fighters.First();
+	WaitFor(() => MoraleVisible(nearby), "P01 starts with Morale on the nearest Powerman");
+	Check(!MoraleVisible(chief) && !MoraleVisible(fighters.Last()), "No self or distant Morale ring");
 	Select(chief);
+	dynamic moraleLabel = selection.Get("MORALE");
+	Check(moraleLabel.IsVisible() && (string)moraleLabel.GetText() == FluentProvider.GetMessage("label-tag-morale"),
+		"The Chief shows the localized Morale row below combat stats");
+	Check(moraleLabel.RenderBounds.Top >= selection.Get("ATTACK").RenderBounds.Bottom,
+		"Morale sits below attack and armour");
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold, "Радиоактивное заражение");
 	Check(!Enabled(5), "Fall out is visible but locked before research");
 	var health = chief.Trait<IHealth>();
-	var healthFill = selection.Get("HEALTH_FILL");
-	var fullBar = healthFill.Bounds.Width;
 	var initialHp = health.HP;
 	CheckStat("Здоровье", "label-stat-hp", "hp", initialHp, health.MaxHP);
 	chief.InflictDamage(chief, new Damage(15));
 	UpdatePanel();
-	Check(health.HP < initialHp && healthFill.Bounds.Width < fullBar, "The selected Chief's health bar shrinks on damage");
+	Check(health.HP < initialHp, "The selected Chief took damage");
 	CheckStat("Здоровье", "label-stat-hp", "hp", health.HP, health.MaxHP);
 
 	dynamic mana = Trait(chief, "PwMana");
@@ -307,12 +324,15 @@ void RunChecks()
 	CheckStat("Мана", "label-stat-mana", "mana", 0, capacity);
 	Console.WriteLine("Primitive health damage and mana spending refreshed the selected actor");
 
-	Select(Find("primitive-powerman"));
+	Select(chief, nearby);
+	Check(!moraleLabel.IsVisible() && MoraleVisible(nearby), "A group hides the Morale row and keeps the world ring");
+	Select(nearby);
+	Check(!moraleLabel.IsVisible() && MoraleVisible(nearby), "The recipient keeps the ring without the Chief's Morale row");
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold);
 	CheckNoMana();
-	Press(cells[0]);
+	Press(orders[0]);
 	Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack still targets the map");
-	Press(cells[2]);
+	Press(orders[2]);
 	Check(world.OrderGenerator.GetType().Name == "PatrolOrderGenerator", "Patrol still targets the map");
 	Press(guard);
 	Check(world.OrderGenerator.GetType().Name != "PatrolOrderGenerator", "Guard clears pending map targeting");
@@ -336,7 +356,7 @@ void RunChecks()
 	UpdatePanel();
 	Check(OccupiedBuildChoices() == 0, "The open category toggles closed");
 	Select(Find("primitive-sanctuary"));
-	Check(cells.Any(w => w.IsVisible()) && !guard.Parent.IsVisible(), "Buildings retain the production palette");
+	Check(cells.Any(w => w.IsVisible()) && orders.All(w => !w.IsVisible()), "Buildings retain the production palette");
 
 	StartMission("elf", "ELF");
 	var white = Find("elf-whiteelf");
@@ -386,7 +406,7 @@ void RunChecks()
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold);
 	CheckNoMana();
 	Select(Find("tyrano-velocis"));
-	CheckGrid(Attack, Hunt, Patrol, null, null, Disguise);
+	CheckGrid(Attack, Hunt, Patrol, Guard, Hold, Disguise);
 	CheckNoMana();
 	Select(Find("tyrano-dilophos"));
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold, Disguise);
@@ -406,7 +426,7 @@ void RunChecks()
 	Press(hold);
 	WaitFor(() => ((dynamic)hold).IsHighlighted(), "Hold executes through Orders slot 3");
 	Check(((dynamic)hold).IsHighlighted(), "Hold shows the active position mode");
-	Press(cells[0]);
+	Press(orders[0]);
 	var targeting = world.OrderGenerator;
 	zombie.Dispose();
 	world.Tick();
@@ -419,7 +439,7 @@ void RunChecks()
 	Select();
 	CheckGrid();
 	CheckNoMana();
-	Check(!selection.Get("HEALTH_FILL").IsVisible(), "Empty selection hides the health bar");
+	Check(!selection.Get("HEALTH_VALUE").IsVisible(), "Empty selection hides the health value");
 
 	Game.Disconnect();
 	Log.Dispose();
@@ -447,9 +467,11 @@ void StartMission(string mission, string tribe)
 	world = Manager().World;
 	commands = Ui.Root.Get("COMMAND_PANEL");
 	selection = Ui.Root.Get("SELECTION_PANEL");
-	cells = Enumerable.Range(0, 16).Select(i => commands.Get($"SLOT_{i}")).ToArray();
-	guard = commands.Get("SLOT_4");
-	hold = commands.Get("SLOT_3");
+	// The first six logical widgets are Orders. Read their positions in stock screen order.
+	orders = new[] { 0, 1, 2, 4, 3, 5 }.Select(i => commands.Get($"SLOT_{i}")).ToArray();
+	cells = Enumerable.Range(6, 16).Select(i => commands.Get($"SLOT_{i}")).ToArray();
+	guard = orders[3];
+	hold = orders[4];
 }
 
 void CheckGrid(params string[] labels)
@@ -463,7 +485,7 @@ void CheckGrid(params string[] labels)
 			&& (i == 0 || cells[i].RenderBounds.Left >= cells[i - 1].RenderBounds.Right), $"Column {i + 1} aligns without overlap");
 	}
 
-	foreach (var (position, cell) in new[] { (guard, cells[3]), (hold, cells[4]) })
+	foreach (var (position, cell) in orders.Zip(cells))
 	{
 		if (PositionVisible(position))
 			Check(position.RenderBounds == cell.RenderBounds && !cell.IsVisible(), $"{position.Id} occupies its grid cell");
@@ -471,7 +493,7 @@ void CheckGrid(params string[] labels)
 
 	for (var index = 0; index < cells.Length; index++)
 	{
-		var control = index == 3 && PositionVisible(guard) ? guard : index == 4 && PositionVisible(hold) ? hold : cells[index];
+		var control = index < orders.Length && PositionVisible(orders[index]) ? orders[index] : cells[index];
 		var expected = labels.ElementAtOrDefault(index);
 		var actual = control.IsVisible() ? (string)((dynamic)control).GetTooltipText() : null;
 		Check(expected == null ? actual == null : actual?.StartsWith(expected, StringComparison.Ordinal) == true,
@@ -486,14 +508,14 @@ static object Trait(Actor actor, string type) => actor.TraitsImplementing<object
 static bool PositionVisible(Widget widget) => widget.Parent.IsVisible() && widget.IsVisible();
 bool Enabled(int index) => cells[index].IsVisible() && !((dynamic)cells[index]).IsDisabled();
 int OccupiedBuildChoices() => cells.Skip(5).Count(w => w.IsVisible()) - 2;
-string[] Stats() => selection.Children.Where(w => w.Id.StartsWith("LINE_", StringComparison.Ordinal) && w.IsVisible())
-	.Select(w => (string)((dynamic)w).GetText()).ToArray();
-void CheckNoMana() => Check(!Stats().Any(s => s.StartsWith("Мана", StringComparison.Ordinal)), "Mana caption is hidden");
+void CheckNoMana() => Check(!selection.Get("MANA_VALUE").IsVisible(), "Mana value is hidden");
 void CheckStat(string caption, string key, string amountName, int amount, int max)
 {
 	var expected = FluentProvider.GetMessage(key, amountName, amount, "max", max);
-	Check(expected.StartsWith(caption, StringComparison.Ordinal) && Stats().Contains(expected),
-		$"Expected {expected} in {string.Join(", ", Stats())}");
+	dynamic label = selection.Get(amountName == "mana" ? "MANA_VALUE" : "HEALTH_VALUE");
+	Check(label.IsVisible() && (string)label.GetText() == $"{amount}/{max}" &&
+		expected.StartsWith(caption, StringComparison.Ordinal) && ((string)label.GetTooltipText()).StartsWith(expected + "\n", StringComparison.Ordinal),
+		$"Expected numeric value and localized tooltip for {expected}");
 }
 
 void Select(params Actor[] actors)

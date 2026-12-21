@@ -24,6 +24,23 @@ static class Offline
 
 	static void Main(string[] args)
 	{
+		// Slow asset imports can emit perf events even without a running game.
+		Platform.OverrideLogDir(Path.Combine(args[1], "logs"));
+		Log.AddChannel("perf", "perf.log");
+		try
+		{
+			CheckImport(args);
+		}
+		finally
+		{
+			Log.Dispose();
+		}
+
+		Console.WriteLine("OPW41_TEAM_COLORS_REPAIR_FOCUSED PASS");
+	}
+
+	static void CheckImport(string[] args)
+	{
 		var (inputs, content, game, mod, alternateArchive) = (args[0], args[1], args[2], args[3], args[4]);
 		Directory.CreateDirectory(content);
 		var profile = new Profile();
@@ -52,7 +69,6 @@ static class Offline
 
 		CheckSequence(content, mod, profile, campaignRgb);
 		CheckRadar(profile, radarRgb);
-		Console.WriteLine("OPW41_TEAM_COLORS_REPAIR_FOCUSED PASS");
 	}
 
 	static Dictionary<string, uint[]> ReadCampaign(string inputs, Profile profile)

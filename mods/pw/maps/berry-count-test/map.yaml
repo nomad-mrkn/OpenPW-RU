@@ -55,9 +55,6 @@ Rules:
 	primitive-sanctuary:
 		RevealsShroud:
 			Range: 4c0
-	^BerryBush:
-		BerryBush:
-			RegrowAmount: 0
 	player:
 		Shroud:
 			FogCheckboxEnabled: True

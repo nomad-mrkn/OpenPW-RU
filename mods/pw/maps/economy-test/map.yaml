@@ -59,6 +59,7 @@ Actors:
 	GatheringBushFar: berry-bush-1
 		Owner: Neutral
 		Location: 24,8
+		PwBerryAmount: 12
 	RallyBushNear: berry-bush-0
 		Owner: Neutral
 		Location: 12,74

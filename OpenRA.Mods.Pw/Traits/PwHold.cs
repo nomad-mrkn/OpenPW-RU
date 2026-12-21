@@ -16,7 +16,8 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	[Desc("The original's Stop or Hold command (its manual, Unitcontrol.htm; key H): the unit stops where it is and stays,",
 		"attacking only enemies within its weapons' range, until it gets another order. Holding puts its AutoTarget in the",
-		"Defend stance (fire, don't move) and the next order puts the stance back. A holding unit doesn't hunt.")]
+		"Defend stance (fire, don't move) and the next order puts the stance back. A holding unit doesn't hunt.",
+		"PwGuard stops the unit and permits pursuit without queuing a return or escort.")]
 	public class PwHoldInfo : TraitInfo
 	{
 		public override object Create(ActorInitializer init) { return new PwHold(); }
@@ -25,9 +26,10 @@ namespace OpenRA.Mods.Pw.Traits
 	public class PwHold : INotifyCreated, IResolveOrder, INotifyOwnerChanged
 	{
 		public const string OrderID = "PwHold";
+		public const string GuardOrderID = "PwGuard";
 
 		AutoTarget autoTarget;
-		UnitStance previous;
+		UnitStance? previous;
 
 		void INotifyCreated.Created(Actor self) => autoTarget = self.TraitOrDefault<AutoTarget>();
 
@@ -37,38 +39,32 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
-			if (order.OrderString == OrderID)
+			if (order.OrderString is OrderID or GuardOrderID)
 			{
 				self.CancelActivity();
-				if (Holding)
-					return;
-
-				Holding = true;
+				Holding = order.OrderString == OrderID;
 				if (autoTarget != null)
 				{
-					previous = autoTarget.Stance;
-					autoTarget.SetStance(self, UnitStance.Defend);
+					previous ??= autoTarget.Stance;
+					autoTarget.SetStance(self, Holding ? UnitStance.Defend : UnitStance.AttackAnything);
 				}
 
 				return;
 			}
 
-			if (!Holding)
-				return;
+			EndPositionOrder(self, order.OrderString != "SetUnitStance");
+		}
 
-			// Any other order ends the hold. A stance the player sets stays; otherwise the stance from before comes back.
+		void EndPositionOrder(Actor self, bool restore)
+		{
 			Holding = false;
-			if (autoTarget != null && order.OrderString != "SetUnitStance")
-				autoTarget.SetStance(self, previous);
+			if (restore && previous.HasValue)
+				autoTarget.SetStance(self, previous.Value);
+
+			previous = null;
 		}
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
-		{
-			if (!Holding)
-				return;
-
-			Holding = false;
-			autoTarget?.SetStance(self, previous);
-		}
+			=> EndPositionOrder(self, true);
 	}
 }

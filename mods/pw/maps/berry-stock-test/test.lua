@@ -1,21 +1,30 @@
 -- Test: Berry stock option. The lobby's "Berries per Bush" (PwBerryStock; skirmish and multiplayer) set to 20,000, the
--- highest choice, gives every bush that stock and regrowth cap, whatever the map gives it. The bushes are the berry
+-- highest choice, gives every bush that starting stock, whatever the map gives it. The bushes are the berry
 -- count test's: three with their own stocks from P01 (1,500, 3,500, 5,000) and one without (the rule's 4,000). With
 -- the option at Map Default (the berry count test) they keep their own.
 -- 1. The option lists Map Default and every amount, in order, and the lobby has 20,000 selected.
 -- 2. Every bush starts with 20,000 berries, and its tooltip shows 20,000.
--- 3. A bush can't be set above 20,000 (the cap regrowth stops at).
+-- 3. A bush can't be set above 20,000.
+
+-- Identify the language independently of the tooltip and lobby option under test.
+local BerryText = {
+    ["Berry bush"] = { prefix = "Berries: ", mapDefault = "Map Default" },
+    ["Ягодный куст"] = { prefix = "Ягоды: ", mapDefault = "По карте" },
+}
+local expected
 
 local function Stock(bush, amount, label)
     local berries = PwTest.Berries(bush)
     local tooltip = PwTest.BerryTooltip(bush)
     Check(berries == amount, label .. " has " .. amount .. " berries (" .. berries .. ")")
-    Check(tooltip == "Berries: " .. amount, "the tooltip of " .. label .. " shows " .. amount .. " (" .. tooltip .. ")")
+    Check(expected ~= nil and tooltip == expected.prefix .. amount,
+        "the tooltip of " .. label .. " shows " .. amount .. " (" .. tooltip .. ")")
 end
 
 WorldLoaded = function()
+    expected = BerryText[UserInterface.GetFluentMessage("actor-berry-bush.name")]
     local choices = PwTest.LobbyOptionChoices("berrybushamount")
-    Check(choices == "map=Map Default,1000=1000,4000=4000,8000=8000,12000=12000,16000=16000,20000=20000",
+    Check(expected ~= nil and choices == "map=" .. expected.mapDefault .. ",1000=1000,4000=4000,8000=8000,12000=12000,16000=16000,20000=20000",
         "Berries per Bush offers Map Default and every amount in order (" .. choices .. ")")
     local choice = PwTest.LobbyOptionValue("berrybushamount")
     Check(choice == "20000", "the lobby has 20,000 selected (" .. choice .. ")")

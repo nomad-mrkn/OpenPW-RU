@@ -108,6 +108,10 @@
 	# The Elf Bubble tower's shot traps it in a bubble for a while: it can't move or attack.
 	ExternalCondition@BUBBLED:
 		Condition: bubbled
+		TotalCap: 1
+	Targetable@BUBBLED:
+		TargetTypes: Bubbled
+		RequiresCondition: bubbled
 	WithIdleOverlay@BUBBLED:
 		Image: weapon-bubble
 		Sequence: impact
@@ -581,7 +585,7 @@
 # ^Exits template of its footprint size.
 ^ProductionBuilding:
 	Inherits: ^Building
-	Production:
+	PwProduction:
 		RequiresCondition: !constructing
 	# Rally point (after OpenSYW): select the building and right-click the ground; trained units walk there. A
 	# worker sent to a berry bush starts gathering there (GatherAtRallyPoint).
@@ -2097,6 +2101,12 @@
 # The Chief's morale (docs/game/rules.md): Primitive units near an allied Chief attack and defend 10% better (the
 # value is not known from the original). The Chief grants "morale" (ProximityExternalCondition on primitive-chief).
 ^Morale:
+	ExternalCondition@MORALE_GLOW:
+		Condition: morale-glow
+	WithIdleOverlay@MORALE:
+		Image: spell-morale
+		Sequence: effect
+		RequiresCondition: morale-glow
 	ExternalCondition@MORALE:
 		Condition: morale
 	FirepowerMultiplier@MORALE:

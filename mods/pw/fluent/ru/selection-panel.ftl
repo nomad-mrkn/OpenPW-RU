@@ -1,3 +1,5 @@
+label-tag-morale = Боевой дух
+tooltip-tag-morale = Вождь повышает атаку и броню ближайших союзных отрядов Первобытных.
 label-selection-guard-short = Охрана
 label-selection-hold-short = Стой
 label-selection-base-buildings = Базовые здания
@@ -22,5 +24,8 @@ spell-mass-temper = Массовый щит (мана: { $cost })
 spell-mass-temper-desc = Укажите точку на земле. Дружественные отряды поблизости получат временный щит.
 label-spell-locked = Требуется уровень { $level }.
 tooltip-stat-mana = Мана расходуется на способности и со временем восстанавливается.
+label-selection-level = Уровень { $level }
+label-selection-xp = Опыт { $xp }/{ $next }
+label-selection-supply = Лимит { $amount }
 label-stat-kp = Очки убийств { $hp }/{ $max }
 tooltip-stat-kp = Запас жизни демона. Расходуется на заклинания и пополняется при убийствах.

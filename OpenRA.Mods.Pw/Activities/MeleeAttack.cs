@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Activities;
+using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
@@ -21,9 +22,8 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Activities
 {
-	// An order to attack, for PwMeleeAttack. A melee weapon reaches only the cells around its target (^Melee: 1.5 cells, the 8
-	// neighbours of a one-cell target) and a unit does
-	// not walk into a cell another holds; the engine's Attack gives up when none is free, which leaves the unit standing
+	// An order to attack, for PwMeleeAttack. ^Melee reaches the four side neighbours of a one-cell target.
+	// A unit cannot walk into a cell another holds. The engine's Attack gives up when none is free, leaving the unit standing
 	// (and picking the same target again). This runs the engine's Attack as a child: while every cell in reach of the
 	// target is taken it fights the nearest enemy it can reach, or else waits, and then returns to its target.
 	// Once the target dies, it goes on to the nearest enemy of the target's group (combatants within searchRadius of
@@ -50,7 +50,7 @@ namespace OpenRA.Mods.Pw.Activities
 
 		readonly AttackFrontal attack;
 		readonly Mobile mobile;
-		readonly PwDevilArmament devilArmament;
+		readonly PwOrderedArmament orderedArmament;
 		readonly bool onActor;
 		Target ordered;
 		WPos lastTargetPosition;
@@ -85,7 +85,7 @@ namespace OpenRA.Mods.Pw.Activities
 			this.groupWise = groupWise;
 			this.hunting = hunting;
 			mobile = self.Trait<Mobile>();
-			devilArmament = !groupWise && !forceAttack && !hunting ? self.TraitOrDefault<PwDevilArmament>() : null;
+			orderedArmament = !groupWise && !forceAttack && !hunting ? self.TraitOrDefault<PwOrderedArmament>() : null;
 		}
 
 		public override bool Tick(Actor self)
@@ -117,9 +117,8 @@ namespace OpenRA.Mods.Pw.Activities
 				if (attackedOrdered)
 					return true;
 
-				// An enemy already taken by MaxAttackersPerTarget of its side: the nearest less taken one of its group instead,
-				// unless the player forced the attack on it.
-				if (groupWise && onActor && !forceAttack && Attackers(self, ordered.Actor) >= MaxAttackersPerTarget)
+				// Spread group orders when the target has no spare side or has reached the attacker cap.
+				if (groupWise && onActor && !forceAttack && IsTaken(self, ordered))
 				{
 					var spread = LeastTakenOfGroup(self);
 					if (spread.Type == TargetType.Actor)
@@ -145,27 +144,117 @@ namespace OpenRA.Mods.Pw.Activities
 			return false;
 		}
 
-		// The engine's Attack, after walking next to the target if it isn't in reach yet. The engine's Attack walks into
-		// range itself (MoveWithinRange), but looks for cells only around the target's centre: for a 6x4 main building
-		// those are five cells along one side, and the attackers that found them taken stood behind each other. Next to
-		// any cell the target covers (MoveAdjacentTo, Util.AdjacentCells) is in a melee unit's reach on every side. Only for
-		// melee reach (under MeleeReach): a ranged unit (Range 4c0 and up) shoots from where the engine's Attack stops it.
+		// Attack can close the last gap from a diagonal beside a unit. For a large building it only
+		// searches around the centre, so send short-range attackers to a usable edge from the start.
 		void QueueAttack(Actor self, in Target target, bool force)
 		{
 			var range = attack.GetMaximumRangeVersusTarget(target);
-			var useDevilRange = UsesDevilRange(target);
-			if (target.Type == TargetType.Actor && range < MeleeReach && !IsInRange(self.CenterPosition, target, range, useDevilRange))
-				QueueChild(mobile.MoveToTarget(self, target, targetLineColor: targetLineColor));
+			var armament = OrderedArmament(target, range);
+			if (target.Type == TargetType.Actor && range < MeleeReach && !IsInRange(self.CenterPosition, target, range, armament))
+			{
+				if (armament is PwRectangleArmament rectangle)
+					QueueChild(new MoveToRectangle(self, target, rectangle, targetLineColor));
+				else if (!ReachesDiagonal(range) && target.Actor.Info.HasTraitInfo<BuildingInfo>())
+				{
+					var move = new MoveToMeleeRange(self, target, range, targetLineColor);
+					QueueChild(self.TraitOrDefault<PwWorkerSpacing>() is IWrapMove wrapper ? wrapper.WrapMove(move) : move);
+				}
+				else
+					QueueChild(mobile.MoveToTarget(self, target, targetLineColor: targetLineColor));
+			}
 
-			QueueChild(useDevilRange
-				? new PwDevilArmament.OrderedAttack(self, target, devilArmament, targetLineColor)
+			QueueChild(armament != null
+				? new PwOrderedArmament.OrderedAttack(self, target, armament, targetLineColor)
 				: new Attack(self, target, true, force, targetLineColor));
 		}
 
-		bool UsesDevilRange(in Target target) => devilArmament != null && target == ordered && PwDevilArmament.IsGroundUnit(target);
+		static bool ReachesDiagonal(WDist range) => range.LengthSquared >= 2 * WDist.FromCells(1).LengthSquared;
 
-		static bool IsInRange(WPos origin, in Target target, WDist range, bool useDevilRange) =>
-			useDevilRange ? PwDevilArmament.IsInOrderedRange(origin, target, range) : target.IsInRange(origin, range);
+		static IEnumerable<CPos> MeleeCells(Actor self, Mobile mobile, Target target, WDist range, BlockedByActor check)
+		{
+			foreach (var cell in Util.AdjacentCells(self.World, target))
+				if (mobile.CanStayInCell(cell) && mobile.CanEnterCell(cell, check: check)
+					&& target.IsInRange(self.World.Map.CenterOfCell(cell), range))
+					yield return cell;
+		}
+
+		sealed class MoveToMeleeRange(Actor actor, in Target target, WDist range, Color? color)
+			: MoveWithinRange(actor, target, WDist.Zero, range, targetLineColor: color)
+		{
+			readonly WDist maxRange = range;
+
+			protected override (bool AlreadyAtDestination, List<CPos> Path) CalculatePathToTarget(Actor self, BlockedByActor check)
+			{
+				if (searchCellsTick != self.World.WorldTick)
+				{
+					searchCellsTick = self.World.WorldTick;
+					SearchCells.Clear();
+					SearchCells.AddRange(MeleeCells(self, Mobile, Target, maxRange, BlockedByActor.All));
+				}
+
+				return (false, Mobile.PathFinder.FindPathToTargetCells(self, self.Location, SearchCells, check));
+			}
+		}
+
+		PwOrderedArmament OrderedArmament(in Target target, WDist range) =>
+			orderedArmament != null && target == ordered && range > WDist.Zero && orderedArmament.UsesOrderedRange(target)
+				? orderedArmament : null;
+
+		static bool IsInRange(WPos origin, in Target target, WDist range, PwOrderedArmament armament) =>
+			armament?.IsInOrderedRange(origin, target, range) ?? target.IsInRange(origin, range);
+
+		static IEnumerable<CPos> RectangleCells(Actor self, Mobile mobile, Rectangle area, BlockedByActor check)
+		{
+			var map = self.World.Map;
+			var start = map.CellContaining(new WPos(area.Left, area.Top, 0));
+			var end = map.CellContaining(new WPos(area.Right, area.Bottom, 0));
+			foreach (var cell in new CellRegion(map.Grid.Type, start, end))
+				if (map.Contains(cell) && PwRectangleArmament.InBounds(area, map.CenterOfCell(cell))
+					&& mobile.CanStayInCell(cell) && mobile.CanEnterCell(cell, check: check))
+					yield return cell;
+		}
+
+		sealed class MoveToRectangle(Actor actor, in Target target, PwRectangleArmament armament, Color? color)
+			: MoveAdjacentTo(actor, target, targetLineColor: color)
+		{
+			protected override bool ShouldStop(Actor self) =>
+				!armament.UsesOrderedRange(Target) || (PwRectangleArmament.InBounds(armament.Origins(Target), self.CenterPosition)
+					&& Mobile.CanStayInCell(self.Location) && Mobile.CanInteractWithGroundLayer(self));
+
+			protected override (bool AlreadyAtDestination, List<CPos> Path) CalculatePathToTarget(Actor self, BlockedByActor check)
+			{
+				if (!armament.UsesOrderedRange(Target))
+					return (false, PathFinder.NoPath);
+
+				if (searchCellsTick != self.World.WorldTick)
+				{
+					searchCellsTick = self.World.WorldTick;
+					SearchCells.Clear();
+					SearchCells.AddRange(RectangleCells(self, Mobile, armament.Origins(Target), BlockedByActor.All));
+				}
+
+				if (SearchCells.Count == 0)
+					return (false, PathFinder.NoPath);
+
+				return (false, Mobile.PathFinder.FindPathToTargetCells(self, self.Location, SearchCells, check));
+			}
+		}
+
+		// A unit in a packed enemy group can have fewer exposed sides than the usual cap.
+		// Count friendly attackers against those sides, including the ones already standing there.
+		bool IsTaken(Actor self, in Target target)
+		{
+			var count = Attackers(self, target.Actor);
+			if (count >= MaxAttackersPerTarget)
+				return true;
+
+			if (count == 0)
+				return false;
+
+			var range = attack.GetMaximumRangeVersusTarget(target);
+			return !ReachesDiagonal(range)
+				&& !MeleeCells(self, mobile, target, range, BlockedByActor.Immovable).Skip(count).Any();
+		}
 
 		// How many other units of its owner are going for, or fighting, the given enemy in a melee attack.
 		static int Attackers(Actor self, Actor enemy)
@@ -184,7 +273,7 @@ namespace OpenRA.Mods.Pw.Activities
 		}
 
 		// Of the enemies of the target's group (within searchRadius of it) this unit can attack and reach, the nearest
-		// that fewer than MaxAttackersPerTarget units of its side are going for.
+		// with room for another attacker.
 		Target LeastTakenOfGroup(Actor self)
 		{
 			var position = self.CenterPosition;
@@ -192,7 +281,7 @@ namespace OpenRA.Mods.Pw.Activities
 				.Where(IsEnemy(self))
 				.OrderBy(a => (a.CenterPosition - position).LengthSquared).ThenBy(a => a.ActorID)
 				.Select(Target.FromActor)
-				.FirstOrDefault(t => attack.ChooseArmamentsForTarget(t, false).Any() && Attackers(self, t.Actor) < MaxAttackersPerTarget
+				.FirstOrDefault(t => attack.ChooseArmamentsForTarget(t, false).Any() && !IsTaken(self, t)
 					&& CanFight(self, t));
 		}
 
@@ -229,8 +318,12 @@ namespace OpenRA.Mods.Pw.Activities
 		bool CanFight(Actor self, in Target t)
 		{
 			var range = attack.GetMaximumRangeVersusTarget(t);
-			if (IsInRange(self.CenterPosition, t, range, UsesDevilRange(t)))
+			var armament = OrderedArmament(t, range);
+			if (IsInRange(self.CenterPosition, t, range, armament))
 				return true;
+
+			if (armament is PwRectangleArmament rectangle)
+				return RectangleCells(self, mobile, rectangle.Origins(t), BlockedByActor.All).Any();
 
 			// Around each targetable position, not only the centre: a building is targetable at every cell it covers
 			// (^Building HitShape), and the cells within reach of a 6x4 main building's centre are its own but for five

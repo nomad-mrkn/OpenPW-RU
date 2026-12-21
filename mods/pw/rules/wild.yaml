@@ -38,6 +38,7 @@ wild-tyranosaurus:
 
 wild-triceratops:
 	Inherits: ^Wild
+	Inherits@reach: ^DinosaurReach
 	Inherits@attack: ^WildPredator
 	# Back 6094 ticks after it dies (about 7 min 13 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 5760 (.chr 0x18c).
@@ -58,7 +59,7 @@ wild-triceratops:
 		Speed: 64
 	RevealsShroud:
 		Range: 8c0
-	Armament:
+	PwRectangleArmament:
 		Weapon: TriceratopsBite
 		FireDelay: 18
 
@@ -425,6 +426,7 @@ wild-peleneustes:
 
 wild-picatyrano:
 	Inherits: ^Wild
+	Inherits@reach: ^DinosaurReach
 	Inherits@attack: ^WildPredator
 	# Its attack voice 1 in 3, as the original (.chr 0x2420); every other unit 1 in 2.
 	PwAttackVoice:
@@ -449,7 +451,7 @@ wild-picatyrano:
 		Speed: 86
 	RevealsShroud:
 		Range: 10c0
-	Armament:
+	PwRectangleArmament:
 		Weapon: PicatyranoBite
 		FireDelay: 14
 

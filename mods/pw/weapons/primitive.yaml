@@ -21,6 +21,7 @@ PowerManShieldHit:
 
 ThrowBomb:
 	Inherits: ^Thrown
+	ValidTargets: Ground, Air
 	ReloadDelay: 78
 	Range: 5c0
 	Projectile: PwBullet
@@ -28,6 +29,7 @@ ThrowBomb:
 		Sequences: flight
 		Speed: 240
 	Warhead@1Dam: SubtractArmorDamage
+		ValidTargets: Ground, Air
 		Damage: 45
 		# The original damage falls to zero at the 48 px splash radius.
 		Range: 0, 1c512
@@ -106,13 +108,12 @@ ShootSword:
 		Image: weapon-shoot-sword-sprit
 		Explosions: impact
 
+# CHR 13 uses weapon 4, like the unmodified Knight. The item adds damage.
 SpearOfJustice:
 	Inherits: ShootSword
-	ValidTargets: Ground, Air
 	ReloadDelay: 96
 	Range: 7c0
 	Warhead@1Dam: SubtractArmorDamage
-		ValidTargets: Ground, Air
 		Damage: 60
 
 BowMachineArrow:
@@ -122,7 +123,9 @@ BowMachineArrow:
 	Projectile: PwBullet
 		Image: weapon-bow-machine-arrows
 		Sequences: flight
-		Speed: 288
+		# WPN 5 advances eighteen two-pixel steps per original tick.
+		PixelSteps: true
+		Speed: 576
 		LaunchAngle: 0
 		Mode: 0
 	Warhead@1Dam: SubtractArmorDamage

@@ -65,7 +65,9 @@ Check(VisibleSlots() > 0, "worker retains build choices");
 Select(chief);
 WaitFor(() => hold.IsVisible(), "Chief has Guard and Hold");
 Select(fighter);
-WaitFor(() => VisibleSlots() == 6, "fighter shows all six Orders slots");
+// OPW-36 PowerMan has five commands. Share meat requires multiple eligible units.
+WaitFor(() => VisibleSlots() == 5 && Enumerable.Range(0, 5).All(i => panel.Get($"SLOT_{i}").IsVisible())
+	&& !panel.Get("SLOT_5").IsVisible(), "single fighter shows Attack, Hunt, Patrol, Hold and Guard without Share meat");
 
 Press(panel.Get("SLOT_0"));
 Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack still targets the map");
@@ -118,6 +120,7 @@ Press(guard);
 Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(worker),
 	"mixed selection enters Guard targeting without issuing an order");
 Console.WriteLine("OPW34_GUARD_TARGETING PASS");
+CheckWorkerSpacing();
 
 Game.Disconnect();
 Ui.ResetAll();
@@ -199,6 +202,63 @@ void Finish()
 }
 
 void Move() => world.IssueOrder(new Order("Move", fighter, Target.FromCell(world, destination), false));
+
+void CheckWorkerSpacing()
+{
+	var pair = world.Actors.Where(a => a.Owner == world.LocalPlayer && a.Info.Name == "primitive-buildman" && a != worker)
+		.OrderBy(a => a.ActorID).Take(2).ToArray();
+	var left = pair[0];
+	var right = pair[1];
+	dynamic lm = Trait(left, "Mobile");
+	dynamic rm = Trait(right, "Mobile");
+	var west = new CVec(-1, 0);
+	bool Free(CPos cell) => world.Map.Contains(cell) && left.Owner.Shroud.IsExplored(cell) &&
+		!world.ActorMap.AnyActorsAt(cell) && lm.CanStayInCell(cell) && lm.CanEnterCell(cell);
+	var cells = world.Map.FindTilesInCircle(worker.Location, 10).Where(Free).ToArray();
+	var blocked = cells.First(c => world.Map.Contains(c + west) && !lm.CanEnterCell(c + west));
+	var clear = cells.First(c => Free(c + west) && Free(c - west));
+
+	void Arrange(CPos cell)
+	{
+		lm.SetPosition(left, cell, SubCell.First);
+		rm.SetPosition(right, cell, world.Map.Grid.DefaultSubCell);
+	}
+
+	void OrderPair(CPos cell, bool stop = false, bool queue = false)
+	{
+		var until = world.WorldTick + 25;
+		world.IssueOrder(new Order("Move", left, Target.FromCell(world, cell, SubCell.First), false, [right]));
+		if (stop)
+			world.IssueOrder(new Order("Stop", left, false));
+		if (queue)
+			world.IssueOrder(new Order("Move", left, Target.FromCell(world, cell - west), true));
+		world.IssueOrder(new Order("Move", right, Target.FromCell(world, cell), false, [left]));
+		WaitFor(() => world.WorldTick >= until && left.IsIdle && right.IsIdle, "Worker orders completed");
+	}
+
+	Arrange(blocked);
+	OrderPair(blocked);
+	Check(left.Location == blocked && right.Location == blocked, "Workers stay out of a blocked neighbour");
+	Arrange(clear);
+	OrderPair(clear, stop: true);
+	Check(left.Location == clear && right.Location == clear, "A stopped partner cannot be displaced");
+	OrderPair(clear, queue: true);
+	Check(left.Location == clear - west && right.Location == clear, "A queued move takes priority over spacing");
+	Arrange(clear);
+	OrderPair(clear);
+	Check(left.Location == clear + west && right.Location == clear, "Overlapping partners separate on clear terrain");
+	var center = world.Map.Grid.DefaultSubCell;
+	var topRight = (SubCell)2;
+	foreach (var (a, b) in new[] { (center, topRight), (topRight, center) })
+	{
+		lm.SetPosition(left, clear, a);
+		rm.SetPosition(right, clear, b);
+		OrderPair(clear);
+		Check(left.Location == clear + west && right.Location == clear, "Partners separate when one arrives during local movement");
+	}
+
+	Console.WriteLine("Worker settlement, blocked cell, Stop and queued movement verified");
+}
 
 void Press(Widget button)
 {

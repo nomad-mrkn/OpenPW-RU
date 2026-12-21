@@ -12,10 +12,12 @@ the mod: Study Divine being's Weapon Secret level 3 takes 3,360 ticks (1,200 in 
 kind 3,360), and record 47, which raises armour, is named "Study Divine being's Armor Secret" (the data repeats the
 weapon one's name).
 
-The Bubble tower's recorded attack value (25) does not reduce hit points in the original: its bubble traps the target
-instead. The mod applies a 36-tick immobilizing condition: the weapon's 36 impact frames (`JW2_12` `Bubble.wpn`,
-0x20c), one per tick as weapon frames advance (C, [effect.md](../formats/effect.md)); that the hold lasts as long as
-the animation is deduced (D). It deals 2 damage per hit, ground and air units alike, as a design choice (Mod change).
+The Bubble tower traps a unit without draining HP. The original uses attack 25 for a new tower and the placed
+unit's attack for a campaign tower. On impact, weapon 39 doubles the usual attack after armour and stores the
+result as a countdown (`Pw.exe` 0x477061-0x47709c, 0x461faa). The unit update decrements the countdown and clears
+the bubble flag at zero (0x45d230, 0x461b37). Against zero armour, 25 attack gives 50 original ticks and 30 gives
+60. The 36 impact frames in `Bubble.wpn` describe the animation. The tower skips buildings and trapped units
+(target mask 29 at 0x154, 0x457c6d, 0x458e25).
 
 ## Units
 

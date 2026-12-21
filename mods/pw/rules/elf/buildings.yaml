@@ -17,7 +17,7 @@ elf-heaven:
 	Buildable:
 		Description: description-elf-heaven
 		BuildPaletteOrder: 10
-	Production:
+	PwProduction:
 		Produces: elf-heaven
 	PwProductionQueue:
 		Type: elf-heaven
@@ -89,7 +89,7 @@ elf-redhall:
 		Description: description-elf-redhall
 		BuildPaletteOrder: 30
 		Prerequisites: elf-heaven
-	Production:
+	PwProduction:
 		Produces: elf-redhall
 	PwProductionQueue:
 		Type: elf-redhall
@@ -128,7 +128,7 @@ elf-bluehall:
 		Description: description-elf-bluehall
 		BuildPaletteOrder: 40
 		Prerequisites: elf-heaven
-	Production:
+	PwProduction:
 		Produces: elf-bluehall
 	PwProductionQueue:
 		Type: elf-bluehall
@@ -167,7 +167,7 @@ elf-manahall:
 		Description: description-elf-manahall
 		BuildPaletteOrder: 50
 		Prerequisites: elf-redhall, elf-bluehall
-	Production:
+	PwProduction:
 		Produces: elf-manahall
 	PwProductionQueue:
 		Type: elf-manahall
@@ -206,7 +206,7 @@ elf-skyhall:
 		Description: description-elf-skyhall
 		BuildPaletteOrder: 60
 		Prerequisites: elf-manahall
-	Production:
+	PwProduction:
 		Produces: elf-skyhall
 	PwProductionQueue:
 		Type: elf-skyhall
@@ -241,7 +241,7 @@ elf-elflibrary:
 		Description: description-elf-elflibrary
 		BuildPaletteOrder: 70
 		Prerequisites: elf-redhall, elf-bluehall
-	Production:
+	PwProduction:
 		Produces: elf-elflibrary
 	PwProductionQueue:
 		Type: elf-elflibrary
@@ -276,7 +276,7 @@ elf-manalibrary:
 		Description: description-elf-manalibrary
 		BuildPaletteOrder: 80
 		Prerequisites: elf-manahall
-	Production:
+	PwProduction:
 		Produces: elf-manalibrary
 	PwProductionQueue:
 		Type: elf-manalibrary
@@ -311,7 +311,7 @@ elf-skylibrary:
 		Description: description-elf-skylibrary
 		BuildPaletteOrder: 90
 		Prerequisites: elf-skyhall
-	Production:
+	PwProduction:
 		Produces: elf-skylibrary
 	PwProductionQueue:
 		Type: elf-skylibrary

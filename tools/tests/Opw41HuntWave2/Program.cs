@@ -67,7 +67,9 @@ Check(VisibleSlots() > 0, "worker retains build choices");
 Select(chief);
 WaitFor(() => hold.IsVisible(), "Chief has Guard and Hold");
 Select(fighter);
-WaitFor(() => VisibleSlots() == 6, "fighter shows all six Orders slots");
+// OPW-36 PowerMan has five commands. Share meat requires multiple eligible units.
+WaitFor(() => VisibleSlots() == 5 && Enumerable.Range(0, 5).All(i => panel.Get($"SLOT_{i}").IsVisible())
+	&& !panel.Get("SLOT_5").IsVisible(), "single fighter shows Attack, Hunt, Patrol, Hold and Guard without Share meat");
 Check(hold.IsVisible(), "fighter shows Guard and Hold");
 
 Press(panel.Get("SLOT_0"));

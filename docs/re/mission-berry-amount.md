@@ -8,8 +8,8 @@ with 4,000 berries and two with 3,000. See [Berry stocks and hover counts](berry
 
 An amount option could multiply these stocks or assign a fixed amount per
 bush. The option offers fixed amounts of 1,000, 4,000, 8,000, 12,000,
-16,000, and 20,000. The selected value sets each bush's starting stock
-and regrowth cap. Map Default preserves differences between individual
+16,000, and 20,000. The selected value sets each bush's starting stock.
+Map Default preserves differences between individual
 bushes. The preset values are OpenPW settings. The original-game evidence
 establishes the map defaults.
 

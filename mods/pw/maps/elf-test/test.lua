@@ -17,7 +17,7 @@
 -- 11. Jump portal (Ranger, level 3): an enemy standing in the portal is thrown away.
 -- 12. Berry fly: a Wizard stays at the bush, and the berries fly to the Heaven by themselves (here the Enemy player's,
 --     whose cash nothing else touches).
--- 13. The Bubble tower deals 2 damage and traps the target in its bubble for 36 ticks.
+-- 13. The Bubble tower traps an unarmoured unit for twice its attack in original ticks and leaves HP intact.
 -- 14. Cast on a unit, Cure heals that one first, though another is more hurt.
 -- 15. Cure casts on its own by default (its button glows); turned off (a right click), it doesn't heal on its own,
 --     a cast by hand still heals once, and turned on again it heals.
@@ -124,10 +124,15 @@ Bubble = function()
         return not target.IsMobile
     end, function(ok)
         if not ok then return end
-        Check(target.Health == full - 2, "the Bubble deals 2 damage")
-        tower.Kill()
+        local impact = DateTime.GameTime
+        Check(target.Health == full, "the Bubble leaves HP intact")
         WaitFor("the target can move again after the bubble expires", 100, function()
             return target.IsMobile
+        end, function(released)
+            tower.Kill()
+            if released then
+                Check(DateTime.GameTime - impact == PwTime.Ticks(50), "the Bubble holds for twice its attack")
+            end
         end)
     end)
 end
@@ -392,7 +397,10 @@ JumpPortal = function()
     Later(2, function()
         PwTest.GiveLevels(ranger, Spell("elf-ranger", "JUMP-PORTAL", "MinLevel"))
         PwTest.CastAt(ranger, "jump-portal", CPos.New(8, 20))
-        WaitFor("the portal throws the PowerMan away", 100, function() return (foe.Location - CPos.New(8, 20)).Length > 6 end)
+        WaitFor("the portal throws the PowerMan away", 100, function() return (foe.Location - CPos.New(8, 20)).Length > 6 end, function(ok)
+            -- A random landing on the expired Soldier can leave a fresh body for the Resurrect test.
+            if ok and not foe.IsDead then foe.Destroy() end
+        end)
     end)
 end
 

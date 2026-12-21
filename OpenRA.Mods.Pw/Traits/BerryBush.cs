@@ -26,8 +26,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 	[Desc("A berry bush: workers gather from it (BerryGatherer). Its art shows how much is left: the frames of Sequence ",
 		"stand for at least 1,500, 1,000, 500 and less (Pw.exe FUN_0045bb14). As in the original, only MaxGatherers ",
-		"workers gather it at a time (each holds it for its gather animation). Unlike the original, an empty bush stays ",
-		"and slowly grows its berries back.")]
+		"workers gather it at a time (each holds it for its gather animation). An empty bush stays empty.")]
 	public class BerryBushInfo : TraitInfo, Requires<WithSpriteBodyInfo>
 	{
 		[Desc("Berries in a full bush when the map does not specify PwBerryAmount.")]
@@ -35,13 +34,6 @@ namespace OpenRA.Mods.Pw.Traits
 
 		[Desc("Amounts at which the art moves on to the next frame, from full to almost empty.")]
 		public readonly int[] Stages = { 1500, 1000, 500 };
-
-		[Desc("Berries grown back every RegrowInterval ticks, up to this bush's initial amount.")]
-		public readonly int RegrowAmount = 1;
-
-		[Desc("Ticks between regrowths (60 ticks: about 4 seconds at the default speed, a worker's 12 berries in 50 ",
-			"seconds; Mod change, the original's bushes never grow back).")]
-		public readonly int RegrowInterval = PwTime.Ticks(60);
 
 		[Desc("Workers gathering it at once (0: no limit). The original lets one at a time: a worker holds the bush for ",
 			"its gather animation (Pw.exe 0x45bb89, freed at 0x45bc0b); the others wait or go to another bush.")]
@@ -53,7 +45,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new BerryBush(init, this); }
 	}
 
-	public class BerryBush : INotifyCreated, ITick, IProvideTooltipInfo
+	public class BerryBush : INotifyCreated, IProvideTooltipInfo
 	{
 		[FluentReference("amount")]
 		const string TooltipKey = "actor-berry-bush.remaining";
@@ -62,7 +54,6 @@ namespace OpenRA.Mods.Pw.Traits
 		readonly BerryBushInfo info;
 		readonly int capacity;
 		readonly List<Actor> gatherers = [];
-		int regrowTicks;
 
 		public int Remaining { get; private set; }
 
@@ -99,15 +90,6 @@ namespace OpenRA.Mods.Pw.Traits
 		public void SetRemaining(int amount)
 		{
 			Remaining = Math.Clamp(amount, 0, capacity);
-		}
-
-		void ITick.Tick(Actor self)
-		{
-			if (Remaining >= capacity || --regrowTicks > 0)
-				return;
-
-			regrowTicks = info.RegrowInterval;
-			Remaining = Math.Min(capacity, Remaining + info.RegrowAmount);
 		}
 
 		// Whether the worker may gather now: it holds the bush already, or there is room. Workers that died or left the

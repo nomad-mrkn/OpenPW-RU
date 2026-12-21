@@ -26,13 +26,12 @@ and every animation frame lasts two world ticks. The tables in docs/game keep th
 - Each berry bush starts with its own stock, set per bush in the map: 219 to 60,000 in the original maps, most
   skirmish bushes 4,000 (C, [map.md](../formats/map.md#map3-objects)). Hovering over either of its cells shows what
   is left. The art changes at 1,500, 1,000 and 500 left (C, `FUN_0045bb14`).
-  **Mod change (balance):** an empty bush stays on the map and slowly grows back (1 berry every 60 ticks,
-  `BerryBush.RegrowAmount/RegrowInterval`; it was 1 every 30 until testers found it too fast), up to its own starting
-  stock, instead of being used up for good. The count shows only while the bush is in sight ("Berries: 1500"); the
-  original shows the count from when the player last saw it.
-  **Mod change:** in skirmish and multiplayer the lobby's "Berries per Bush" can give every bush the same stock and
-  regrowth cap instead: 1,000, 4,000, 8,000, 12,000, 16,000 or 20,000 (`PwBerryStock`; Map Default keeps each bush's
-  own). Campaign missions don't offer it: their bushes keep the stocks they were designed with.
+  As in the original, workers consume the stock permanently. In OpenPW the empty bush stays on the map.
+  Players see the count only while the bush is in sight ("Berries: 1500"). The original shows the count from
+  when the player last saw it.
+  **Mod change:** in campaign missions, skirmish and multiplayer, players can use "Berries per Bush" to set
+  the same starting stock for all bushes: 1,000, 4,000, 8,000, 12,000, 16,000 or 20,000 (`PwBerryStock`).
+  Map Default keeps each bush's own stock.
 - **One worker gathers a bush at a time** (C, hand-written assembly in `Pw.exe`): a worker holds the bush for its
   gather animation (a "taken" bit in its `MAP3` word, `0x10000000`, set at `0x45bb89` with a table of holders at
   `0x54cb5c`/`0x54cb60`, freed at `0x45bc0b` when the animation ends, or at `0x45bc58` when it stops gathering).
@@ -94,8 +93,11 @@ selected units, the number selects it again (a double press also centres the vie
 The command panel shows them in two groups: the Orders (Attack, Hunt, Patrol; Hold, Guard, and Share meat when it can
 be done), always in the same places and greyed out where none of the selected units can use one, and then the unit's
 own actions (build list, training, abilities and spells, Unload, the Tyrano commands). The icons are the original's
-`Action.trt` buttons. **Mod change:** Guard (D, then a click on a friendly unit: follow and protect it) is OpenRA's;
-the original has none. The camera jump to the base, H in OpenRA, moves to Home, as H is Hold.
+`Action.trt` buttons. In the original Stage I samples across all four races, players saw Guard in slot 4 and
+Hold Position in slot 5. Under Guard, Jarrmyn pursued a hostile and stayed at the combat position for 290 observed
+idle ticks after the kill. In OpenPW, Guard (D) asks you to select a friendly unit to escort. After combat the
+fighter can move back toward that unit. See the [Guard comparison](../re/opw45-guard-reconciliation.md).
+The camera jump to the base, H in OpenRA, moves to Home, as H is Hold.
 
 ## Combat
 
@@ -111,9 +113,14 @@ Damage per hit (C, `0x457cc4`):
   0x17c; C, `FUN_00457c40`): bit 0 ground, 1 buildings, 2 hovering units (Insect, Rhamphos, Warlock), 3 air. Every
   weapon that hits ground units also hits hovering ones, except the Trap's (mask 1); the Phoenix's fire hits only air
   (mask 8). Hovering units move as ground units that can also cross water ([map.md](../formats/map.md)).
-- Attack range is `.chr` 0x1b0 (0x1b4 against air), plus the level bonus.
-  **Mod change:** melee weapons reach 1.5 cells (`^Melee` `Range: 1c512`), the 8 cells around a target, diagonals
-  included, so 8 units can fight one; at the 32 px of the records (1c256) only the 4 side cells reached.
+- For weapons with a nonzero `JW2_12` 0x14c, attack range is `.chr` 0x1b0 (0x1b4 against air), plus the level bonus.
+  At zero, the original doubles the attacker's rectangle at `.chr` 0x370 and tests it against the target's
+  unscaled rectangle. Touching edges count (`Pw.exe` 0x457b43–0x457bf6). OpenPW uses these rectangles for direct
+  attacks by Tyranos, Triceratops and Picatyrano on units listed in `rules/reach.yaml`. The attacker can strike
+  from its current position or move to a reachable cell in range. For instance, a Triceratops can hit a Galimimus
+  32 px east and 64 px north, but must approach one 32 px east and 64 px south.
+  Other ordinary melee attacks keep the `^Melee` approximation of `Range: 1c256`. From cell centres, attackers
+  can hit from the four side cells of a one-cell target. Diagonal attackers must move closer.
 - The time between attacks is the attack delay at 0x13cc, reduced by the level bonus.
 
 **Poison.** The poison weapons (`JW2_12` "Poison arrows", record 20: the Dilophos and the wild Dilophosaurus;
@@ -306,9 +313,9 @@ unit's health share and their own levels. If one of them is lost, ordered elsewh
 ticks, nothing happens. The population adds up (TwinVelocis 4 = 2 + 2, Mutant 11 = 2 + 4 + 5); a TwinRhamphos takes 2
 of its parts' 4.
 
-The original's merged units are weaker than their parts together: two Velocis have 400 HP and deal 35 every 29
-ticks each, a TwinVelocis 350 HP and 55 every 40; the Mutant's 550 HP and 100 every 64 (with splash) are below its
-three parts' 730 HP and their three weapons. The mod evens it out: TwinVelocis 400 HP and 60 damage, Mutant 900 HP.
+Two Velocis have 400 HP in total and each deals 35 damage every 29 original ticks. After merging,
+a TwinVelocis has 350 HP and deals 55 every 40 ticks. The Mutant has 550 HP and deals 100 splash
+damage every 64 ticks. Its three parts have 730 HP in total.
 The TwinRhamphos has no attack (`.chr` attack 0 and no weapon; the help file lists it with no ground or sky attack):
 it is a scout, and a detector.
 

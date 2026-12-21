@@ -317,6 +317,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				if (u.Type < 96 || u.Type >= 160)
 					s.Append(CultureInfo.InvariantCulture, $"\t\tFacing: {u.Facing}\n");
 
+				if (u.WorkerPlacement is { } worker)
+					s.Append(CultureInfo.InvariantCulture, $"\t\tPwWorkerPlacement:\n\t\t\tPixel: {worker.X},{worker.Y}\n\t\t\tCounter: {worker.Counter}\n");
+
 				AppendStats(s, u, new ChrFile(types.Read(u.Type)).Record);
 			}
 
@@ -420,30 +423,24 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			c.WriteText($"maps/{folder}/map.ftl", messages.ToString());
 		}
 
-		// A placed unit's own stats where they differ from its type's (.chr 0x154 hit points, 0x158 attack, 0x15c armour):
-		// story units have their own (D01's A-tamantar, a Wizard with 800 hit points, attack 100, armour 30), and the
-		// original plays them (seen: D01's Giant and Powerman beat Deca's undead). The mod's type stats stay the
-		// baseline: the differences are added to them (PwPlacedStats), and the hit points become a share of the damage
-		// taken. A unit placed hurt starts so (Health, a percentage).
+		// Attack and armour are bonuses over the .chr stats. Keep HP in absolute units so a hit costs
+		// the same number of points and a wounded unit can heal back to its own cap.
 		static void AppendStats(StringBuilder s, Maps.Placed u, byte[] type)
 		{
-			var hp = BitConverter.ToInt32(type, 0x154);
 			var attack = u.Attack - BitConverter.ToInt32(type, 0x158);
 			var armor = u.Armor - BitConverter.ToInt32(type, 0x15c);
-			var damage = u.MaxHp > 0 && hp > 0 ? (int)Math.Round(hp * 100.0 / u.MaxHp) : 100;
-			if (attack != 0 || armor != 0 || damage != 100)
+			if (attack != 0 || armor != 0 || u.MaxHp > 0)
 			{
 				s.Append("\t\tPwStats:\n");
 				if (attack != 0)
 					s.Append(CultureInfo.InvariantCulture, $"\t\t\tAttack: {attack}\n");
 				if (armor != 0)
 					s.Append(CultureInfo.InvariantCulture, $"\t\t\tArmor: {armor}\n");
-				if (damage != 100)
-					s.Append(CultureInfo.InvariantCulture, $"\t\t\tDamage: {Math.Max(1, damage)}\n");
+				if (u.MaxHp > 0)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tMaxHP: {u.MaxHp}\n");
+				if (u.MaxHp > 0 && u.Hp > 0 && u.Hp != u.MaxHp)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tHP: {u.Hp}\n");
 			}
-
-			if (u.MaxHp > 0 && u.Hp > 0 && u.Hp < u.MaxHp)
-				s.Append(CultureInfo.InvariantCulture, $"\t\tHealth: {Math.Max(1, u.Hp * 100 / u.MaxHp)}\n");
 		}
 
 		// The unit tiers SET_NO_BASE_UNIT, _MIDDLE_ and _HIGH_ set, by race (Pw.exe tables 0x5476f4, 0x547734, 0x547794).

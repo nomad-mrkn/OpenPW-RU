@@ -37,7 +37,8 @@ public static class StartupHook
 		var levels = worker.Trait<PwLevels>();
 		var cheatLevels = cheatWorker.Trait<PwLevels>();
 		var widgets = Ui.Root.Get("PLAYER_WIDGETS");
-		var label = widgets.Get("SELECTION_PANEL").Get<LabelWithTooltipWidget>("LINE_1");
+		var label = widgets.Get("SELECTION_PANEL").Get<LabelWithTooltipWidget>("LEVEL");
+		var experience = widgets.Get("SELECTION_PANEL").Get<LabelWithTooltipWidget>("EXPERIENCE");
 		var chat = widgets.Get<TextFieldWidget>("CHAT_TEXTFIELD");
 		var russian = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE") == "ru";
 
@@ -48,9 +49,9 @@ public static class StartupHook
 			Check(trait.Level == level - 1 && trait.Experience == xp && trait.ExperiencePerLevel == 10,
 				$"{checkpoint}: simulation level {level - 1}, XP {xp}/10");
 			Sync.RunUnsynced(world, Ui.Tick);
-			var actual = label.GetText().Replace("\u2068", "").Replace("\u2069", "");
-			var expected = russian ? $"Уровень {level} (опыт {xp}/10)" : $"Level {level} ({xp}/10 XP)";
-			Check(label.IsVisible() && actual == expected, $"{checkpoint}: expected '{expected}', got '{actual}'");
+			var actual = $"{label.GetText()} {experience.GetText()}".Replace("\u2068", "").Replace("\u2069", "");
+			var expected = russian ? $"Уровень {level} Опыт {xp}/10" : $"Level {level} Exp. {xp}/10";
+			Check(label.IsVisible() && experience.IsVisible() && actual == expected, $"{checkpoint}: expected '{expected}', got '{actual}'");
 		}
 
 		Select(worker);

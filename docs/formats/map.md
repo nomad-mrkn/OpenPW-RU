@@ -58,7 +58,7 @@ Hunting 119 live of 193, Dino Legend 124 of 144, Clover 118 of 120, Jurassic Wor
 | 0x08 | Selection as the editor saved it: 0x80 selected, low 4 bits the control group (D: `FUN_00473228`, `FUN_00475e70`) |
 | 0x0c | Low byte: the AI squad (0 none; [text.md](text.md)) |
 | 0xa0 | Flags: bit 2 dead |
-| 0x10, 0x18 | Hit points, maximum |
+| 0x10, 0x18 | Maximum and current hit points. T01 slot 31 starts at 80 of 150. Damage and regeneration change +0x18. The campaign installer writes the cap as `PwStats.MaxHP` and any different positive starting value as `PwStats.HP`. In D06 the original keeps slot 135 at 90/60 until a 78-point hit leaves 12/60. OpenPW lets the unit spend the initial excess once. Healing above the cap remains unverified in the original. |
 | 0x1c, 0x20 | Attack, armour (the AI's strength is HP + attack + armour). Copied from the type when a unit is made, but the campaign's placed units have their own, and the original plays them: D01's A-tamantar is a Wizard with 800 hit points, attack 100, armour 30, and the Giant (700, 90, 30) and Powerman (300, 50, 25) beside her beat Deca's six undead (seen in the original, 2026-11-29). Most placed units differ a little from their type (P03's Powermen 150, 30, 5 against 160, 25, 3: likely the stats when the map was made). The installer writes the difference (`PwStats`, `AssetInstaller/Campaign.cs`) |
 | 0x54 | Set on a few placed units (0-8; D01's Giant 5, Powerman 3, A-tamantar 5); maybe a level, not confirmed. Not converted |
 | 0x58 | The type's flags (`.chr` 0x1ec), copied |

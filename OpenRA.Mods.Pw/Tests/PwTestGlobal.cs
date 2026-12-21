@@ -107,7 +107,7 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("The berry count shown by the world tooltip for a visible bush.")]
 		public string BerryTooltip(Actor bush) => ((IProvideTooltipInfo)bush.Trait<BerryBush>()).TooltipText;
 
-		[Desc("Set the berries left in a bush (to test emptying and regrowth quickly).")]
+		[Desc("Set the berries left in a bush, up to its starting stock.")]
 		public void SetBerries(Actor bush, int amount) => bush.Trait<BerryBush>().SetRemaining(amount);
 
 		[Desc("A lobby option's value and label pairs, in dropdown order, comma separated.")]
@@ -295,13 +295,13 @@ namespace OpenRA.Mods.Pw.Tests
 			return handled;
 		}
 
-		[Desc("The selection panel's visible stat lines after an interface update, separated by |.")]
+		[Desc("Visible selection labels and their tooltips after an interface update, separated by |.")]
 		public string SelectionStats()
 		{
 			OpenRA.Widgets.Ui.Tick();
 			return string.Join("|", OpenRA.Widgets.Ui.Root.Get("SELECTION_PANEL").Children
 				.OfType<OpenRA.Mods.Common.Widgets.LabelWithTooltipWidget>()
-				.Where(w => w.Id.StartsWith("LINE_", System.StringComparison.Ordinal) && w.IsVisible()).Select(w => w.GetText()));
+				.Where(w => w.IsVisible()).Select(w => $"{w.GetText()}\n{w.GetTooltipText?.Invoke()}"));
 		}
 
 		[Desc("The level badges the selection panel shows after an interface update: the large portrait's (empty when hidden),",
@@ -319,6 +319,9 @@ namespace OpenRA.Mods.Pw.Tests
 
 		[Desc("Whether the unit is holding its place (PwHold, the Hold command).")]
 		public bool Holding(Actor actor) => PwHold.IsHolding(actor);
+
+		[Desc("Issue Guard without selecting an escort target.")]
+		public void Guard(Actor actor) => Resolve(actor, new Order(PwHold.GuardOrderID, actor, false));
 
 		[Desc("The command panel's slots after an interface update: each visible slot's tooltip title, with ! when it is",
 			"greyed out, or - for a hidden slot; | between the Orders group (the first six) and the unit's own actions.")]
@@ -414,6 +417,9 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Whether the caster casts a spell on its own (its button glows).")]
 		public bool AutoCast(Actor caster, string spell) =>
 			caster.TraitsImplementing<PwSpell>().Any(s => s.Info.Name == spell && s.AutoCast);
+
+		[Desc("Whether a condition has paused the aircraft's movement.")]
+		public bool FlightPaused(Actor actor) => actor.Trait<Aircraft>().IsTraitPaused;
 
 		[Desc("Turn a unit to stone for some ticks, as Stone curse does (its petrified condition).")]
 		public void Petrify(Actor unit, int ticks)

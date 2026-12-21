@@ -141,10 +141,24 @@ public static class StartupHook
 		var portrait = selection.Get("PORTRAIT");
 		var commands = Ui.Root.Get("COMMAND_PANEL");
 		Check(portrait.IsVisible() && selection.Get("LEVEL_BADGE").IsVisible() &&
-			selection.Get("HEALTH_FILL").Bounds.Width > 0 && selection.Get("MANA_FILL").Bounds.Width > 0,
+			selection.Get("HEALTH_VALUE").IsVisible() && selection.Get("MANA_VALUE").IsVisible(),
 			"Selected caster retains portrait, level, HP and mana");
+		var orders = new[] { (Slot: "SLOT_4", Icon: "command-guard", Cell: 3), (Slot: "SLOT_3", Icon: "command-hold", Cell: 4) };
+		var bindings = orders.Select(order =>
+		{
+			var button = commands.Get<ButtonWidget>(order.Slot);
+			var icon = button.Get<SpriteWidget>("ICON").GetSprite();
+			var expected = world.Map.Sequences.GetSequence(order.Icon, "icon").GetSprite(0);
+			var box = button.RenderBounds;
+			var cell = (box.Left + box.Width / 2 - commands.RenderBounds.Left) / (commands.RenderBounds.Width / 8);
+			var row = (box.Top + box.Height / 2 - commands.RenderBounds.Top) / (commands.RenderBounds.Height / 2);
+			Check(button.IsVisible() && icon != null && icon == expected && row == 0 && cell == order.Cell,
+				$"{order.Slot} shows {order.Icon} in row 0, cell {order.Cell}");
+			return new { order.Slot, order.Icon, row, cell, box.X, box.Y, box.Width, box.Height };
+		}).ToArray();
+		File.WriteAllText(Path.Combine(Output, "orders.json"), JsonSerializer.Serialize(bindings));
 		Check(commands.RenderBounds == hud.CommandArea &&
-			commands.Get("SLOT_0").IsVisible() && commands.Get("GUARD_POSITION").IsVisible() &&
+			commands.Get("SLOT_3").IsVisible() && commands.Get("SLOT_4").IsVisible() &&
 			commands.Children.OfType<ButtonWidget>().All(b => commands.RenderBounds.Contains(b.RenderBounds)),
 			"Command slots and position commands fit the panel");
 

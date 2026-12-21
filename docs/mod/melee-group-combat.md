@@ -36,7 +36,9 @@ badly:
 | Force attack (Ctrl) | no | no |
 
 - **Spreading:** at most three units of a side go for one enemy (`MaxAttackersPerTarget = 3`). The next units take
-  the nearest enemy of the target's group (within `SearchRadius`, 6 cells, of the target) that has fewer.
+  the nearest enemy of the target's group (within `SearchRadius`, 6 cells, of the target) with room for another
+  attacker. For short melee reach, count the exposed sides as a second limit. A unit in the middle of a packed
+  front row may have only one free side.
 - **Going on:** when the target dies, the unit goes for the nearest enemy combatant within `SearchRadius` of where
   the target was.
 - **Blocked:** a unit whose target has no free cell in reach fights the nearest enemy it can reach, or waits and
@@ -100,12 +102,14 @@ It doesn't attack itself: it runs the engine's `Attack` as a child, and decides 
   2. `CanFight(target)`: in range already, or some cell in reach of it is one the unit can stay in and enter
      (`Mobile.CanStayInCell`, `CanEnterCell`). It searches around each of the target's targetable positions
      (`Target.Positions`), not only its centre: a building is targetable at every cell it covers.
-     - If so, and `groupWise`, and the target already has `MaxAttackersPerTarget` attackers: switch to
-       `LeastTakenOfGroup` (nearest enemy near the target with fewer). Then, if the unit has melee reach (under 3
-       cells) and isn't in reach yet, queue `mobile.MoveToTarget(self, target)` (the engine's `MoveAdjacentTo`, which
-       aims for `Util.AdjacentCells`: next to any cell the target covers, a melee unit's reach on every side), and
-       after it the engine's `Attack(self, target, allowMovement: true, forceAttack, color)`; set `Engaged`. Ranged
-       units in the same activity skip the walk: the engine's `Attack` stops them as soon as they are in range.
+     - For group orders, `IsTaken` checks the attacker cap and counts usable cells with
+       `BlockedByActor.Immovable` so friendly attackers already on a side count only once. If the target is full,
+       try `LeastTakenOfGroup`. Direct and forced orders skip this step.
+     - For melee reach (under 3 cells), walk next to the target before starting the engine's `Attack`. For buildings
+       outside diagonal reach, `MoveToMeleeRange` filters `Util.AdjacentCells` by weapon range and occupancy across
+       the footprint. A 6x4 Demon Den has 20 usable side cells. The four corners would leave a Powerman out of
+       range and force a second search around the building centre. Other melee approaches use `mobile.MoveToTarget`.
+       Ranged units skip the walk.
      - If the child `Attack` ended while the target is still there and could be fought (no way there, say), the
        order is over, as in the engine.
   3. Otherwise (blocked): attack `NearestReachableEnemy` (within `SearchRadius` of the unit, not the target, one it
@@ -144,7 +148,8 @@ YAML, wherever `AttackMove` is, and removed where it is removed:
 
 ### Settings outside the code
 
-- Melee weapon range `1c512`: the 8 cells around a one-cell target, diagonals included.
+- With `^Melee` range `1c256`, attackers reach the four side cells of a one-cell target. At a building,
+  they can strike beside any occupied footprint cell. A diagonal approach requires another step.
 - `Locomotor` `WaitAverage: 40`, `WaitSpread: 10` (the engine's defaults; about 1.4 s at our speed). Lower waits make
   head-on traffic worse: in the jam test below, 57-70 of 80 units got through with 40, 51-56 with 24 or 16, 35-38
   with 8. We kept 40.
@@ -195,7 +200,7 @@ Pitfalls we hit writing them:
 1. Copy `MeleeAttack.cs`, `PwMeleeAttack.cs` and `PwAttackMoveFinish.cs`; rename the namespace and the `Pw` prefix.
 2. Replace `PwTime.Ticks(15)` with your tick count for about half a second.
 3. In YAML: `PwMeleeAttack` instead of `AttackFrontal` on melee units; `PwAttackMoveFinish` next to `AttackMove`;
-   melee range `1c512`; `AutoTarget` `ScanRadius` 5-6; locomotor `WaitAverage` 40.
+   melee range `1c256`; `AutoTarget` `ScanRadius` 5-6; locomotor `WaitAverage` 40.
 4. If ranged units should also finish the Attack command, `PwAttackMoveFinish` works for them unchanged (it uses
    whatever attack bases the unit has).
 5. Port the tests with a helper that gives the real `AttackMove` order, then measure your own limits.

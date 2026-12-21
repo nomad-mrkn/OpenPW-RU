@@ -7,6 +7,8 @@
 	<Import Project="$(EngineRootPath)/Directory.Build.props" />
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="HdPackSmoke" />
+		<InternalsVisibleTo Include="HdPackToggles" />
 		<InternalsVisibleTo Include="MinimapAttackIndicator" />
 		<InternalsVisibleTo Include="Opw41TeamColorsOffline" />
 		<InternalsVisibleTo Include="Inc028ReleaseRepair" />

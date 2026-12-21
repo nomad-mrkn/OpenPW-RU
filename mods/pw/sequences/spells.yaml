@@ -330,7 +330,8 @@ spell-morale:
 		Start: 0
 		Length: 10
 		Tick: 80
-		BlendMode: Screen
+		ZOffset: -2
+		BlendMode: Additive
 
 spell-level-up:
 	Defaults:

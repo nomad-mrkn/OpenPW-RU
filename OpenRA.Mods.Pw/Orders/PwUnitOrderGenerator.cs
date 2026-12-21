@@ -9,9 +9,11 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Orders;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
 
@@ -45,10 +47,96 @@ namespace OpenRA.Mods.Pw.Orders
 		protected override IEnumerable<Order> OrderInner(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
 			var item = ItemAtMouse(world, worldPixel);
-			if (item == null)
-				return base.OrderInner(world, cell, worldPixel, mi);
+			if (item != null)
+				return TargetOrders(world, cell, mi, Target.FromActor(item));
 
-			return TargetOrders(world, cell, mi, Target.FromActor(item));
+			var orders = base.OrderInner(world, cell, worldPixel, mi);
+			if (world.Selection.Actors.Count < 2 || !world.Map.Contains(cell))
+				return orders;
+
+			return GroupMoveOrders(world, cell, worldPixel, mi, orders.ToArray());
+		}
+
+		static Order[] GroupMoveOrders(World world, CPos cell, int2 worldPixel, MouseInput mi, Order[] orders)
+		{
+			// A mixed selection can produce gather, attack or transport orders. Keep it intact.
+			if (orders.Length < 3 || orders[0]?.OrderString != "CreateGroup")
+				return orders;
+
+			for (var i = 1; i < orders.Length; i++)
+				if (orders[i]?.OrderString != "Move" || orders[i].Target.Type != TargetType.Terrain ||
+					world.Map.CellContaining(orders[i].Target.CenterPosition) != cell || orders[i].Subject.TraitOrDefault<Mobile>() == null)
+					return orders;
+
+			// The P01 workers receive two adjacent rows, with two targets in one cell.
+			// Assign compact ranks by actor id without reordering the command packet.
+			var count = orders.Length - 1;
+			var workerTarget = count is 2 or 3 && mi.Modifiers == Modifiers.None &&
+				orders.Skip(1).All(o => !o.Queued && !o.IsImmediate && o.GroupedActors == null && o.ExtraActors == null &&
+					o.ExtraLocation == CPos.Zero && o.ExtraData == 0 && o.TargetString == null && o.Subject.Info.Name == "primitive-buildman") &&
+				TargetForInput(world, cell, worldPixel, mi).Type == TargetType.Terrain;
+
+			var width = (int)Math.Ceiling(Math.Sqrt(count));
+			var height = (count + width - 1) / width;
+			var capacity = orders.Skip(1).All(o => o.Subject.Trait<Mobile>().Info.LocomotorInfo.SharesCell) ? 2 : 1;
+			var reserved = new Dictionary<CPos, int>();
+			var workers = new Dictionary<CPos, Order>();
+			var rank = 0;
+			foreach (var i in Enumerable.Range(1, count).OrderBy(i => orders[i].Subject.ActorID))
+			{
+				var order = orders[i];
+				var actor = order.Subject;
+				var mobile = actor.Trait<Mobile>();
+				var row = rank / width;
+				var rowLength = Math.Min(width, count - row * width);
+				var column = rank % width / capacity;
+				var columns = (rowLength + capacity - 1) / capacity;
+				var preferred = cell + new CVec(column - columns / 2, row - height / 2);
+				rank++;
+
+				// Let movement resolve other actors. Hidden occupants must not affect orders.
+				bool Available(CPos c)
+				{
+					if (!world.Map.Contains(c) || reserved.GetValueOrDefault(c) >= capacity)
+						return false;
+
+					if (!actor.Owner.Shroud.IsExplored(c))
+						return mobile.Info.LocomotorInfo.MoveIntoShroud;
+
+					return mobile.CanStayInCell(c) && mobile.PathFinder.PathExistsForLocomotor(mobile.Locomotor, actor.Location, c);
+				}
+
+				if (!Available(preferred))
+				{
+					var radius = Math.Min(width, world.Map.Grid.MaximumTileSearchRange);
+					preferred = world.Map.FindTilesInCircle(cell, radius).FirstOrDefault(Available, cell);
+					if (!Available(preferred))
+						continue;
+				}
+
+				reserved[preferred] = reserved.GetValueOrDefault(preferred) + 1;
+				if (preferred != cell)
+					orders[i] = new Order("Move", actor, Target.FromCell(world, preferred), order.Queued);
+
+				if (capacity != 2 || actor.TraitOrDefault<PwWorkerSpacing>() == null)
+					continue;
+
+				if (workers.TryGetValue(preferred, out var first))
+				{
+					first.ExtraActors = [actor];
+					orders[i].ExtraActors = [first.Subject];
+				}
+				else
+				{
+					var target = Target.FromCell(world, preferred, SubCell.First);
+					workers.Add(preferred, orders[i] = new Order("Move", actor, target, order.Queued));
+				}
+			}
+
+			if (workerTarget)
+				PwWorkerTarget.Apply(world, cell, worldPixel, orders);
+
+			return orders;
 		}
 
 		internal IEnumerable<Order> MinimapOrders(World world, CPos cell, MouseInput mi) =>

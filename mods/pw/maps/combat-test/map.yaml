@@ -54,6 +54,11 @@ Players:
 		Enemies: Creeps
 
 Actors:
+	PlacedPowerMan: primitive-powerman
+		Owner: Neutral
+		Location: 85,85
+		PwStats:
+			Damage: 53
 	Spawn0: mpspawn
 		Owner: Neutral
 		Location: 2,2

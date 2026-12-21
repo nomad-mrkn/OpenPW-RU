@@ -24,12 +24,11 @@ VelocisHit:
 	Report: weapon-velocis-hit-0.wav
 
 # The same bite (weapon 19), stronger and slower (its own .chr record).
-# The mod's damage (the original's 55).
 TwinVelocisHit:
 	Inherits: VelocisHit
 	ReloadDelay: 80
 	Warhead@1Dam: SubtractArmorDamage
-		Damage: 58
+		Damage: 55
 
 # Dilophos: spits poison at ground or air (18 px per tick).
 PoisonSpit:

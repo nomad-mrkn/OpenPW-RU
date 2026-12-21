@@ -4,8 +4,10 @@
 
 TyranosaurusBite:
 	Inherits: ^Melee
+	ValidTargets: Ground, Air
 	ReloadDelay: 72
 	Warhead@1Dam: SubtractArmorDamage
+		ValidTargets: Ground, Air
 		Damage: 100
 	Report: weapon-tyranos-hit-0.wav
 	Warhead@2Eff: CreateEffect
@@ -55,8 +57,10 @@ VelociraptorBite:
 
 PicatyranoBite:
 	Inherits: ^Melee
+	ValidTargets: Ground, Air
 	ReloadDelay: 80
 	Warhead@1Dam: SubtractArmorDamage
+		ValidTargets: Ground, Air
 		Damage: 100
 	Report: weapon-tyranos-hit-0.wav
 	Warhead@2Eff: CreateEffect

@@ -15,7 +15,7 @@ tyrano-tyranonest:
 	Buildable:
 		Description: description-tyrano-tyranonest
 		BuildPaletteOrder: 10
-	Production:
+	PwProduction:
 		Produces: tyrano-tyranonest
 	PwProductionQueue:
 		Type: tyrano-tyranonest
@@ -84,7 +84,7 @@ tyrano-eggnest:
 	Buildable:
 		Description: description-tyrano-eggnest
 		BuildPaletteOrder: 30
-	Production:
+	PwProduction:
 		Produces: tyrano-eggnest
 	PwProductionQueue:
 		Type: tyrano-eggnest
@@ -121,7 +121,7 @@ tyrano-landnest:
 		Description: description-tyrano-landnest
 		BuildPaletteOrder: 40
 		Prerequisites: tyrano-eggnest
-	Production:
+	PwProduction:
 		Produces: tyrano-landnest
 	PwProductionQueue:
 		Type: tyrano-landnest
@@ -158,7 +158,7 @@ tyrano-skynest:
 		Description: description-tyrano-skynest
 		BuildPaletteOrder: 50
 		Prerequisites: tyrano-eggnest
-	Production:
+	PwProduction:
 		Produces: tyrano-skynest
 	PwProductionQueue:
 		Type: tyrano-skynest
@@ -193,7 +193,7 @@ tyrano-thrownest:
 		Description: description-tyrano-thrownest
 		BuildPaletteOrder: 60
 		Prerequisites: tyrano-eggnest
-	Production:
+	PwProduction:
 		Produces: tyrano-thrownest
 	PwProductionQueue:
 		Type: tyrano-thrownest
@@ -230,7 +230,7 @@ tyrano-upgradenest:
 		Description: description-tyrano-upgradenest
 		BuildPaletteOrder: 70
 		Prerequisites: tyrano-eggnest
-	Production:
+	PwProduction:
 		Produces: tyrano-upgradenest
 	PwProductionQueue:
 		Type: tyrano-upgradenest

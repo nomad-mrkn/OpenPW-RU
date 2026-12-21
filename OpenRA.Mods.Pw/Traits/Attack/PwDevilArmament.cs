@@ -23,17 +23,14 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) => new PwDevilArmament(init.Self, this);
 	}
 
-	public sealed class PwDevilArmament(Actor self, PwDevilArmamentInfo info) : Armament(self, info)
+	public sealed class PwDevilArmament(Actor self, PwDevilArmamentInfo info) : PwOrderedArmament(self, info)
 	{
 		const int WDistPerPixel = 32;
-		WDist? orderedRange;
 
-		public override WDist MaxRange() => orderedRange ?? base.MaxRange();
-
-		internal static bool IsGroundUnit(in Target target) => target.Type == TargetType.Actor
+		internal override bool UsesOrderedRange(in Target target) => target.Type == TargetType.Actor
 			&& target.Actor.Info.HasTraitInfo<MobileInfo>() && target.Actor.GetEnabledTargetTypes().Contains("Ground");
 
-		internal static bool IsInOrderedRange(WPos origin, in Target target, WDist range)
+		internal override bool IsInOrderedRange(WPos origin, in Target target, WDist range)
 		{
 			var delta = target.CenterPosition - origin;
 			var x = Math.Abs(delta.X);
@@ -42,18 +39,28 @@ namespace OpenRA.Mods.Pw.Traits
 			// Pw.exe 0x459510: longer axis plus the integer quarter of the shorter axis in original pixels.
 			return Math.Max(x, y) + Math.Min(x, y) / (4 * WDistPerPixel) * WDistPerPixel <= range.Length;
 		}
+	}
 
-		internal sealed class OrderedAttack(Actor self, in Target target, PwDevilArmament armament, Color? targetLineColor)
+	public abstract class PwOrderedArmament(Actor self, ArmamentInfo info) : Armament(self, info)
+	{
+		WDist? orderedRange;
+
+		public override WDist MaxRange() => orderedRange ?? base.MaxRange();
+
+		internal abstract bool UsesOrderedRange(in Target target);
+		internal abstract bool IsInOrderedRange(WPos origin, in Target target, WDist range);
+
+		internal sealed class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, Color? targetLineColor)
 			: Attack(self, target, true, false, targetLineColor)
 		{
 			protected override AttackStatus TickAttack(Actor self, AttackFrontal attack)
 			{
 				var range = armament.MaxRange();
-				if (!IsGroundUnit(target))
+				if (!armament.UsesOrderedRange(target))
 					return base.TickAttack(self, attack);
 
 				var origin = self.CenterPosition;
-				var inRange = IsInOrderedRange(origin, target, range);
+				var inRange = armament.IsInOrderedRange(origin, target, range);
 				if (inRange == target.IsInRange(origin, range))
 					return base.TickAttack(self, attack);
 

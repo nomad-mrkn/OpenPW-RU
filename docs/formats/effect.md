@@ -16,11 +16,11 @@ Known record fields:
 | Offset | Content |
 |---|---|
 | 0x148 | Own index: the number units use for their weapon ([chr.md](chr.md) 0x1a0; 37 = `Stone`) |
-| 0x14c | 1 selects weapon-effect dispatch, usually a projectile. 0 selects a direct hit. See the Devil's weapon below. |
+| 0x14c | Reach test at `0x457b43`. Zero selects the doubled attack rectangle. A nonzero value selects the range check. The launch table at `0x477bc4` selects the effect by weapon index. |
 | 0x150 | Draw style: picks the effect's draw routine (C, `FUN_0047a8e0`); 2 for most, 0 for the fire and poison arrows and the trap |
 | 0x154 | Target mask, one bit per target movement class (`.chr` 0x17c; C, `0x457c6d`): 1 ground, 2 buildings, 4 hovering units, 8 air. Melee and the egg thrower have 23 (no air), arrows 31, `PhonixFire` 8 (air only), the Trap 1 (ground units only), the Bubble 29 (no buildings) |
-| 0x190 | Projectile behavior mode: 2 tracks the target (`FUN_0047aee5`, `FUN_0047acd6`); 4 advances in 2-pixel coordinate increments (both coordinates change on diagonal steps), tests each point against eligible actors' axis-aligned collision rectangles from their `.chr` fields 0x360–0x36c, keeps a 16-entry hit list, and continues along the path (`FUN_0047afc0`, `0x4772f1`, `0x477377`, vector at `0x66b05c`); 0 has neither behavior and flies to its fixed impact point (`FUN_0047acd6`), where any splash is applied. Confirmed in code (C). A zero here does not mean there is no projectile: see 0x14c |
-| 0x194 | Projectile speed, pixels per tick (arrows 18, `Stone` 20, `Wizard firebolt` 11) (D) |
+| 0x190 | Projectile mode. 2 tracks the target (`FUN_0047aee5`, `FUN_0047acd6`). 4 tests each step against eligible actors' collision rectangles (`.chr` 0x360–0x36c), keeps a 16-entry hit list and continues along the path (`FUN_0047afc0`, `0x4772f1`, `0x477377`). 0 flies to a fixed point (`FUN_0047acd6`) and applies any splash there (C). |
+| 0x194 | Number of steps per original tick in the flight loop at `0x477347`. Each step advances two pixels along the major axis and zero or two along the other axis (vector table at `0x66b05c`). BowMachine uses 18 steps, Kelpa 4. |
 | 0x1f8 | **Impact splash radius** in pixels; 0 = no impact splash. Loaded at `0x47713d` and applied by the area-damage routine `FUN_00457d4b` (C), which limits damage by distance and reduces it farther from the impact point. Buildings are tested by whether the impact point lies inside their bounds. Path-piercing mode-4 projectiles may still hit multiple actors with zero splash. Examples: fire arrow 40, egg and bomb 48, dragon fire 64 |
 | 0x1fc | 1 = the flight frames are directional (arrows, bolts): 8 blocks of flight / 8 frames, clockwise. Most start at north (block k points at facing k: Skeleton arrows, Alien, AngelRing, Bow machine, fire and poison arrows, Pteras axe, Shoot sword sprit, Squadron, Wizard firebolt); `Soldier arrows` and `Rhamphos arrows` start one step clockwise (block k at facing k + 1). The installer tells them apart by the shape of blocks 0 and 2 (C, previews). 0 = tumbling (stones, eggs) (D) |
 | 0x200 | Frame count |
@@ -33,8 +33,21 @@ Known record fields:
 | 0x830 | Sound count |
 | 0x834 | Sound offset, −1 = none |
 
-Each weapon record has its own update routine: a table of handlers indexed by record (`0x47743c`; most share the
-plain flight, `0x477347`). `KingDemon Fire` (record 32) has its own (`0x477252`): every tick the moving shot leaves
+To choose a muzzle, take the vector between the two `.chr` collision rectangle centres
+(`0x4579e1`, `0x459147`). Halve both absolute components, discarding remainders, until x < 160 and y < 120
+(`0x40e350`). In `JW2_07` record 1, `Dir08.scr`, y ≥ 2x selects vertical, x > 2y selects horizontal and
+other entries select a diagonal. Restore the signs for the quadrant. Coincident centres face north.
+Add the `.chr` muzzle offset at `0x38c` for that direction to the attacker's position (`0x47ac00`).
+
+See the [Mutant impact comparison](../re/opw45-mutant-impact.md) for a case where the choice of muzzle
+changes splash damage. OpenPW still approximates the flight of tracking shots.
+
+BowMachine (record 5) and Kelpa (record 31) share launch handler `0x477b4f` and update handler `0x477347`
+(tables at `0x477bc4` and `0x47743c`). At launch, `0x47ac00` reads the muzzle offset and the target rectangle
+centre. The first batch of steps runs that tick. At `0x47aeb8`, the first step that fails to reduce distance
+ends flight and restores the preceding position. This can take one more tick after the shot reaches the target.
+
+`KingDemon Fire` (record 32) has its own update handler (`0x477252`). Every tick the moving shot leaves
 an object at its position (flag 0x400 set) that plays the flight frames once, two ticks each (0x224 frames, counted up
 to twice that), then goes away (C). The shot moves and hits as mode 4, so the attack is a line of flames that sweeps
 forward and burns what stands in its path; the flames left behind do no damage. Its record also holds 18-pixel

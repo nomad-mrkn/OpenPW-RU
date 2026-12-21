@@ -126,24 +126,17 @@ AngelRing:
 		Image: weapon-angelring
 		Explosions: impact
 
-# Bubble: the Elf tower immobilizes a target for its 36 impact frames, one per tick (docs/formats/effect.md), and
-# does 2 damage (Mod change: the original's bubble does none). The damage warhead names its targets: the bubble
-# replaces ^Arrow's Warhead@1Dam, and without ValidTargets this one fell back to the engine's Ground and Water, so the
-# tower never hurt flying units.
+# WPN 39 excludes buildings. The tower skips units already trapped (Pw.exe 0x458e25).
 BubbleShot:
 	Inherits: ^Arrow
+	InvalidTargets: Structure, Bubbled
 	ReloadDelay: 52
 	Range: 9c0
 	Projectile: PwBullet
 		Image: weapon-bubble
 		Sequences: flight
 		Speed: 320
-	Warhead@1Dam: GrantExternalCondition
+	Warhead@1Dam: PwBubble
 		Condition: bubbled
-		Duration: 72
-		Range: 0c256
-		ValidTargets: Ground, Air
-	Warhead@2Dam: SubtractArmorDamage
-		Damage: 2
-		ValidTargets: Ground, Air
+		Damage: 25
 	Report: weapon-bubble-0.wav

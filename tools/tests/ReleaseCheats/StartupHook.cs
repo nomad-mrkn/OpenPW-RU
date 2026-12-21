@@ -92,7 +92,9 @@ public static partial class StartupHook
 
 		var panel = Ui.Root.Get("COMMAND_PANEL");
 		var logic = panel.LogicObjects.Single();
-		var slot = panel.Get<ButtonWidget>("SLOT_0");
+		var attack = panel.Get<ButtonWidget>("SLOT_0");
+		// OPW-36 Jarrmyn has Fall out in cell six of the action grid, after the six logical Orders widgets.
+		var slot = panel.Get<ButtonWidget>("SLOT_11");
 		var dim = slot.Get("DIM");
 		var icon = slot.Get<SpriteWidget>("ICON");
 		var progress = slot.Get<LabelWidget>("PROGRESS");
@@ -177,8 +179,12 @@ public static partial class StartupHook
 
 				world.Selection.Combine(world, [mapActors["Unit56"]], false, false);
 				logic.Tick();
-				Check(slot.IsVisible() && !slot.IsDisabled() && slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-attack"),
+				Check(attack.IsVisible() && !attack.IsDisabled() && attack.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-attack"),
 					"first slot can be reused by the next live selection");
+				world.Selection.Combine(world, [missionChief], false, false);
+				logic.Tick();
+				Check(slot.IsVisible() && !slot.IsDisabled() && slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-ability-fall-out"),
+					"the same ability slot can be reused by the live mission Chief");
 				Finish();
 			});
 		});

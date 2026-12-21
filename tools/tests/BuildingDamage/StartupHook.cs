@@ -92,28 +92,34 @@ public static class StartupHook
 		];
 		renderer.Viewport.Center(world.Map.CenterOfCell(new CPos(75, 79)));
 
-		var powerHealth = power.Trait<Health>();
-		Require(powerHealth.MaxHP == 2500 && bubble.Trait<Health>().MaxHP == 350, "Unexpected fixture health maxima");
-		Require(sanctuary.Trait<Health>().MaxHP == 4000, "Unexpected Sanctuary health maximum");
+		// P01 uses the placed OBC caps. Maps from the earlier converter use the ruleset caps.
+		var powerMax = power.Trait<Health>().MaxHP;
+		var sanctuaryMax = sanctuary.Trait<Health>().MaxHP;
+		Require((powerMax, sanctuaryMax) is (3000, 5000) or (2500, 4000),
+			$"Unexpected P01 PowerHouse and Sanctuary maxima {powerMax}, {sanctuaryMax}");
+		Require(bubble.Trait<Health>().MaxHP == 350, "Unexpected Bubble health maximum");
+		Console.WriteLine($"Building damage fixture maxima {powerMax}, {sanctuaryMax}, 350");
 		var construction = site.TraitsImplementing<object>().Single(t => t.GetType() == constructionType);
 		Require(!(bool)constructionType.GetProperty("IsComplete").GetValue(construction) &&
 			!control.TraitsImplementing<object>().Any(t => t.GetType() == damageType), "Wrong controls");
 
 		// The first and third states use rounded-down integer quarters for the 350-HP bubble.
+		var p = powerMax / 4;
+		var s = sanctuaryMax / 4;
 		var steps = new (string Name, int Power, int Band, int Bubble, int BubbleBand, int Sanctuary)[]
 		{
-			("undamaged", 2500, 0, 350, 0, 4000),
-			("75-equal", 1875, 0, 263, 0, 3000),
-			("75-below", 1874, 1, 262, 1, 2999),
-			("50-equal", 1250, 1, 176, 1, 2000),
-			("50-below", 1249, 2, 175, 2, 1999),
-			("25-equal", 625, 2, 89, 2, 1000),
-			("25-below", 624, 3, 88, 3, 999),
-			("still-burning", 624, 3, 88, 3, 999),
-			("repair-25", 625, 2, 89, 2, 1000),
-			("repair-50", 1250, 1, 176, 1, 2000),
-			("repair-75", 1875, 0, 263, 0, 3000),
-			("repair-full", 2500, 0, 350, 0, 4000),
+			("undamaged", powerMax, 0, 350, 0, sanctuaryMax),
+			("75-equal", 3 * p, 0, 263, 0, 3 * s),
+			("75-below", 3 * p - 1, 1, 262, 1, 3 * s - 1),
+			("50-equal", 2 * p, 1, 176, 1, 2 * s),
+			("50-below", 2 * p - 1, 2, 175, 2, 2 * s - 1),
+			("25-equal", p, 2, 89, 2, s),
+			("25-below", p - 1, 3, 88, 3, s - 1),
+			("still-burning", p - 1, 3, 88, 3, s - 1),
+			("repair-25", p, 2, 89, 2, s),
+			("repair-50", 2 * p, 1, 176, 1, 2 * s),
+			("repair-75", 3 * p, 0, 263, 0, 3 * s),
+			("repair-full", powerMax, 0, 350, 0, sanctuaryMax),
 		};
 		void SetHP(Actor actor, int hp)
 		{

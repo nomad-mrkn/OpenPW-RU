@@ -84,3 +84,39 @@ The lane's ignored `receipt.json` records the offline conversion and focused
 checks. Tail integration, the final archive and installer, operator review
 of a four-race HD desktop run, the full step check and publication remain
 coordinator gates.
+
+## OPW-45ac offline rebuild and current converter compatibility
+
+Use Python 3.11 or newer. Set `OPENPW_HD_COMPONENT` to the local
+`OpenPW-v0.6.1-RU-HD-component.zip` and choose a new output directory
+on a volume with at least 6.2 GB free. From the checkout root, run
+
+```powershell
+rtk python tools/repack_hd.py "$env:OPENPW_HD_COMPONENT" .runtime/hd-pack
+```
+
+The script accepts the release ZIP with SHA-256
+`6f384b6c95c2dd1e8a4b45726bb7004e1519467adaef4cec21b5358a8e8bf1dd`.
+It checks both metadata pins above and writes only the pack. It checks
+369 PNG hashes, RGBA8 headers and 4× dimensions before renaming the staged
+directory. The PNGs occupy 6,186,599,955 bytes. Set `OPENPW_HD_PACK` to
+the resulting directory for a local opt-in. Unset it to restore the default.
+
+This rebuild reuses the archived GPU output. Fresh inference requires the
+original `upscale_assets.py`, Real-ESRGAN x4plus and SwinIR-L realSR x4
+checkpoints, SwinIR source and CUDA environment. The `pipeline` object in
+`hd/manifest.json` records the identities. The ZIP contains no model weights.
+
+On `84280d9` with wave 5, the RU player and CLI conversions matched 302
+of 369 historical inputs. A disposable control restored the following two
+converter blocks from `d8735328` and reproduced all 67 remaining hashes.
+
+* `291483e0` changed `Maps.Preview` to average tile colors, sample overlay
+  pieces and advance seeded grain across 256 cells per row. This accounts
+  for 66 map previews. The HD loader excludes these previews.
+* `e0c8dfe1` changed `Effects.Export` to preserve the Giant's bomb palette
+  in flight and apply the smoke palette on impact. With the current input,
+  the loader uses the standard sheet for all 21 frames of
+  `effects/weapon-throw-bomb.png`. The historical HD sheet would restore the
+  nearly transparent projectile. Keep the source digest check until a new
+  approved render and its matching pins exist.

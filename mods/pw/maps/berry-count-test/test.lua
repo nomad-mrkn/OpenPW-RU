@@ -1,16 +1,24 @@
 -- Test: Berry counts. Each berry bush starts with its own stock (PwBerryAmount, which the installer writes from the
 -- original map: MAP3 bits 12-27, docs/formats/map.md), shows what is left on its tooltip, and holds no more than it
--- started with. The bushes have the stocks of three P01 bushes; the map turns regrowth off.
+-- started with. The bushes have the stocks of three P01 bushes.
 -- 1. The bushes start with 1,500, 3,500 and 5,000 berries; one without a stock of its own has the rule's 4,000.
--- 2. Each tooltip shows its bush's berries ("Berries: 1500").
--- 3. A bush can't be set above its starting stock (the cap regrowth stops at).
+-- 2. Each tooltip shows the remaining berries in the active language.
+-- 3. A bush can't be set above its starting stock.
 -- 4. A Buildman gathering 12 berries takes them from its bush alone, and that bush's tooltip follows.
+
+-- Use the bush name to identify the language independently of the tooltip under test.
+local BerryPrefixes = {
+    ["Berry bush"] = "Berries: ",
+    ["Ягодный куст"] = "Ягоды: ",
+}
 
 local function Stock(bush, amount, label)
     local berries = PwTest.Berries(bush)
     local tooltip = PwTest.BerryTooltip(bush)
+    local prefix = BerryPrefixes[UserInterface.GetFluentMessage("actor-berry-bush.name")]
     Check(berries == amount, label .. " has " .. amount .. " berries (" .. berries .. ")")
-    Check(tooltip == "Berries: " .. amount, "the tooltip of " .. label .. " shows " .. amount .. " (" .. tooltip .. ")")
+    Check(prefix ~= nil and tooltip == prefix .. amount,
+        "the tooltip of " .. label .. " shows " .. amount .. " (" .. tooltip .. ")")
 end
 
 WorldLoaded = function()

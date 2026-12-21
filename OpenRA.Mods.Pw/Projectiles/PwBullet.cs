@@ -17,6 +17,7 @@ using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Projectiles;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Warheads;
+using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Projectiles
@@ -27,12 +28,19 @@ namespace OpenRA.Mods.Pw.Projectiles
 		[Desc("Original projectile behavior: 0 for fixed endpoint, 2 for target tracking, or 4 for path piercing.")]
 		public readonly int Mode = 2;
 
+		[Desc("Use the original two-pixel flight steps for a straight, fixed-endpoint shot.")]
+		public readonly bool PixelSteps = false;
+
 		public override IProjectile Create(ProjectileArgs args) { return new PwBullet(this, args); }
 
 		void IRulesetLoaded<WeaponInfo>.RulesetLoaded(Ruleset rules, WeaponInfo weapon)
 		{
 			if (Mode != 0 && Mode != 2 && Mode != 4)
 				throw new YamlException("PwBullet Mode must be 0, 2, or 4.");
+
+			if (PixelSteps && (Mode != 0 || Speed.Length != 1 || Speed[0].Length <= 0 ||
+				PwTime.Ticks(Speed[0].Length) % (2 * PwSplashGeometry.Pixel) != 0))
+				throw new YamlException("PixelSteps requires Mode 0 and a constant whole number of two-pixel steps per original tick.");
 		}
 	}
 
@@ -56,8 +64,11 @@ namespace OpenRA.Mods.Pw.Projectiles
 
 		bool exploded;
 
+		[VerifySync]
+		int flightTicks;
+
 		public PwBullet(PwBulletInfo info, ProjectileArgs args)
-			: base(info, ExtendPathPiercingTarget(info, args))
+			: base(info, PrepareShot(info, args))
 		{
 			this.info = info;
 
@@ -68,8 +79,23 @@ namespace OpenRA.Mods.Pw.Projectiles
 			tracking = info.Mode == 2 && args.GuidedTarget.Type == TargetType.Actor;
 		}
 
-		static ProjectileArgs ExtendPathPiercingTarget(PwBulletInfo info, ProjectileArgs args)
+		static ProjectileArgs PrepareShot(PwBulletInfo info, ProjectileArgs args)
 		{
+			if (info.PixelSteps)
+			{
+				// Armament captured PassiveTarget before the fire delay. Pw.exe 0x47ac00
+				// samples both the muzzle and the target rectangle once, at launch.
+				var geometry = args.SourceActor.World.WorldActor.Trait<PwSplashGeometry>();
+				var origin = args.CurrentSource?.Invoke() ?? args.Source;
+				var aim = args.GuidedTarget.Type == TargetType.Actor ? args.GuidedTarget.CenterPosition : args.PassiveTarget;
+				var center = geometry.Center(args.GuidedTarget.Actor, aim);
+				var start = geometry.Origin(args.SourceActor, origin, center) * PwSplashGeometry.Pixel;
+				var end = center * PwSplashGeometry.Pixel;
+				args.Source = new WPos(start.X, start.Y, origin.Z);
+				args.PassiveTarget = new WPos(end.X, end.Y, aim.Z);
+				return args;
+			}
+
 			if (info.Mode != 4)
 				return args;
 
@@ -88,6 +114,12 @@ namespace OpenRA.Mods.Pw.Projectiles
 
 		public override void Tick(World world)
 		{
+			if (info.PixelSteps)
+			{
+				TickPixelSteps(world);
+				return;
+			}
+
 			if (info.Mode == 2 && Args.GuidedTarget.Type == TargetType.Actor)
 				target = Args.GuidedTarget.Actor.CenterPosition + targetOffset;
 
@@ -103,6 +135,38 @@ namespace OpenRA.Mods.Pw.Projectiles
 
 			if (!exploded)
 				CheckPath(world, from, pos);
+		}
+
+		void TickPixelSteps(World world)
+		{
+			Animation?.Tick();
+			var tick = flightTicks++;
+			if (tick % PwTime.TicksPerOriginal != 0)
+				return;
+
+			// 0x477347 advances a full batch on the launch tick. The step after
+			// the closest point ends flight, even if it starts a new batch.
+			var delta = new int2(target.X - source.X, target.Y - source.Y) / PwSplashGeometry.Pixel;
+			var span = Math.Max(1, Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)));
+			var batch = PwTime.Ticks(info.Speed[0].Length) / (2 * PwSplashGeometry.Pixel);
+			var steps = (1 + tick / PwTime.TicksPerOriginal) * batch;
+			var last = Math.Max(1, span / 2);
+			var n = Math.Min(last, steps);
+
+			// At 0x47abae the minor-axis accumulator starts with one increment.
+			// Each axis can advance at most once per step (0x47acd6).
+			var offset = int2.Min(new int2(n, n), delta.Abs() * (n + 1) / span) * (2 * PwSplashGeometry.Pixel);
+			lastPos = pos;
+			pos = new WPos(source.X + Math.Sign(delta.X) * offset.X, source.Y + Math.Sign(delta.Y) * offset.Y,
+				int2.Lerp(source.Z, target.Z, n, last));
+
+			if (info.Blockable && BlocksProjectiles.AnyBlockingActorsBetween(world, Args.SourceActor.Owner, lastPos, pos, info.Width, out var blocked))
+			{
+				pos = blocked;
+				Explode(world);
+			}
+			else if (steps > last || world.Map.DistanceAboveTerrain(pos).Length < 0)
+				Explode(world);
 		}
 
 		protected override void Explode(World world)
