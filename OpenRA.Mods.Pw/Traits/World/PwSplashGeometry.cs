@@ -50,11 +50,10 @@ namespace OpenRA.Mods.Pw.Traits
 
 		static int2 Pixels(WPos pos) => new(pos.X / Pixel, pos.Y / Pixel);
 
-		internal int2 Center(Actor actor, WPos position)
-		{
-			var offset = actor != null && info.Centers.TryGetValue(actor.Info.Name, out var o) ? o : int2.Zero;
-			return Pixels(position) + offset;
-		}
+		internal int2 Offset(Actor actor) =>
+			actor != null && info.Centers.TryGetValue(actor.Info.Name, out var offset) ? offset : int2.Zero;
+
+		internal int2 Center(Actor actor, WPos position) => Pixels(position) + Offset(actor);
 
 		static int MuzzleFacing(int2 delta)
 		{
@@ -87,9 +86,17 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public int2 Impact(WPos position, Actor aimed, WarheadArgs args)
 		{
-			// A pixel-stepped shot already stopped at the closest point on its path.
-			if (args.Weapon?.Projectile is PwBulletInfo { PixelSteps: true })
-				return Pixels(position);
+			// A fixed shot stops at its last step. A tracking shot attaches to the victim
+			// but its splash still retains each axis's one-pixel remainder from the muzzle.
+			if (args.Weapon?.Projectile is PwBulletInfo { PixelSteps: true } shot)
+			{
+				var point = Pixels(position);
+				if (shot.Mode != 2 || args.Source is not WPos muzzle)
+					return point;
+
+				var origin = Pixels(muzzle);
+				return origin + (point - origin) / 2 * 2;
+			}
 
 			// Keep the projectile's endpoint even if the intended victim has since moved.
 			var end = Center(aimed, position);

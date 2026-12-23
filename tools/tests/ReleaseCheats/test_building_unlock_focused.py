@@ -2,10 +2,25 @@
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
+
+
+def check_opening_transmission(mission, lua_log):
+    # P01 P_SCRIP counts the untrimmed line, including markup and CRLF.
+    # Identify the imported edition independently of the UI language and mission timer.
+    messages = (mission / "map.ftl").read_text(encoding="utf-8-sig")
+    (speaker,) = re.findall(r"^speaker-0 =\n    (.+)$", messages, re.MULTILINE)
+    raw_lengths = {"Силач": 97, "Powerman": 104}
+    assert speaker in raw_lengths, f"Unexpected P01 opening speaker {speaker!r}"
+    duration = raw_lengths[speaker] // 2 + 80
+    script = (mission / "mission.lua").read_text(encoding="utf-8-sig")
+    assert f'Text = "transmission-0", Duration = {duration} }}' in script
+    ticks = re.findall(r"campaign: tick (\d+), trigger 0 \(Trigger 1\) done", lua_log)
+    assert ticks == [str(duration + 1)], lua_log
 
 
 def test_building_unlock_focused():
@@ -86,7 +101,7 @@ def test_building_unlock_focused():
         run(fresh)
         if kind == "campaign":
             lua_log = (output / fresh / "logs/lua.log").read_text(encoding="utf-8")
-            assert "campaign: tick 129, trigger 0 (Trigger 1) done" in lua_log, lua_log
+            check_opening_transmission(support / "Content/pw/maps/primitive-01", lua_log)
         (replay,) = (output / fresh / "replays").rglob("*.orarep")
         run(f"resume-unlock-{kind}")
         run(f"replay-unlock-{kind}", replay)

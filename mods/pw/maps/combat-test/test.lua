@@ -177,7 +177,7 @@ do
         Later(1, function()
             PwTest.Select(holder)
             local slots = PwTest.CommandSlots()
-            Check(string.find(slots, "^Attack %(A%),Hunt %(off%) %(Z%),Patrol %(P%),Hold %(H%),Guard %(D%),%-|") ~= nil,
+            Check(string.find(slots, "^Attack %(A%),Hunt %(off%) %(Z%),Patrol %(P%),Hold %(H%),Guard %(G%),%-|") ~= nil,
                 "the Orders group keeps its places (" .. slots .. ")")
             holder.Move(At(34, 32))
         end)
@@ -644,28 +644,27 @@ do
 
         WaitFor("a worker repairs a building", 400, function() return tower.Health == tower.MaxHealth end, function(ok)
             if ok then
-                -- RepairBuildingActivity: RepairStep HP at a time, each for its share of RepairPercent of the value.
-                local percent = PwTest.Rule("primitive-buildman", "Builder", "RepairPercent")
+                local price = PwTest.Rule("primitive-buildman", "Builder", "RepairCost")
                 local step = PwTest.Rule("primitive-buildman", "Builder", "RepairStep")
-                local value = PwTest.Rule("primitive-stonetower", "Valued", "Cost")
-                local cost, left = 0, 10
-                while left > 0 do
-                    local hp = math.min(step, left)
-                    cost = cost + math.max(1, math.floor(hp * percent * value / (tower.MaxHealth * 100)))
-                    left = left - hp
-                end
-                Check(me.Cash == 20000 - cost, "repairing 10 HP costs " .. cost .. " at the " .. percent .. "% repair price (paid " .. 20000 - me.Cash .. ")")
+                local interval = PwTest.Rule("primitive-buildman", "Builder", "RepairInterval")
+                Check(price == 2 and step == 5 and interval == PwTime.Ticks(4), "a repair step restores 5 HP for 2 berries every 4 ticks")
+                Check(me.Cash == 19996, "repairing 10 HP costs 4 berries (paid " .. 20000 - me.Cash .. ")")
                 Check(not PwTest.CanOrder(worker, "PwRepairBuilding", tower), "a worker cannot target a fully repaired building")
             end
 
             local brokeWorker = Actor.Create("primitive-buildman", true, { Owner = me, Location = RepairAt(31, 20) })
             local brokeTower = Actor.Create("primitive-stonetower", true, { Owner = me, Location = RepairAt(28, 20) })
             brokeTower.Health = brokeTower.MaxHealth - 7
-            me.Cash = 0
+            me.Cash = 3
             Later(1, function() PwTest.OrderOn(brokeWorker, "PwRepairBuilding", brokeTower) end)
             Later(41, function()
-                Check(brokeTower.Health == brokeTower.MaxHealth - 7 and me.Cash == 0,
-                    "a worker does not repair when its owner cannot afford the next step")
+                Check(brokeTower.Health == brokeTower.MaxHealth - 2 and me.Cash == 1,
+                    "the worker stops before the last partial step when only one berry remains")
+                me.Cash = 2
+                PwTest.OrderOn(brokeWorker, "PwRepairBuilding", brokeTower)
+                Later(12, function()
+                    Check(brokeTower.Health == brokeTower.MaxHealth and me.Cash == 0, "the last 2 HP cost a full 2 berries")
+                end)
             end)
 
             local enemyTower = Actor.Create("primitive-stonetower", true, { Owner = enemy, Location = RepairAt(20, 10) })

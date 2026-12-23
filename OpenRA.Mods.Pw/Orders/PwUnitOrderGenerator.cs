@@ -51,6 +51,16 @@ namespace OpenRA.Mods.Pw.Orders
 				return TargetOrders(world, cell, mi, Target.FromActor(item));
 
 			var orders = base.OrderInner(world, cell, worldPixel, mi);
+			if (world.Selection.Actors.Count == 1 && world.Map.Contains(cell) &&
+				(world.Selection.Actors.First().Info.HasTraitInfo<PwGroundStrideInfo>() ||
+					world.Selection.Actors.First().Info.HasTraitInfo<PwAirStrideInfo>()) && mi.Modifiers == Modifiers.None)
+			{
+				var position = new WPos(worldPixel.X * 32, worldPixel.Y * 32, 0);
+				if (world.Map.CellContaining(position) == cell)
+					return orders.Select(o => o?.OrderString == "Move" && !o.Queued && o.Target.Type == TargetType.Terrain &&
+						world.Map.CellContaining(o.Target.CenterPosition) == cell ? new Order("Move", o.Subject, Target.FromPos(position), false) : o);
+			}
+
 			if (world.Selection.Actors.Count < 2 || !world.Map.Contains(cell))
 				return orders;
 
@@ -71,9 +81,10 @@ namespace OpenRA.Mods.Pw.Orders
 			// The P01 workers receive two adjacent rows, with two targets in one cell.
 			// Assign compact ranks by actor id without reordering the command packet.
 			var count = orders.Length - 1;
-			var workerTarget = count is 2 or 3 && mi.Modifiers == Modifiers.None &&
+			var workerTarget = count <= 5 && mi.Modifiers == Modifiers.None &&
 				orders.Skip(1).All(o => !o.Queued && !o.IsImmediate && o.GroupedActors == null && o.ExtraActors == null &&
-					o.ExtraLocation == CPos.Zero && o.ExtraData == 0 && o.TargetString == null && o.Subject.Info.Name == "primitive-buildman") &&
+					o.ExtraLocation == CPos.Zero && o.ExtraData == 0 && o.TargetString == null &&
+					o.Subject.Info == orders[1].Subject.Info && o.Subject.Info.HasTraitInfo<PwWorkerSpacingInfo>()) &&
 				TargetForInput(world, cell, worldPixel, mi).Type == TargetType.Terrain;
 
 			var width = (int)Math.Ceiling(Math.Sqrt(count));

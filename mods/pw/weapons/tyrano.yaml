@@ -30,7 +30,7 @@ TwinVelocisHit:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 55
 
-# Dilophos: spits poison at ground or air (18 px per tick).
+# Dilophos: spits poison at ground or air (18 two-pixel steps per tick).
 PoisonSpit:
 	Inherits: ^Arrow
 	Inherits@poison: ^Poison
@@ -39,7 +39,8 @@ PoisonSpit:
 	Projectile: PwBullet
 		Image: weapon-poison-arrows
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 25
 	Report: weapon-poison-arrows-0.wav
@@ -51,7 +52,8 @@ RhamphosArrow:
 	Projectile: PwBullet
 		Image: weapon-rhamphos-arrows
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		Speed: 640
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 27
 	Report: weapon-rhamphos-arrows-0.wav
@@ -67,7 +69,9 @@ PterasAxe:
 	Projectile: PwBullet
 		Image: weapon-pteras-axe
 		Sequences: flight
-		Speed: 240
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 480
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 30
 	Report: weapon-pteras-axe-0.wav
@@ -84,7 +88,8 @@ CarrnosBoomerang:
 	Projectile: PwBullet
 		Image: weapon-carrnos-boomerang
 		Sequences: flight
-		Speed: 240
+		PixelSteps: true
+		Speed: 480
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 50
 	Report: weapon-carrnos-boomerang-0.wav
@@ -101,7 +106,8 @@ EggThrow:
 	Projectile: PwBullet
 		Image: weapon-egg-throw
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 		Mode: 0
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 100
@@ -122,7 +128,9 @@ MutantArrow:
 	Projectile: PwBullet
 		Image: weapon-mutant-arrows
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 576
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 100
 		# The original damage falls to zero at the 64 px splash radius.
@@ -147,7 +155,7 @@ TyranosHit:
 		ValidTargets: Ground, Air
 		ImpactSounds: weapon-tyranos-hit-1.wav
 
-# Ascomoid: the Tyrano tower's spore shot at ground or air (20 px per tick).
+# Ascomoid: the Tyrano tower's spore shot at ground or air (20 two-pixel steps per tick).
 AscomoidShot:
 	Inherits: ^Arrow
 	ReloadDelay: 58
@@ -155,7 +163,9 @@ AscomoidShot:
 	Projectile: PwBullet
 		Image: weapon-ascomoid
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		LaunchDelay: 1
+		Speed: 640
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 35
 	Report: weapon-ascomoid-0.wav

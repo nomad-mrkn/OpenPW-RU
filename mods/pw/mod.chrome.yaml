@@ -34,7 +34,7 @@ ChromeLayout:
 	pw|chrome/layouts/ingame-player.yaml
 	common|chrome/ingame-transients.yaml
 	common|chrome/load-game-browser.yaml
-	common|chrome/lobby.yaml
+	pw|chrome/skirmish-lobby.yaml
 	common|chrome/lobby-kickdialogs.yaml
 	common|chrome/lobby-mappreview.yaml
 	common|chrome/lobby-music.yaml

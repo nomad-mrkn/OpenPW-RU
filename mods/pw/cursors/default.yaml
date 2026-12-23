@@ -2,7 +2,8 @@
 Cursors:
 	cursors/cursors.png:
 		default:
-			Start: 0
+			Start: 64
+			Length: 8
 			X: -15
 			Y: -15
 		generic-blocked:
@@ -19,7 +20,8 @@ Cursors:
 			X: -15
 			Y: -15
 		move:
-			Start: 0
+			Start: 64
+			Length: 8
 			X: -15
 			Y: -15
 		move-blocked:

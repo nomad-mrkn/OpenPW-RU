@@ -37,10 +37,13 @@ do
     TrainAndGather = function()
         sanctuary.Build({ "primitive-buildman" }, Expect("Sanctuary trains a Buildman", function(units)
             local worker = units[1]
-            -- Ordered after it has stood a while where it walked out to (it used to stop on a building cell, where an
-            -- order given once it had settled found no path).
-            WaitFor("trained Buildman walks out and waits", 200, function() return worker.IsIdle end, function()
+            local spawn = worker.CenterPosition
+            local exit = At(12, 14)
+            Check(worker.IsIdle and spawn.X == exit.X * 1024 and spawn.Y == exit.Y * 1024,
+                "Buildman spawns idle at the Sanctuary exit pixel")
+            WaitFor("trained Buildman waits for an order", 200, function() return worker.IsIdle end, function()
                 Later(300, function()
+                    Check(worker.CenterPosition == spawn, "Buildman stays at the exit without a rally or another worker")
                     PwTest.Gather(worker, GatheringBushNear)
                     WaitFor("trained Buildman gathers berries on its first order", 600, function() return PwTest.Carried(worker) > 0 end, function(ok)
                         if not ok then return end
@@ -198,22 +201,31 @@ do
         Check(PwTest.PopulationLimit(me) == limit, "Sanctuary and PowerHouse provide " .. limit .. " (" .. PwTest.PopulationLimit(me) .. ")")
         Check(PwTest.PopulationUsed(me) == workers, "three Buildmen use " .. workers .. " (" .. PwTest.PopulationUsed(me) .. ")")
 
-        -- As many Powermen as fit start; one more is over the limit.
-        local fit = math.floor((limit - workers) / powerman)
-        for i = 1, fit + 1 do PwTest.Train(powerhouse, "primitive-powerman") end
-        local used = workers + fit * powerman
-        Check(PwTest.PopulationUsed(me) == used,
-            "only " .. fit .. " of " .. (fit + 1) .. " Powermen start (" .. PwTest.PopulationUsed(me) .. " used, expected " .. used .. ")")
-
+        local before = me.Cash
         PwTest.Construct(builder, "primitive-house", At(4, 24))
         Later(5, function()
+            Check(me.Cash == before and #me.GetActorsByType("primitive-house") == 0,
+                "the Buildman approaches without paying or placing a House")
+        end)
+        WaitFor("a Buildman starts a House", 300, function()
+            return #me.GetActorsByType("primitive-house") > 0
+        end, function(started)
+            if not started then return end
             local house = me.GetActorsByType("primitive-house")[1]
-            Check(house ~= nil, "a Buildman starts a House")
-            if house == nil then return end
+            Check(me.Cash == before - PwTest.Rule("primitive-house", "Valued", "Cost"), "pay once on placement")
+
+            -- Start production after the debit check so training expenses cannot mask the site cost.
+            -- As many Powermen as fit start; one more is over the limit.
+            local fit = math.floor((limit - workers) / powerman)
+            for i = 1, fit + 1 do PwTest.Train(powerhouse, "primitive-powerman") end
+            local used = workers + fit * powerman
+            Check(PwTest.PopulationUsed(me) == used,
+                "only " .. fit .. " of " .. (fit + 1) .. " Powermen start (" .. PwTest.PopulationUsed(me) .. " used, expected " .. used .. ")")
             Check(PwTest.PopulationLimit(me) == limit, "a House under construction provides nothing")
             local damage
             WaitFor("the Buildman goes inside the House to build it", 300, function() return not builder.IsInWorld end, function(ok)
                 if not ok then return end
+                Check(PwTest.PopulationUsed(me) == used, "the Buildman still uses supply inside the House")
                 -- Past half its HP: early on, a quarter would destroy the site.
                 WaitFor("the House under construction grows past half its HP", 2000, function()
                     return house.IsDead or house.Health * 2 >= house.MaxHealth
@@ -228,8 +240,8 @@ do
                     Check(false, "the House damaged while built survives to be finished")
                     return
                 end
-                -- Placed at 1 % of its HP (Builder), it gains its full HP over the work: what was knocked off stays off.
-                local expected = house.MaxHealth + math.floor(house.MaxHealth / 100) - (damage or 0)
+                -- The foundation and all earned construction HP total the cap.
+                local expected = house.MaxHealth - (damage or 0)
                 Check(damage ~= nil and house.Health == expected,
                     "the House damaged while built is finished damaged (" .. house.Health .. " of " .. house.MaxHealth .. ", expected " .. expected .. ")")
                 Check(PwTest.PopulationLimit(me) == limit + houseAdds, "a finished House adds " .. houseAdds .. " (" .. PwTest.PopulationLimit(me) .. ")")

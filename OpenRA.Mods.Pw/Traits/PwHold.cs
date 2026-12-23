@@ -34,6 +34,7 @@ namespace OpenRA.Mods.Pw.Traits
 		void INotifyCreated.Created(Actor self) => autoTarget = self.TraitOrDefault<AutoTarget>();
 
 		public bool Holding { get; private set; }
+		public bool Guarding { get; private set; }
 
 		public static bool IsHolding(Actor actor) => actor.TraitOrDefault<PwHold>()?.Holding ?? false;
 
@@ -43,6 +44,7 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				self.CancelActivity();
 				Holding = order.OrderString == OrderID;
+				Guarding = order.OrderString == GuardOrderID;
 				if (autoTarget != null)
 				{
 					previous ??= autoTarget.Stance;
@@ -58,6 +60,7 @@ namespace OpenRA.Mods.Pw.Traits
 		void EndPositionOrder(Actor self, bool restore)
 		{
 			Holding = false;
+			Guarding = false;
 			if (restore && previous.HasValue)
 				autoTarget.SetStance(self, previous.Value);
 

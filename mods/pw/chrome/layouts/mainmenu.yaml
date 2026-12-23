@@ -22,6 +22,8 @@ Container@MAINMENU:
 		StretchedImage@BACKGROUND:
 			ImageCollection: main-menu
 			ImageName: background
+		StretchedImage@MENU_SCENE:
+		ColorBlock@MENU_SHADE:
 		Label@VERSION_LABEL:
 			Logic: VersionLabelLogic
 			Align: Right
@@ -100,11 +102,10 @@ Container@MAINMENU:
 			Height: 240
 			Children:
 				Container@SINGLEPLAYER_MENU:
-					Width: PARENT_WIDTH
-					Height: PARENT_HEIGHT
+					Width: 488
+					Height: 66
 					Children:
 						Label@SINGLEPLAYER_MENU_TITLE:
-							Y: PARENT_HEIGHT / 2 - 100
 							Width: PARENT_WIDTH
 							Height: 30
 							Text: label-singleplayer-title
@@ -112,9 +113,8 @@ Container@MAINMENU:
 							Font: MediumBold
 							Contrast: true
 						Button@SKIRMISH_BUTTON:
-							X: PARENT_WIDTH / 2 - 150
-							Y: PARENT_HEIGHT / 2 - 55
-							Width: 140
+							Y: 36
+							Width: 118
 							Height: 30
 							Text: button-singleplayer-menu-skirmish
 							Font: Bold
@@ -127,23 +127,23 @@ Container@MAINMENU:
 							Text: label-missions-title
 							Font: Bold
 						Button@CAMPAIGN_BUTTON:
-							X: PARENT_WIDTH / 2 + 10
-							Y: PARENT_HEIGHT / 2 - 55
-							Width: 140
+							X: 123
+							Y: 36
+							Width: 118
 							Height: 30
 							Text: button-singleplayer-menu-campaign
 							Font: Bold
 						Button@LOAD_BUTTON:
-							X: PARENT_WIDTH / 2 - 150
-							Y: PARENT_HEIGHT / 2 - 15
-							Width: 140
+							X: 246
+							Y: 36
+							Width: 118
 							Height: 30
 							Text: button-singleplayer-menu-load
 							Font: Bold
 						Button@BACK_BUTTON:
-							X: PARENT_WIDTH / 2 - WIDTH / 2
-							Y: PARENT_HEIGHT / 2 + 55
-							Width: 140
+							X: 369
+							Y: 36
+							Width: 118
 							Height: 30
 							Key: escape
 							Text: button-back

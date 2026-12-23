@@ -42,12 +42,18 @@ tyrano-tyranonest:
 
 tyrano-nest:
 	Inherits: ^Building
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Tyrano
 	ProvidesPopulation:
 		Amount: 10
 		RequiresCondition: !constructing
 	UnderConstruction:
 		Duration: 640
+		ApproachBeforePlacement: true
+		FoundationBonus: 100
+		ApproachPixel: 63,40
+		EnterRange: 1c0
 	Buildable:
 		Description: description-tyrano-nest
 		BuildPaletteOrder: 20

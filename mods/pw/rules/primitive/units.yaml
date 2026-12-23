@@ -4,9 +4,15 @@
 
 primitive-buildman:
 	Inherits: ^Worker
+	BerryGatherer:
+		WorkSoundStep: 14
+	PwBody:
+		VisibleTicks: 643
+		FadeStart: 43
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
+	Inherits@reach: ^FootReach
 	Inherits@morale: ^Morale
 	PwHunter:
 		Radius: 6c0
@@ -21,6 +27,8 @@ primitive-buildman:
 		Amount: 1
 	Builder:
 		Types: primitive-sanctuary, primitive-house, primitive-powerhouse, primitive-soldierhouse, primitive-blacksmith, primitive-landincreaser, primitive-skyhouse, primitive-skyincreaser, primitive-stonetower, primitive-trap
+		BaseBuildings: primitive-house, primitive-stonetower, primitive-trap, primitive-sanctuary
+		WarBuildings: primitive-powerhouse, primitive-soldierhouse, primitive-blacksmith, primitive-skyhouse
 	Buildable:
 		Description: description-primitive-buildman
 		Queue: primitive-sanctuary
@@ -36,16 +44,20 @@ primitive-buildman:
 		HP: 100
 	PwArmor:
 		Value: 0
+	# Five pixels along an axis, three per component on a diagonal (CHR type 0).
+	PwGroundStride:
+		East: 5,0
+		Southeast: 3,3
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: foot-worker
 		Speed: 80
-	# Five pixels along an axis, three per component on a diagonal (CHR type 0).
-	PwDiagonalSpeed:
-		Modifier: 85
 	PwWorkerPlacement:
-	-WithInfantryBody:
-	-WithInfantryBody@CARRY:
+	-PwInfantryBody:
+	-PwInfantryBody@CARRY:
 	PwWorkerBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
@@ -67,7 +79,7 @@ primitive-buildman:
 		Height: 0c512
 	RevealsShroud:
 		Range: 7c0
-	Armament:
+	PwRectangleArmament:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
 		FireDelay: 14
 		Weapon: BuildManHit
@@ -77,6 +89,7 @@ primitive-powerman:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
+	Inherits@reach: ^FootReach
 	Inherits@morale: ^Morale
 	Passenger:
 		Weight: 2
@@ -103,12 +116,15 @@ primitive-powerman:
 		HP: 160
 	PwArmor:
 		Value: 3
+	PwDiagonalSpeed:
+		Cardinal: 11200
+		Diagonal: 9032
 	Mobile:
 		TurnSpeed: 256
-		Speed: 111
+		Speed: 112
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwRectangleArmament:
 		# Strikes on step 4 of its attack animation (.chr 0x247c).
 		FireDelay: 8
 		Weapon: PowerManHit
@@ -145,6 +161,9 @@ primitive-giant:
 		HP: 350
 	PwArmor:
 		Value: 5
+	PwDiagonalSpeed:
+		Cardinal: 8368
+		Diagonal: 7192
 	Mobile:
 		TurnSpeed: 256
 		Speed: 84
@@ -186,9 +205,12 @@ primitive-soldier:
 		HP: 150
 	PwArmor:
 		Value: 2
+	PwDiagonalSpeed:
+		Cardinal: 9320
+		Diagonal: 8297
 	Mobile:
 		TurnSpeed: 256
-		Speed: 94
+		Speed: 93
 	RevealsShroud:
 		Range: 9c0
 	Armament:
@@ -231,6 +253,9 @@ primitive-knight:
 		HP: 300
 	PwArmor:
 		Value: 5
+	PwDiagonalSpeed:
+		Cardinal: 9067
+		Diagonal: 7920
 	Mobile:
 		TurnSpeed: 256
 		Speed: 91
@@ -271,6 +296,9 @@ primitive-bowmachine:
 		HP: 250
 	PwArmor:
 		Value: 3
+	PwDiagonalSpeed:
+		Cardinal: 5600
+		Diagonal: 4523
 	Mobile:
 		TurnSpeed: 256
 		Speed: 56
@@ -286,6 +314,8 @@ primitive-chief:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
+	PwMeleeAttack:
+		StructureReach: 51
 	Inherits@morale: ^Morale
 	PwHunter:
 		Radius: 9c0
@@ -315,9 +345,12 @@ primitive-chief:
 		HP: 700
 	PwArmor:
 		Value: 40
+	PwDiagonalSpeed:
+		Cardinal: 10850
+		Diagonal: 9858
 	Mobile:
 		TurnSpeed: 256
-		Speed: 109
+		Speed: 108
 	RevealsShroud:
 		Range: 10c0
 	Armament:
@@ -327,7 +360,7 @@ primitive-chief:
 	# Fall out (aimed: wears the target's life down to 1) for 80 of his 100 mana, once researched.
 	PwMana:
 	PwFallOut:
-	# Morale: Primitive units within 5 cells attack and defend 10% better (^Morale).
+	# Allied units within 5 cells gain 50% attack. Primitive units also receive the armour bonus (^Morale).
 	ProximityExternalCondition@MORALE:
 		Condition: morale
 		Range: 5c0
@@ -360,7 +393,7 @@ primitive-powerman-shield-of-peace:
 		Value: 10
 	Mobile:
 		TurnSpeed: 256
-		Speed: 111
+		Speed: 112
 	RevealsShroud:
 		Range: 9c0
 	Armament:
@@ -388,9 +421,12 @@ primitive-soldier-fire-arrow:
 		HP: 150
 	PwArmor:
 		Value: 2
+	PwDiagonalSpeed:
+		Cardinal: 9320
+		Diagonal: 8266
 	Mobile:
 		TurnSpeed: 256
-		Speed: 94
+		Speed: 93
 	RevealsShroud:
 		Range: 9c0
 	Armament:
@@ -418,9 +454,12 @@ primitive-soldier-venom-arrow:
 		HP: 150
 	PwArmor:
 		Value: 2
+	PwDiagonalSpeed:
+		Cardinal: 9320
+		Diagonal: 8266
 	Mobile:
 		TurnSpeed: 256
-		Speed: 94
+		Speed: 93
 	RevealsShroud:
 		Range: 9c0
 	Armament:
@@ -447,6 +486,9 @@ primitive-knight-spear-of-justice:
 		HP: 300
 	PwArmor:
 		Value: 5
+	PwDiagonalSpeed:
+		Cardinal: 10400
+		Diagonal: 9277
 	Mobile:
 		TurnSpeed: 256
 		Speed: 104
@@ -479,9 +521,12 @@ primitive-revolver:
 		Cost: 400
 	Health:
 		HP: 300
+	PwDiagonalSpeed:
+		Cardinal: 9581
+		Diagonal: 9032
 	Aircraft:
 		AltitudeVelocity: 0c22
-		Speed: 94
+		Speed: 96
 		IdleBehavior: Land
 		LandableTerrainTypes: Clear, Ramp
 	RevealsShroud:
@@ -503,7 +548,7 @@ primitive-revolver:
 	PwUnloadAt:
 	PwTransportCapacity:
 		Capacity: 10
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: stand
@@ -526,11 +571,14 @@ primitive-kalma:
 		Name: actor-primitive-kalma.name
 	Health:
 		HP: 300
+	PwDiagonalSpeed:
+		Cardinal: 14347
+		Diagonal: 13605
 	Aircraft:
-		Speed: 144
+		Speed: 143
 	RevealsShroud:
 		Range: 11c128
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		DefaultAttackSequence: walk
 
 primitive-squadron:
@@ -556,6 +604,9 @@ primitive-squadron:
 		Cost: 300
 	Health:
 		HP: 150
+	PwDiagonalSpeed:
+		Cardinal: 12800
+		Diagonal: 11268
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 128
@@ -565,7 +616,7 @@ primitive-squadron:
 		# Strikes on step 9 of its attack animation (.chr 0x247c).
 		FireDelay: 18
 		Weapon: SquadronShot
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: walk
@@ -597,16 +648,19 @@ primitive-flattop:
 		HP: 400
 	PwArmor:
 		Value: 10
+	PwDiagonalSpeed:
+		Cardinal: 8800
+		Diagonal: 7920
 	Aircraft:
 		AltitudeVelocity: 0c22
-		Speed: 83
+		Speed: 88
 	RevealsShroud:
 		Range: 12c0
 	Armament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: PhantomFire
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: walk

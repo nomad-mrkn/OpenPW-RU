@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(EngineBin)/OpenRA.Game.dll;$(EngineBin)/OpenRA.Mods.Common.dll;$(EngineBin)/OpenRA.Mods.Pw.dll;$(EngineBin)/Eluant.dll" Private="false" />
+  </ItemGroup>
+</Project>

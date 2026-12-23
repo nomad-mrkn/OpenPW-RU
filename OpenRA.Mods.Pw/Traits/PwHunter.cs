@@ -96,7 +96,14 @@ namespace OpenRA.Mods.Pw.Traits
 			if (Hunting && !self.Owner.IsBot && order.OrderString is "Attack" or "ForceAttack" or "AttackMove" or "AssaultMove")
 				SetHunting(self, false);
 			else if (order.OrderString == OrderID)
+			{
+				// Stop the outstanding route on activation. A subsequent explicit
+				// Move keeps Hunt armed, including after a pickup transformation.
+				if (order.ExtraData != 0 && !Hunting && !self.Owner.IsBot)
+					self.CancelActivity();
+
 				SetHunting(self, order.ExtraData != 0);
+			}
 		}
 
 		void SetHunting(Actor self, bool on)
@@ -123,7 +130,7 @@ namespace OpenRA.Mods.Pw.Traits
 		static bool IsEnemyWildlife(Actor self, Actor a) => a.IsInWorld && !a.IsDead && a.Owner.NonCombatant
 			&& self.Owner.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<PwHuntPreyInfo>();
 
-		static int PreyDistance(WVec delta)
+		internal static int OriginalDistance(WVec delta)
 		{
 			var x = Math.Abs(delta.X) / WorldUnitsPerOriginalPixel;
 			var y = Math.Abs(delta.Y) / WorldUnitsPerOriginalPixel;
@@ -176,7 +183,7 @@ namespace OpenRA.Mods.Pw.Traits
 			var box = new WVec(reach, reach, 0);
 			prey = self.World.ActorMap.ActorsInBox(position - box, position + box)
 				.Where(a => IsEnemyWildlife(self, a) && !givenUp.ContainsKey(a))
-				.Select(a => (Actor: a, Distance: PreyDistance(a.CenterPosition - position)))
+				.Select(a => (Actor: a, Distance: OriginalDistance(a.CenterPosition - position)))
 				.Where(p => p.Distance <= radius && p.Actor.CanBeViewedByPlayer(self.Owner)
 					&& attacks.Any(ab => ab.HasAnyValidWeapons(Target.FromActor(p.Actor))))
 				.OrderBy(p => p.Actor.Info.TraitInfo<PwHuntPreyInfo>().Priority)

@@ -21,6 +21,8 @@ namespace OpenRA.Mods.Pw.Widgets
 		public const int EntryRow = 465;
 		public const int EntryDelayMs = 1320;
 		public const int PixelIntervalMs = 80;
+		public const int IllustrationDelayMs = 15000;
+		public const int HeaderWidth = 320;
 		const int LastLineTravel = 114;
 
 		// Advance measurements in Unicode order for the FreeSans fallback.
@@ -49,6 +51,26 @@ namespace OpenRA.Mods.Pw.Widgets
 				return null;
 
 			return (int)Math.Min((elapsedMs - EntryDelayMs) / PixelIntervalMs, (lineCount - 1) * LinePitch + LastLineTravel);
+		}
+
+		// Keep wrapped objectives aligned with the value after the localized field name.
+		public static IEnumerable<(string Text, int Offset)> HeaderLines(string header, int width, Func<char, int> advance)
+		{
+			foreach (var line in header.Split('\n'))
+			{
+				var colon = line.IndexOf(':');
+				var prefix = colon < 0 ? "" : line[..colon].TrimEnd() + " : ";
+				var indent = 0;
+				foreach (var c in prefix)
+					indent += advance(c);
+
+				var body = line[(colon + 1)..].TrimStart();
+				foreach (var segment in Wrap(body, Math.Max(1, width - indent), advance))
+				{
+					yield return (prefix + segment, prefix.Length == 0 ? indent : 0);
+					prefix = "";
+				}
+			}
 		}
 
 		// Preserve authored line breaks. Rewrap older converted paragraphs and lines that exceed the viewport.

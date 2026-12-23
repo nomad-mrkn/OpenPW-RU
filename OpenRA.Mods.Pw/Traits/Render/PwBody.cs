@@ -32,8 +32,14 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public readonly bool IsPlayerPalette = true;
 
-		[Desc("Ticks the body lies after the die animation.")]
+		[Desc("Grave ticks after the die animation. Ground art fades over the first half.")]
 		public readonly int Ticks = PwTime.Ticks(640);
+
+		[Desc("Visible ticks from death, independent of the grave. Zero uses the original ground fade.")]
+		public readonly int VisibleTicks;
+
+		[Desc("Age in world ticks when the last frame starts to fade.")]
+		public readonly int FadeStart;
 
 		[Desc("Its art ends with nothing to leave lying (flyers, the Wizard): once fallen, an unseen mark that Resurrect ",
 			"can raise, shown as a grey dot only to a player who owns a Resurrect caster (a mod addition: in the original ",
@@ -71,7 +77,7 @@ namespace OpenRA.Mods.Pw.Traits
 			var palette = Info.IsPlayerPalette ? Info.Palette + self.Owner.InternalName : Info.Palette;
 
 			var grave = Info.Raisable ? world.WorldActor.TraitOrDefault<PwGraveyard>()?.Bury(self, lifetime) : null;
-			world.AddFrameEndTask(w => w.Add(new PwBodyEffect(w, pos, facing, image, Info.Sequence, palette, lifetime, grave, Info.Marker)));
+			world.AddFrameEndTask(w => w.Add(new PwBodyEffect(w, pos, facing, image, Info.Sequence, palette, lifetime, grave, Info.Marker, Info.VisibleTicks, Info.FadeStart)));
 		}
 	}
 }

@@ -71,8 +71,26 @@ var builder = Find("primitive-buildman");
 var house = Find("primitive-house");
 var producer = Find("primitive-sanctuary");
 
+var placements = world.WorldActor.Trait<SpawnMapActors>().Actors;
+var heroName = FluentProvider.GetMessage("actor-primitive-jarrmyn.name");
+var expectedName = OpenRA.Mods.Pw.PwUiSettings.ResolveLocale() == "ru" ? "Ярмин" : "Jarrmyn";
+Check(chief == placements["Unit128"] && heroName == expectedName, "P01 names the placed chief in the active language");
+var hero = chief.Trait<PwCampaignHero>();
+Check(!hero.IsTraitDisabled && chief.TraitsImplementing<ITooltip>().FirstEnabledTraitOrDefault() == hero,
+	"The hovered chief uses the mission tooltip");
+foreach (var id in new[] { "Unit128", "Unit2", "Unit37", "Unit56", "Unit58" })
+{
+	var actor = placements[id];
+	var point = renderer.Viewport.WorldToViewPx(renderer.ScreenPxPosition(actor.CenterPosition));
+	var top = actor.Trait<ISelectionDecorations>().GetDecorationOrigin(actor, renderer, "Top", int2.Zero);
+	Console.WriteLine($"P01 {id} {actor.Info.Name} center {point} top {top} dock {hud.Top}");
+	Check(top.X > 0 && top.X < hud.RenderBounds.Width && top.Y > 0 && top.Y < hud.Top &&
+		(id == "Unit58" || point.Y < hud.Top), $"{id} appears above the dock at mission start");
+}
+
 Select();
 CheckEmpty();
+CheckHeroLabel();
 Check(hud.SelectionArea.Right < hud.RadarArea.Left && hud.RadarArea.Right < hud.CommandArea.Left,
 	"Selection, radar and orders occupy separate columns");
 Check(Ui.Root.Get("RADAR").Bounds.ToRectangle() == hud.RadarArea, "Radar uses the HUD aperture");
@@ -92,14 +110,22 @@ Select(chief);
 CheckCoreCommands();
 Check(slots[5].IsVisible() && slots[5].IsDisabled(), "Chief's locked ability remains in its published slot");
 CheckWorldCue(chief, true);
-Badge(selection, chief.Trait<PwLevels>().Level + 1);
+CheckHeroLabel();
+Check(selection.Get<LabelWithTooltipWidget>("NAME").GetText() == heroName, "Chief has the same personal name in the panel");
+Check(selection.Get<LabelWithTooltipWidget>("ATTACK").GetText() == FluentProvider.GetMessage("label-stat-attack", "attack", 80) &&
+	selection.Get<LabelWithTooltipWidget>("ARMOR").GetText() == FluentProvider.GetMessage("label-stat-armor", "armor", 40),
+	"P01 displays the chief's type attack and armor");
+Badge(selection, 2);
 var chiefLevels = chief.Trait<PwLevels>();
 var levelLabel = selection.Get<LabelWithTooltipWidget>("LEVEL");
 var xpLabel = selection.Get<LabelWithTooltipWidget>("EXPERIENCE");
-Check(levelLabel.IsVisible() && levelLabel.GetText() == FluentProvider.GetMessage("label-selection-level", "level", chiefLevels.Level + 1)
+Check(chiefLevels.Experience == 0 && chiefLevels.ExperiencePerLevel == 30, "P01 chief opens with 0/30 experience");
+Check(levelLabel.IsVisible() && levelLabel.GetText() == FluentProvider.GetMessage("label-selection-level", "level", 2)
 	&& xpLabel.IsVisible() && xpLabel.GetText() == FluentProvider.GetMessage("label-selection-xp", "xp", chiefLevels.Experience, "next", chiefLevels.ExperiencePerLevel),
 	"Visible level and XP labels match the selected Chief");
 var health = chief.Trait<IHealth>();
+Check(health.HP == 300 && health.MaxHP == 300, "P01 chief opens with 300/300 HP");
+Console.WriteLine($"P01 {heroName} selected and unselected, level 2, 80/40, 300/300 HP, 0/30 XP");
 var mana = chief.Trait<PwMana>();
 var portraitBounds = selection.Get("PORTRAIT").RenderBounds;
 var healthLabel = selection.Get<LabelWithTooltipWidget>("HEALTH_VALUE");
@@ -146,6 +172,12 @@ Game.Settings.Game.StatusBars = StatusBarsType.Standard;
 world.Selection.SetRollover([]);
 Press(orders[0]);
 Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack enters its published targeting mode");
+TickUi();
+Check(orders.All(s => !s.IsVisible()) && slots.Count(s => s.IsVisible()) == 1 &&
+	slots[0].GetTooltipText() == FluentProvider.GetMessage("button-cancel"), "Attack targeting only exposes Cancel");
+Press(slots[0]);
+TickUi();
+CheckCoreCommands();
 Press(orders[2]);
 Check(world.OrderGenerator.GetType().Name == "PatrolOrderGenerator", "Patrol enters its published targeting mode");
 Press(orders[3]);
@@ -177,7 +209,7 @@ var groupActors = world.Selection.Actors.ToArray();
 for (var i = 0; i < groupActors.Length; i++)
 {
 	var actor = groupActors[i];
-	Badge(group[i], actor.Trait<PwLevels>().Level + 1);
+	Badge(group[i], actor == chief ? 2 : actor.Trait<PwLevels>().Level + 1);
 	Check(group[i].Children.Count == 4 && group[i].Get("ICON").IsVisible() &&
 		group[i].RenderBounds.Contains(group[i].Get("LEVEL_BADGE").RenderBounds), "Group portrait and badge fit their button");
 	var back = group[i].Get("MANA_BACK");
@@ -202,7 +234,7 @@ TickUi();
 Check(fighterLevels.Level == levelBefore + 1, "The fighter gained a level");
 var fighterCard = group[Array.IndexOf(groupActors, fighter)];
 Badge(fighterCard, fighterLevels.Level + 1);
-Badge(group[Array.IndexOf(groupActors, chief)], chief.Trait<PwLevels>().Level + 1);
+Badge(group[Array.IndexOf(groupActors, chief)], 2);
 var badgePoint = Center(fighterCard.Get("LEVEL_BADGE").RenderBounds);
 Press(fighterCard, badgePoint);
 Check(world.Selection.Actors.Single() == fighter, "The group portrait remains clickable through its badge");
@@ -214,21 +246,25 @@ Console.WriteLine("Fighter commands, hover suppression, per-actor group badges a
 
 Select(builder);
 CheckCoreCommands();
-Check(slots[8].IsVisible() && slots[9].IsVisible(), "Builder exposes both published build categories");
-Press(slots[8]);
+Check(slots.Skip(8).Take(3).All(s => s.IsVisible() && s.Key.GetValue().IsValid()), "Builder exposes all three category keys");
+Check(Sync.RunUnsynced(world, () => Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = Keycode.B })),
+	"B opens the basic building palette");
 TickUi();
-Check(slots.Skip(5).Count(s => s.IsVisible()) == 4, "Base palette has two build choices and two category controls");
+Check(orders.All(s => !s.IsVisible()) && slots.Count(s => s.IsVisible()) == 5 &&
+	slots[4].GetTooltipText() == FluentProvider.GetMessage("button-cancel"), "Four basic buildings and Return replace orders");
+Press(slots[4]);
+TickUi();
+CheckCoreCommands();
 
 Select(house);
 Check(selection.Get("PORTRAIT").IsVisible() && selection.Get("HEALTH_VALUE").IsVisible(), "House shows portrait and HP");
 Check(!selection.Get("LEVEL_BADGE").IsVisible() && !selection.Get("MANA_VALUE").IsVisible(), "House has no level or mana");
 Check(!ActiveCommands(), "The sampled non-producer House has no commands");
-var houseDecorations = house.Trait<PwSelectionDecorations>();
-Check(((IRenderAnnotations)houseDecorations).RenderAnnotations(house, renderer).Any(r => r is SelectionBoxAnnotationRenderable),
-	"The selected House retains its edge cue");
-Check(!((IRender)houseDecorations).Render(house, renderer).Any(), "The House has no unit ring");
+CheckWorldCue(house, true);
 
 Select(producer);
+CheckWorldCue(house, false);
+CheckWorldCue(producer, true);
 var capacity = producer.TraitsImplementing<ProvidesPopulation>().Sum(p => p.Amount);
 Check(selection.Get("SUPPLY").IsVisible() && selection.Get<LabelWidget>("SUPPLY").GetText() ==
 	FluentProvider.GetMessage("label-selection-supply", "amount", capacity) && !selection.Get("ARMOR").IsVisible(),
@@ -236,11 +272,25 @@ Check(selection.Get("SUPPLY").IsVisible() && selection.Get<LabelWidget>("SUPPLY"
 Check(!selection.Get("LEVEL_BADGE").IsVisible() && !selection.Get("MANA_VALUE").IsVisible(), "Sanctuary has no level or mana");
 Check(slots[0].IsVisible() && !slots[0].IsDisabled() && !training.Get("ICON").IsVisible(),
 	"Idle producer shows its available BuildMan command");
-Press(slots[0]);
+Check(slots[0].Key.GetValue().Key == Keycode.B && slots[8].Key.GetValue().Key == Keycode.G &&
+	slots[2].IsVisible() && slots[2].GetTooltipText() == FluentProvider.GetMessage("label-primitive-rally"),
+	"Sanctuary offers contextual B and G hotkeys and a rally action");
+Check(Sync.RunUnsynced(world, () => Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = Keycode.B })),
+	"Sanctuary consumes B to start training");
 var queue = producer.TraitsImplementing<ProductionQueue>().First(q => q.Enabled);
 WaitFor(() => queue.CurrentItem()?.Item == "primitive-buildman" && queue.CurrentItem().Started, "BuildMan training starts");
 TickUi();
 Check(training.Get("ICON").IsVisible() && training.Get("PROGRESS_BACK").IsVisible(), "Selected producer shows its active item");
+Press(slots[0]);
+WaitFor(() => queue.AllQueued().Count() == 2, "Second BuildMan joins the queue");
+TickUi();
+Check(training.Get("NEXT_ICON").IsVisible() && training.Get<LabelWidget>("NEXT_NUMBER").GetText() == "2" &&
+	training.Get("NEXT_ICON").RenderBounds.Left >= training.Get("ICON").RenderBounds.Right,
+	"The second job gets a numbered portrait beside the first");
+slots[0].OnRightClick();
+WaitFor(() => queue.AllQueued().Count() == 1, "Second BuildMan is canceled");
+TickUi();
+Check(!training.Get("NEXT_ICON").IsVisible() && !training.Get("NEXT_NUMBER").IsVisible(), "Pending portrait clears on cancel");
 var fill = training.Get("PROGRESS_FILL");
 var fillBefore = fill.Bounds.Width;
 WaitFor(() => { TickUi(); return fill.Bounds.Width > fillBefore; }, "Production progress advances in the selected producer card");
@@ -252,7 +302,7 @@ Select();
 CheckEmpty();
 draw.Invoke(null, null);
 Check(!Directory.EnumerateFiles(log, "exception*.log", SearchOption.AllDirectories).Any(), "No exception logs");
-Console.WriteLine("Builder category, House edge, Sanctuary commands, live training progress and selection changes");
+Console.WriteLine("Builder category, House and Sanctuary rings, commands, live training progress and selection changes");
 if (args.Length > 4)
 	CheckPlacement();
 
@@ -262,6 +312,8 @@ var work = site.Trait<UnderConstruction>();
 work.TryAssignBuilder(builder, false);
 ((ITick)work).Tick(site);
 Select(site);
+Check(slots[0].IsVisible() && slots[0].Get<SpriteWidget>("ICON").GetSprite() ==
+	world.Map.Sequences.GetSequence("command-cancel", "icon").GetSprite(0), "Foundation uses the crossed-circle cancel button");
 var progress = selection.Get<SelectionConstructionWidget>("CONSTRUCTION");
 Check(progress.IsVisible() && progress.Progress > 0 && progress.Progress == work.Progress &&
 	healthLabel.GetColor() == Color.Red && !selection.Get("SUPPLY").IsVisible(), "Construction shows progress and critical HP without supply");
@@ -345,10 +397,13 @@ void CheckPlacement()
 	var notices = Ui.Root.Get<TextNotificationsDisplayWidget>("TRANSIENTS_DISPLAY");
 	var noticeBounds = notices.RenderBounds;
 	Check(chatPanel.RenderBounds.Bottom <= raised.Top, "Chat clears the raised minimap shelf");
-	Check(hud.RenderBounds.Contains(noticeBounds) && noticeBounds.Bottom < chatPanel.RenderBounds.Top &&
-		noticeBounds.Top > hud.RenderBounds.Height / 3 && noticeBounds.Left >= hud.RenderBounds.Width / 3 - 1 &&
-		noticeBounds.Left < hud.RenderBounds.Width / 2 && notices.DisplayDurationMs == 4000 && notices.LogLength == 5,
-		"Action notices have a dedicated playfield anchor clear of chat, with the original lifetime and stack");
+	Check(hud.RenderBounds.Contains(noticeBounds) && noticeBounds.Bottom == raised.Top - 4 &&
+		noticeBounds.Left == (hud.RenderBounds.Width - noticeBounds.Width) / 2 &&
+		notices.DisplayDurationMs == 4000 && notices.LogLength == 5,
+		"Action notices share the construction anchor and retain lifetime and stack");
+	Check(chatDisplay.RenderBounds.Bottom - chatDisplay.BottomSpacing == hud.RenderBounds.Height / 2 + 32 &&
+		chatDisplay.Bounds.Width == 600 && chatDisplay.RenderBounds.Bottom <= noticeBounds.Top,
+		"Mission transmissions have two lines below center and clear the notice stack");
 	const string ChatLine = "HUD placement chat probe";
 	TextNotificationsManager.AddChatLine(-1, "Probe", ChatLine);
 	Check(HasLine(chatDisplay, ChatLine), "A chat line still routes to chat");
@@ -452,6 +507,13 @@ void CheckStats(string fluentKey, string valueKey, int value, int max)
 	Check(label.IsVisible() && label.GetText() == $"{value}/{max}" &&
 		label.GetTooltipText().StartsWith(expected + "\n", StringComparison.Ordinal),
 		$"Selected resource shows numeric value and tooltip for {expected}");
+}
+
+void CheckHeroLabel()
+{
+	var text = ((IRenderAnnotations)hero).RenderAnnotations(chief, renderer).OfType<UITextRenderable>().Single();
+	var field = typeof(UITextRenderable).GetField("text", BindingFlags.Instance | BindingFlags.NonPublic);
+	Check((string)field.GetValue(text) == heroName, "World label persists with and without selection");
 }
 
 void CheckWorldCue(Actor actor, bool selected)

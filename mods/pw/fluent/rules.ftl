@@ -65,6 +65,9 @@ actor-primitive-flattop =
 actor-primitive-chief =
     .name = Chief
 
+actor-primitive-jarrmyn =
+    .name = Jarrmyn
+
 actor-primitive-powerman-shield-of-peace =
     .name = PowerMan (Shield of Peace)
 

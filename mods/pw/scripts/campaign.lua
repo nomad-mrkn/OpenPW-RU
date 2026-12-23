@@ -245,7 +245,13 @@ local Actions = {
 	[0] = function(a) Look(Centre(a[1])) end,
 	[1] = function(a, trigger, index)
 		if not ShowUntil[index] then
-			Media.DisplayMessage(Message(trigger.Text), Message(trigger.Speaker))
+			local text = Message(trigger.Text)
+			-- Older maps flattened the line break after the opening salutation.
+			if PwCampaign.MissionId == "primitive-01" and trigger.Text == "transmission-0" and not string.find(text, "\n") then
+				text = string.gsub(text, "^(%S+ %S+,) ", "%1\n", 1)
+			end
+
+			PwCampaign.DisplayTransmission(text, Message(trigger.Speaker))
 			ShowUntil[index] = Now + trigger.Duration
 		end
 
@@ -424,7 +430,18 @@ function WorldLoaded()
 	end
 
 	-- The intro narration is the map's "intro" music track, which PwRaceMusic plays first.
-	Camera.Position = Map.CenterOfCell(CPos.New(Mission.Camera[1], Mission.Camera[2]))
+	local camera = CPos.New(Mission.Camera[1], Mission.Camera[2])
+	if PwCampaign.MissionId == "primitive-01" then
+		local chief = Member("Unit128")
+		if chief and chief.Type == "primitive-chief" and chief.Owner == Human then
+			chief.GrantCondition("jarrmyn")
+			-- At 800x600 the chief stands eight cells right and three below center.
+			-- The mean of the army also counts the three distant northern workers.
+			camera = chief.Location - CVec.New(8, 3)
+		end
+	end
+
+	Camera.Position = Map.CenterOfCell(camera)
 end
 
 function Tick()

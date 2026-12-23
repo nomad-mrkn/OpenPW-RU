@@ -1,6 +1,8 @@
 # OpenPW bottom HUD. InterfaceBarLogic lays out the widgets at the current window size.
-Container@PLAYER_WIDGETS:
-	Logic: MenuButtonsChromeLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwBriefingLogic
+PwPlayerContainer@PLAYER_WIDGETS:
+	Width: WINDOW_WIDTH
+	Height: WINDOW_HEIGHT
+	Logic: MenuButtonsChromeLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwPrivateMessageLogic, PwBriefingLogic, PwLocalSpeedLogic, PwPlayerHotkeysLogic
 	Children:
 		PwWorldInteractionController:
 		# Control groups (Ctrl+number makes one, the number selects it; the original's manual lists the same), and the key
@@ -21,6 +23,18 @@ Container@PLAYER_WIDGETS:
 		# Chat and mission messages (the campaign's transmissions): the engine's CHAT_PANEL, which InterfaceBarLogic
 		# moves up so that it sits just above the bar.
 		Container@CHAT_ROOT:
+			Children:
+				Container@PW_MESSAGES:
+					X: 20
+					Y: WINDOW_HEIGHT - 56 - 50 - HEIGHT
+					Width: WINDOW_WIDTH - 40
+					Height: 80
+					Children:
+						TextNotificationsDisplay@PW_MESSAGE_DISPLAY:
+							Width: PARENT_WIDTH
+							Height: PARENT_HEIGHT
+							DisplayDurationMs: 10000
+							LogLength: 1
 		# The berries and population, at the top right: the original resource icons (Food, House) and the numbers.
 		# InterfaceBarLogic sizes the icons with the bar.
 		StretchedImage@CASH_ICON:
@@ -151,6 +165,17 @@ Container@PLAYER_WIDGETS:
 					Visible: false
 					Background:
 					TooltipContainer: TOOLTIP_CONTAINER
+				LabelWithTooltip@HEALING:
+					Visible: false
+					TextColor: FFD75A
+					Contrast: false
+					Shadow: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
+				SlotButton@HEAL_BUTTON:
+					Visible: false
+					Background:
+					TooltipContainer: TOOLTIP_CONTAINER
 				LabelWithTooltip@NAME:
 					Visible: false
 					TextColor: F7F3F7
@@ -237,6 +262,13 @@ Container@PLAYER_WIDGETS:
 					Shadow: true
 					TooltipContainer: TOOLTIP_CONTAINER
 					TooltipTemplate: SIMPLE_TOOLTIP
+				LabelWithTooltip@DETECTOR:
+					Visible: false
+					TextColor: 80FF00
+					Contrast: false
+					Shadow: true
+					TooltipContainer: TOOLTIP_CONTAINER
+					TooltipTemplate: SIMPLE_TOOLTIP
 				SelectionConstruction@CONSTRUCTION:
 					Visible: false
 					TooltipContainer: TOOLTIP_CONTAINER
@@ -268,10 +300,18 @@ Container@PLAYER_WIDGETS:
 			Width: 72
 			Height: 80
 			Children:
-				Sprite@ICON:
+				PwTrainingIcon@ICON:
 					Width: 48
 					Height: 48
 					Visible: false
+				PwTrainingIcon@NEXT_ICON:
+					Visible: false
+				Label@NEXT_NUMBER:
+					Visible: false
+					Text: label-training-next
+					Font: TinyBold
+					Align: Center
+					Contrast: true
 				HudColor@PROGRESS_BACK:
 					Width: 64
 					Height: 4

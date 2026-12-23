@@ -17,13 +17,13 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 	{
 		const string FontMember = "Fe1218rd.fnt";
 		const string PaletteMember = "Font.pnt";
-		const string FontFile = "fonts/briefing-cp1251.fnt";
-		const string PaletteFile = "fonts/briefing-cp1251.pnt";
+		const string RussianFace = "fonts/briefing-cp1251";
+		const string EnglishFace = "fonts/briefing-cp1252";
 		const int Width = 12;
 		const int Height = 18;
 		const int FontBytes = PwBitmapFontData.GlyphCount * (1 + Width * Height);
 
-		public static bool Export(InstallContext context)
+		public static bool Export(InstallContext context, bool russian)
 		{
 			var archive = context.Game.Archive("Jw2_01.trc");
 			if (!archive.Contains(FontMember) || !archive.Contains(PaletteMember))
@@ -34,13 +34,18 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (font.Length != FontBytes || palette.Length != PwBitmapFontData.PaletteBytes)
 				return false;
 
-			context.WriteFile(FontFile, font);
-			context.WriteFile(PaletteFile, palette);
+			var face = russian ? RussianFace : EnglishFace;
+			context.WriteFile(face + ".fnt", font);
+			context.WriteFile(face + ".pnt", palette);
 			return true;
 		}
 
-		public static PwBitmapFontData Load(IReadOnlyFileSystem files) => PwBitmapFontData.Decode(
-			Read(files, FontFile, FontBytes), Read(files, PaletteFile, PwBitmapFontData.PaletteBytes), Width, Height, 1251);
+		public static PwBitmapFontData Load(IReadOnlyFileSystem files, bool english = false)
+		{
+			var face = english ? EnglishFace : RussianFace;
+			return PwBitmapFontData.Decode(Read(files, face + ".fnt", FontBytes),
+				Read(files, face + ".pnt", PwBitmapFontData.PaletteBytes), Width, Height, english ? 1252 : 1251);
+		}
 
 		static byte[] Read(IReadOnlyFileSystem files, string path, int size)
 		{

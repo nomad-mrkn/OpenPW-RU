@@ -143,27 +143,43 @@ world:
 	PwExposure:
 	SpawnMapActors:
 	SpawnStartingUnits:
+	PwStartingFormation:
+		BaseActor: primitive-sanctuary
+		Worker: primitive-buildman
+	# Original owned worker centers, relative to each base's footprint origin.
+	PwStartingFormation@Tyrano:
+		BaseActor: tyrano-tyranonest
+		Worker: tyrano-dinos
+		WorkerOffsets: 96,128, 128,128, 128,150, 160,128, 192,128
+	PwStartingFormation@Elf:
+		BaseActor: elf-heaven
+		Worker: elf-wizard
+		WorkerOffsets: 96,128, 140,128, 117,128, 158,129, 178,128
+	PwStartingFormation@Demon:
+		BaseActor: demon-demonden
+		Worker: demon-insect
+		WorkerOffsets: 96,128, 128,128, 123,144, 128,160, 160,128
 	PathFinder:
 	BuildingInfluence:
-	# The original start is not in the map data (no player units in OBC); a main building and four workers.
+	# The original start is not in the map data (no player units in OBC). Each faction starts with a main building and five workers.
 	StartingUnits@Primitive:
 		BaseActor: primitive-sanctuary
-		SupportActors: primitive-buildman, primitive-buildman, primitive-buildman, primitive-buildman
+		SupportActors: primitive-buildman, primitive-buildman, primitive-buildman, primitive-buildman, primitive-buildman
 		Factions: primitive
 		ClassName: options-starting-units.unlabeled
 	StartingUnits@Tyrano:
 		BaseActor: tyrano-tyranonest
-		SupportActors: tyrano-dinos, tyrano-dinos, tyrano-dinos, tyrano-dinos
+		SupportActors: tyrano-dinos, tyrano-dinos, tyrano-dinos, tyrano-dinos, tyrano-dinos
 		Factions: tyrano
 		ClassName: options-starting-units.unlabeled
 	StartingUnits@Elf:
 		BaseActor: elf-heaven
-		SupportActors: elf-wizard, elf-wizard, elf-wizard, elf-wizard
+		SupportActors: elf-wizard, elf-wizard, elf-wizard, elf-wizard, elf-wizard
 		Factions: elf
 		ClassName: options-starting-units.unlabeled
 	StartingUnits@Demon:
 		BaseActor: demon-demonden
-		SupportActors: demon-insect, demon-insect, demon-insect, demon-insect
+		SupportActors: demon-insect, demon-insect, demon-insect, demon-insect, demon-insect
 		Factions: demon
 		ClassName: options-starting-units.unlabeled
 

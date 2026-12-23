@@ -283,6 +283,7 @@ spell-cure:
 		Start: 0
 		Length: 6
 		Tick: 80
+		Offset: 0, 1
 		BlendMode: Screen
 	effect:
 		Start: 6

@@ -13,6 +13,9 @@ using System.IO;
 using System.Linq;
 using OpenRA.Effects;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets.Logic;
+using OpenRA.Primitives;
 using OpenRA.Scripting;
 using OpenRA.Traits;
 
@@ -26,6 +29,20 @@ namespace OpenRA.Mods.Pw.Scripting
 
 		[Desc("The campaign map's folder name.")]
 		public string MissionId => Path.GetFileName(Context.World.Map.Package?.Name.TrimEnd('/', '\\'));
+
+		[Desc("Start the notification lifetime when the player can see the transmission.")]
+		public void DisplayTransmission(string text, string speaker)
+		{
+			if (string.IsNullOrEmpty(text))
+				return;
+
+			var world = Context.World;
+			var briefing = world.WorldActor.TraitOrDefault<PwBriefing>();
+			if (briefing is { Closed: false } && PwBriefingLogic.WillShow(world))
+				briefing.QueueTransmission(speaker, text);
+			else
+				TextNotificationsManager.AddMissionLine(speaker, text, Color.White);
+		}
 
 		[Desc("Reveal the area around an actor to one player for the given number of world ticks.")]
 		public void RevealSight(Player player, Actor source, int duration)

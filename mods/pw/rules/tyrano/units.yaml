@@ -6,6 +6,8 @@
 
 tyrano-dinos:
 	Inherits: ^Worker
+	BerryGatherer:
+		WorkSoundStep: 21
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
@@ -22,6 +24,8 @@ tyrano-dinos:
 		Amount: 1
 	Builder:
 		Types: tyrano-tyranonest, tyrano-nest, tyrano-eggnest, tyrano-landnest, tyrano-skynest, tyrano-thrownest, tyrano-upgradenest, tyrano-landnisdos, tyrano-skynisdos, tyrano-ascomoid
+		BaseBuildings: tyrano-nest, tyrano-ascomoid, tyrano-tyranonest
+		WarBuildings: tyrano-eggnest, tyrano-thrownest
 	Buildable:
 		Description: description-tyrano-dinos
 		Queue: tyrano-tyranonest
@@ -37,6 +41,9 @@ tyrano-dinos:
 		HP: 100
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: foot-worker
@@ -80,9 +87,12 @@ tyrano-masos:
 		HP: 70
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 12282
+		Diagonal: 10737
 	Mobile:
 		TurnSpeed: 256
-		Speed: 121
+		Speed: 123
 	RevealsShroud:
 		Range: 7c0
 	Armament:
@@ -92,9 +102,13 @@ tyrano-masos:
 
 tyrano-velocis:
 	Inherits: ^Dinosaur
+	PwRegenerates:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
+	Inherits@reach: ^DinosaurReach
+	PwMeleeAttack:
+		StructureReach: 48
 	Inherits@disguise: ^Disguisable
 	PwHunter:
 		Radius: 7c0
@@ -124,12 +138,18 @@ tyrano-velocis:
 		HP: 200
 	PwArmor:
 		Value: 0
+	PwGroundStride:
+		East: 6,0, 6,0, 6,0, 6,0, 3,0, 3,0, 6,0, 6,0, 9,0, 7,0, 5,0, 4,0, 3,0, 3,0, 7,0, 7,0
+		Southeast: 4,4, 4,4, 4,4, 4,4, 2,2, 2,2, 4,4, 4,4, 6,6, 4,4, 3,3, 2,2, 2,2, 2,2, 4,4, 4,4
+	PwDiagonalSpeed:
+		Cardinal: 8724
+		Diagonal: 7765
 	Mobile:
 		TurnSpeed: 256
 		Speed: 87
 	RevealsShroud:
 		Range: 8c0
-	Armament:
+	PwRectangleArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: VelocisHit
@@ -170,6 +190,9 @@ tyrano-twinvelocis:
 		HP: 350
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 13067
+		Diagonal: 12068
 	Mobile:
 		TurnSpeed: 256
 		Speed: 131
@@ -186,6 +209,7 @@ tyrano-twinvelocis:
 
 tyrano-dilophos:
 	Inherits: ^Dinosaur
+	PwRegenerates:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
@@ -218,9 +242,12 @@ tyrano-dilophos:
 		HP: 150
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8542
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
-		Speed: 86
+		Speed: 85
 	RevealsShroud:
 		Range: 8c0
 	Armament:
@@ -270,6 +297,9 @@ tyrano-trices:
 		HP: 350
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
 		Speed: 80
@@ -317,9 +347,12 @@ tyrano-eggthrower:
 		HP: 300
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 5600
+		Diagonal: 4523
 	Mobile:
 		TurnSpeed: 256
-		Speed: 50
+		Speed: 56
 	RevealsShroud:
 		Range: 12c0
 	Armament:
@@ -334,6 +367,8 @@ tyrano-tyranos:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
+	PwMeleeAttack:
+		StructureReach: 89
 	PwHunter:
 		Radius: 11c0
 	Passenger:
@@ -362,9 +397,21 @@ tyrano-tyranos:
 		HP: 1200
 	PwArmor:
 		Value: 35
+	PwGroundStride:
+		East: 8,0, 8,0, 10,0, 12,0, 11,0, 6,0, 4,0, 7,0, 7,0, 9,0, 10,0, 10,0, 8,0, 8,0, 6,0, 8,0
+		Southeast: 6,2, 6,3, 8,3, 10,3, 8,4, 5,2, 3,1, 5,3, 6,2, 7,3, 7,3, 7,3, 6,1, 8,5, 5,3, 6,2
+		North: 0,-6, 0,-4, 0,-6, 0,-7, 0,-6, 0,-4, 0,-4, 0,-3, 0,-4, 0,-4, 0,-5, 0,-5, 0,-5, 0,-4, 0,-3, 0,-4
+		Northeast: 6,-3, 6,-3, 7,-3, 9,-4, 8,-3, 4,-2, 3,-1, 5,-2, 5,-3, 6,-3, 8,-3, 6,-4, 7,-3, 5,-3, 4,-1, 6,-2
+		South: 0,5, 0,4, 0,5, 0,5, 0,6, 0,3, 0,4, 0,4, 0,4, 0,4, 0,5, 0,5, 0,5, 0,4, 0,4, 0,5
+		Southwest: -6,3, -6,2, -7,3, -9,3, -8,4, -4,1, -3,1, -5,2, -5,2, -7,3, -7,3, -7,3, -5,2, -5,5, -4,-1, -6,2
+		West: -8,0, -8,0, -10,0, -12,0, -11,0, -6,0, -4,0, -7,0, -7,0, -9,0, -10,0, -10,0, -8,0, -8,0, -6,0, -8,0
+		Northwest: -5,-3, -6,-3, -7,-3, -9,-4, -8,-3, -4,-2, -2,-1, -5,-2, -5,-3, -6,-3, -8,-3, -6,-4, -7,-3, -5,-3, -4,-1, -3,0
+	PwDiagonalSpeed:
+		Cardinal: 13149
+		Diagonal: 11162
 	Mobile:
 		TurnSpeed: 256
-		Speed: 132
+		Speed: 131
 	RevealsShroud:
 		Range: 12c0
 	PwRectangleArmament:
@@ -408,6 +455,9 @@ tyrano-rhamphos:
 		HP: 120
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 11200
+		Diagonal: 9032
 	Mobile:
 		TurnSpeed: 256
 		Speed: 112
@@ -451,6 +501,9 @@ tyrano-twinrhamphos:
 		HP: 300
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 12800
+		Diagonal: 11268
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 128
@@ -459,7 +512,7 @@ tyrano-twinrhamphos:
 	PwMerged:
 		From: tyrano-rhamphos, tyrano-rhamphos
 	# No attack animation (it has no attack).
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: walk
@@ -502,6 +555,9 @@ tyrano-pteras:
 		HP: 230
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 11200
+		Diagonal: 9032
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 112
@@ -544,6 +600,9 @@ tyrano-dsunguri:
 		HP: 300
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 11200
+		Diagonal: 9032
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 112
@@ -561,7 +620,7 @@ tyrano-dsunguri:
 	# Unload at a place (the command panel's Unload button).
 	PwUnloadAt:
 	# No attack animation (it has no attack).
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: walk
@@ -592,9 +651,12 @@ tyrano-mutant:
 		HP: 550
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8800
+		Diagonal: 7920
 	Aircraft:
 		AltitudeVelocity: 0c22
-		Speed: 92
+		Speed: 88
 	RevealsShroud:
 		Range: 12c0
 	Armament:

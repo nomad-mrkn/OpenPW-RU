@@ -154,7 +154,7 @@ namespace OpenRA.Mods.Pw.Traits
 		[VoiceReference]
 		public readonly string Voice = "Action";
 
-		public override object Create(ActorInitializer init) { return new PwMeatEater(init.Self, this); }
+		public override object Create(ActorInitializer init) { return new PwMeatEater(init, this); }
 	}
 
 	public class PwMeatEater : ITick, IIssueOrder, IResolveOrder, IOrderVoice, INotifyIdle
@@ -183,10 +183,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public int Meat { get; private set; }
 
-		public PwMeatEater(Actor self, PwMeatEaterInfo info)
+		internal int LastMealTick { get; private set; } = -1;
+
+		public PwMeatEater(ActorInitializer init, PwMeatEaterInfo info)
 		{
 			this.info = info;
-			health = self.Trait<IHealth>();
+			health = init.Self.Trait<IHealth>();
+			Meat = init.GetValue<PwMeatAmountInit, int>(0);
 		}
 
 		public void Store(int amount) => Meat += Math.Max(0, amount);
@@ -214,6 +217,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			healingTicks = 0;
 			Meat--;
+			LastMealTick = self.World.WorldTick;
 			self.InflictDamage(self, new Damage(-1));
 		}
 
@@ -302,7 +306,7 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 	}
 
-	[Desc("Heals Amount HP every Interval ticks on its own (wild creatures: 1 every 32, Pw.exe FUN_0046089a).")]
+	[Desc("Heals Amount HP on each Interval world tick, outside construction and when not eating meat.")]
 	public class PwRegeneratesInfo : TraitInfo, Requires<IHealthInfo>
 	{
 		public readonly int Amount = 1;
@@ -315,7 +319,6 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		readonly PwRegeneratesInfo info;
 		readonly IHealth health;
-		int ticks;
 
 		public PwRegenerates(Actor self, PwRegeneratesInfo info)
 		{
@@ -325,12 +328,16 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			if (++ticks < info.Interval)
+			if (self.World.WorldTick % Math.Max(1, info.Interval) != 0 || health.HP >= health.MaxHP ||
+				self.TraitOrDefault<UnderConstruction>() is { IsComplete: false, Info.FoundationBonus: 0 })
 				return;
 
-			ticks = 0;
-			if (health.HP < health.MaxHP)
-				self.InflictDamage(self, new Damage(-info.Amount));
+			// A meal replaces the passive step even when this tick consumes the last portion.
+			var eater = self.TraitOrDefault<PwMeatEater>();
+			if (eater != null && (eater.Meat > 0 || eater.LastMealTick == self.World.WorldTick))
+				return;
+
+			self.InflictDamage(self, new Damage(-info.Amount));
 		}
 	}
 }

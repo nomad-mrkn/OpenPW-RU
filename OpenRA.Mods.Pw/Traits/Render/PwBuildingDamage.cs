@@ -61,7 +61,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 
 		IEnumerable<IRenderable> IRender.Render(Actor self, WorldRenderer wr)
 		{
-			var band = DamageBand();
+			var band = DamageBand(health);
 			if (band == 0 || !construction.IsComplete || !frames.Available)
 				yield break;
 
@@ -81,7 +81,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 		// The body provides the building's screen bounds.
 		IEnumerable<Rectangle> IRender.ScreenBounds(Actor self, WorldRenderer wr) { yield break; }
 
-		int DamageBand()
+		internal static int DamageBand(IHealth health)
 		{
 			if (health.IsDead)
 				return 0;

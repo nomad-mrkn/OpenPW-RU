@@ -54,13 +54,16 @@ namespace OpenRA.Mods.Pw.ServerTraits
 			});
 		}
 
+		internal static bool IsPrivateGame(World world) =>
+			Game.IsCurrentWorld(world) && CurrentServerSettings.Target is { } target
+				&& PrivateEndpoints.ContainsKey(target.ToString());
+
 		internal static bool AllowsCheats(World world)
 		{
 			var cutoff = world.LobbyInfo.GlobalSettings.OptionOrDefault(PrivateSessionOption, null);
 			return world.Type == WorldType.Regular && world.LobbyInfo.NonBotClients.Count() == 1
 				&& Exts.TryParseInt32Invariant(cutoff, out var lastIneligibleFrame) && Game.NetFrameNumber > lastIneligibleFrame
-				&& (world.IsReplay || (Game.IsCurrentWorld(world) && CurrentServerSettings.Target is { } target
-					&& PrivateEndpoints.ContainsKey(target.ToString())));
+				&& (world.IsReplay || IsPrivateGame(world));
 		}
 	}
 }

@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Linq;
 using System.Numerics;
 using OpenRA.Mods.Common.LoadScreens;
 using OpenRA.Primitives;
@@ -21,27 +22,44 @@ namespace OpenRA.Mods.Pw
 		[FluentReference]
 		const string VerifyingHd = "loadscreen-verifying-hd";
 
-		int startupThread;
+		[FluentReference]
+		const string LoadingHd = "loadscreen-loading-hd";
+
+		int loadingThread;
 		int sheets;
 		int displayedSheets;
 		long lastDisplay;
 
 		public override void StartGame(Arguments args)
 		{
-			startupThread = Environment.CurrentManagedThreadId;
-			try
-			{
-				base.StartGame(args);
-			}
-			finally
-			{
-				startupThread = 0;
-			}
+			Game.BeforeGameStart += BeginMap;
+			Game.AfterGameStart += EndMap;
+			base.StartGame(args);
 		}
+
+		protected override void Dispose(bool disposing)
+		{
+			Game.BeforeGameStart -= BeginMap;
+			Game.AfterGameStart -= EndMap;
+			base.Dispose(disposing);
+		}
+
+		void BeginMap()
+		{
+			if (!Game.ModData.SpriteLoaders.OfType<PwPngSheetLoader>().Any(l => l.StartupCategories != PwHdCategory.None && l.InstalledPack != null))
+				return;
+
+			loadingThread = Environment.CurrentManagedThreadId;
+			sheets = 0;
+			displayedSheets = -1;
+			Display();
+		}
+
+		void EndMap() => loadingThread = 0;
 
 		internal void BeginHdSheet()
 		{
-			if (startupThread != Environment.CurrentManagedThreadId)
+			if (loadingThread != Environment.CurrentManagedThreadId)
 				return;
 
 			sheets++;
@@ -50,7 +68,7 @@ namespace OpenRA.Mods.Pw
 
 		public override void Display()
 		{
-			if (sheets == 0 || startupThread != Environment.CurrentManagedThreadId)
+			if (loadingThread != Environment.CurrentManagedThreadId)
 			{
 				base.Display();
 				return;
@@ -58,10 +76,10 @@ namespace OpenRA.Mods.Pw
 
 			var renderer = Game.Renderer;
 			if (renderer?.Fonts == null || sheets == displayedSheets ||
-				(displayedSheets > 0 && Game.RunTime - lastDisplay < 200))
+				(displayedSheets >= 0 && Game.RunTime - lastDisplay < 200))
 				return;
 
-			var message = FluentProvider.GetMessage(VerifyingHd, "sheet", sheets);
+			var message = sheets == 0 ? FluentProvider.GetMessage(LoadingHd) : FluentProvider.GetMessage(VerifyingHd, "sheet", sheets);
 			var font = renderer.Fonts["BigBold"];
 			var size = font.Measure(message);
 			renderer.BeginUI();

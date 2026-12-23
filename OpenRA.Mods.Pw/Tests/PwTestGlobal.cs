@@ -63,6 +63,9 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Give the unit the Move order to a cell, as a right click does (Lua's Move skips the order).")]
 		public void MoveOrder(Actor unit, CPos cell) => Resolve(unit, new Order("Move", unit, Target.FromCell(unit.World, cell), false));
 
+		[Desc("Give a Move order at a world position, retaining the click inside the cell.")]
+		public void MoveToPosition(Actor unit, WPos position) => Resolve(unit, new Order("Move", unit, Target.FromPos(position), false));
+
 		[Desc("Send a unit with the Attack command to a place, as the command panel's button and a click do (the real ",
 			"AttackMove order; Lua's AttackMove queues the activity itself, without the order).")]
 		public void AttackMove(Actor unit, CPos cell) => Resolve(unit, new Order("AttackMove", unit, Target.FromCell(unit.World, cell), false));
@@ -153,7 +156,7 @@ namespace OpenRA.Mods.Pw.Tests
 			return buildable == null || player.PlayerActor.Trait<TechTree>().HasPrerequisites(buildable.Prerequisites);
 		}
 
-		[Desc("Population in use: units plus everything in the training queues.")]
+		[Desc("Population in use: units, including builders inside sites, plus reserved supply in the training queues.")]
 		public int PopulationUsed(Player player) => PwPopulation.Used(player);
 
 		[Desc("Population limit: what the player's finished buildings provide.")]

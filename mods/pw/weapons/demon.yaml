@@ -15,7 +15,8 @@ SkeletonArrow:
 	Projectile: PwBullet
 		Image: weapon-skeleton-arrows
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 22
 	Report: weapon-skeleton-arrows-0.wav
@@ -80,7 +81,8 @@ KingDemonFire:
 	Projectile: PwBullet
 		Image: weapon-kingdemon-fire
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 		Mode: 4
 		TrailImage: weapon-kingdemon-fire
 		TrailSequences: trail
@@ -101,7 +103,9 @@ NoiseWave:
 	Projectile: PwBullet
 		Image: weapon-noise-wave
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 640
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 26
 	Report: weapon-noise-wave-0.wav
@@ -132,6 +136,10 @@ ZombieHit:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 30
 
+Zombie2Hit:
+	Inherits: ZombieHit
+	ReloadDelay: 62
+
 # The Imp's blow: no weapon file in its type record, so no sound or impact art.
 ImpHit:
 	Inherits: ^Melee
@@ -139,7 +147,7 @@ ImpHit:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 30
 
-# Volcano: the Demon tower's lava shot at ground or air (20 px per tick).
+# Volcano: the Demon tower's lava shot at ground or air (20 two-pixel steps per tick).
 VolcanoShot:
 	Inherits: ^Thrown
 	ValidTargets: Ground, Air
@@ -148,7 +156,8 @@ VolcanoShot:
 	Projectile: PwBullet
 		Image: weapon-volcano
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		Speed: 640
 	Warhead@1Dam: SubtractArmorDamage
 		ValidTargets: Ground, Air
 		Damage: 40

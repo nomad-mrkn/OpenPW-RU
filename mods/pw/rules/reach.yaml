@@ -1,5 +1,11 @@
 # CHR 0x370: left, top, width and height in pixels relative to the unit position.
 # Only the attackers inheriting this mixin use rectangle reach on direct orders.
+# Small infantry approach in CHR steps, then use the four open melee sides.
+^FootReach:
+	Inherits: ^DinosaurReach
+	PwRectangleArmament:
+		ApproachOnly: true
+
 ^DinosaurReach:
 	PwRectangleArmament:
 		Bounds:

@@ -195,7 +195,7 @@ do
     local function FinishWhenDone(_, deadline) Deadline = math.max(Deadline, deadline) end
     local FallOut, FirstHit, MoraleArmour, MoraleAttack, WorldLoaded, enemy, me
     -- The Chief (docs/game/rules.md): morale and Fall out.
-    -- 1. Morale: Primitive units within 5 cells of their Chief attack and defend 10% better.
+    -- 1. Morale: 50% attack within 5 cells of the Chief and the Primitive armour bonus.
     -- 2. Fall out needs its upgrade; then, for 80 of his 100 mana, it wears an enemy down to 1 HP without killing it.
     -- 3. Mana refills over time.
     WorldLoaded = function()
@@ -204,6 +204,24 @@ do
 
         Later(5, MoraleAttack)
         Later(5, MoraleArmour)
+        -- Allies of other races receive the attack bonus before the Chief's own 40 armour.
+        -- PW observations: 30 + 15 - 40 = 5. With odd attack, 35 + 17 - 40 = 12.
+        Later(5, function()
+            for _, sample in ipairs({ { "elf-ranger", 4, 5 }, { "tyrano-velocis", 16, 12 } }) do
+                local fighter = Actor.Create(sample[1], true, { Owner = me, Location = At(35, sample[2]) })
+                local chief = Actor.Create("primitive-chief", true, { Owner = me, Location = At(38, sample[2]) })
+                fighter.Stance = "HoldFire"
+                chief.Stance = "HoldFire"
+                Later(2, function() PwTest.OrderOn(fighter, "ForceAttack", chief) end)
+                WaitFor(sample[1] .. " strikes allied Chief", 100, function() return chief.Health < chief.MaxHealth end,
+                    function(ok)
+                        if ok then
+                            Check(chief.MaxHealth - chief.Health == sample[3], sample[1] .. " receives morale before armour")
+                            fighter.Stop()
+                        end
+                    end)
+            end
+        end)
         Later(5, FallOut)
         FinishWhenDone("CHIEF", 2500)
     end

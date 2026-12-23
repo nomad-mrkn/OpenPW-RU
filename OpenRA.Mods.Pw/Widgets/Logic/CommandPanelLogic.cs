@@ -13,10 +13,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Graphics;
-using OpenRA.Mods.Common.Orders;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
@@ -27,8 +27,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	// The command panel's slot buttons (SLOT_0, SLOT_1, …, each with an ICON sprite and a PROGRESS label), in two groups:
 	// - Orders (SLOT_0-5), for selected units that move, each command always in the same place: Attack (attack-move, then
 	//   a click on the map), Hunt (a toggle, PwHunter), Patrol (then a click: back and forth, PwPatrol); Hold (stop and
-	//   fight only within range until the next order, PwHold), Guard (then a click on a friendly unit: follow and protect
-	//   it, the engine's Guard), and Share meat when two or more meat eaters have some. A command none of the selected
+	//   fight only within range until the next order, PwHold), Guard (stop with pursuit enabled, PwGuard),
+	//   and Share meat when two or more meat eaters have some. A command none of the selected
 	//   units can use is greyed out; the group is hidden when nothing selected moves.
 	// - The action grid (SLOT_6 on), shared with the Orders: a worker's build list (Builder; a click enters placement
 	//   mode), what one producing building trains (click queues one, right click or Shift+click cancels one), the Chief's
@@ -44,12 +44,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		internal const int SlotColumns = 8, SlotRows = 2;
 		const int TotalSlots = OrderSlots + SlotColumns * SlotRows;
 		const int FirstAbilitySlot = OrderSlots + 5;
-		const int BaseBuildingsSlot = OrderSlots + 8, WarBuildingsSlot = OrderSlots + 9;
+		const int BaseBuildingsSlot = OrderSlots + 8, WarBuildingsSlot = OrderSlots + 9, TechBuildingsSlot = OrderSlots + 10;
 		const int AttackSlot = 0, HuntSlot = 1, PatrolSlot = 2, HoldSlot = 3, GuardSlot = 4, ShareMeatSlot = 5;
 
 		readonly World world;
 		readonly SlotButtonWidget[] slots;
 		readonly Func<bool> firstAbilitySlotIsVisible;
+		readonly HotkeyReference baseBuildingsKey, warBuildingsKey, techBuildingsKey;
+		readonly HotkeyReference trainWorkerKey, gatheringKey, escapeKey;
 		Actor paletteBuilder;
 		int? openBuildingGroup;
 
@@ -62,24 +64,31 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			_ => slot - OrderSlots
 		};
 
-		// The Orders' keys, set in the hotkey settings: the engine's AttackMove and Guard (A, D) and PW's Hunt, Patrol and
-		// Hold (hotkeys.yaml: Z, P, H, the original's).
+		// Guard uses the original G and retains the engine's D as a second binding.
 		readonly HotkeyReference attackMoveKey;
 		readonly HotkeyReference patrolKey;
 		readonly HotkeyReference huntKey;
 		readonly HotkeyReference holdKey;
 		readonly HotkeyReference guardKey;
+		readonly HotkeyReference guardAlternateKey;
 		static readonly HotkeyReference NoKey = new();
 
 		[ObjectCreator.UseCtor]
 		public CommandPanelLogic(Widget widget, World world, ModData modData)
 		{
 			this.world = world;
+			baseBuildingsKey = modData.Hotkeys["PwBaseBuildings"];
+			warBuildingsKey = modData.Hotkeys["PwWarBuildings"];
+			techBuildingsKey = modData.Hotkeys["PwTechBuildings"];
 			attackMoveKey = modData.Hotkeys["AttackMove"];
 			patrolKey = modData.Hotkeys["Patrol"];
 			huntKey = modData.Hotkeys["Hunt"];
 			holdKey = modData.Hotkeys["Hold"];
 			guardKey = modData.Hotkeys["Guard"];
+			guardAlternateKey = modData.Hotkeys["GuardAlternate"];
+			trainWorkerKey = modData.Hotkeys["B"];
+			gatheringKey = modData.Hotkeys["G"];
+			escapeKey = modData.Hotkeys["escape"];
 			var template = widget.Get<SlotButtonWidget>("SLOT_0");
 			slots = new SlotButtonWidget[TotalSlots];
 			slots[0] = template;
@@ -118,24 +127,65 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 
 			slots[FirstAbilitySlot].IsVisible = firstAbilitySlotIsVisible;
-			// Only training and spells cast on their own take the right button; only the Orders have keys.
+			// Clear the previous selection's mouse actions and contextual keys.
 			foreach (var slot in slots)
 			{
 				slot.Visible = false;
 				slot.OnRightClick = null;
 				slot.Key = NoKey;
+				slot.AlternateKey = null;
+			}
+
+			if (world.OrderGenerator is PwAttackMoveOrderGenerator or PatrolOrderGenerator or BuildAtCellOrderGenerator
+				or AbilityOrderGenerator { IsRally: true })
+			{
+				openBuildingGroup = null;
+				ShowCancel(slots[OrderSlots], () => true, world.CancelInputMode);
+				slots[OrderSlots].Key = escapeKey;
+				return;
+			}
+
+			if (producer?.CurrentActivity is ConstructBuilding { IsLightningActive: true } channel &&
+				channel.Site is { IsInWorld: true, IsDead: false } site && site.Owner == world.LocalPlayer &&
+				site.TraitOrDefault<UnderConstruction>() is { IsComplete: false } active && active.Builder == producer)
+			{
+				openBuildingGroup = null;
+				ShowCancel(slots[OrderSlots], () => active.CanCancel(site),
+					() => world.IssueOrder(new Order(UnderConstruction.CancelOrderID, site, false)));
+				slots[OrderSlots].Key = escapeKey;
+				return;
+			}
+
+			// The healer keeps its passive command beside the portrait. Reserve
+			// grid space for learned spells only after their research completes.
+			if (producer != null && producer.TraitsImplementing<PwSpell>().Any(s => s.Info.AutoHeal))
+			{
+				ShowPatrol(slots[0], selected);
+				ShowGuard(slots[1], selected);
+				ShowHold(slots[2], selected);
+				var next = 3;
+				foreach (var spell in producer.TraitsImplementing<PwSpell>())
+					if (!spell.Info.AutoHeal && spell.IsUnlocked(producer) && next < OrderSlots)
+						ShowSpell(slots[next++], producer, spell);
+
+				return;
 			}
 
 			ShowOrders(selected);
 
 			if (producer != null && selected.All(a => !a.Info.HasTraitInfo<IMoveInfo>())
 				&& producer.TraitOrDefault<PwDefenseAttack>() is { } defense && defense.CanAim(producer))
+			{
 				ShowDefenseAttack(slots[OrderSlots], producer, defense);
+				if (finished && producer.TraitOrDefault<PwHold>() != null)
+					ShowGuard(slots[OrderSlots + 1], [producer]);
+			}
 
 			if (!finished)
 			{
 				ShowCancel(slots[OrderSlots], () => construction.CanCancel(producer),
 					() => world.IssueOrder(new Order(UnderConstruction.CancelOrderID, producer, false)));
+				slots[OrderSlots].Key = escapeKey;
 				return;
 			}
 
@@ -193,6 +243,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		// can use it; Share meat only when it can be done. Hidden when nothing selected moves.
 		void ShowOrders(Actor[] selected)
 		{
+			if (openBuildingGroup != null)
+				return;
+
 			var movers = selected.Where(a => a.Info.HasTraitInfo<IMoveInfo>()).ToArray();
 			if (movers.Length == 0)
 				return;
@@ -221,7 +274,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			else
 				ShowUnavailable(slots[HoldSlot], "command-hold", "label-hold");
 
-			var guards = movers.Where(a => a.Info.HasTraitInfo<GuardInfo>()).ToArray();
+			var guards = holders.Where(a => a.Info.HasTraitInfo<GuardInfo>()).ToArray();
 			if (guards.Length > 0)
 				ShowGuard(slots[GuardSlot], guards);
 			else
@@ -268,14 +321,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.Key = holdKey;
 		}
 
-		// Then a click on a friendly unit or building: they follow it and fight what attacks it (the engine's Guard).
-		void ShowGuard(ButtonWidget slot, Actor[] guards)
+		// Guard takes effect here, even when another command is waiting for a map click.
+		void ShowGuard(SlotButtonWidget slot, Actor[] guards)
 		{
 			var icon = CommandIcon("command-guard");
 			slot.Visible = true;
 			slot.GetText = () => "";
 			slot.IsDisabled = () => false;
-			slot.IsHighlighted = () => false;
+			slot.IsHighlighted = () => guards.Any(CanCommand) && guards.All(g => !CanCommand(g) || g.Trait<PwHold>().Guarding);
 			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage("label-guard"), guardKey);
 			slot.GetTooltipDesc = () => FluentProvider.GetMessage("tooltip-guard");
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
@@ -283,10 +336,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.OnClick = () =>
 			{
 				var live = guards.Where(CanCommand).ToArray();
-				if (live.Length > 0)
-					world.OrderGenerator = new GuardOrderGenerator(world, live, "Guard", "guard");
+				if (live.Length == 0)
+					return;
+
+				world.CancelInputMode();
+				foreach (var guard in live)
+					world.IssueOrder(new Order(PwHold.GuardOrderID, guard, false));
 			};
 			slot.Key = guardKey;
+			slot.AlternateKey = guardAlternateKey;
 		}
 
 		bool CanCommand(Actor actor) => actor.IsInWorld && !actor.IsDead && actor.Owner == world.LocalPlayer;
@@ -505,19 +563,34 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				.OrderBy(a => a.TraitInfoOrDefault<BuildableInfo>()?.BuildPaletteOrder ?? 9999)
 				.ToArray();
 
-			if (builderActor.Info.Name == "primitive-buildman")
+			var actions = FreeActions();
+			var basic = builder.Info.BaseBuildings;
+			var military = builder.Info.WarBuildings;
+			if (basic.Length > 0)
 			{
-				ShowBuildingGroup(builderActor, BaseBuildingsSlot, "label-selection-base-buildings", "primitive-sanctuary");
-				ShowBuildingGroup(builderActor, WarBuildingsSlot, "label-selection-war-buildings", "primitive-powerhouse");
 				if (openBuildingGroup == null)
+				{
+					ShowBuildingGroup(builderActor, BaseBuildingsSlot, "label-selection-base-buildings", "command-base", baseBuildingsKey);
+					ShowBuildingGroup(builderActor, WarBuildingsSlot, "label-selection-war-buildings", "command-war", warBuildingsKey);
+					ShowBuildingGroup(builderActor, TechBuildingsSlot, "label-selection-tech-buildings", "command-tech", techBuildingsKey);
 					return;
+				}
 
-				// The captures establish the category buttons. Use OpenPW's economy and military roles for their contents.
-				types = types.Where(a => (a.Name is "primitive-sanctuary" or "primitive-house") == (openBuildingGroup == BaseBuildingsSlot))
-					.ToArray();
+				types = openBuildingGroup switch
+				{
+					BaseBuildingsSlot => basic.Intersect(builder.Info.Types).Select(t => world.Map.Rules.Actors[t]).ToArray(),
+					WarBuildingsSlot => types.Where(a => military.Contains(a.Name)).ToArray(),
+					_ => types.Where(a => !basic.Contains(a.Name) && !military.Contains(a.Name)).ToArray()
+				};
+				actions = slots.Skip(OrderSlots);
+				ShowCancel(slots[OrderSlots + types.Length], () => true, () =>
+				{
+					world.CancelInputMode();
+					openBuildingGroup = null;
+				});
 			}
 
-			foreach (var (slot, actorInfo) in FreeActions().Zip(types))
+			foreach (var (slot, actorInfo) in actions.Zip(types))
 			{
 				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 				var buildable = actorInfo.TraitInfoOrDefault<BuildableInfo>();
@@ -538,15 +611,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 		}
 
-		void ShowBuildingGroup(Actor builder, int index, string label, string image)
+		void ShowBuildingGroup(Actor builder, int index, string label, string image, HotkeyReference key)
 		{
 			var slot = slots[index];
 			var icon = CommandIcon(image);
 			slot.Visible = true;
 			slot.GetText = () => "";
-			slot.IsHighlighted = () => openBuildingGroup == index;
+			slot.IsHighlighted = () => false;
 			slot.IsDisabled = () => !CanCommand(builder);
-			slot.GetTooltipText = () => FluentProvider.GetMessage(label);
+			slot.Key = key;
+			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage(label), key);
 			slot.GetTooltipDesc = () => "";
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
@@ -556,7 +630,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					return;
 
 				world.CancelInputMode();
-				openBuildingGroup = openBuildingGroup == index ? null : index;
+				openBuildingGroup = index;
 			};
 		}
 
@@ -567,14 +641,31 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var techTree = producer.Owner.PlayerActor.Trait<TechTree>();
 			var items = queue.AllItems().OrderBy(a => a.TraitInfoOrDefault<BuildableInfo>()?.BuildPaletteOrder ?? 9999).ToArray();
 			var actions = slots.Skip(OrderSlots).ToArray();
-			for (var i = 0; i < actions.Length && i < items.Length; i++)
+			var sanctuary = producer.Info.Name == "primitive-sanctuary";
+			if (sanctuary && producer.TraitOrDefault<RallyPoint>() != null)
+				ShowRally(actions[2], producer);
+
+			var nextUnit = 0;
+			var nextUpgrade = SlotColumns;
+			foreach (var actorInfo in items)
 			{
-				var slot = actions[i];
-				var actorInfo = items[i];
 				var name = actorInfo.Name;
 				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 
 				var research = actorInfo.HasTraitInfo<PwUpgradeInfo>();
+				var index = sanctuary && research ? nextUpgrade++ : nextUnit++;
+				var slot = index < actions.Length && !actions[index].Visible ? actions[index] : FreeAction();
+				if (slot == null)
+					break;
+
+				if (sanctuary)
+					slot.Key = name switch
+					{
+						"primitive-buildman" => trainWorkerKey,
+						"primitive-upgrade-gathering-amount-1" => gatheringKey,
+						_ => NoKey
+					};
+
 				Show(slot, actorInfo, cost, () =>
 				{
 					var ordered = queue.AllQueued().ToArray();
@@ -613,24 +704,43 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 
 			var active = queue.CurrentItem();
-			if (active != null && items.Length < actions.Length && world.Map.Rules.Actors[active.Item].HasTraitInfo<PwUpgradeInfo>())
-				ShowCancel(actions[items.Length], () => queue.CurrentItem() == active, () =>
+			if (active != null && world.Map.Rules.Actors[active.Item].HasTraitInfo<PwUpgradeInfo>()
+				&& actions.FirstOrDefault(s => !s.Visible) is { } cancel)
+			{
+				ShowCancel(cancel, () => queue.CurrentItem() == active, () =>
 				{
 					var latest = queue.AllQueued().LastOrDefault(item => world.Map.Rules.Actors[item.Item].HasTraitInfo<PwUpgradeInfo>());
 					if (latest != null)
 						world.IssueOrder(Order.CancelProduction(producer, latest.Item, 1));
 				});
+				cancel.Key = escapeKey;
+			}
 		}
 
-		static void ShowCancel(ButtonWidget slot, Func<bool> canCancel, Action cancel)
+		void ShowRally(SlotButtonWidget slot, Actor producer)
 		{
+			var icon = CommandIcon("command-unload");
 			slot.Visible = true;
-			slot.GetText = () => "×";
+			slot.GetText = () => "";
+			slot.IsHighlighted = () => false;
+			slot.IsDisabled = () => !CanCommand(producer);
+			slot.GetTooltipText = () => FluentProvider.GetMessage("label-primitive-rally");
+			slot.GetTooltipDesc = () => "";
+			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
+			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
+			slot.OnClick = () => world.OrderGenerator = new AbilityOrderGenerator(producer, "SetRallyPoint", targetString: null);
+		}
+
+		void ShowCancel(ButtonWidget slot, Func<bool> canCancel, Action cancel)
+		{
+			var icon = CommandIcon("command-cancel");
+			slot.Visible = true;
+			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
 			slot.IsDisabled = () => !canCancel();
 			slot.GetTooltipText = () => FluentProvider.GetMessage("button-cancel");
 			slot.GetTooltipDesc = () => "";
-			slot.Get<SpriteWidget>("ICON").GetSprite = () => null;
+			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
 			slot.OnClick = cancel;
 		}

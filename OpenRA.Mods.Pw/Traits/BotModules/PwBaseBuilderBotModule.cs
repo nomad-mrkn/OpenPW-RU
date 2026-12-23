@@ -147,7 +147,8 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			SavingFor = 0;
-			if (sites.Count >= Info.MaxConcurrentConstructions)
+			var approaching = owned.Count(a => a.CurrentActivity is ConstructBuilding { Approaching: true });
+			if (sites.Count + approaching >= Info.MaxConcurrentConstructions)
 				return;
 
 			var center = BaseCenter(owned, free);

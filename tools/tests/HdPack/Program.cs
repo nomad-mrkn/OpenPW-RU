@@ -59,6 +59,24 @@ var loader = new PwPngSheetLoader(root, manifestHash, inputHash);
 var selected = Frames(loader, "content|" + Sheet);
 Require(selected.Length == 2 && selected[0].Size == new Size(6, 6) && selected[1].Size == new Size(4, 6), "HD frame bounds differ.");
 Require(selected[0].Data[0] == 40 && selected[0].Data[4] == 42 && selected[1].Data[0] == 56, "HD selection did not sample the pinned producer texels.");
+var repeated = Frames(loader, Sheet);
+Require(repeated != selected && repeated[0] == selected[0], "A second map did not reuse the verified HD frames.");
+var tagged = Frames(stock, Sheet, MakePng(4, 1))[0];
+byte[] tag = [173, 0, 171, 255];
+tag.CopyTo(tagged.Data, 0);
+var sample = new byte[8 * 2 * 4];
+byte[] spill = [151, 21, 132, 255];
+spill.CopyTo(sample, 8);
+spill.CopyTo(sample, 16);
+spill.CopyTo(sample, 24);
+selected[0].Data.AsSpan(12, 4).CopyTo(sample.AsSpan(12, 4));
+PwPngSheetLoader.RestoreTeamColors(tagged, sample);
+Require(new[] { 0, 1, 8, 9 }.All(i => sample.AsSpan(i * 4, 4).SequenceEqual(tag)), "The HD owner tag differs from the standard color-shift input.");
+Require(sample.AsSpan(8, 4).SequenceEqual(tagged.Data.AsSpan(4, 4)) && sample.AsSpan(16, 4).SequenceEqual(tagged.Data.AsSpan(8, 4)) &&
+	sample.AsSpan(24, 4).SequenceEqual(spill),
+	"Only the nearby color bleed should change.");
+Require(sample.AsSpan(12, 4).SequenceEqual(selected[0].Data.AsSpan(12, 4)), "Adjacent non-team detail changed.");
+Console.WriteLine("HD owner tags, adjacent bleed, unrelated details and verified frame reuse");
 Require(Frames(loader, Oversized)[0].Size == expected[0].Size && Frames(loader, Ui)[0].Size == expected[0].Size,
 	"An oversized or chrome sheet used the HD route.");
 

@@ -29,6 +29,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Ticks of gathering per trip (default 48; the worker's gathering animation plays for this long).")]
 		public readonly int GatherTicks = PwTime.Ticks(48);
 
+		[Desc("One-based work sound cue in the worker's CHR record (0x245c).")]
+		public readonly int WorkSoundStep = 0;
+
 		[Desc("How far to look for another bush when one is empty.")]
 		public readonly WDist SearchRange = WDist.FromCells(16);
 

@@ -1,9 +1,13 @@
 label-tag-morale = Боевой дух
 tooltip-tag-morale = Вождь повышает атаку и броню ближайших союзных отрядов Первобытных.
+label-tag-detector = Детектор
+tooltip-tag-detector = Обнаруживает невидимых врагов в пределах обзора.
 label-selection-guard-short = Охрана
+label-primitive-rally = Указать точку сбора
 label-selection-hold-short = Стой
 label-selection-base-buildings = Базовые здания
 label-selection-war-buildings = Военные здания
+label-selection-tech-buildings = Технологические здания
 
 label-hunt-off = Охота (выкл.)
 label-hunt-on = Охота (вкл.)
@@ -29,3 +33,6 @@ label-selection-xp = Опыт { $xp }/{ $next }
 label-selection-supply = Лимит { $amount }
 label-stat-kp = Очки убийств { $hp }/{ $max }
 tooltip-stat-kp = Запас жизни демона. Расходуется на заклинания и пополняется при убийствах.
+label-selection-healing = Лечение
+label-selection-healing-off = Лечение выкл.
+tooltip-selection-healing = Щелчок выбирает цель лечения. Правая кнопка включает и выключает автолечение.

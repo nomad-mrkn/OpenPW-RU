@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using OpenRA.Effects;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Traits;
 
 namespace OpenRA.Mods.Pw.Effects
 {
@@ -57,7 +58,10 @@ namespace OpenRA.Mods.Pw.Effects
 			if (to.HorizontalLength <= speed)
 			{
 				if (dropOff.Owner == owner)
+				{
 					owner.PlayerActor.Trait<PlayerResources>().GiveCash(amount);
+					owner.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.Harvest(amount);
+				}
 
 				Remove();
 				return;

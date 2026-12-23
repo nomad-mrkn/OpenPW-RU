@@ -18,7 +18,7 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Activities
 {
 	// A worker repairs a damaged friendly building (Builder's repair order): it walks within RepairRange, then every
-	// RepairInterval ticks restores up to RepairStep HP for its share of RepairPercent of the building's value. It
+	// RepairInterval ticks restores up to RepairStep HP for RepairCost berries, including a partial last step. It
 	// stops when the building is whole, gone, or the owner can't pay for the next step. While it works it faces the
 	// building and has Builder.RepairCondition (its work animation); a worker that builds from range (the Elf Wizard)
 	// also casts its lightning at the building, as when building.
@@ -29,7 +29,7 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly Actor building;
 		readonly Builder builder;
 		int moveAttempts;
-		int remainingTicks;
+		int? startedAt;
 		int repairToken = Actor.InvalidConditionToken;
 		ElfLightningBeam lightning;
 
@@ -45,35 +45,36 @@ namespace OpenRA.Mods.Pw.Activities
 				return true;
 
 			var target = Target.FromActor(building);
-			if (!target.IsInRange(self.CenterPosition, builder.Info.RepairRange))
+			// The footprint search selects a cell by its center. A Wizard may occupy
+			// an outer subcell of that same cell, with no remaining path to walk.
+			var range = builder.Info.RepairRange;
+			if (!target.IsInRange(self.CenterPosition, range)
+				&& !(builder.Info.WorksFromRange && target.IsInRange(self.World.Map.CenterOfCell(self.Location), range)))
 			{
 				StopWorking(self);
 				if (moveAttempts++ >= MaxMoveAttempts)
 					return true;
 
-				QueueChild(self.Trait<IMove>().MoveWithinRange(target, builder.Info.RepairRange));
+				// A one-cell search about the centre of a 6x4 HQ finds no walkable cell.
+				QueueChild(MeleeAttack.MoveToFootprint(self, target, builder.Info.RepairRange));
 				return false;
 			}
 
 			StartWorking(self);
-			if (remainingTicks > 0)
-			{
-				remainingTicks--;
+			startedAt ??= self.World.WorldTick;
+			if (self.World.WorldTick - startedAt.Value < builder.Info.RepairStartDelay
+				|| self.World.WorldTick % System.Math.Max(1, builder.Info.RepairInterval) != 0)
 				return false;
-			}
 
 			var health = building.Trait<IHealth>();
 			var hpToRepair = System.Math.Min(builder.Info.RepairStep, health.MaxHP - health.HP);
 			if (hpToRepair <= 0 || health.MaxHP <= 0)
 				return true;
 
-			var cost = System.Math.Max(1, (int)((long)hpToRepair * builder.Info.RepairPercent * building.GetSellValue()
-				/ (health.MaxHP * 100L)));
-			if (!self.Owner.PlayerActor.Trait<PlayerResources>().TakeCash(cost, true))
+			if (!self.Owner.PlayerActor.Trait<PlayerResources>().TakeCash(builder.Info.RepairCost, true))
 				return true;
 
 			health.InflictDamage(building, self, new Damage(-hpToRepair), true);
-			remainingTicks = builder.Info.RepairInterval;
 			return false;
 		}
 
@@ -100,6 +101,7 @@ namespace OpenRA.Mods.Pw.Activities
 
 		void StopWorking(Actor self)
 		{
+			startedAt = null;
 			if (repairToken != Actor.InvalidConditionToken)
 				repairToken = self.RevokeCondition(repairToken);
 

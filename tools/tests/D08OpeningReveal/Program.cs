@@ -73,6 +73,8 @@ static class Program
 
 		Check(CameraCell() == new CPos(66, 74), "starts at the Demon base");
 		Check(world.FogObscures(hut) && !player.Shroud.IsExplored(nearby), "the Elf encounter starts under shroud");
+		var memory = player.FrozenActorLayer.FromID(hut.ActorID);
+		Check(memory != null && !memory.IsValid && !memory.HasRenderables, "the unseen hut has no visible snapshot");
 		WaitFor(() => Said(elfLine), () =>
 		{
 			// Shroud resolves sources during player ticks. Sample after that update.
@@ -81,6 +83,7 @@ static class Program
 			{
 				Check(player.Shroud.IsVisible(nearby) && !world.FogObscures(hut),
 					"the Elf building and surrounding terrain must be visible during the Gargoyle line");
+				Check(memory.IsValid && !memory.Visible, "the live hut replaces its snapshot in sight");
 				Check(CameraCell() == elfCamera, "the camera stays at the scripted Elf location");
 				Check(!player.Shroud.IsExplored(distant), "distant terrain stays under shroud");
 				Check(world.Selection.Actors.Count == 0, "the cut leaves selection empty");
@@ -91,6 +94,10 @@ static class Program
 					Check(CameraCell() == returnCamera, "the dialogue returns the camera to the Demon base");
 					Check(player.Shroud.IsExplored(nearby) && !player.Shroud.IsVisible(nearby),
 						"the opening grant expires and leaves the local exploration");
+					// The Null platform skips the render tick that captures the last visible sprites.
+					Sync.RunUnsynced(world, () => world.TickRender(renderer));
+					Check(world.FogObscures(hut) && memory.Visible && !memory.Hidden && memory.HasRenderables,
+						"the explored hut keeps its last visible sprites under fog");
 					Check(!player.Shroud.IsExplored(distant), "the return leaves distant terrain under shroud");
 					Check(world.Selection.Actors.Count == 0, "the return leaves selection empty");
 					Console.WriteLine($"Demon base return at world tick {world.WorldTick}, camera {CameraCell()}");

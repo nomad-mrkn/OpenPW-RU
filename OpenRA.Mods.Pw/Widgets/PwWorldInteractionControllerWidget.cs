@@ -12,6 +12,7 @@
 using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Orders;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
@@ -20,6 +21,14 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
+	// Child widgets keep their own scrolling. Consume bare wheel events before the
+	// engine's viewport controller can zoom the match underneath them.
+	public sealed class PwPlayerContainerWidget : ContainerWidget
+	{
+		public override bool HandleMouseInput(MouseInput mi) =>
+			mi.Event == MouseInputEvent.Scroll && mi.Modifiers == Modifiers.None;
+	}
+
 	public sealed class PwWorldInteractionControllerWidget : WorldInteractionControllerWidget
 	{
 		readonly WorldRenderer worldRenderer;
@@ -63,6 +72,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			var clicked = isClick ? SelectionUtils.SelectHighestPriorityActorAtPoint(World, pixel, mi.Modifiers).FirstOrDefault() : null;
 			selection.FromMouse = true;
 			selection.Clicked = clicked;
+			selection.KeepBuilding = isClick && clicked == null && World.OrderGenerator is UnitOrderGenerator
+				&& selection.Actors.Count == 1 && selection.Actors.First().Info.HasTraitInfo<BuildingInfo>()
+				&& World.ScreenMap.ActorsAtMouse(pixel).Any(x => x.Actor.Info.HasTraitInfo<BerryBushInfo>() && !World.FogObscures(x.Actor));
 			if (mi.Modifiers == Modifiers.Ctrl && clicked != null && clicked.Owner == World.LocalPlayer
 				&& World.OrderGenerator is UnitOrderGenerator)
 			{
@@ -86,6 +98,7 @@ namespace OpenRA.Mods.Pw.Widgets
 					attack.FromWorldViewport = false;
 
 				selection.FromMouse = false;
+				selection.KeepBuilding = false;
 				selection.Clicked = null;
 				selection.SameType = null;
 			}

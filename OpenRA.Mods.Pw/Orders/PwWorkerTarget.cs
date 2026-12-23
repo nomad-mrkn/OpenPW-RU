@@ -19,39 +19,37 @@ namespace OpenRA.Mods.Pw.Orders
 {
 	internal static class PwWorkerTarget
 	{
-		// Buildman.chr +0x370: left, top, width, height. Formation adds a two-pixel gap.
-		const int Left = -7, Top = -2, Width = 20 + 2, Height = 16 + 2;
+		// CHR +0x370 footprint in pixels. The formation adds a two-pixel gap.
+		const int Gap = 2;
 		const int Cell = 32, Pixel = 1024 / Cell;
 		const byte PixelOffset = 1;
 
 		static int2 Pixels(WPos p) => new(p.X / Pixel, p.Y / Pixel);
 
 		// The original compares the area of the padded footprints with their enclosing rectangle.
-		// Only the observed compact ranks (two and three) and translated pair are supported.
-		static int2[] Expand(int2 click, int2[] positions)
+		static int2[] Expand(int2 click, int2[] positions, PwWorkerSpacingInfo info)
 		{
 			var count = positions.Length;
-			var left = positions.Min(p => p.X) + Left;
-			var top = positions.Min(p => p.Y) + Top;
-			var right = positions.Max(p => p.X) + Left + Width;
-			var bottom = positions.Max(p => p.Y) + Top + Height;
+			var width = info.Width.Length / Pixel + Gap;
+			var height = info.Height.Length / Pixel + Gap;
+			var left = positions.Min(p => p.X) + info.Origin.X;
+			var top = positions.Min(p => p.Y) + info.Origin.Y;
+			var right = positions.Max(p => p.X) + info.Origin.X + width;
+			var bottom = positions.Max(p => p.Y) + info.Origin.Y + height;
 			var area = (right - left) * (bottom - top);
-			var packed = count * Width * Height;
-			if (packed >= area)
-				return null;
-
+			var packed = count * width * height;
 			if ((click.X < left || click.X > right || click.Y < top || click.Y > bottom) && packed >= area / 4)
 			{
-				if (count != 2)
-					return null;
-
 				var center = new int2((left + right) / 2, (top + bottom) / 2);
 				return positions.Select(p => click + p - center).ToArray();
 			}
 
+			if (count > 3 || packed >= area)
+				return null;
+
 			var radius = (int)Math.Round(Math.Sqrt(packed)) / 2;
 			var start = click - new int2(radius, radius);
-			return positions.Select((_, i) => start + new int2(i % 2 * Width, i / 2 * Height)).ToArray();
+			return positions.Select((_, i) => start + new int2(i % 2 * width, i / 2 * height)).ToArray();
 		}
 
 		static bool OnMap(Map map, int2 p) =>
@@ -59,11 +57,11 @@ namespace OpenRA.Mods.Pw.Orders
 			map.Contains(new CPos(p.X / Cell, p.Y / Cell));
 
 		static bool Worker(Actor actor) => actor != null && actor.IsInWorld && !actor.IsDead && !actor.Disposed &&
-			actor.Info.Name == "primitive-buildman" && actor.TraitOrDefault<PwWorkerSpacing>() != null;
+			actor.TraitOrDefault<PwWorkerSpacing>() != null;
 
 		// CPos packs two signed 12-bit coordinates. Absolute map pixels already overflow on P01.
-		// The translated pair can span at most 4 * 2 padded widths or heights. Allow a cell for rounding.
-		static bool Fits(int2 offset) => Math.Abs((long)offset.X) <= 4 * Width + Cell && Math.Abs((long)offset.Y) <= 4 * Height + Cell;
+		// Bound the displacement from a native rank in either direction.
+		static bool Fits(int2 offset) => Math.Abs((long)offset.X) <= 4 * Cell && Math.Abs((long)offset.Y) <= 4 * Cell;
 
 		internal static bool TryDecode(Order order, out int2 pixel)
 		{
@@ -91,10 +89,10 @@ namespace OpenRA.Mods.Pw.Orders
 			var owner = world.LocalPlayer;
 			var map = world.Map;
 
-			bool Open(CPos c) => map.Contains(c) && owner.Shroud.IsVisible(c) &&
+			bool Open(CPos c) => map.Contains(c) &&
 				!world.ActorMap.GetActorsAt(c).Any(a => a.OccupiesSpace is Building && a.CanBeViewedByPlayer(owner));
 
-			if (count is not (2 or 3) || owner == null || world.Selection.Actors.Count != count ||
+			if (count is < 2 or > 5 || owner == null || world.Selection.Actors.Count != count ||
 				orders[0].Subject != owner.PlayerActor || orders[0].ExtraActors == null ||
 				!orders[0].ExtraActors.SequenceEqual(orders.Skip(1).Select(o => o.Subject)) ||
 				!OnMap(map, click) || new CPos(click.X / Cell, click.Y / Cell) != cell || !Open(cell))
@@ -108,7 +106,7 @@ namespace OpenRA.Mods.Pw.Orders
 			{
 				var move = moves[i];
 				var actor = move.Subject;
-				if (!Worker(actor) || actor.Owner != owner || !actor.IsIdle || !world.Selection.Actors.Contains(actor) ||
+				if (!Worker(actor) || actor.Info != moves[0].Subject.Info || actor.Owner != owner || !actor.IsIdle || !world.Selection.Actors.Contains(actor) ||
 					move.Queued || move.ExtraData != 0 || move.ExtraLocation != CPos.Zero)
 					return;
 
@@ -116,14 +114,12 @@ namespace OpenRA.Mods.Pw.Orders
 				if (mobile.IsTraitDisabled || mobile.IsTraitPaused || mobile.IsImmovable || !mobile.Info.LocomotorInfo.SharesCell)
 					return;
 
-				// A previous fallback may have reassigned this rank to a different cell.
-				var expected = count == 3 && i < 2 ? cell + new CVec(0, -1) : cell;
-				if (!Open(expected) || map.CellContaining(move.Target.CenterPosition) != expected ||
-					!mobile.CanExistInCell(cell) || !mobile.CanStayInCell(cell))
+				if (!Open(map.CellContaining(move.Target.CenterPosition)))
 					return;
 			}
 
-			var goals = Expand(click, moves.Select(o => Pixels(o.Subject.CenterPosition)).ToArray());
+			var goals = Expand(click, moves.Select(o => Pixels(o.Subject.CenterPosition)).ToArray(),
+				moves[0].Subject.Info.TraitInfo<PwWorkerSpacingInfo>());
 			if (goals == null)
 				return;
 
@@ -137,8 +133,9 @@ namespace OpenRA.Mods.Pw.Orders
 				var target = new CPos(goals[i].X / Cell, goals[i].Y / Cell);
 				var actor = moves[i].Subject;
 				var mobile = actor.Trait<Mobile>();
-				if (!Open(target) || !mobile.CanExistInCell(target) || !mobile.CanStayInCell(target) ||
-					!mobile.PathFinder.PathExistsForLocomotor(mobile.Locomotor, actor.Location, target))
+				if (!Open(target) || (!owner.Shroud.IsExplored(target) ? !mobile.Info.LocomotorInfo.MoveIntoShroud :
+					!mobile.CanExistInCell(target) || !mobile.CanStayInCell(target) ||
+					!mobile.PathFinder.PathExistsForLocomotor(mobile.Locomotor, actor.Location, target)))
 					return;
 
 				offsets[i] = new CPos(delta.X, delta.Y, PixelOffset);

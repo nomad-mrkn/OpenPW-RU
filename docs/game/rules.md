@@ -105,7 +105,7 @@ Damage per hit (C, `0x457cc4`):
 
     damage = max(1, attacker attack + attack upgrades − (target armour + armour upgrades))
 
-- The attacker's side is ×1.5 under a status effect (unit flags 0x1f000, likely Morale).
+- Morale adds half the attack, rounded down, before armour (unit flags 0x1f000, 0x457d29).
 - The target's armour is raised by a percentage under a shield effect (flags 0xc00).
 - Weapons with a splash radius (weapon record 0x1f8) hit everything inside it
   ([effect.md](../formats/effect.md)).
@@ -203,15 +203,20 @@ the BowMachine still leaves nothing.
 
 ## Repairs
 
-In the mod, a worker ordered onto a damaged, finished friendly building repairs it (`Builder`, `RepairBuildingActivity`):
-up to 7 HP every 24 ticks, each step paid as its share of 20% of the building's value (at least 1 berry), as OpenRA's
-defaults. It stops when the building is whole or the berries run out.
+A Buildman, Dinos or Wizard can repair a finished, damaged friendly building. On each fourth original tick each
+worker in range spends 2 berries to restore up to 5 HP, including the last partial step. Workers stop once the owner
+cannot pay or the building reaches full health. A Sanctuary missing 70 HP takes 14 steps and 28 berries.
+
+Insects cannot repair a DemonDen. A finished DemonDen or Tyrano Nest restores 1 HP every 64 original ticks at
+no cost. A wounded Velocis or Dilophos restores 1 HP every 32 original ticks. While the unit carries meat, it
+eats one portion every 8 original ticks for 1 HP in place of that slower healing. Campaign units keep the meat
+recorded in the mission's OBC record at offset `0x2c`.
 
 ## The Chief
 
-- Morale (help file, Special Abilities: "the Morale of chiefs can add to nearby primitive units"): Primitive units
-  within 5 cells of their Chief get +10% attack and +10% armour. The original values are not known; these are the
-  mod's.
+- Morale adds 50% attack to allies within 5 cells. In same-owner duels at 3 cells the Ranger hit the Chief for
+  30 + 15 - 40 = 5 and Velocis for 35 + 17 - 40 = 12. The nominal 5-cell radius and the Primitive units'
+  10% armour bonus remain mod settings. The Chief does not grant himself morale.
 - Fall out (`JW2_11` `Fall out.maz`, unlocked by the upgrade Improve Fall out for Chief): aimed at an enemy unit for
   80 mana (record 0x1e4); it wears the target's HP down to 1 (1 HP per tick) without killing it. The Chief has 100
   mana (`.chr` stat 4), regained at 1 every 16 ticks, as every unit with mana (C, `0x46090a`).

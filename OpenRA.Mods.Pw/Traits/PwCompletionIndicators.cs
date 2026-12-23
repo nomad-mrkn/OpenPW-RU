@@ -72,6 +72,7 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			var world = source.World;
 			var owner = source.Owner;
+			owner.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.Completed(type, completed);
 			if (!CanShow(world.LocalPlayer, owner))
 				return;
 

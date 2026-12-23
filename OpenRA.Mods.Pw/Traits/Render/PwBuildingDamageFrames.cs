@@ -36,7 +36,8 @@ namespace OpenRA.Mods.Pw.Traits.Render
 
 		internal sealed record Frame(Sprite Sprite, int2 Offset);
 		Frame[] frames;
-		internal PwDamageBlitter Blitter { get; private set; }
+		PwDamageBlitter blitter;
+		internal PwDamageBlitter Blitter => blitter ??= new PwDamageBlitter(Game.Renderer);
 		SheetBuilder sheets;
 
 		internal bool Available => frames != null;
@@ -71,7 +72,6 @@ namespace OpenRA.Mods.Pw.Traits.Render
 					}
 				}
 
-				Blitter = new PwDamageBlitter(Game.Renderer);
 				frames = loaded;
 			}
 			catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
@@ -118,7 +118,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 
 		void INotifyActorDisposing.Disposing(Actor self)
 		{
-			Blitter?.Dispose();
+			blitter?.Dispose();
 			sheets?.Dispose();
 		}
 	}

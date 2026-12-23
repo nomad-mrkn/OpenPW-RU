@@ -1,3 +1,9 @@
+hotkey-description-pw-game-menu = Open game menu
+hotkey-description-pw-speed-options = Adjust game speed
+hotkey-description-pw-next-group = Select next group
+pw-message-prompt = Message>
+pw-speed-ok = OK
+
 ## Shroud
 checkbox-fog-of-war =
     .label = Fog of War
@@ -81,7 +87,7 @@ tooltip-command-unavailable = None of the selected units can do this.
 label-hold = Hold
 tooltip-hold = They stop where they are and stay, attacking only enemies within reach, until given another order.
 label-guard = Guard
-tooltip-guard = Click a friendly unit or building: they follow it and fight what attacks it.
+tooltip-guard = Stop the current order and attack nearby enemies.
 label-share-meat = Share meat
 tooltip-share-meat = The selected units meet and split their meat evenly: { $total } among { $units }, { $each } each.
 label-ability-fall-out-locked = Fall out: research Improve Fall out for Chief at the Sanctuary
@@ -185,7 +191,23 @@ tooltip-stat-construction = Under construction: a Buildman inside is building it
 
 ## The main menu
 button-main-menu-intro = Intro
-tooltip-main-menu-intro-unavailable = The intro is not available yet.
+tooltip-main-menu-intro-unavailable = Import the opening movies from the play disc to watch the intro.
+pw-game-type = Game Type
+pw-type-melee = Melee
+pw-type-rank = Rank
+pw-type-map = Use Map Setting
+pw-type-observe = Melee Observer
+pw-type-sides = Top Vs Bottom
+pw-type-no-rank = Can't play rank game, need to connected server.
+pw-score-product = Product
+pw-score-kill = Kill
+pw-score-lost = Lost
+pw-score-build = Build
+pw-score-ruin = Ruin
+pw-score-razing = Razing
+pw-score-berry = Berry
+pw-score-total = Total Score
+pw-score-continue = CONTINUE
 button-singleplayer-menu-campaign = Campaign
 button-campaign-primitive = Primitive
 button-campaign-elf = Elf
@@ -198,12 +220,14 @@ tooltip-campaign-mission-locked = Win mission { $previous } first.
 
 ## PwEndScreenWidget
 label-end-elapsed = Elapsed time { $time }
+label-end-defeat = Your tribe has fallen
 label-end-continue = Click to continue
 
 ## hotkeys.yaml
 hotkey-description-patrol = Patrol
 hotkey-description-hold = Hold
 hotkey-description-hunt = Hunt
+hotkey-description-guard-alternate = Guard (alternate)
 
 ## Skirmish lobby display names (OPW-15). label-skirmish-game names the local server that
 ## Game.CreateLocalServer opens for a skirmish (the lobby title). map-title-<slug> and
@@ -230,3 +254,6 @@ map-title-6-dino-hunting = (6) Dino Hunting
 map-title-6-dino-hunting-fixed = (6) Dino Hunting Fixed
 map-title-6-hexa-war = (6) Hexa War
 map-title-8-jurassic-world = (8) Jurassic World
+
+label-stance-marker = H
+label-training-next = 2

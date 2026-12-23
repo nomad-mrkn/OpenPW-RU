@@ -130,7 +130,10 @@ Require(local.PlayerActor.Trait<PwUpgrades>().IsResearched("detection") && remot
 Require(Cues(local).Length == 2 && Cues(remote).Length == 0, "Only the local research completion emitted a cue");
 var researched = Cues(local)[1];
 CheckCue(researched, factory, "Research", world.WorldTick, map.Rules.Actors["detection"]);
-Require(Notice(researched) == "Исследование завершено: Improve StoneTower Detection", "Russian notice uses the completed upgrade tooltip");
+var detection = FluentProvider.GetMessage("actor-primitive-upgrade-stonetower-detection.name");
+Require(detection.Any(c => c >= '\u0400' && c <= '\u04ff') &&
+	Notice(researched) == FluentProvider.GetMessage("notification-research-completed", "name", detection),
+	"Russian notice uses the localized completed upgrade tooltip");
 Require(Field<Color>(built, "PulseColor") != Field<Color>(researched, "PulseColor"), "Construction and research visuals are distinct");
 Require(sound.Played.SequenceEqual([(1, true, WPos.Zero), (2, true, WPos.Zero)]), "Research retained the local head-relative completion sound");
 Start(otherFactory, "detection");

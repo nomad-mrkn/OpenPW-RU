@@ -47,43 +47,67 @@ namespace OpenRA.Mods.Pw.Orders
 					&& base.GetCursor(world, cell, worldPixel, mi) is { } ground && !ground.EndsWith("-blocked", StringComparison.Ordinal))
 				{
 					var target = TargetForInput(world, cell, worldPixel, mi);
-					if (AttackCursor(world, target, mi, order.GroupedActors) != null)
+					var direct = IsOwnedBuilding(world, target) ? new List<Order>() : null;
+					if (AttackCursor(world, target, mi, order.GroupedActors, direct) != null)
 						PwTargetFeedback.ConfirmAttack(world, target.Actor);
+
+					if (direct is { Count: > 0 })
+					{
+						foreach (var attack in direct)
+							yield return attack;
+
+						continue;
+					}
 				}
 
 				yield return order;
 			}
 		}
 
-		static string AttackCursor(World world, in Target target, MouseInput mi, IEnumerable<Actor> actors)
+		static bool IsOwnedBuilding(World world, in Target target) => target.Type == TargetType.Actor
+			&& target.Actor.Owner == world.LocalPlayer && target.Actor.Info.HasTraitInfo<BuildingInfo>();
+
+		static string AttackCursor(World world, in Target target, MouseInput mi, IEnumerable<Actor> actors, List<Order> direct = null)
 		{
 			if (target.Type != TargetType.Actor || world.IsGameOver)
 				return null;
 
 			var modifiers = TargetModifiers.None;
-			if (mi.Modifiers.HasModifier(Modifiers.Ctrl))
+			if (mi.Modifiers.HasModifier(Modifiers.Ctrl) || IsOwnedBuilding(world, target))
 				modifiers |= TargetModifiers.ForceAttack;
 			if (mi.Modifiers.HasModifier(Modifiers.Alt))
 				modifiers |= TargetModifiers.ForceMove;
 			if (mi.Modifiers.HasModifier(Modifiers.Shift))
 				modifiers |= TargetModifiers.ForceQueue;
 
+			string attackCursor = null;
 			foreach (var actor in actors)
 			{
 				if (actor.Owner != world.LocalPlayer || actor.IsDead || !actor.IsInWorld
 					|| !target.IsValidFor(actor) || !actor.Info.HasTraitInfo<AttackMoveInfo>())
 					continue;
 
-				foreach (var targeter in actor.TraitsImplementing<AttackBase>().SelectMany(a => ((IIssueOrder)a).Orders))
+				foreach (var attack in actor.TraitsImplementing<AttackBase>())
 				{
+					var issuer = (IIssueOrder)attack;
+					var targeter = issuer.Orders.FirstOrDefault();
 					var targetModifiers = modifiers;
 					string cursor = null;
-					if (targeter.CanTarget(actor, target, ref targetModifiers, ref cursor))
+					if (targeter == null || !targeter.CanTarget(actor, target, ref targetModifiers, ref cursor))
+						continue;
+
+					if (direct == null)
 						return cursor;
+
+					attackCursor ??= cursor;
+					if (issuer.IssueOrder(actor, targeter, target, targeter.IsQueued) is { } attackOrder)
+						direct.Add(attackOrder);
+
+					break;
 				}
 			}
 
-			return null;
+			return attackCursor;
 		}
 	}
 }

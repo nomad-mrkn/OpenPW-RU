@@ -20,7 +20,7 @@
 ^Melee:
 	Inherits: ^PwWeapon
 	Range: 1c256
-	Projectile: InstantHit
+	Projectile: PwContactHit
 	# The blow lands on the target itself: no graze for whoever stands beside it.
 	Warhead@1Dam: SubtractArmorDamage
 		Spread: 16

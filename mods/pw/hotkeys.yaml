@@ -3,6 +3,21 @@ Patrol: P
 	Types: Unit
 	Contexts: player
 
+PwBaseBuildings: B
+	Description: label-selection-base-buildings
+	Types: Unit
+	Contexts: builder
+
+PwWarBuildings: W
+	Description: label-selection-war-buildings
+	Types: Unit
+	Contexts: builder
+
+PwTechBuildings: T
+	Description: label-selection-tech-buildings
+	Types: Unit
+	Contexts: builder
+
 # The original's keys (its manual, ShortKey.htm): H Stop or Hold, Z Hunt. H was the engine's camera jump to the base,
 # which moves to Home.
 Hold: H
@@ -15,4 +30,30 @@ Hunt: Z
 	Types: Unit
 	Contexts: player
 
+Guard: G
+
+GuardAlternate: D
+	Description: hotkey-description-guard-alternate
+	Types: Unit
+	Contexts: player
+
 CycleBase: HOME
+
+# The PW command grid does not use the engine's numbered production shortcuts.
+-Production04:
+-Production10:
+
+PwGameMenu: F10
+	Description: hotkey-description-pw-game-menu
+	Types: World
+	Contexts: player
+
+PwSpeedOptions: F4
+	Description: hotkey-description-pw-speed-options
+	Types: World
+	Contexts: player
+
+PwNextGroup: BACKQUOTE
+	Description: hotkey-description-pw-next-group
+	Types: World
+	Contexts: player

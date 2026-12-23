@@ -34,7 +34,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (start == goal || start.Layer != 0 || goal.Layer != 0 || !ground(start) || !Clear(goal))
 				return null;
 
-			// Only a building on known passable terrain starts the bounded search.
+			// Callers supply the known region and its obstacles (buildings or terrain).
 			if (FirstObstacle(start, goal, Clear) is not CPos hit || !ground(hit))
 				return null;
 

@@ -6,6 +6,8 @@
 # The worker. It hovers (.chr 0x17c = 2): over ground and water, not over cliffs; ground weapons reach it, Traps don't.
 demon-insect:
 	Inherits: ^Worker
+	BerryGatherer:
+		WorkSoundStep: 21
 	Inherits@move: ^HoverMovement
 	Inherits@hover: ^Hovering
 	Inherits@race: ^Demon
@@ -25,6 +27,8 @@ demon-insect:
 	# It builds but can't repair: the original's Insect isn't ordered onto damaged buildings.
 	Builder:
 		Types: demon-demonden, demon-tomb, demon-deathden, demon-flyden, demon-magicden, demon-hell, demon-dirtyportal, demon-highportal, demon-volcano
+		BaseBuildings: demon-tomb, demon-volcano, demon-demonden
+		WarBuildings: demon-deathden, demon-flyden, demon-magicden, demon-hell
 		Repairs: false
 	# It doesn't repair, and has no build sequence.
 	-WithFacingSpriteBody@REPAIR:
@@ -43,6 +47,9 @@ demon-insect:
 		HP: 90
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: hover-worker
@@ -86,9 +93,15 @@ demon-skeleton:
 		HP: 90
 	PwArmor:
 		Value: 2
+	PwGroundStride:
+		East: 5,0
+		Southeast: 3,3
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
-		Speed: 88
+		Speed: 80
 	RevealsShroud:
 		Range: 8c0
 	Armament:
@@ -102,6 +115,8 @@ demon-mudman:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	PwMeleeAttack:
+		StructureReach: 56
 	Inherits@stealth: ^Invisible
 	PwHunter:
 		Radius: 5c0
@@ -132,6 +147,9 @@ demon-mudman:
 		HP: 200
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 9581
+		Diagonal: 9032
 	Mobile:
 		TurnSpeed: 256
 		Speed: 96
@@ -148,6 +166,8 @@ demon-kelpa:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	PwMeleeAttack:
+		StructureReach: 72
 	PwHunter:
 		Radius: 7c0
 	-Crushable:
@@ -177,9 +197,12 @@ demon-kelpa:
 		HP: 250
 	PwArmor:
 		Value: 5
+	PwDiagonalSpeed:
+		Cardinal: 14551
+		Diagonal: 12983
 	Mobile:
 		TurnSpeed: 256
-		Speed: 142
+		Speed: 146
 	RevealsShroud:
 		Range: 8c0
 	Armament:
@@ -231,6 +254,9 @@ demon-kingdemon:
 		HP: 400
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8875
+		Diagonal: 7347
 	Mobile:
 		TurnSpeed: 256
 		Speed: 89
@@ -277,6 +303,9 @@ demon-devil:
 		HP: 900
 	PwArmor:
 		Value: 35
+	PwDiagonalSpeed:
+		Cardinal: 9581
+		Diagonal: 9032
 	Mobile:
 		TurnSpeed: 256
 		Speed: 96
@@ -332,15 +361,25 @@ demon-risezombie1:
 	-PwAttackVoice:
 	RenderSprites:
 		Image: demon-risezombie1
+	PwDiagonalSpeed:
+		Cardinal: 6400
+		Diagonal: 4523
 	Mobile:
 		TurnSpeed: 256
 		Speed: 64
 
 demon-risezombie2:
 	Inherits: ^Zombie
+	Armament:
+		# The second animation lands one world tick later and repeats every 31 original ticks.
+		FireDelay: 9
+		Weapon: Zombie2Hit
 	-PwAttackVoice:
 	RenderSprites:
 		Image: demon-risezombie2
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Mobile:
 		TurnSpeed: 256
 		Speed: 80
@@ -369,6 +408,9 @@ demon-imp:
 		HP: 150
 	PwArmor:
 		Value: 5
+	PwDiagonalSpeed:
+		Cardinal: 9581
+		Diagonal: 9032
 	Mobile:
 		TurnSpeed: 256
 		Speed: 96
@@ -413,13 +455,16 @@ demon-deatheye:
 		HP: 100
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8800
+		Diagonal: 7920
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 88
 	RevealsShroud:
 		Range: 10c0
 	# No attack animation (it has no attack).
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: walk
@@ -446,6 +491,9 @@ demon-phantom:
 		HP: 300
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 10400
+		Diagonal: 9032
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 104
@@ -462,7 +510,7 @@ demon-phantom:
 		UnloadVoice: Action
 	# Unload at a place (the command panel's Unload button).
 	PwUnloadAt:
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: walk
@@ -497,6 +545,9 @@ demon-darkbat:
 		HP: 150
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 12000
+		Diagonal: 10151
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 120
@@ -538,6 +589,9 @@ demon-gargoyle:
 		HP: 300
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 7192
+		Diagonal: 5646
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 72
@@ -575,9 +629,12 @@ demon-warlock:
 		HP: 200
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8800
+		Diagonal: 7920
 	Mobile:
 		TurnSpeed: 256
-		Speed: 84
+		Speed: 88
 	RevealsShroud:
 		Range: 7c0
 	# Record 13: a poisonous cloud, 3 damage to every living thing within 112 px every tick (all its frames hit,

@@ -9,14 +9,17 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Graphics;
 using OpenRA.Mods.Common.Orders;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Traits.Render;
 using OpenRA.Orders;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -24,8 +27,8 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Orders
 {
-	// Placement mode after a build palette button: shows the building see-through under the cursor (its
-	// ActorPreviewPlaceBuildingPreview, centred on the cursor as the engine's placement does), with its footprint red where
+	// Placement mode after a build palette button: shows the building under the cursor (top-left cell at the pointer),
+	// with its footprint red where
 	// it can't go, and sends the chosen worker to build there on a confirming click; the other button cancels
 	// (TargetingButtons). A building without a preview shows its footprint's outline instead (white or red).
 	// Ported from OpenSYW.
@@ -69,16 +72,6 @@ namespace OpenRA.Mods.Pw.Orders
 			preview = previewInfo.CreatePreview(wr, actorInfo, init);
 		}
 
-		// The building's top-left cell: with a preview, the one that puts the building's centre under the cursor.
-		CPos TopLeft(CPos cell)
-		{
-			if (preview == null)
-				return cell;
-
-			var viewport = worldRenderer.Viewport;
-			return viewport.ViewToWorld(viewport.WorldToViewPx(viewport.ViewToWorldPx(Viewport.LastMousePos) + preview.TopLeftScreenOffset));
-		}
-
 		bool BuilderGone => builder.IsDead || builder.Disposed || !builder.IsInWorld;
 
 		MouseButton IOrderGenerator.ActionButton => TargetingButtons.Confirm;
@@ -100,12 +93,11 @@ namespace OpenRA.Mods.Pw.Orders
 				yield break;
 			}
 
-			var topLeft = TopLeft(cell);
-			if (!Builder.CanPlace(world, builder, actorInfo, buildingInfo, topLeft))
+			if (!Builder.CanPlace(world, builder, actorInfo, buildingInfo, cell))
 				yield break;
 
 			world.CancelInputMode();
-			yield return new Order(Builder.OrderID, builder, Target.FromCell(world, topLeft), false)
+			yield return new Order(Builder.OrderID, builder, Target.FromCell(world, cell), false)
 			{
 				TargetString = actorType,
 				SuppressVisualFeedback = true,
@@ -122,18 +114,49 @@ namespace OpenRA.Mods.Pw.Orders
 
 		void IOrderGenerator.SelectionChanged(World world, IEnumerable<Actor> selected) { }
 
-		// The building see-through; its footprint red over it where it can't be placed (the whole footprint: placement
-		// can fail for the footprint as a whole, too close to a berry bush).
+		// Keep the engine's red footprint for invalid sites, including those too close to a berry bush.
 		IEnumerable<IRenderable> IOrderGenerator.Render(WorldRenderer wr, World world)
 		{
 			MakePreview(wr);
 			if (BuilderGone || preview == null)
 				return [];
 
-			var topLeft = TopLeft(wr.Viewport.ViewToWorld(Viewport.LastMousePos));
+			var topLeft = wr.Viewport.ViewToWorld(Viewport.LastMousePos);
 			var cellType = Builder.CanPlace(world, builder, actorInfo, buildingInfo, topLeft) ? PlaceBuildingCellType.Valid : PlaceBuildingCellType.Invalid;
 			var footprint = buildingInfo.Tiles(topLeft).ToDictionary(t => t, _ => cellType);
-			return preview.Render(wr, topLeft, footprint);
+			var renderables = preview.Render(wr, topLeft, footprint);
+			return cellType == PlaceBuildingCellType.Valid ? TintBase(renderables) : renderables;
+		}
+
+		static IEnumerable<IRenderable> TintBase(IEnumerable<IRenderable> renderables)
+		{
+			foreach (var r in renderables)
+			{
+				if (r is not SpriteRenderable sprite || PwTeamColorSprites.GetSprite(sprite) is not { } source)
+				{
+					yield return r;
+					continue;
+				}
+
+				yield return sprite.WithAlpha(1f);
+
+				// Sample the same alpha mask below the roof. SpriteRenderable rounds each half-height
+				// down when centering, so the cropped frame needs its own integer offset.
+				var b = source.Bounds;
+				var scale = source.TextureScale;
+				var height = b.Height - (int)(source.Size.Y / 2) / scale;
+				var rows = Math.Clamp((int)MathF.Round(height), 1, b.Height);
+				var lower = new Rectangle(b.X, b.Bottom - rows, b.Width, rows);
+				var dy = (b.Height - rows) * scale + (int)(rows * scale / 2) - (int)(source.Size.Y / 2);
+				var offset = source.Offset + new Vector3(0, dy, 0);
+				var mask = new Sprite(source.Sheet, lower, source.ZRamp, offset, source.Channel, BlendMode.Additive, scale);
+				// Upscaled edges carry fractional alpha. ReplaceColor makes even a 1/255
+				// texel opaque, so boost premultiplied blue on HD sheets instead.
+				var tint = scale == 1f ? new Vector3(0.05f, 0.07f, 1f) : new Vector3(0.12f, 0.2f, 7f);
+				var modifiers = scale == 1f ? TintModifiers.ReplaceColor : TintModifiers.None;
+				yield return new SpriteRenderable(mask, sprite.Pos - sprite.Offset, sprite.Offset, sprite.ZOffset + 1,
+					null, 1f, 1f, tint, modifiers, true);
+			}
 		}
 
 		IEnumerable<IRenderable> IOrderGenerator.RenderAboveShroud(WorldRenderer wr, World world) { yield break; }
@@ -144,7 +167,7 @@ namespace OpenRA.Mods.Pw.Orders
 			if (BuilderGone)
 				yield break;
 
-			var cell = TopLeft(wr.Viewport.ViewToWorld(Viewport.LastMousePos));
+			var cell = wr.Viewport.ViewToWorld(Viewport.LastMousePos);
 			if (preview != null)
 			{
 				foreach (var r in preview.RenderAnnotations(wr, cell))
@@ -171,7 +194,7 @@ namespace OpenRA.Mods.Pw.Orders
 
 		string IOrderGenerator.GetCursor(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
-			return Builder.CanPlace(world, builder, actorInfo, buildingInfo, TopLeft(cell)) ? worldDefaultCursor : "move-blocked";
+			return Builder.CanPlace(world, builder, actorInfo, buildingInfo, cell) ? worldDefaultCursor : "move-blocked";
 		}
 
 		bool IOrderGenerator.HandleKeyPress(KeyInput e) { return false; }

@@ -16,6 +16,7 @@ using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
+using OpenRA.Mods.Pw.Effects;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -160,6 +161,10 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public readonly string EffectSequence = "effect";
 
+		[Desc("Optional animation attached to the caster when the spell starts.")]
+		[SequenceReference(nameof(Image), allowNullImage: true)]
+		public readonly string CastSequence = null;
+
 		public readonly string EffectPalette = "effect";
 
 		public readonly string Sound = null;
@@ -182,9 +187,9 @@ namespace OpenRA.Mods.Pw.Traits
 		public const string OrderID = "PwSpell";
 		public const string AutoCastOrderID = "PwSpellAutoCast";
 
-		// AutoHeal: the unit the player last cast it on, healed first; ticks to the next cast (-1: not started).
+		// AutoHeal: the unit the player last cast it on, healed first; phase in the world clock.
 		Actor preferred;
-		int autoHealCountdown = -1;
+		int autoHealPhase = -1;
 		ISound sound;
 
 		// AutoHeal on (the button glows): the caster casts on its own. Off: only when ordered.
@@ -255,17 +260,19 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			var interval = Math.Max(1, Info.AutoHealInterval);
-			if (autoHealCountdown < 0)
+			if (autoHealPhase < 0)
 			{
-				// Staggered by whole original ticks, as the original's (tick & 15) == (slot & 15).
-				var originalInterval = Math.Max(1, interval / PwTime.TicksPerOriginal);
-				autoHealCountdown = PwTime.Ticks((int)(self.ActorID % (uint)originalInterval));
+				// The stock slot counts units, excluding the world, players and buildings.
+				// Keep its phase across later deaths and changes to the autocast toggle.
+				var slot = self.World.Actors.Count(a => a.ActorID < self.ActorID && a.Info.HasTraitInfo<IHealthInfo>()
+					&& (a.Info.HasTraitInfo<MobileInfo>() || a.Info.HasTraitInfo<AircraftInfo>()));
+				var entered = (self.World.WorldTick - 1) / PwTime.TicksPerOriginal;
+				autoHealPhase = PwTime.Ticks(entered + slot) % interval;
 			}
 
-			if (autoHealCountdown-- > 0)
+			if (self.World.WorldTick % interval != autoHealPhase)
 				return;
 
-			autoHealCountdown = interval - 1;
 			if (self.IsDead || !self.IsInWorld || !IsReady(self) || (self.TraitOrDefault<PwMana>()?.Mana ?? 0) <= Info.ManaPerStep)
 				return;
 
@@ -324,6 +331,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 			if (Info.Image != null && Info.PortalTicks == 0)
 			{
+				if (Info.CastSequence != null)
+					world.AddFrameEndTask(w => w.Add(new PwSpriteEffect(w, Info.Image, Info.CastSequence, self.CenterPosition, self, maximum: true, casting: true)));
+
 				ShowEffect(world, victim, pos);
 
 				// Looped for EffectTicks: again each time the art ends.
@@ -351,14 +361,26 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				var damage = Power(self, Info.Damage);
 				var heal = Power(self, Info.Heal);
+				var exhausted = false;
+				void ApplyStep()
+				{
+					// A depleted Cure ends. Later regeneration funds the next cast,
+					// never a previously queued step of this cast.
+					if (!exhausted)
+						exhausted = !Step(self, victim, pos, damage, heal);
+				}
+
 				for (var step = 0; step < Info.Steps; step++)
 				{
 					// A blow without delay lands at once (Suicide: before the caster dies).
 					var delay = Info.Delay + step * Info.StepInterval + (Info.RandomDelay > 0 ? world.SharedRandom.Next(Info.RandomDelay) : 0);
+					if (Info.AutoHeal)
+						delay += PwTime.TicksPerOriginal;
+
 					if (delay == 0)
-						Step(self, victim, pos, damage, heal);
+						ApplyStep();
 					else
-						world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(delay, () => Step(self, victim, pos, damage, heal))));
+						world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(delay, ApplyStep)));
 				}
 			}
 
@@ -387,6 +409,13 @@ namespace OpenRA.Mods.Pw.Traits
 		void ShowEffect(World world, Actor victim, WPos pos)
 		{
 			var image = Info.Image;
+			// Cure uses mode 3 at the caster and mode 2 at the recipient.
+			if (Info.CastSequence != null)
+			{
+				world.AddFrameEndTask(w => w.Add(new PwSpriteEffect(w, image, Info.EffectSequence, pos, victim, maximum: true)));
+				return;
+			}
+
 			world.AddFrameEndTask(w => w.Add(victim != null
 				? new SpriteEffect(victim, w, image, Info.EffectSequence, Info.EffectPalette)
 				: new SpriteEffect(pos, w, image, Info.EffectSequence, Info.EffectPalette)));
@@ -405,17 +434,17 @@ namespace OpenRA.Mods.Pw.Traits
 				.ToList();
 		}
 
-		void Step(Actor self, Actor victim, WPos pos, int damage, int heal)
+		bool Step(Actor self, Actor victim, WPos pos, int damage, int heal)
 		{
 			// Cure goes on while the caster lives and has the mana, and spends it only on a unit that is still hurt
 			// (Pw.exe 0x478649).
 			if (Info.ManaPerStep > 0)
 			{
 				if (self.IsDead || (heal > 0 && damage == 0 && !Reached(self, victim, pos).Any(a => a.Trait<IHealth>().HP < a.Trait<IHealth>().MaxHP)))
-					return;
+					return false;
 
 				if (self.TraitOrDefault<PwMana>()?.Spend(Info.ManaPerStep) != true)
-					return;
+					return false;
 			}
 
 			if (Info.Scatter > WDist.Zero)
@@ -438,6 +467,8 @@ namespace OpenRA.Mods.Pw.Traits
 				if (heal > 0 && health.HP < health.MaxHP)
 					health.InflictDamage(a, by, new Damage(-Math.Min(heal, health.MaxHP - health.HP)), true);
 			}
+
+			return true;
 		}
 
 		static void TeleportCaster(Actor self, WPos pos)

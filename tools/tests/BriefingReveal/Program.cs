@@ -49,6 +49,16 @@ if (!wrapped.SequenceEqual(new[] { "Абв", "Где", "", "Ёж" }))
 
 Console.WriteLine("Briefing crawl clock, viewport, line pitch and advances passed.");
 
+var title = PwBriefingCrawl.HeaderLines("Stage 1\nTitle: Test\nObjective: Obstruct the Skeletons and Zombies in Sellbaros",
+	PwBriefingCrawl.HeaderWidth, c => PwBriefingCrawl.ReferenceAdvance(c) ?? 1).ToArray();
+if (title.Length != 4 || title[2] != ("Objective : Obstruct the Skeletons and", 0) || title[3] != ("Zombies in Sellbaros", 96))
+	throw new InvalidOperationException("The objective must wrap under its value on the fourth header line.");
+
+if (PwBriefingCrawl.IllustrationDelayMs != 15000 || PwBriefingCrawl.Travel(PwBriefingCrawl.IllustrationDelayMs, 14) != 171)
+	throw new InvalidOperationException("The illustration must appear mid-crawl without resetting the clock.");
+
+Console.WriteLine("Briefing objective wrap, indent and illustration timing passed.");
+
 const int CellWidth = 3;
 const int CellHeight = 2;
 const int GlyphIndex = 0xc0;

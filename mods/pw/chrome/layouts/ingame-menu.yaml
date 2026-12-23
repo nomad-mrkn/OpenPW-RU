@@ -2,7 +2,7 @@
 Container@INGAME_MENU:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
-	Logic: IngameMenuLogic
+	Logic: IngameMenuLogic, PwSpeedMenuLogic
 		Buttons: RESUME, LOAD_GAME, SAVE_GAME, SETTINGS, MUSIC, SURRENDER, RESTART, BACK_TO_EDITOR, ABORT_MISSION, SAVE_MAP, PLAY_MAP, EXIT_EDITOR
 		ButtonStride: 0, 40
 	Children:
@@ -42,3 +42,74 @@ Container@INGAME_MENU:
 					Width: 140
 					Height: 30
 					Font: Bold
+
+Container@PW_SPEED_PANEL:
+	Width: WINDOW_WIDTH
+	Height: WINDOW_HEIGHT
+	ClickThrough: false
+	Children:
+		Background@PW_SPEED_DIALOG:
+			X: (PARENT_WIDTH - WIDTH) / 2
+			Y: PARENT_HEIGHT / 4 - 83
+			Width: 340
+			Height: 172
+			Background: dialog3
+			Children:
+				Label@SPEED_TITLE:
+					Y: 12
+					Width: PARENT_WIDTH
+					Height: 24
+					Align: Center
+					Font: MediumBold
+					TextColor: FFDA86
+					Text: dropdown-game-speed.label
+				Label@SPEED_NAME:
+					Y: 36
+					Width: PARENT_WIDTH
+					Height: 24
+					Align: Center
+				Button@SLOWER:
+					X: 22
+					Y: 68
+					Width: 30
+					Height: 30
+					Children:
+						Image:
+							X: 7
+							Y: 7
+							Width: 16
+							Height: 16
+							ImageCollection: scrollpanel-decorations
+							ImageName: left
+				Slider@GAME_SPEED:
+					X: 62
+					Y: 73
+					Width: PARENT_WIDTH - 124
+					Height: 20
+				Button@FASTER:
+					X: PARENT_WIDTH - WIDTH - 22
+					Y: 68
+					Width: 30
+					Height: 30
+					Children:
+						Image:
+							X: 7
+							Y: 7
+							Width: 16
+							Height: 16
+							ImageCollection: scrollpanel-decorations
+							ImageName: right
+				Button@ACCEPT:
+					X: 38
+					Y: 120
+					Width: 120
+					Height: 32
+					Text: pw-speed-ok
+					Key: return
+				Button@CANCEL:
+					X: PARENT_WIDTH - WIDTH - 38
+					Y: 120
+					Width: 120
+					Height: 32
+					Text: button-cancel
+					Key: escape

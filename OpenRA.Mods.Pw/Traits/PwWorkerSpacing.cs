@@ -18,8 +18,11 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Traits
 {
 	[Desc("Separate workers that overlap after a shared ground move.")]
-	public class PwWorkerSpacingInfo : TraitInfo, Requires<MobileInfo>
+	public class PwWorkerSpacingInfo : TraitInfo, Requires<MobileInfo>, Requires<PwGroundStrideInfo>
 	{
+		[FieldLoader.Require]
+		public readonly int2 Origin = int2.Zero;
+
 		[FieldLoader.Require]
 		public readonly WDist Width = WDist.Zero;
 
@@ -41,6 +44,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public PwWorkerSpacing(PwWorkerSpacingInfo info, Actor self, PwWorkerPlacementInit placement)
 		{
 			this.info = info;
+			gait = self.Info.TraitInfo<PwGroundStrideInfo>();
 			mobile = self.Trait<Mobile>();
 			counter = placement?.Counter ?? 0;
 			pixelPosition = placement != null;
@@ -49,7 +53,7 @@ namespace OpenRA.Mods.Pw.Traits
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			waitingFor = 0;
-			if (order.OrderString == "Stop")
+			if (order.OrderString is "Stop" or PwHold.OrderID or PwHunter.OrderID)
 				EndWalk();
 
 			// The two workers have distinct destinations inside one map cell. Mobile
@@ -65,10 +69,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var partner = order.ExtraActors is [Actor actor] ? actor : null;
 			var first = self.World.Map.CenterOfSubCell(cell, SubCell.First) == order.Target.CenterPosition;
-			if (!first && partner == null)
-				return;
-
-			if (TryWalk(self, order, cell))
+			if (TryWalk(self, order, cell) || !first && partner == null)
 				return;
 
 			var owner = self.Owner;

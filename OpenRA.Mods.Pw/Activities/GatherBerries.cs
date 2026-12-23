@@ -37,6 +37,7 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly BerryGatherer gatherer;
 		readonly IMove move;
 		readonly Mobile mobile;
+		PwWorkerSpacing.BerryApproach approach;
 		Actor bush;
 		WPos lastBushPosition;
 		int gatherTicks;
@@ -48,6 +49,7 @@ namespace OpenRA.Mods.Pw.Activities
 		BerryFlight berryFlight;
 		ElfLightningBeam lightning;
 
+		public bool Striding => approach?.Striding == true;
 		public bool IsBerryFlightActive => berryFlight != null && !berryFlight.IsComplete;
 		public bool IsLightningActive => lightning?.IsActive ?? false;
 
@@ -56,6 +58,9 @@ namespace OpenRA.Mods.Pw.Activities
 			gatherer = self.Trait<BerryGatherer>();
 			move = self.Trait<IMove>();
 			mobile = self.TraitOrDefault<Mobile>();
+			if (!gatherer.Info.FliesBerries && self.Info.Name == "primitive-buildman" && self.TraitOrDefault<PwWorkerSpacing>() is { } worker)
+				approach = new PwWorkerSpacing.BerryApproach(worker, self.Info.TraitInfo<PwGroundStrideInfo>());
+
 			this.bush = bush;
 			lastBushPosition = bush.CenterPosition;
 		}
@@ -89,11 +94,15 @@ namespace OpenRA.Mods.Pw.Activities
 				if (dropOff == null)
 					return true;
 
-				if (!IsBeside(self, dropOff))
-					return MoveBeside(self, dropOff);
+				if (!AtTarget(self, dropOff, true, out var finished))
+					return finished;
+
+				if (approach?.WaitForTransition() == true)
+					return false;
 
 				var berries = gatherer.Unload(self);
 				self.Owner.PlayerActor.Trait<PlayerResources>().GiveCash(berries);
+				self.Owner.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.Harvest(berries);
 				moveAttempts = 0;
 				return false;
 			}
@@ -110,6 +119,7 @@ namespace OpenRA.Mods.Pw.Activities
 			// An empty bush stays empty. Stop if no other bush has berries in range.
 			if (gatheringToken == Actor.InvalidConditionToken && bush.Trait<BerryBush>().IsEmpty)
 			{
+				Release(self);
 				var other = gatherer.NearestBush(self, lastBushPosition);
 				if (other == null)
 					return true;
@@ -121,18 +131,18 @@ namespace OpenRA.Mods.Pw.Activities
 			lastBushPosition = bush.CenterPosition;
 			if (gatheringToken == Actor.InvalidConditionToken)
 			{
-				if (!IsBeside(self, bush))
-					return MoveBeside(self, bush);
+				if (!AtTarget(self, bush, false, out var finished))
+					return finished;
 
 				moveAttempts = 0;
 
 				// Held by another worker: another bush with room nearby, or wait here.
-				if (!bush.Trait<BerryBush>().Reserve(self))
+				if (reserved != bush && !bush.Trait<BerryBush>().Reserve(self))
 				{
 					if (waitTicks-- > 0)
 						return false;
 
-					waitTicks = WaitTicks;
+					waitTicks = approach == null ? WaitTicks : WaitTicks / PwTime.TicksPerOriginal;
 					var other = OtherBush(self);
 					if (other != null)
 						bush = other;
@@ -142,11 +152,12 @@ namespace OpenRA.Mods.Pw.Activities
 
 				reserved = bush;
 				waitTicks = 0;
+				if (approach?.WaitForTransition() == true)
+					return false;
+
 				gatherTicks = gatherer.Info.GatherTicks;
 				if (!string.IsNullOrEmpty(gatherer.Info.GatheringCondition))
 					gatheringToken = self.GrantCondition(gatherer.Info.GatheringCondition);
-
-				PwVoiced.PlayLocal(self, "Work");
 
 				var facing = self.TraitOrDefault<IFacing>();
 				if (facing != null)
@@ -159,7 +170,12 @@ namespace OpenRA.Mods.Pw.Activities
 				}
 			}
 
-			if (--gatherTicks > 0)
+			// The first active work frame is step 1. Load on entering step 48.
+			var cue = gatherer.Info.WorkSoundStep;
+			if (cue > 0 && gatherer.Info.GatherTicks - gatherTicks == PwTime.Ticks(cue - 1))
+				PwVoiced.PlayLocal(self, "Work");
+
+			if (--gatherTicks > (approach == null ? 0 : PwTime.TicksPerOriginal - 1))
 				return false;
 
 			var taken = bush.Trait<BerryBush>().Take(gatherer.TripAmount(self));
@@ -208,6 +224,25 @@ namespace OpenRA.Mods.Pw.Activities
 				reserved.TraitOrDefault<BerryBush>()?.Release(self);
 
 			reserved = null;
+		}
+
+		bool AtTarget(Actor self, Actor goal, bool loaded, out bool finished)
+		{
+			finished = false;
+			if (approach != null)
+			{
+				var reached = approach.Advance(self, goal, loaded);
+				if (reached.HasValue)
+					return reached.Value;
+
+				approach = null;
+			}
+
+			if (IsBeside(self, goal))
+				return true;
+
+			finished = MoveBeside(self, goal);
+			return false;
 		}
 
 		// To the nearest free cell around the actor; when all are taken, as near to the nearest one as possible.

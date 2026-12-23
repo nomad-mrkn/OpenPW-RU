@@ -18,15 +18,28 @@ namespace OpenRA.Mods.Pw.Traits.Render
 {
 	// SPZ offsets reference the top-left pixel from the CHR anchor, with no centering.
 	internal sealed record PwDamageRenderable(PwDamageBlitter Blitter, PwBuildingDamageFrames.Frame Frame,
-		WPos Pos, int ZOffset, bool Darken, bool IsDecoration = false) : IRenderable, IFinalizedRenderable
+		WPos Pos, int ZOffset, bool Darken, bool IsDecoration = false, float Scale = 1f) : IRenderable, IFinalizedRenderable
 	{
+		// PNG sequence offsets are centre-relative. Use the logical size for HD textures.
+		internal static IRenderable FromSprite(World world, Sprite sprite, WPos pos, float scale = 1f,
+			int2 offset = default, bool darken = false, int zOffset = 0)
+		{
+			var half = 0.5f * scale * sprite.Size;
+			var topLeft = offset + new int2((int)(scale * sprite.Offset.X) - (int)half.X, (int)(scale * sprite.Offset.Y) - (int)half.Y);
+			var blitter = world.WorldActor.Trait<PwBuildingDamageFrames>().Blitter;
+			return new PwDamageRenderable(blitter, new(sprite, topLeft), pos, zOffset, darken, Scale: scale);
+		}
+
 		public IRenderable WithZOffset(int newOffset) => this with { ZOffset = newOffset };
 		public IRenderable OffsetBy(in WVec offset) => this with { Pos = Pos + offset };
 		public IRenderable AsDecoration() => this with { IsDecoration = true };
 		public IFinalizedRenderable PrepareRender(WorldRenderer wr) => this;
-		public Rectangle ScreenBounds(WorldRenderer wr) => new(wr.ScreenPxPosition(Pos) + Frame.Offset, Frame.Sprite.Bounds.Size);
+		public Rectangle ScreenBounds(WorldRenderer wr) => new(wr.ScreenPxPosition(Pos) + Frame.Offset,
+			new Size((int)(Scale * Frame.Sprite.Size.X), (int)(Scale * Frame.Sprite.Size.Y)));
 
-		public void Render(WorldRenderer wr) { Blitter.Draw(wr.Viewport, ScreenBounds(wr), Frame.Sprite, Darken); }
+		public bool Maximum { get; init; }
+
+		public void Render(WorldRenderer wr) { Blitter.Draw(wr.Viewport, ScreenBounds(wr), Frame.Sprite, Darken, Maximum); }
 
 		public void RenderDebugGeometry(WorldRenderer wr)
 		{
@@ -54,7 +67,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 				[new(0, 0), new(1, 0), new(1, 1), new(1, 1), new(0, 1), new(0, 0)], false);
 		}
 
-		public void Draw(Viewport viewport, Rectangle bounds, Sprite sprite, bool darken)
+		public void Draw(Viewport viewport, Rectangle bounds, Sprite sprite, bool darken, bool maximum)
 		{
 			var buffer = renderer.WorldFrameBufferSize;
 			var view = viewport.ViewportSize;
@@ -87,6 +100,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 			shader.SetVec("FrameOrigin", sprite.Bounds.X, sprite.Bounds.Y);
 			shader.SetVec("FrameSize", sprite.Bounds.Width, sprite.Bounds.Height);
 			shader.SetBool("Darken", darken);
+			shader.SetBool("Maximum", maximum);
 			shader.PrepareRender();
 			renderer.DrawBatch(quad, shader, 0, 6, PrimitiveType.TriangleList);
 		}
@@ -126,7 +140,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 				#endif
 				uniform sampler2D Destination, Frame;
 				uniform vec2 CopyOrigin, FrameOrigin;
-				uniform bool Darken;
+				uniform bool Darken, Maximum;
 				in vec2 FramePosition;
 				out vec4 fragColor;
 				void main()
@@ -140,10 +154,15 @@ namespace OpenRA.Mods.Pw.Traits.Render
 					ivec3 shift = ivec3(3, 2, 3);
 					ivec3 source = ivec3(round(color.rgb * 255.0)) >> shift;
 					ivec3 dest = ivec3(round(background * 255.0)) >> shift;
-					ivec3 result = Darken ? dest * (levels - source) / levels
+					// In mode 3 the integer (levels - max) / levels
+					// vanishes for nonzero channels. Mode 2 uses max directly.
+					ivec3 result = Maximum ? max(source, dest) : Darken ? dest * (levels - source) / levels
 						: min(levels - 1, max(source, dest * levels / (levels - source)));
 					vec3 rendered = vec3(result) / vec3(levels - 1);
-					fragColor = vec4(mix(rendered, background, equal(result, dest)), 1.0);
+					// A maximum blend writes the whole RGB565 pixel, including
+					// channels that retained the destination's quantized value.
+					ivec3 rgb = (result << shift) | (result >> ivec3(2, 4, 2));
+					fragColor = vec4(Maximum ? vec3(rgb) / 255.0 : mix(rendered, background, equal(result, dest)), 1.0);
 				}
 				""";
 		}

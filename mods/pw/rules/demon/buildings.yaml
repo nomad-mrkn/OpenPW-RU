@@ -4,6 +4,8 @@
 
 demon-demonden:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	Inherits@exits: ^Exits6x4
 	ProvidesPopulation:
@@ -42,12 +44,18 @@ demon-demonden:
 
 demon-tomb:
 	Inherits: ^Building
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	ProvidesPopulation:
 		Amount: 10
 		RequiresCondition: !constructing
 	UnderConstruction:
 		Duration: 640
+		ApproachBeforePlacement: true
+		FoundationBonus: 100
+		ApproachPixel: 50,35
+		EnterRange: 1c0
 	Buildable:
 		Description: description-demon-tomb
 		BuildPaletteOrder: 20

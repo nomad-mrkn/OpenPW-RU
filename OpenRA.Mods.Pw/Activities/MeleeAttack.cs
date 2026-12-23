@@ -36,6 +36,7 @@ namespace OpenRA.Mods.Pw.Activities
 	public interface IMeleeEngagement : IActivityInterface
 	{
 		Actor Engaged { get; }
+		WPos StructureContact(WPos origin);
 	}
 
 	public class MeleeAttack : Activity, IMeleeEngagement
@@ -68,6 +69,12 @@ namespace OpenRA.Mods.Pw.Activities
 		Actor engaged;
 
 		Actor IMeleeEngagement.Engaged => engaged;
+		internal bool Pursuing => ChildActivity is PwRangedPursuit;
+
+		// The original stops on contact. Keep that launch point for the remaining
+		// swings of this order even as Mobile finishes moving to the cell centre.
+		WPos? structureContact;
+		WPos IMeleeEngagement.StructureContact(WPos origin) => structureContact ??= origin;
 
 		public MeleeAttack(Actor self, AttackFrontal attack, in Target target, bool forceAttack, Color? targetLineColor, int searchRadius, int checkInterval,
 			bool groupWise, bool hunting = false)
@@ -85,7 +92,7 @@ namespace OpenRA.Mods.Pw.Activities
 			this.groupWise = groupWise;
 			this.hunting = hunting;
 			mobile = self.Trait<Mobile>();
-			orderedArmament = !groupWise && !forceAttack && !hunting ? self.TraitOrDefault<PwOrderedArmament>() : null;
+			orderedArmament = !groupWise && !hunting ? self.TraitOrDefault<PwOrderedArmament>() : null;
 		}
 
 		public override bool Tick(Actor self)
@@ -127,7 +134,16 @@ namespace OpenRA.Mods.Pw.Activities
 
 				attackedOrdered = true;
 				engaged = ordered.Type == TargetType.Actor ? ordered.Actor : null;
-				QueueAttack(self, ordered, forceAttack);
+				var range = attack.GetMaximumRangeVersusTarget(ordered);
+				if (!groupWise && !hunting && engaged != null && range >= MeleeReach && orderedArmament == null &&
+					engaged.Info.HasTraitInfo<MobileInfo>() && !ordered.IsInRange(self.CenterPosition, range) &&
+					PwRangedPursuit.TryCreate(self, ordered, range, out var pursuit))
+				{
+					QueueChild(pursuit);
+					QueueChild(new Attack(self, ordered, true, forceAttack, targetLineColor));
+				}
+				else
+					QueueAttack(self, ordered, forceAttack);
 				return false;
 			}
 
@@ -148,24 +164,52 @@ namespace OpenRA.Mods.Pw.Activities
 		// searches around the centre, so send short-range attackers to a usable edge from the start.
 		void QueueAttack(Actor self, in Target target, bool force)
 		{
+			structureContact = null;
 			var range = attack.GetMaximumRangeVersusTarget(target);
 			var armament = OrderedArmament(target, range);
+			// Test contact after each original walk frame. The cell path remains
+			// the fallback when terrain, a blocker or a moving target interrupts pursuit.
+			if (!groupWise && !hunting && target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>()
+				&& range > WDist.Zero && !IsInRange(self.CenterPosition, target, range, armament)
+				&& self.TraitOrDefault<IPwApproach>() is { } stride)
+			{
+				var victim = target;
+				var goal = victim.CenterPosition;
+				var contact = orderedArmament is PwRectangleArmament reach && reach.HasBounds(target) ? reach : armament;
+				var approach = stride.Approach(goal, a => !victim.IsValidFor(a) || victim.CenterPosition != goal
+					|| IsInRange(a.CenterPosition, victim, range, contact));
+				if (approach != null)
+					QueueChild(approach);
+			}
+
 			if (target.Type == TargetType.Actor && range < MeleeReach && !IsInRange(self.CenterPosition, target, range, armament))
 			{
-				if (armament is PwRectangleArmament rectangle)
-					QueueChild(new MoveToRectangle(self, target, rectangle, targetLineColor));
-				else if (!ReachesDiagonal(range) && target.Actor.Info.HasTraitInfo<BuildingInfo>())
+				if (target.Actor.Info.HasTraitInfo<BuildingInfo>() && attack is Traits.PwMeleeAttack { HasStructureReach: true } melee)
 				{
-					var move = new MoveToMeleeRange(self, target, range, targetLineColor);
-					QueueChild(self.TraitOrDefault<PwWorkerSpacing>() is IWrapMove wrapper ? wrapper.WrapMove(move) : move);
+					var move = ReachesDiagonal(range)
+						? mobile.MoveToTarget(self, target, targetLineColor: targetLineColor)
+						: new MoveToMeleeRange(self, target, range, targetLineColor);
+					QueueChild(new StructureApproach(melee, target, range, move));
 				}
+				else if (armament is PwRectangleArmament rectangle)
+					QueueChild(new MoveToRectangle(self, target, rectangle, targetLineColor));
+				else if (orderedArmament is PwRectangleArmament foot && foot.HasBounds(target))
+					QueueChild(new MoveToSide(self, target, range, targetLineColor));
+				else if (!ReachesDiagonal(range) && target.Actor.Info.HasTraitInfo<BuildingInfo>())
+					QueueChild(MoveToFootprint(self, target, range, targetLineColor));
 				else
 					QueueChild(mobile.MoveToTarget(self, target, targetLineColor: targetLineColor));
 			}
 
 			QueueChild(armament != null
-				? new PwOrderedArmament.OrderedAttack(self, target, armament, targetLineColor)
+				? new PwOrderedArmament.OrderedAttack(self, target, armament, force, targetLineColor)
 				: new Attack(self, target, true, force, targetLineColor));
+		}
+
+		internal static Activity MoveToFootprint(Actor self, in Target target, WDist range, Color? color = null)
+		{
+			var move = new MoveToMeleeRange(self, target, range, color);
+			return self.TraitOrDefault<PwWorkerSpacing>() is IWrapMove wrapper ? wrapper.WrapMove(move) : move;
 		}
 
 		static bool ReachesDiagonal(WDist range) => range.LengthSquared >= 2 * WDist.FromCells(1).LengthSquared;
@@ -212,6 +256,16 @@ namespace OpenRA.Mods.Pw.Activities
 				if (map.Contains(cell) && PwRectangleArmament.InBounds(area, map.CenterOfCell(cell))
 					&& mobile.CanStayInCell(cell) && mobile.CanEnterCell(cell, check: check))
 					yield return cell;
+		}
+
+		// A completed stride can stop off centre. For a blocked approach keep
+		// the ordinary adjacent-cell search, including the diagonal waiting cells.
+		sealed class MoveToSide(Actor actor, in Target target, WDist range, Color? color)
+			: MoveAdjacentTo(actor, target, targetLineColor: color)
+		{
+			protected override bool ShouldStop(Actor self) =>
+				Target.IsInRange(self.CenterPosition, range) && Mobile.CanStayInCell(self.Location)
+					&& Mobile.CanInteractWithGroundLayer(self);
 		}
 
 		sealed class MoveToRectangle(Actor actor, in Target target, PwRectangleArmament armament, Color? color)
@@ -337,6 +391,32 @@ namespace OpenRA.Mods.Pw.Activities
 						return true;
 
 			return false;
+		}
+
+		// The original checks contact in pixels, while a Mobile must finish the move to a cell centre.
+		// Start the swing in parallel with that last move. The armament keeps its cooldown after arrival.
+		sealed class StructureApproach : Activity
+		{
+			readonly Traits.PwMeleeAttack attack;
+			readonly Target target;
+			readonly WDist range;
+
+			public StructureApproach(Traits.PwMeleeAttack attack, in Target target, WDist range, Activity move)
+			{
+				this.attack = attack;
+				this.target = target;
+				this.range = range;
+				ChildHasPriority = false;
+				QueueChild(move);
+			}
+
+			public override bool Tick(Actor self)
+			{
+				if (!IsCanceling)
+					attack.StrikeOnApproach(self, target, range);
+
+				return TickChild(self);
+			}
 		}
 
 		public override IEnumerable<Target> GetTargets(Actor self)

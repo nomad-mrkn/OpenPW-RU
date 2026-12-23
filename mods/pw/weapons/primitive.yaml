@@ -27,7 +27,8 @@ ThrowBomb:
 	Projectile: PwBullet
 		Image: weapon-throw-bomb
 		Sequences: flight
-		Speed: 240
+		PixelSteps: true
+		Speed: 480
 	Warhead@1Dam: SubtractArmorDamage
 		ValidTargets: Ground, Air
 		Damage: 45
@@ -35,10 +36,11 @@ ThrowBomb:
 		Range: 0, 1c512
 		Falloff: 100, 0
 	Report: weapon-throw-bomb-0.wav
-	Warhead@2Eff: CreateEffect
+	Warhead@2Eff: PwImpact
 		ValidTargets: Ground, Air
 		Image: weapon-throw-bomb
-		Explosions: impact
+		Explosion: impact
+		Darken: true
 		ImpactSounds: weapon-throw-bomb-1.wav
 
 SoldierArrow:
@@ -48,7 +50,8 @@ SoldierArrow:
 	Projectile: PwBullet
 		Image: weapon-soldier-arrows
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 20
 	Report: weapon-soldier-arrows-0.wav
@@ -97,7 +100,8 @@ ShootSword:
 	Projectile: PwBullet
 		Image: weapon-shoot-sword-sprit
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 		Mode: 4
 	Warhead@1Dam: SubtractArmorDamage
 		ValidTargets: Ground
@@ -141,7 +145,8 @@ BowMachineArrow:
 
 ChiefHit:
 	Inherits: ^Melee
-	ReloadDelay: 74
+	# OpenRA starts the reload after the second strike. The 37-step cycle includes the 7-step burst gap.
+	ReloadDelay: 60
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 80
 	Report: weapon-chief-hit-0.wav
@@ -149,7 +154,7 @@ ChiefHit:
 	Burst: 2
 	BurstDelays: 14
 
-# StoneTower: a thrown stone that also reaches flyers (range 288 px against both; 20 px per tick).
+# StoneTower: a thrown stone that also reaches flyers (range 288 px against both; 20 two-pixel steps per tick).
 Stone:
 	Inherits: ^Thrown
 	ValidTargets: Ground, Air
@@ -158,7 +163,9 @@ Stone:
 	Projectile: PwBullet
 		Image: weapon-stone
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		LaunchDelay: 1
+		Speed: 640
 	Warhead@1Dam: SubtractArmorDamage
 		ValidTargets: Ground, Air
 		Damage: 40
@@ -183,7 +190,7 @@ TrapSnap:
 		Image: weapon-trap
 		Explosions: impact
 
-# Squadron: a shot at ground or air (22 px per tick).
+# Squadron: a shot at ground or air (22 two-pixel steps per tick).
 SquadronShot:
 	Inherits: ^Arrow
 	ReloadDelay: 66
@@ -191,13 +198,15 @@ SquadronShot:
 	Projectile: PwBullet
 		Image: weapon-squadron-shoot
 		Sequences: flight
-		Speed: 352
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 704
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 20
 	Report: weapon-squadron-shoot-0.wav
 	# No impact effect: only the two spears are seen.
 
-# Flattop: fire at ground or air, splashing 48 px (16 px per tick).
+# Flattop: fire at ground or air, splashing 48 px (16 two-pixel steps per tick).
 PhantomFire:
 	Inherits: ^Arrow
 	ReloadDelay: 112
@@ -205,7 +214,9 @@ PhantomFire:
 	Projectile: PwBullet
 		Image: weapon-phantom-fire
 		Sequences: flight
-		Speed: 256
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 512
 		Mode: 0
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 75

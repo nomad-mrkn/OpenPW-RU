@@ -1,4 +1,9 @@
 label-selection-guard-short = Guard
+label-primitive-rally = Set rally point
 label-selection-hold-short = Hold
 label-selection-base-buildings = Base buildings
 label-selection-war-buildings = War buildings
+label-selection-tech-buildings = Technology buildings
+label-selection-healing = Healing
+label-selection-healing-off = Healing off
+tooltip-selection-healing = Click to choose a patient. Right-click to toggle automatic healing.

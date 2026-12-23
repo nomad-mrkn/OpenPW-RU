@@ -9,9 +9,12 @@
  */
 #endregion
 
+using System;
 using System.Linq;
 using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Effects;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -22,15 +25,27 @@ namespace OpenRA.Mods.Pw.Traits
 
 	[Desc("A building placed by a worker (Builder) starts at low HP. The worker walks up and goes inside it ",
 		"(ConstructBuilding removes it from the world), unless Builder.WorksFromRange is enabled; the building grows ",
-		"while the worker is assigned and is finished after Duration ticks (.chr 0x18c), gaining its HP a share each tick. ",
+		"while the worker is assigned. Duration (.chr 0x18c) sets the HP rate. A foundation bonus shortens the work. ",
 		"Damage to the site is kept: it doesn't slow the work, and the building is finished as damaged. An inside worker comes out ",
 		"beside it. If the site is destroyed meanwhile, an inside worker is lost with it. Map and editor placed buildings ",
 		"start finished. Ported from OpenSYW.")]
 	public class UnderConstructionInfo : TraitInfo, Requires<HealthInfo>
 	{
 		[FieldLoader.Require]
-		[Desc("Ticks of work to finish the building (the original build time).")]
+		[Desc("Nominal ticks of work for a full health bar (the original build time).")]
 		public readonly int Duration = 0;
+
+		[Desc("Wait for the worker to reach the footprint before creating and paying for the site.")]
+		public readonly bool ApproachBeforePlacement;
+
+		[Desc("HP added to a one-HP foundation on its first original work tick. Zero uses percentage placement.")]
+		public readonly int FoundationBonus;
+
+		[Desc("Worker approach target in original pixels relative to the top-left of the site.")]
+		public readonly int2? ApproachPixel;
+
+		[Desc("World ticks spent casting at the approach point before the site appears.")]
+		public readonly int PlacementDelay;
 
 		[GrantedConditionReference]
 		[Desc("Condition granted while unfinished: disable production, attacks and so on with it.")]
@@ -38,6 +53,17 @@ namespace OpenRA.Mods.Pw.Traits
 
 		[Desc("How close the worker must come to go inside.")]
 		public readonly WDist EnterRange = WDist.FromCells(2);
+
+		public readonly string CancelBurstImage;
+		[SequenceReference(nameof(CancelBurstImage), allowNullImage: true)]
+		public readonly string CancelBurstSequence = "impact";
+
+		public readonly string CancelRubbleImage;
+		[SequenceReference(nameof(CancelRubbleImage), allowNullImage: true)]
+		public readonly string CancelRubbleSequence = "idle";
+
+		[Desc("Milliseconds to keep cancelled construction debris visible before it fades.")]
+		public readonly int CancelRubbleDuration;
 
 		public override object Create(ActorInitializer init) { return new UnderConstruction(init, this); }
 	}
@@ -49,6 +75,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly UnderConstructionInfo Info;
 		readonly Health health;
 		int worked;
+		int lastWorkedTick = -1;
 		int conditionToken = Actor.InvalidConditionToken;
 
 		public bool IsComplete { get; private set; }
@@ -72,6 +99,9 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
+			if (info.FoundationBonus > 0)
+				PwPlacedStats.SetInitialHP(health, 1);
+
 			if (!string.IsNullOrEmpty(info.Condition))
 				conditionToken = init.Self.GrantCondition(info.Condition);
 		}
@@ -94,24 +124,41 @@ namespace OpenRA.Mods.Pw.Traits
 			Builder = null;
 		}
 
-		void ITick.Tick(Actor self)
+		void ITick.Tick(Actor self) => Advance(self);
+
+		// A ranged worker also checks the work while its activity is running,
+		// before trait ticks. Only the first check in a world tick earns HP.
+		internal void Advance(Actor self)
 		{
-			if (IsComplete || self.IsDead || !HasBuilder)
+			if (IsComplete || self.IsDead || !HasBuilder || lastWorkedTick == self.World.WorldTick)
 				return;
 
-			// Each tick of work adds its share of the HP, on the 1 % it was placed with (Builder): damage taken meanwhile stays
-			// (the site isn't healed up to its progress, which made it impossible to destroy faster than it was built).
+			lastWorkedTick = self.World.WorldTick;
+
+			// Apply only earned HP so incoming damage survives the next progress update.
 			var before = HpAt(worked);
 			worked++;
 			var gain = HpAt(worked) - before;
 			if (gain > 0)
 				self.InflictDamage(self, new Damage(-gain));
 
-			if (worked >= Info.Duration)
+			// A foundation earns at most MaxHP - 1 HP. Release on that final
+			// increment even if the site took damage, or earlier if it regenerated.
+			if (worked >= Info.Duration || (Info.FoundationBonus > 0 &&
+				(health.HP == health.MaxHP || before + gain == health.MaxHP - 1)))
 				Complete(self);
 		}
 
-		int HpAt(int work) => (int)((long)health.MaxHP * work / Info.Duration);
+		int HpAt(int work)
+		{
+			if (Info.FoundationBonus <= 0)
+				return (int)((long)health.MaxHP * work / Info.Duration);
+
+			// The original applies the bonus once and advances in whole original ticks.
+			var elapsed = work - work % PwTime.TicksPerOriginal;
+			return elapsed == 0 ? 0 : (int)Math.Min(health.MaxHP - 1L,
+				Info.FoundationBonus + (long)health.MaxHP * elapsed / Info.Duration);
+		}
 
 		// Finished with the HP it has: a site damaged while it was built is a damaged building (a worker can repair it).
 		void Complete(Actor self)
@@ -135,6 +182,16 @@ namespace OpenRA.Mods.Pw.Traits
 			var cost = self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 			self.Owner.PlayerActor.Trait<PlayerResources>().RefundCash((int)(3L * cost / 4));
 			ReleaseBuilder(self, false);
+			var pos = self.CenterPosition;
+			self.World.AddFrameEndTask(w =>
+			{
+				if (Info.CancelRubbleImage != null && Info.CancelRubbleDuration > 0)
+					w.Add(new FadingSprite(w, pos, Info.CancelRubbleImage, Info.CancelRubbleSequence,
+						"effect", 1000 / w.Timestep, Info.CancelRubbleDuration / w.Timestep));
+
+				if (Info.CancelBurstImage != null)
+					w.Add(new SpriteEffect(pos, w, Info.CancelBurstImage, Info.CancelBurstSequence, "effect"));
+			});
 			self.Dispose();
 		}
 
@@ -146,10 +203,11 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var worker = Builder;
 			var wasInside = builderInside;
-			Builder = null;
 			builderInside = false;
 			self.World.AddFrameEndTask(w =>
 			{
+				// Keep the worker counted until it can rejoin the world in this same task.
+				Builder = null;
 				if (worker.IsDead || worker.Disposed)
 					return;
 

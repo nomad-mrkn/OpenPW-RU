@@ -53,7 +53,7 @@ namespace OpenRA.Mods.Pw.Traits
 				.Sum(p => p.Trait.Amount);
 		}
 
-		// Units in the world plus everything in the player's training queues.
+		// Count units in the world, builders inside sites and reservations in the player's training queues.
 		public static int Used(Player player)
 		{
 			var rules = player.World.Map.Rules;
@@ -61,12 +61,18 @@ namespace OpenRA.Mods.Pw.Traits
 				.Where(a => a.Owner == player && !a.IsDead && a.IsInWorld)
 				.Sum(a => Cost(a.Info));
 
+			var builders = player.World.ActorsWithTrait<UnderConstruction>()
+				.Select(p => p.Trait.Builder)
+				.Where(a => a != null && a.Owner == player && !a.IsDead && !a.IsInWorld)
+				.Sum(a => Cost(a.Info));
+
 			var queued = player.World.ActorsWithTrait<ProductionQueue>()
 				.Where(q => q.Actor.Owner == player)
 				.SelectMany(q => q.Trait.AllQueued())
+				.Where(i => i.Started || !rules.Actors[i.Item].HasTraitInfo<BuilderInfo>())
 				.Sum(i => Cost(rules.Actors[i.Item]));
 
-			return units + queued;
+			return units + builders + queued;
 		}
 
 		public static bool HasRoomFor(Player player, ActorInfo unit)
@@ -89,45 +95,83 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public class PwProductionQueue : ProductionQueue, INotifyProduction
 	{
+		const string CancelEntryOrder = "PwCancelProductionEntry";
+
+		// Position and unit type alone cannot distinguish two BuildMen after the first finishes.
+		sealed class Entry(PwProductionQueue queue, ProductionItem item, uint id)
+			: ProductionItem(queue, item.Item, item.TotalCost, queue.playerPower, item.OnComplete)
+		{
+			public readonly uint Id = id;
+			public int HandoffTick = -1;
+		}
+
+		uint nextEntryId;
 		bool announceTraining;
 
 		public PwProductionQueue(ActorInitializer init, PwProductionQueueInfo info)
 			: base(init, info) { }
 
+		internal void CancelEntry(ProductionItem item)
+		{
+			if (item is Entry entry && Actor.IsInWorld && !Actor.IsDead && Actor.Owner == Actor.World.LocalPlayer && Queue.Contains(entry))
+				Actor.World.IssueOrder(new Order(CancelEntryOrder, Actor, false) { TargetString = entry.Item, ExtraData = entry.Id });
+		}
+
+		public override void ResolveOrder(Actor self, Order order)
+		{
+			if (order.OrderString != CancelEntryOrder)
+			{
+				base.ResolveOrder(self, order);
+				return;
+			}
+
+			if (!Enabled || !self.IsInWorld || self.IsDead || order.Subject != self)
+				return;
+
+			var item = Queue.Find(i => i is Entry entry && entry.Id == order.ExtraData && entry.Item == order.TargetString);
+			if (item == null || item.Infinite)
+				return;
+
+			// The engine refunds the last match. Leave every other entry and its progress in place.
+			Queue.Remove(item);
+			Queue.Add(item);
+			CancelProductionInner(item.Item);
+		}
+
 		protected override void BeginProduction(ProductionItem item, bool hasPriority)
 		{
 			var unit = Actor.World.Map.Rules.Actors[item.Item];
-			if (unit.HasTraitInfo<PwUpgradeInfo>())
+			var isUpgrade = unit.HasTraitInfo<PwUpgradeInfo>();
+			var isWorker = unit.HasTraitInfo<BuilderInfo>();
+			if (isUpgrade)
 			{
 				var upgrades = Actor.Owner.PlayerActor.Trait<PwUpgrades>();
 				var queued = Actor.World.ActorsWithTrait<ProductionQueue>()
 					.Any(q => q.Actor.Owner == Actor.Owner && q.Trait.AllQueued().Any(i => i.Item == item.Item));
 				if (upgrades.IsResearched(item.Item) || queued)
 					return;
-
-				// Research reserves its full cost on entry, including when it joins the tail.
-				// Store the payment on the item so the engine returns both balances on cancellation.
-				if (!Info.PayUpFront)
-				{
-					var resourcesPaid = Math.Min(playerResources.Resources, item.TotalCost);
-					if (!playerResources.TakeCash(item.TotalCost, true))
-						return;
-
-					item.ResourcesPaid = resourcesPaid;
-					item.RemainingCost = 0;
-				}
-
-				base.BeginProduction(item, false);
-				return;
 			}
-
-			if (!PwPopulation.HasRoomFor(Actor.Owner, unit))
+			else if ((!isWorker || Queue.Count == 0) && !PwPopulation.HasRoomFor(Actor.Owner, unit))
 			{
 				TextNotificationsManager.AddTransientLine(Actor.Owner, ((PwProductionQueueInfo)Info).PopulationLimitTextNotification);
 				return;
 			}
 
-			base.BeginProduction(item, hasPriority);
+			item = new Entry(this, item, ++nextEntryId);
+
+			// Research and worker orders reserve their full cost on entry, including when they join the tail.
+			// Store the payment on the item so the engine returns both balances on cancellation.
+			if (!Info.PayUpFront && (isUpgrade || isWorker))
+			{
+				var resourcesPaid = Math.Min(playerResources.Resources, item.TotalCost);
+				if (!playerResources.TakeCash(item.TotalCost, true))
+					return;
+
+				item.ResourcesPaid = resourcesPaid;
+				item.RemainingCost = 0;
+			}
+
+			base.BeginProduction(item, !isUpgrade && hasPriority);
 		}
 
 		protected override void TickInner(Actor self, bool allProductionPaused)
@@ -138,19 +182,31 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var item = Queue[0];
 			var unit = self.World.Map.Rules.Actors[item.Item];
-			if (Info.PayUpFront || !unit.HasTraitInfo<PwUpgradeInfo>() || item.Paused || item.Done)
+			var isWorker = unit.HasTraitInfo<BuilderInfo>();
+			// A pending worker only claims supply on its first active tick. Another queue may have taken the last slot.
+			if (isWorker && !item.Started && (item.Paused || !PwPopulation.HasRoomFor(self.Owner, unit)))
+				return;
+
+			if (Info.PayUpFront || (!isWorker && !unit.HasTraitInfo<PwUpgradeInfo>()) || item.Paused || item.Done)
 			{
 				item.Tick(playerResources);
 				return;
 			}
 
-			// The engine ticks a mixed queue in installments. Give its clock the expected
-			// installment balance for this tick so it advances without charging again.
-			var time = item.Started ? item.TotalTime : Math.Max(1, GetBuildTime(unit, unit.TraitInfo<BuildableInfo>()));
-			var remaining = item.Started ? item.RemainingTime : time;
-			item.RemainingCost = remaining == 1 ? 0 : item.TotalCost * remaining / time;
-			item.Tick(playerResources);
-			item.RemainingCost = 0;
+			// At a continuous worker handoff the original counter is already 1
+			// on the previous birth tick. The engine resumes one world tick later.
+			var handoff = item is Entry entry && entry.HandoffTick == self.World.WorldTick;
+			var elapsed = handoff ? PwTime.TicksPerOriginal + 1 : 0;
+			for (var i = 0; i <= elapsed && !item.Done; i++)
+			{
+				// The engine ticks a mixed queue in installments. Give its clock the expected
+				// installment balance for this tick so it advances without charging again.
+				var time = item.Started ? item.TotalTime : Math.Max(1, GetBuildTime(unit, unit.TraitInfo<BuildableInfo>()));
+				var remaining = item.Started ? item.RemainingTime : time;
+				item.RemainingCost = remaining == 1 ? 0 : item.TotalCost * remaining / time;
+				item.Tick(playerResources);
+				item.RemainingCost = 0;
+			}
 		}
 
 		// A finished upgrade is recorded on the player, and a finished item laid beside the building (even on an occupied
@@ -165,6 +221,11 @@ namespace OpenRA.Mods.Pw.Traits
 				var completed = false;
 				Actor.World.AddFrameEndTask(_ => announceTraining = completed);
 				completed = base.BuildUnit(unit);
+				if (completed && Queue.Count > 0 && Queue[0] is Entry next && next.Item == unit.Name &&
+					!next.Started && !next.Paused && unit.HasTraitInfo<BuilderInfo>() &&
+					Actor.Info.TraitInfos<PwProductionInfo>().Any(p => p.WorkerExit.HasValue))
+					next.HandoffTick = Actor.World.WorldTick + 1;
+
 				Actor.World.AddFrameEndTask(_ => announceTraining = false);
 				return completed;
 			}

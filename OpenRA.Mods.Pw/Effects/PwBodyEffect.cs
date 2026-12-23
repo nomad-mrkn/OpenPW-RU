@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Effects;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Graphics;
@@ -37,23 +38,37 @@ namespace OpenRA.Mods.Pw.Effects
 		readonly int frameTicks;
 		readonly int frames;
 		readonly int lifetime;
+		readonly int fadeStart;
+		readonly int fadeInterval;
 		readonly PwGraveyard.Grave grave;
 		readonly bool marker;
 		int age;
 
 		public PwBodyEffect(World world, WPos pos, WAngle facing, string image, string sequence, string palette,
-			int lifetime, PwGraveyard.Grave grave, bool marker)
+			int lifetime, PwGraveyard.Grave grave, bool marker, int visibleTicks, int fadeStart)
 		{
 			this.marker = marker;
 			this.world = world;
 			this.pos = pos;
 			this.palette = palette;
-			this.lifetime = lifetime;
 			this.grave = grave;
 
 			var info = world.Map.Sequences.GetSequence(image, sequence);
 			frames = Math.Max(1, info.Length);
 			frameTicks = Math.Max(1, info.Tick / 40);
+
+			// The grave lasts twice the CHR 0x13d0 period. Stock starts the
+			// 32 alpha levels after the last falling frame (state flag 0x40000000).
+			var fall = frames * frameTicks;
+			if (visibleTicks == 0 && !marker && lifetime > fall)
+			{
+				fadeStart = fall;
+				visibleTicks = fall + (lifetime - fall) / 2;
+				fadeInterval = Math.Max(1, (visibleTicks - fall) / 32);
+			}
+
+			this.lifetime = visibleTicks > 0 ? Math.Min(visibleTicks, lifetime) : lifetime;
+			this.fadeStart = visibleTicks > 0 ? fadeStart : lifetime;
 			anim = new Animation(world, image, () => facing);
 			anim.PlayFetchIndex(sequence, () => Math.Min(age / frameTicks, frames - 1));
 			world.ScreenMap.Add(this, pos, anim.Image);
@@ -80,7 +95,17 @@ namespace OpenRA.Mods.Pw.Effects
 			if (world.FogObscures(pos) || (marker && Fallen))
 				return SpriteRenderable.None;
 
-			return anim.Render(pos, WVec.Zero, ZOffset, wr.Palette(palette));
+			var sprites = anim.Render(pos, WVec.Zero, ZOffset, wr.Palette(palette));
+			if (age <= fadeStart)
+				return sprites;
+
+			// Keep one alpha level until the removal tick on byte-based renderers.
+			var elapsed = age - fadeStart;
+			if (fadeInterval > 0)
+				elapsed -= elapsed % fadeInterval;
+
+			var alpha = Math.Max(1f / 255, 1f - (float)elapsed / (lifetime - fadeStart));
+			return sprites.Select(r => r is IModifyableRenderable m ? m.WithAlpha(alpha) : r);
 		}
 
 		public IEnumerable<IRenderable> RenderAnnotation(WorldRenderer wr)

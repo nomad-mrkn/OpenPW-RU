@@ -5,6 +5,87 @@ ability-fall-out:
 		Filename: chrome/magic-primitive.png
 		Start: 0
 
+# Worker palettes and the crossed-circle cancel button.
+command-base:
+	icon:
+		Filename: chrome/actions-primitive.png
+		Start: 24
+
+command-base-tyrano:
+	icon:
+		Filename: chrome/actions-tyrano.png
+		Start: 24
+
+command-base-elf:
+	icon:
+		Filename: chrome/actions-elf.png
+		Start: 24
+
+command-base-demon:
+	icon:
+		Filename: chrome/actions-demon.png
+		Start: 24
+
+command-war:
+	icon:
+		Filename: chrome/actions-primitive.png
+		Start: 25
+
+command-war-tyrano:
+	icon:
+		Filename: chrome/actions-tyrano.png
+		Start: 25
+
+command-war-elf:
+	icon:
+		Filename: chrome/actions-elf.png
+		Start: 25
+
+command-war-demon:
+	icon:
+		Filename: chrome/actions-demon.png
+		Start: 25
+
+command-tech:
+	icon:
+		Filename: chrome/actions-primitive.png
+		Start: 26
+
+command-tech-tyrano:
+	icon:
+		Filename: chrome/actions-tyrano.png
+		Start: 26
+
+command-tech-elf:
+	icon:
+		Filename: chrome/actions-elf.png
+		Start: 26
+
+command-tech-demon:
+	icon:
+		Filename: chrome/actions-demon.png
+		Start: 26
+
+command-cancel:
+	icon:
+		Filename: chrome/actions-primitive.png
+		Start: 28
+
+command-cancel-tyrano:
+	icon:
+		Filename: chrome/actions-tyrano.png
+		Start: 28
+
+command-cancel-elf:
+	icon:
+		Filename: chrome/actions-elf.png
+		Start: 28
+
+command-cancel-demon:
+	icon:
+		Filename: chrome/actions-demon.png
+		Start: 28
+
 # The Hunt toggle: the original's hunting button (Action.trt 13, crossed spear and pitchfork).
 command-hunt:
 	icon:
@@ -138,8 +219,7 @@ command-undisguise:
 		Filename: chrome/actions-tyrano.png
 		Start: 19
 
-# Hold (PwHold): the original's Stop or Hold button, Action.trt 33 (a bar in a circle); Guard (the engine's Guard order:
-# follow a friendly unit and protect it), 0 (the round arrows). In each race's frame style, as the other commands.
+# Hold (PwHold): Action.trt 33 (a bar in a circle). Guard (PwGuard): 0 (the round arrows).
 command-hold:
 	icon:
 		Filename: chrome/actions-primitive.png

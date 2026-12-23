@@ -47,7 +47,7 @@ namespace OpenRA.Mods.Pw.Projectiles
 		[Desc("Height above the shooter's centre the bolt starts from.")]
 		public readonly WDist SourceHeight = new(256);
 
-		public IProjectile Create(ProjectileArgs args) { return new PwLightningBolt(this, args); }
+		public IProjectile Create(ProjectileArgs args) { return PwContactHitInfo.AtStrike(args, new PwLightningBolt(this, args)); }
 	}
 
 	public class PwLightningBolt : IProjectile

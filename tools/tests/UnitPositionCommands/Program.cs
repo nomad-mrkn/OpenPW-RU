@@ -74,7 +74,8 @@ Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Atta
 Press(panel.Get("SLOT_2"));
 Check(world.OrderGenerator.GetType().Name == "PatrolOrderGenerator", "Patrol still targets the map");
 Press(guard);
-Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator", "Guard enters friendly-unit targeting");
+Check(world.OrderGenerator.GetType().Name == "PwUnitOrderGenerator", "Guard clears pending Patrol targeting");
+WaitFor(() => Guarding(fighter) && ((dynamic)guard).IsHighlighted(), "Guard applies without a target");
 
 dynamic autoTarget = Trait(fighter, "AutoTarget");
 dynamic hunter = Trait(fighter, "PwHunter");
@@ -102,8 +103,8 @@ Check(fighter.CenterPosition == heldPosition, "held actor stays in place");
 
 Press(hold);
 Press(guard);
-Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(fighter),
-	"Guard waits for a friendly target before releasing Hold");
+WaitFor(() => Guarding(fighter) && !Holding(fighter), "Guard releases Hold without a target");
+Check(hunter.Hunting && autoTarget.AllowMove && ((dynamic)guard).IsHighlighted(), "Guard permits pursuit and retains Hunt");
 Press(hunt);
 WaitFor(() => hunter.Hunting && !Holding(fighter), "Hunt remains armed and releases Hold");
 Console.WriteLine("OPW34_OPW36_COMMAND_GRID PASS");
@@ -117,8 +118,8 @@ Move();
 WaitFor(() => !Holding(fighter) && fighter.CenterPosition != beforeMove, "ordinary move releases Hold and moves fighter");
 Check(Holding(worker) && autoTarget.Stance.ToString() == originalStance, "move only releases the actor ordered to move");
 Press(guard);
-Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(worker),
-	"mixed selection enters Guard targeting without issuing an order");
+WaitFor(() => Guarding(fighter) && Guarding(worker) && ((dynamic)guard).IsHighlighted(),
+	"the moving fighter and holding worker both enter Guard");
 Console.WriteLine("OPW34_GUARD_TARGETING PASS");
 CheckWorkerSpacing();
 
@@ -146,8 +147,8 @@ foreach (var type in new[] { "demon-devil", "demon-skeleton", "demon-risezombie1
 	WaitFor(() => Holding(actor), $"{type} executes Hold");
 	Check(!demonTarget.AllowMove && ((dynamic)hold).IsHighlighted(), $"{type} uses stationary auto-targeting");
 	Press(guard);
-	Check(world.OrderGenerator.GetType().Name == "GuardOrderGenerator" && Holding(actor),
-		$"{type} waits for a friendly Guard target");
+	WaitFor(() => Guarding(actor) && !Holding(actor) && demonTarget.AllowMove && ((dynamic)guard).IsHighlighted(),
+		$"{type} releases Hold and guards without a target");
 }
 Console.WriteLine("OPW34_DEMON_POSITION_COMMANDS PASS");
 
@@ -183,9 +184,11 @@ void CheckSelectionLifetime()
 	Check(Highlighted(), "all holding units highlight Hold");
 	var start = pending.Count;
 	Press(guard);
-	Check(pending.Count == start && world.OrderGenerator.GetType().Name == "GuardOrderGenerator",
-		"Guard enters targeting without submitting an order");
-	Check(Highlighted(), "Guard targeting preserves Hold until a target is chosen");
+	var orders = pending.Skip(start).ToArray();
+	Check(orders.Length == 2 && orders.All(o => o.OrderString == "PwGuard" && !o.Queued)
+		&& orders.Select(o => o.Subject).ToHashSet().SetEquals([devil, skeleton]), "Guard targets both selected actors");
+	WaitFor(() => Guarding(devil) && Guarding(skeleton) && !Highlighted() && ((dynamic)guard).IsHighlighted(),
+		"Guard replaces the Hold highlight");
 	var zombie = Find("demon-risezombie1");
 	Select(zombie);
 	zombie.Dispose();
@@ -285,6 +288,7 @@ void Select(params Actor[] actors)
 
 // OpenRA loads mod assemblies in their own context. Inspect the active instances.
 static object Trait(Actor actor, string type) => actor.TraitsImplementing<object>().Single(t => t.GetType().Name == type);
+static bool Guarding(Actor actor) => ((dynamic)Trait(actor, "PwHold")).Guarding;
 static bool Holding(Actor actor) => (bool)Trait(actor, "PwHold").GetType()
 	.GetMethod("IsHolding", BindingFlags.Public | BindingFlags.Static).Invoke(null, [actor]);
 

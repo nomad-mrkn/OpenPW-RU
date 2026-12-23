@@ -36,13 +36,13 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// no-entry signs (20-32) are not used.
 		static readonly (string Name, int Start, int Length)[] Cursors =
 		{
-			("default", 0, 1),
+			("default", 64, 8),
 			("generic-blocked", 0, 1),
 			("select", 64, 8),
 			("joystick-all", 0, 1),
 
 			// Moving keeps the normal pointer: the original does not change the cursor over open ground.
-			("move", 0, 1),
+			("move", 64, 8),
 			("move-blocked", 0, 1),
 			("attack", 40, 8),
 			("attackoutsiderange", 40, 8),
@@ -137,6 +137,74 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 			c.RepoYaml("cursors/default.yaml", yaml.ToString());
 			ExportPortraits(c);
+			ExportResults(c);
+		}
+
+		// The play screen is 800 x 600. Keep the outcome labels and race names below
+		// it so the renderer can replace the English headings for a localized UI.
+		static void ExportResults(InstallContext c)
+		{
+			var archive = c.Game.Archive("Jw2_02.trc");
+			var palette = archive.Read(52);
+			foreach (var race in Races)
+			foreach (var outcome in new[] { "def", "win" })
+			{
+				var member = $"{char.ToUpperInvariant(race[0])}_{outcome}";
+				if (!archive.Contains(member + ".scr") || !archive.Contains(member + ".pnt"))
+					continue;
+
+				var screen = archive.Read(member + ".scr");
+				var colors = archive.Read(member + ".pnt");
+				if (screen.Length != 800 * 600 || colors.Length != 1024)
+					continue;
+
+				const int Size = 1024;
+				var rgba = new byte[Size * Size * 4];
+				void Pixel(int x, int y, byte[] p, int index)
+				{
+					var at = (Size * y + x) * 4;
+					Array.Copy(p, index * 4, rgba, at, 3);
+					rgba[at + 3] = 255;
+				}
+
+				for (var i = 0; i < screen.Length; i++)
+					Pixel(i % 800, i / 800, colors, screen[i]);
+
+				void Place(int entry, int left, int top)
+				{
+					var at = 0;
+					var frame = ChrFile.ReadFrame(archive.Read(entry), ref at);
+					if (left + frame.Width > Size || top + frame.Height > Size)
+						throw new InvalidOperationException("Outcome art exceeds its sheet.");
+
+					for (var i = 0; i < frame.Pixels.Length; i++)
+					{
+						var index = frame.Pixels[i];
+						if (index == 0)
+							continue;
+
+						var x = left + i % frame.Width;
+						var y = top + i / frame.Width;
+						if (palette[4 * index] == 255 && palette[4 * index + 1] == 0 && palette[4 * index + 2] == 255)
+							rgba[4 * (y * Size + x) + 3] = 150;
+						else
+							Pixel(x, y, palette, index);
+					}
+				}
+
+				Place(outcome == "def" ? 57 : 56, 0, 600);
+				Place(64, 150, 640);
+				Place(65, 305, 640);
+				Place(66, 500, 640);
+				Place(75, 610, 640);
+				var columns = new[] { 150, 210, 255, 305, 355, 405, 510 };
+				for (var i = 0; i < columns.Length; i++)
+					Place(67 + i, columns[i], 664);
+				for (var i = 0; i < 4; i++)
+					Place(60 + i, 128 * i, 700);
+
+				c.WriteFile($"chrome/result-{race}-{outcome}.png", new Png(rgba, SpriteFrameType.Rgba32, Size, Size).Save());
+			}
 		}
 
 		// Small portraits, 38x38, one per unit type (JW2_02 Char_small.t, 170 frames), used as build icons: each unit and

@@ -218,7 +218,8 @@ public static class StartupHook
 		var chat = Ui.Root.Get("CHAT_PANEL");
 		var notices = Ui.Root.Get<TextNotificationsDisplayWidget>("TRANSIENTS_DISPLAY");
 		var display = chat.Get("CHAT_DISPLAY");
-		Check(chat.RenderBounds.Bottom <= hud.Top && notices.RenderBounds.Bottom < chat.RenderBounds.Top &&
+		Check(chat.RenderBounds.Bottom <= hud.Top && notices.RenderBounds.Bottom == hud.Top - 4 &&
+			display.RenderBounds.Bottom <= notices.RenderBounds.Top &&
 			hud.RenderBounds.Contains(notices.RenderBounds) && notices.LogLength == 5 && notices.DisplayDurationMs == 4000,
 			"Notices and chat clear the bar and retain lifetime and stack");
 		var attacker = world.Players.First(p => world.LocalPlayer.RelationshipWith(p) == PlayerRelationship.Enemy).PlayerActor;

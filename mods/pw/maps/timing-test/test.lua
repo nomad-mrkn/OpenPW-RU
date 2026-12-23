@@ -1,20 +1,22 @@
 -- Timings in original ticks (tickrate-plan.md): how long things take, measured in world ticks and divided by the world
 -- ticks in one original tick (PwTime.TicksPerOriginal). Each is checked against the value measured before the tick
 -- change (Baseline), within 3% or 2 original ticks. A missing baseline only prints the value.
--- Measured on 2026-11-22, one world tick per original tick (71 ms at normal speed).
+-- Baselines from 2026-11-22 except the corrected approach and work timings below.
 Baseline = {
     ["cure heals 60 hp"] = 32,
     ["soldier walks 10 cells"] = 51,
-    ["buildman first berries"] = 54,
+    -- Pixel approach, four ticks to enter work and 48 work frames including the first active tick.
+    ["buildman first berries"] = 56.5,
     ["pteras flies 8 cells"] = 37,
-    ["first hit after the attack order"] = 79,
     ["soldier attack cycle"] = 29,
     ["soldier attack cycle, again"] = 29,
-    ["buildman first delivery"] = 87,
+    ["buildman first delivery"] = 93.5,
     ["redelf regains 10 mana"] = 161,
     ["soldierhouse trains a soldier"] = 258,
-    ["buildman builds a house"] = 321,
-    ["buildman repairs 100 hp"] = 366,
+    -- 12 ticks of approach on this map plus the original 288 ticks of work.
+    ["buildman builds a house"] = 300,
+    -- Includes the approach. The first through twentieth repair steps span 19 four-tick intervals.
+    ["buildman repairs 100 hp"] = 92.5,
     ["soldier body lies"] = 653,
     ["velociraptor respawns"] = 2255,
 }
@@ -54,6 +56,7 @@ WorldLoaded = function()
     Later(5, Body)
     Later(5, Respawn)
     Later(5, Gather)
+    Later(180, BerryRoute)
     Later(5, Fly)
     Later(5, Repair)
     FinishWhenDone("TIMING", 3500)
@@ -82,7 +85,10 @@ Attack = function()
         soldier.Attack(target)
         WaitFor("the Soldier hits three times", 300, function() return #hits >= 3 end, function(ok)
             if not ok then return end
-            Measure("first hit after the attack order", start)
+            -- Strike at tick 13, then three 36 px batches from the muzzle to the Giant (96 px).
+            local first = hits[1] - start
+            Check(first == PwTime.Ticks(16), "Soldier first hit after order: " .. first .. " world ticks")
+            Check(hits[3] - hits[1] == PwTime.Ticks(58), "Soldier fires twice more in 58 original ticks")
             Measure("soldier attack cycle", hits[1] + (DateTime.GameTime - hits[2]))
             Measure("soldier attack cycle, again", hits[2] + (DateTime.GameTime - hits[3]))
         end)
@@ -104,10 +110,24 @@ end
 Construct = function()
     local worker = Actor.Create("primitive-buildman", true, { Owner = me, Location = CPos.New(2, 9) })
     Later(2, function()
+        local foundation
         PwTest.Construct(worker, "primitive-house", CPos.New(4, 9))
         Until("buildman builds a house", 900, function()
             local houses = Utils.Where(me.GetActorsByType("primitive-house"), function(h) return h.Location == CPos.New(4, 9) end)
-            return #houses == 1 and PwTest.Finished(houses[1])
+            if #houses ~= 1 then return false end
+            local house = houses[1]
+            if not foundation then
+                foundation = DateTime.GameTime
+                Check(house.Health == 1, "House starts at 1 HP")
+            end
+
+            local age = DateTime.GameTime - foundation
+            if age == PwTime.Ticks(1) then Check(house.Health == 104, "House rises to 104 HP on its first work tick") end
+            if not PwTest.Finished(house) then return false end
+            -- The original House goes from 1 HP to full in 288 ticks and releases its worker on that tick.
+            Check(age == PwTime.Ticks(288) and house.Health == house.MaxHealth and worker.IsInWorld,
+                "House reaches full HP and releases the Buildman at age 288 (measured " .. age / PwTime.TicksPerOriginal .. ")")
+            return true
         end)
     end)
 end
@@ -165,6 +185,42 @@ Gather = function()
         PwTest.Gather(worker, bush)
         Until("buildman first berries", 400, function() return PwTest.Carried(worker) > 0 end)
         Until("buildman first delivery", 1500, function() return PwTest.Earned(me) > earned end)
+        Later(140, function() worker.Stop() end)
+    end)
+end
+
+-- Recreate the measured skirmish geometry after the approach through the starting workers.
+-- The bush is ten cells east and five cells south of the Sanctuary origin.
+BerryRoute = function()
+    -- Spawn after the other tests. A map-placed worker would change the Unicorn's slot and cast phase.
+    local worker = Actor.Create("primitive-buildman", true, { Owner = me, Location = CPos.New(9, 25) })
+    Actor.Create("primitive-sanctuary", true, { Owner = me, Location = CPos.New(3, 21) })
+    local bush = Actor.Create("berry-bush-1", true, { Owner = Player.GetPlayer("Neutral"), Location = CPos.New(13, 26) })
+    Later(2, function()
+        local previous, loaded, trips = nil, nil, 0
+        local earned = PwTest.Earned(me)
+        PwTest.Gather(worker, bush)
+        WaitFor("initial delivery and three settled berry deliveries", 500, function()
+            local carried = PwTest.Carried(worker)
+            if carried > 0 and not loaded then
+                loaded = DateTime.GameTime
+            elseif carried == 0 and loaded then
+                trips = trips + 1
+                local tick = DateTime.GameTime
+                Check(PwTest.Earned(me) == earned + 12 * trips, "each delivery earns 12 berries")
+                -- The lone worker starts at the cell center. The first return takes
+                -- five diagonal and seventeen horizontal strides, then settles one
+                -- pixel below the exit corner. Subsequent trips use seven and sixteen.
+                if previous then
+                    Check(tick - loaded == PwTime.Ticks(28), "28 ticks from loading to credit")
+                    Check(tick - previous == PwTime.Ticks(103), "103 ticks between berry deliveries")
+                else
+                    Check(tick - loaded == PwTime.Ticks(5 + 17 + 5), "22 strides and 5 transition ticks from the first load")
+                end
+                previous, loaded = tick, nil
+            end
+            return trips == 4
+        end)
     end)
 end
 
@@ -185,6 +241,14 @@ Repair = function()
     Later(2, function()
         house.Health = house.MaxHealth / 2
         local from = house.Health
+        local first, steps = nil, 0
+        Trigger.OnDamaged(house, function(_, by, amount)
+            if by ~= worker or amount >= 0 or steps >= 20 then return end
+            first = first or DateTime.GameTime
+            steps = steps + 1
+            Check(amount == -5 and DateTime.GameTime == first + PwTime.Ticks(4 * (steps - 1)),
+                "buildman repair step " .. steps .. " restores 5 HP on the four-tick schedule")
+        end)
         PwTest.OrderOn(worker, "PwRepairBuilding", house)
         Until("buildman repairs 100 hp", 1200, function() return house.Health >= from + 100 end)
     end)

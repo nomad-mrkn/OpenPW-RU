@@ -75,6 +75,7 @@ var money = local.PlayerActor.Trait<PlayerResources>();
 // same frame may claim the same footprint, but only the placed site is paid for.
 var worker = Spawn("worker", local, 3, 4);
 var rivalWorker = Spawn("worker", local, 3, 5);
+Require(PwPopulation.Used(local) == 2, "Both workers use supply before placement");
 var location = new CPos(4, 4);
 var build = Target.FromCell(world, location);
 worker.ResolveOrder(new Order(Builder.OrderID, worker, Target.FromActor(rivalWorker), false) { TargetString = "house" });
@@ -86,6 +87,7 @@ Require(money.Cash == 800, "Only the accepted construction debits the stock Hous
 Tick(12);
 Require(!worker.IsInWorld && site.Trait<UnderConstruction>().Builder == worker,
 	"Worker enters the unfinished site through the construction activity");
+Require(PwPopulation.Used(local) == 2 && PwPopulation.Capacity(local) == 0, "Inside builder keeps supply while the site provides none");
 var cancel = new Order(UnderConstruction.CancelOrderID, site, false);
 site.ResolveOrder(cancel);
 site.ResolveOrder(cancel);
@@ -93,6 +95,7 @@ Require(money.Cash == 950, "Cancelling refunds 150 exactly once");
 Require(!rivalWorker.Trait<Builder>().CanResume(rivalWorker, site), "Cancellation closes the site to resume orders");
 Tick(1);
 Require(site.Disposed && worker.IsInWorld && worker.Location != location, "Cancel frees the footprint and releases the builder");
+Require(PwPopulation.Used(local) == 2, "Returning builder counts exactly once after cancellation");
 var finished = Spawn("house", local, 4, 6);
 finished.ResolveOrder(new Order(UnderConstruction.CancelOrderID, finished, false));
 Tick(1);
@@ -147,6 +150,45 @@ Require(money.Cash == 20 && world.Actors.Any(a => a.Info.Name == "trainee"), "Or
 Start(factory, "research-a2");
 Require(queue.CurrentItem() == null && money.Cash == 20, "Unaffordable research cannot join the queue");
 Console.WriteLine("Research: upfront debit, pending and active refunds, FIFO, prerequisites, ordinary training");
+
+Spawn("worker", local, 3, 8);
+Spawn("worker", local, 4, 8);
+Spawn("worker", local, 5, 8);
+money.Cash = 400;
+Require(PwPopulation.Used(local) == 5 && PwPopulation.Capacity(local) == 9, "Worker training starts at 5/9");
+var workers = otherFactory.Trait<PwProductionQueue>();
+Start(otherFactory, "worker");
+Start(otherFactory, "worker");
+Tick(2);
+Require(money.Cash == 200 && PwPopulation.Used(local) == 6 && workers.AllQueued().Count() == 2 && !workers.AllQueued().Last().Started,
+	"Both workers cost 100 on entry but only the first uses supply");
+Cancel(otherFactory, "worker");
+Require(money.Cash == 300 && PwPopulation.Used(local) == 6, "Cancelling a pending worker refunds it without touching active supply");
+Start(otherFactory, "worker");
+Tick(4);
+Require(money.Cash == 200 && PwPopulation.Used(local) == 7 && workers.AllQueued().Single().Started,
+	"Finishing the first worker activates the second without a second debit");
+Cancel(otherFactory, "worker");
+Require(money.Cash == 300 && PwPopulation.Used(local) == 6, "Cancelling the active worker returns prepaid cash and supply");
+var sixth = world.Actors.Single(a => a.Info.Name == "worker" && a.Location == new CPos(10, 8));
+sixth.Trait<IPositionable>().SetPosition(sixth, new CPos(6, 9));
+Spawn("worker", local, 6, 8);
+Spawn("worker", local, 7, 8);
+Start(otherFactory, "worker");
+Start(otherFactory, "worker");
+Tick(1);
+Require(money.Cash == 100 && PwPopulation.Used(local) == 9 && workers.AllQueued().Count() == 2,
+	"Only one remaining supply slot is needed to train the first of two workers");
+Tick(8);
+Require(PwPopulation.Used(local) == 9 && !workers.AllQueued().Single().Started,
+	"A prepaid worker waits if the previous completion filled the final slot");
+sixth.Dispose();
+Tick(2);
+Require(PwPopulation.Used(local) == 9 && workers.CurrentItem().Started && money.Cash == 100,
+	"The waiting worker claims freed supply without charging again");
+Cancel(otherFactory, "worker");
+Require(PwPopulation.Used(local) == 8 && money.Cash == 200, "A promoted order refunds once");
+Console.WriteLine("FIX01_ECONOMY PASS");
 
 var tower = Spawn("tower", local, 14, 15);
 var friendly = Spawn("victim", local, 15, 15);
@@ -230,7 +272,8 @@ void CheckResearchPanel()
 	SlotButtonWidget CancelButton()
 	{
 		panel.Tick();
-		var button = widget.Children.OfType<SlotButtonWidget>().Single(s => s.Visible && s.GetText() == "\u00d7");
+		var button = widget.Children.OfType<SlotButtonWidget>()
+			.Single(s => s.Visible && s.GetTooltipText() == FluentProvider.GetMessage("button-cancel"));
 		Require(!button.IsDisabled(), "Shared research Cancel is enabled");
 		return button;
 	}

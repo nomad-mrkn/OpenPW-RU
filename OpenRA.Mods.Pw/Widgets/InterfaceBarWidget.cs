@@ -29,6 +29,8 @@ namespace OpenRA.Mods.Pw.Widgets
 		public string Collection { get; set; } = "bar-primitive";
 		public float Scale { get; private set; } = 1f;
 		public int Top => RaisedBounds.Top;
+		internal int NoticeBottom => Top - 4;
+		internal int NoticeHeight { get; set; }
 		public Rectangle ShelfBounds { get; private set; }
 		public Rectangle RaisedBounds { get; private set; }
 		public Rectangle SelectionArea { get; private set; }

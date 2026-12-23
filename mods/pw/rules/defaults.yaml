@@ -31,6 +31,12 @@
 # A unit, without a movement trait: the movement mixins below add one.
 ^Unit:
 	Inherits: ^SpriteActor
+	# The Chief boosts allied units across races. Pw.exe 0x457d29 adds half of the attack before armour.
+	ExternalCondition@MORALE:
+		Condition: morale
+	FirepowerMultiplier@MORALE:
+		Modifier: 150
+		RequiresCondition: morale
 	Buildable:
 		BuildDurationModifier: 100
 	Huntable:
@@ -55,6 +61,9 @@
 	Guardable:
 	# Stop or Hold (the command panel's Hold, key H): stays where it is and fights only within range until another order.
 	PwHold:
+	PwWithTextDecoration@STANCE:
+		Text: label-stance-marker
+		Color: FFF3CC
 	MustBeDestroyed:
 	# Its voices (the voice set named like its image) and death sound.
 	PwVoiced:
@@ -74,7 +83,7 @@
 	# Picks up Blacksmith items of its own type (PwItem.Equips) and becomes the item's type.
 	PwItemUser:
 	Tooltip:
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: stand
@@ -156,11 +165,11 @@
 	BerryGatherer:
 	GatherAtRallyPoint:
 	# One body at a time: gathering, repairing, carrying a basket of berries, or the plain infantry body.
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		RequiresCondition: !gathering && !carrying && !repairing
-	WithInfantryBody@CARRY:
+	PwInfantryBody@CARRY:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: stand-carry-b
@@ -220,7 +229,6 @@
 ^WildPredator:
 	Inherits: ^Melee
 	-PwHunter:
-	-PwWithTextDecoration@HUNTING:
 	PwHuntPrey:
 		Priority: 75
 	# Hostile: units and towers fight these on their own (^Melee's AutoTargetPriority@PREDATORS).
@@ -243,8 +251,8 @@
 		Marker: true
 	# The flight loops all the time, standing or moving, with no idle animation: hovering, an aircraft is idle and
 	# busy on alternate ticks, and each idle tick restarted the loop (the wings froze on the first frame).
-	-WithInfantryBody:
-	WithInfantryBody@FLIGHT:
+	-PwInfantryBody:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		StandSequences: walk
@@ -359,9 +367,9 @@
 	Inherits@move: ^AirMovement
 	PwMeatEater:
 	PwLiving:
-	-WithInfantryBody:
+	-PwInfantryBody:
 	PwTakeOff:
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		StandSequences: walk
@@ -393,8 +401,8 @@
 		TargetTypes: Ground, Beast
 	PwMeatEater:
 	PwLiving:
-	-WithInfantryBody:
-	WithInfantryBody@FLIGHT:
+	-PwInfantryBody:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		StandSequences: walk
@@ -481,17 +489,8 @@
 		ValidTargets: Ground
 		InvalidTargets: Wild
 		ValidRelationships: Enemy
-	# Hunting, toggled with the command panel's Hunt button: wild creatures around it, then their meat. While on, an H
-	# at the bottom left of its selection box (the original's H mark), for its owner and allies.
+	# Hunting, toggled with the command panel's Hunt button: wild creatures around it, then their meat.
 	PwHunter:
-		HuntingCondition: hunting
-	PwWithTextDecoration@HUNTING:
-		BlinkInterval: 10
-		Text: H
-		Font: TinyBold
-		Color: FFD700
-		Position: BottomLeft
-		RequiresCondition: hunting
 	# Hostile wild creatures (predators) are fought on their own, like enemy units; plant-eaters only when hunting.
 	AutoTargetPriority@PREDATORS:
 		ValidTargets: Predator
@@ -499,6 +498,7 @@
 # Ranged units also pick flying targets on their own, when their weapon reaches the air (arrows yes, bombs no).
 # Flying attackers: fire while hovering, at ground and air targets; they take off as soon as they appear.
 ^AirAttack:
+	PwAttackRecovery:
 	PwTakeOff:
 	AttackAircraft:
 		AttackType: Hover
@@ -510,22 +510,14 @@
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: Ground, Air
 		InvalidTargets: Wild
-	# Hunting, toggled with the command panel's Hunt button: wild creatures around it, then their meat. While on, an H
-	# at the bottom left of its selection box (the original's H mark), for its owner and allies.
+	# Hunting, toggled with the command panel's Hunt button: wild creatures around it, then their meat.
 	PwHunter:
-		HuntingCondition: hunting
-	PwWithTextDecoration@HUNTING:
-		BlinkInterval: 10
-		Text: H
-		Font: TinyBold
-		Color: FFD700
-		Position: BottomLeft
-		RequiresCondition: hunting
 	# Hostile wild creatures (predators) are fought on their own, like enemy units; plant-eaters only when hunting.
 	AutoTargetPriority@PREDATORS:
 		ValidTargets: Predator
 
 ^Ranged:
+	PwAttackRecovery:
 	Inherits: ^Melee
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: Ground, Air
@@ -533,6 +525,8 @@
 # Buildings (§3.1): Building needs the world's BuildingInfluence.
 ^Building:
 	Inherits: ^SpriteActor
+	-HiddenUnderFog:
+	FrozenUnderFog:
 	# Placing it (BuildAtCellOrderGenerator) shows it see-through under the cursor, its footprint red over it where it
 	# can't go (after OpenWBC). The footprint cells are sequences/mapeditor.yaml's overlay, RGBA (the chrome palette).
 	ActorPreviewPlaceBuildingPreview:
@@ -591,6 +585,7 @@
 	# worker sent to a berry bush starts gathering there (GatherAtRallyPoint).
 	RallyPoint:
 		Cursor: move
+		LineWidth: 0
 		CirclesSequence: flag
 	PwProductionQueue:
 		Group: Training
@@ -2098,8 +2093,7 @@
 	MapEditorData:
 		Categories: Items
 
-# The Chief's morale (docs/game/rules.md): Primitive units near an allied Chief attack and defend 10% better (the
-# value is not known from the original). The Chief grants "morale" (ProximityExternalCondition on primitive-chief).
+# Primitive units also display the morale ring and receive the existing armour bonus.
 ^Morale:
 	ExternalCondition@MORALE_GLOW:
 		Condition: morale-glow
@@ -2107,11 +2101,6 @@
 		Image: spell-morale
 		Sequence: effect
 		RequiresCondition: morale-glow
-	ExternalCondition@MORALE:
-		Condition: morale
-	FirepowerMultiplier@MORALE:
-		Modifier: 110
-		RequiresCondition: morale
 	PwArmorMultiplier@MORALE:
 		Modifier: 110
 		RequiresCondition: morale
@@ -2147,11 +2136,6 @@
 	WithConstructionStages:
 		Sequence: idle
 	PwConjured:
-	WithIdleOverlay@CONJURE:
-		Image: spell-elf-build
-		Sequence: effect
-		Palette: effect
-		RequiresCondition: constructing
 
 # Tyrano disguise (PwDisguise; the help file's Special Abilities): once Disguise is researched, the unit can turn into
 # its "original form", a wild creature of its kind, and back. While "disguised" it is drawn as the creature (the unit
@@ -2175,7 +2159,7 @@
 
 ^Disguisable:
 	Inherits: ^DisguiseBase
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		RequiresCondition: !disguised
@@ -2198,7 +2182,7 @@
 # Flyers: the creature's art loops its flight, as theirs does (^LivingFlyer).
 ^DisguisableFlyer:
 	Inherits: ^DisguiseBase
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		RequiresCondition: !disguised

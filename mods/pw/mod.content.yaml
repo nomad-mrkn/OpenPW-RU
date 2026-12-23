@@ -32,6 +32,7 @@ Rules:
 	pw|rules/wild.yaml
 	pw|rules/selection.yaml
 	pw|rules/reach.yaml
+	pw|rules/locomotion.yaml
 	pw|rules/splash.yaml
 	pw|rules/mpspawn.yaml
 	pw|rules/palettes.yaml

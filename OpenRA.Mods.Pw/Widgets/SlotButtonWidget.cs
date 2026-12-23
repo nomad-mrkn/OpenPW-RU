@@ -10,7 +10,9 @@
 #endregion
 
 using System;
+using System.Numerics;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Primitives;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
@@ -21,6 +23,7 @@ namespace OpenRA.Mods.Pw.Widgets
 	public class SlotButtonWidget : ButtonWidget
 	{
 		public Action OnRightClick;
+		public HotkeyReference AlternateKey;
 		bool rightPressed;
 
 		[ObjectCreator.UseCtor]
@@ -31,9 +34,23 @@ namespace OpenRA.Mods.Pw.Widgets
 			: base(other)
 		{
 			OnRightClick = other.OnRightClick;
+			AlternateKey = other.AlternateKey;
 		}
 
 		public override SlotButtonWidget Clone() { return new SlotButtonWidget(this); }
+
+		public override bool HandleKeyPress(KeyInput e)
+		{
+			// Keep the button's normal disabled, repeat and sound handling for both bindings.
+			if (AlternateKey?.IsActivatedBy(e) == true)
+			{
+				var primary = Key.GetValue();
+				e.Key = primary.Key;
+				e.Modifiers = primary.Modifiers;
+			}
+
+			return base.HandleKeyPress(e);
+		}
 
 		public override bool HandleMouseInput(MouseInput mi)
 		{
@@ -61,6 +78,29 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 
 			return rightPressed;
+		}
+
+		public override void DrawOuter()
+		{
+			base.DrawOuter();
+			var key = Key.GetValue();
+			if (!IsVisible() || !key.IsValid())
+				return;
+
+			var text = key.DisplayString();
+			var font = Game.Renderer.Fonts["TinyBold"];
+			var size = font.Measure(text);
+			var bounds = RenderBounds;
+			if (size.X + 4 > bounds.Width)
+				return;
+
+			var end = new Vector3(bounds.Right - 2, bounds.Bottom - 2, 0);
+			var start = end - new Vector3(size.X + 4, size.Y + 2, 0);
+			var color = Color.FromArgb(255, 231, 180);
+			var renderer = Game.Renderer.RgbaColorRenderer;
+			renderer.FillRect(start, end, Color.Black);
+			renderer.DrawRect(start, end, 1, color);
+			font.DrawText(text, new Vector2(start.X + 2, start.Y), color);
 		}
 	}
 }

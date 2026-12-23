@@ -11,9 +11,13 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Traits.Render;
 using OpenRA.Mods.Pw.Warheads;
+using OpenRA.Primitives;
 using OpenRA.Traits;
+using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Traits
 {
@@ -31,6 +35,7 @@ namespace OpenRA.Mods.Pw.Traits
 		internal Actor Clicked { get; set; }
 		internal IEnumerable<Actor> SameType { get; set; }
 		internal bool FromMouse { get; set; }
+		internal bool KeepBuilding { get; set; }
 
 		void Set(Actor actor)
 		{
@@ -40,6 +45,10 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public override void Combine(World world, IEnumerable<Actor> newSelection, bool isCombine, bool isClick)
 		{
+			// Let the controller finish the click without resetting the building's command panel.
+			if (KeepBuilding)
+				return;
+
 			var previous = Primary;
 			base.Combine(world, SameType ?? newSelection, SameType == null && isCombine, SameType == null && isClick);
 			if (!FromMouse)
@@ -77,7 +86,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) => new PwControlGroups(init.World, this);
 	}
 
-	public sealed class PwControlGroups : ControlGroups, IControlGroups
+	public sealed class PwControlGroups : ControlGroups, IControlGroups, IRenderAnnotations
 	{
 		readonly World world;
 
@@ -87,6 +96,33 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			SelectControlGroup(group);
 			((PwPrimarySelection)world.Selection).Rank();
+		}
+
+		bool IRenderAnnotations.SpatiallyPartitionable => false;
+
+		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
+		{
+			if (!Ui.WidgetsVisible || world.LocalPlayer == null || world.RenderPlayer != world.LocalPlayer)
+				yield break;
+
+			// The original keeps group numbers on unselected units too.
+			var top = wr.Viewport.TopLeft;
+			var bottom = wr.Viewport.BottomRight;
+			for (var i = 0; i < Groups.Length; i++)
+				foreach (var member in GetActorsInControlGroup(i))
+				{
+					if (member.IsDead || member.Owner != world.LocalPlayer || world.FogObscures(member))
+						continue;
+
+					var center = member.CenterPosition;
+					var ground = center - new WVec(0, 0, world.Map.DistanceAboveTerrain(center).Length);
+					var point = wr.ScreenPxPosition(ground);
+					if (point.X < top.X || point.X > bottom.X || point.Y < top.Y || point.Y > bottom.Y)
+						continue;
+
+					yield return new PwWithTextDecoration.FootMarker(ground, Game.Renderer.Fonts["TinyBold"], Groups[i],
+						Color.FromArgb(255, 243, 204));
+				}
 		}
 	}
 }

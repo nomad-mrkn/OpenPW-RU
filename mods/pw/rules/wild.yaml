@@ -185,7 +185,7 @@ wild-brachiosaurus:
 		Speed: 44
 	RevealsShroud:
 		Range: 10c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -209,7 +209,7 @@ wild-stegosaurus:
 		Speed: 43
 	RevealsShroud:
 		Range: 6c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -233,7 +233,7 @@ wild-parasaurolophus:
 		Speed: 65
 	RevealsShroud:
 		Range: 8c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -257,7 +257,7 @@ wild-saltasaurus:
 		Speed: 46
 	RevealsShroud:
 		Range: 8c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -281,7 +281,7 @@ wild-protoceratops:
 		Speed: 80
 	RevealsShroud:
 		Range: 6c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -305,7 +305,7 @@ wild-galimimus:
 		Speed: 96
 	RevealsShroud:
 		Range: 8c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -329,7 +329,7 @@ wild-psittacosaurus:
 		Speed: 112
 	RevealsShroud:
 		Range: 5c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -393,7 +393,7 @@ wild-plesiosaurs:
 		Speed: 64
 	RevealsShroud:
 		Range: 8c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: stand
@@ -417,7 +417,7 @@ wild-peleneustes:
 		Speed: 48
 	RevealsShroud:
 		Range: 7c0
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: walk
@@ -477,7 +477,7 @@ wild-alien1:
 		Speed: 112
 	RevealsShroud:
 		Range: 10c0
-	WithInfantryBody:
+	PwInfantryBody:
 		IdleSequences: walk
 		StandSequences: walk
 	Armament:
@@ -504,7 +504,7 @@ wild-alien2:
 		Speed: 112
 	RevealsShroud:
 		Range: 10c0
-	WithInfantryBody:
+	PwInfantryBody:
 		IdleSequences: walk
 		StandSequences: walk
 	Armament:
@@ -529,7 +529,7 @@ wild-alien3:
 		Speed: 96
 	RevealsShroud:
 		Range: 11c0
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		DefaultAttackSequence: attack
 	Armament:
 		Weapon: Alien3Hit

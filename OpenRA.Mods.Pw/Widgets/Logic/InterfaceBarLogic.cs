@@ -37,7 +37,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		const int PanelGap = 6;
 		const int ChatAboveWindowBottom = 56;
 		const int ChatGap = 4;
-		const int NoticeClearance = 214;
 		static readonly string[] ButtonImages = ["menu", "allies", "msg"];
 
 		readonly World world;
@@ -49,7 +48,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly LabelWidget noHQTitle, noHQRowTemplate;
 		readonly List<LabelWidget> noHQRows = [];
 		readonly Widget selection, training, commands;
-		readonly SpriteWidget trainingIcon;
+		readonly PwTrainingIconWidget trainingIcon, nextIcon;
+		readonly LabelWidget nextNumber;
 		readonly ColorBlockWidget trainingProgressBack, trainingProgressFill;
 		float trainingProgress;
 		Rectangle radarArea;
@@ -57,6 +57,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly ButtonWidget[] buttons;
 		readonly Widget worldRoot, menuRoot, chatRoot;
 		Widget noticePanel;
+		Widget notices;
 		WidgetBounds originalNoticeBounds;
 		Widget openPanel;
 
@@ -72,14 +73,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			radar = widget.Get<RadarWidget>("RADAR");
 			selection = widget.Get("SELECTION_PANEL");
 			training = widget.Get("TRAINING_PANEL");
-			trainingIcon = training.Get<SpriteWidget>("ICON");
+			trainingIcon = training.Get<PwTrainingIconWidget>("ICON");
+			nextIcon = training.Get<PwTrainingIconWidget>("NEXT_ICON");
+			nextNumber = training.Get<LabelWidget>("NEXT_NUMBER");
 			trainingProgressBack = training.Get<ColorBlockWidget>("PROGRESS_BACK");
 			trainingProgressFill = training.Get<ColorBlockWidget>("PROGRESS_FILL");
 			training.Visible = true;
 			trainingIcon.Visible = false;
 			trainingProgressBack.Visible = false;
 			trainingProgressFill.Visible = false;
-			trainingIcon.GetScale = () => bar.Scale;
+			trainingIcon.GetScale = nextIcon.GetScale = () => bar.Scale;
 			trainingIcon.GetSprite = () => null;
 			commands = widget.Get("COMMAND_PANEL");
 			slots = commands.Children.OfType<ButtonWidget>()
@@ -163,12 +166,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		{
 			bar.Layout();
 
-			// The engine's chat panel keeps 56 pixels to the window's bottom (common|chrome/ingame-chat.yaml): its root moves
-			// up by the bar's height, less those 56, so the messages show just above the bar.
-			if (chatRoot != null)
-				chatRoot.Bounds = new WidgetBounds(0, bar.Top - bar.RenderBounds.Bottom + ChatAboveWindowBottom - ChatGap, 0, 0);
-
 			LayoutNotices();
+			LayoutChat();
 
 			var hole = bar.RadarArea;
 			if (hole != radarArea)
@@ -194,16 +193,19 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			// The selection panel takes the left panel, less the training column at its far right.
 			var left = bar.SelectionArea;
 			var panelGap = trainingIcon.Visible ? (int)(PanelGap * bar.Scale) : 0;
-			var trainingWidth = trainingIcon.Visible ? Math.Min((int)(TrainingWidth * bar.Scale), left.Width) : 0;
+			var itemWidth = trainingIcon.Visible ? Math.Min((int)(TrainingWidth * bar.Scale), left.Width) : 0;
+			var trainingWidth = Math.Min(left.Width, itemWidth + (nextIcon.Visible ? (int)(SlotSize * bar.Scale) : 0));
 			var selectionWidth = Math.Max(0, left.Width - trainingWidth - panelGap);
 			selection.Bounds = new WidgetBounds(left.X, left.Y, selectionWidth, left.Height);
 			training.Bounds = new WidgetBounds(left.Right - trainingWidth, left.Y, trainingWidth, left.Height);
 			var trainingIconSize = Math.Min((int)(38 * bar.Scale), Math.Max(0, trainingWidth - (int)(4 * bar.Scale)));
-			trainingIcon.Bounds = new WidgetBounds((trainingWidth - trainingIconSize) / 2,
+			trainingIcon.Bounds = new WidgetBounds((itemWidth - trainingIconSize) / 2,
 				(left.Height - trainingIconSize) / 2 - (int)(3 * bar.Scale), trainingIconSize, trainingIconSize);
+			nextIcon.Bounds = new WidgetBounds(itemWidth, trainingIcon.Bounds.Y + (int)(8 * bar.Scale), trainingIconSize, trainingIconSize);
+			nextNumber.Bounds = new WidgetBounds(nextIcon.Bounds.Right - 12, nextIcon.Bounds.Bottom - 12, 12, 12);
 			var progressWidth = Math.Min((int)(42 * bar.Scale), trainingWidth);
 			var progressHeight = Math.Max(3, (int)(4 * bar.Scale));
-			var progressX = (trainingWidth - progressWidth) / 2;
+			var progressX = (itemWidth - progressWidth) / 2;
 			var progressY = trainingIcon.Bounds.Y + trainingIcon.Bounds.Height + (int)(2 * bar.Scale);
 			trainingProgressBack.Bounds = new WidgetBounds(progressX, progressY, progressWidth, progressHeight);
 			trainingProgressFill.Bounds = new WidgetBounds(progressX, progressY,
@@ -235,6 +237,26 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 		}
 
+		void LayoutChat()
+		{
+			if (chatRoot == null)
+				return;
+
+			// The engine puts the chat panel 56 px above the window bottom. Keep the input above the notices.
+			var screen = bar.RenderBounds;
+			chatRoot.Bounds.Y = bar.Top - bar.NoticeHeight - screen.Bottom + ChatAboveWindowBottom - ChatGap;
+			if (!world.WorldActor.Info.HasTraitInfo<PwBriefingInfo>() || chatRoot.GetOrNull("CHAT_OVERLAY") is not { } overlay)
+				return;
+
+			// The opening two-line transmission starts halfway down the 800x600 scene, in a 600 px column.
+			var display = overlay.Get<TextNotificationsDisplayWidget>("CHAT_DISPLAY");
+			var origin = overlay.Parent.ChildOrigin;
+			var width = Math.Min(screen.Width, 600);
+			overlay.Bounds.X = screen.Left + (screen.Width - width) / 2 - origin.X;
+			overlay.Bounds.Y = screen.Top + screen.Height / 2 + 2 * 16 + display.BottomSpacing - display.Bounds.Height - origin.Y;
+			overlay.Bounds.Width = display.Bounds.Width = width;
+		}
+
 		void LayoutNotices()
 		{
 			if (noticePanel == null)
@@ -244,13 +266,17 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					return;
 
 				originalNoticeBounds = noticePanel.Bounds;
+				notices = noticePanel.Get("TRANSIENTS_DISPLAY");
 			}
 
-			var origin = worldRoot.RenderOrigin;
-			var right = bar.RenderBounds.Right - (int)(10 * bar.Scale);
-			var left = Math.Min(bar.SelectionArea.Right, right - originalNoticeBounds.Width);
-			var top = bar.Top - NoticeClearance - originalNoticeBounds.Height;
+			var origin = noticePanel.Parent.ChildOrigin;
+			var left = bar.RenderBounds.Left + (bar.RenderBounds.Width - originalNoticeBounds.Width) / 2;
+			var top = bar.NoticeBottom - originalNoticeBounds.Height;
 			noticePanel.Bounds = new WidgetBounds(left - origin.X, top - origin.Y, originalNoticeBounds.Width, originalNoticeBounds.Height);
+			foreach (var line in notices.Children)
+				line.Get<LabelWidget>("TEXT").Align = TextAlign.Center;
+
+			bar.NoticeHeight = notices.Children.Count == 0 ? 0 : notices.Bounds.Height - notices.Children[0].Bounds.Y + 2;
 		}
 
 		protected override void Dispose(bool disposing)
@@ -273,12 +299,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			var selectedBuildings = world.Selection.Actors
 				.Where(a => a.IsInWorld && !a.IsDead && a.Owner == player && a.Info.HasTraitInfo<BuildingInfo>());
-			var item = selectedBuildings
+			var queue = selectedBuildings
 				.SelectMany(a => a.TraitsImplementing<ProductionQueue>())
 				.Where(q => q.Enabled)
-				.Select(q => q.CurrentItem())
-				.FirstOrDefault(i =>
+				.FirstOrDefault(q =>
 				{
+					var i = q.CurrentItem();
 					if (i == null)
 						return false;
 
@@ -288,6 +314,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 							&& !info.HasTraitInfo<BuildingInfo>()
 							&& !info.HasTraitInfo<PwItemInfo>());
 				});
+			var item = queue?.CurrentItem();
 			if (item == null)
 			{
 				HideTraining();
@@ -295,13 +322,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				return;
 			}
 
-			var actorInfo = world.Map.Rules.Actors[item.Item];
-			var image = actorInfo.TraitInfoOrDefault<RenderSpritesInfo>()?.Image ?? actorInfo.Name;
-			var iconSequence = actorInfo.TraitInfo<BuildableInfo>().Icon;
-			var sequences = world.Map.Sequences;
-			var sprite = sequences.Images.Contains(image) && sequences.HasSequence(image, iconSequence)
-				? sequences.GetSequence(image, iconSequence).GetSprite(0)
-				: null;
+			var sprite = TrainingSprite(item.Item);
 			if (sprite == null)
 			{
 				HideTraining();
@@ -313,14 +334,33 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			trainingProgressBack.Visible = true;
 			trainingProgressFill.Visible = true;
 			trainingIcon.GetSprite = () => sprite;
+			trainingIcon.Item = item;
+			var next = queue.AllQueued().Skip(1).FirstOrDefault();
+			nextIcon.Item = next;
+			var pending = next == null ? null : TrainingSprite(next.Item);
+			nextIcon.GetSprite = () => pending;
+			nextIcon.Visible = nextNumber.Visible = pending != null;
 			trainingProgress = item.Done ? 1f : item.Started && item.TotalTime > 0
 				? (float)(item.TotalTime - item.RemainingTime) / item.TotalTime
 				: 0f;
 			trainingProgress = trainingProgress.Clamp(0f, 1f);
 		}
 
+		Sprite TrainingSprite(string name)
+		{
+			var actorInfo = world.Map.Rules.Actors[name];
+			var image = actorInfo.TraitInfoOrDefault<RenderSpritesInfo>()?.Image ?? actorInfo.Name;
+			var iconSequence = actorInfo.TraitInfo<BuildableInfo>().Icon;
+			var sequences = world.Map.Sequences;
+			return sequences.Images.Contains(image) && sequences.HasSequence(image, iconSequence)
+				? sequences.GetSequence(image, iconSequence).GetSprite(0)
+				: null;
+		}
+
 		void HideTraining()
 		{
+			trainingIcon.Item = nextIcon.Item = null;
+			nextIcon.Visible = nextNumber.Visible = false;
 			trainingIcon.Visible = false;
 			trainingProgressBack.Visible = false;
 			trainingProgressFill.Visible = false;

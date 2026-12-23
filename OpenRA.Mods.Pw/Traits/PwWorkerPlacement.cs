@@ -23,9 +23,17 @@ namespace OpenRA.Mods.Pw.Traits
 		[FieldLoader.Require]
 		[Desc("Unmodified starting animation counter from OBC +0x64.")]
 		public readonly int Counter;
+
+		public PwWorkerPlacementInit() { }
+
+		public PwWorkerPlacementInit(int2 pixel, int counter)
+		{
+			Pixel = pixel;
+			Counter = counter;
+		}
 	}
 
-	[Desc("Preserve the starting pixel of a campaign worker without moving it to the cell center.")]
+	[Desc("Preserve the starting pixel of a placed or trained worker without moving it to the cell center.")]
 	public class PwWorkerPlacementInfo : TraitInfo, Requires<MobileInfo>
 	{
 		public override object Create(ActorInitializer init) => new PwWorkerPlacement(init.GetOrDefault<PwWorkerPlacementInit>());

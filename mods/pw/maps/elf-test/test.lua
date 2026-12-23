@@ -26,7 +26,7 @@ WorldLoaded = function()
     me = Player.GetPlayer("Multi0")
     enemy = Player.GetPlayer("Enemy")
     me.Cash = 20000
-    -- Room for every unit of the test (the Heaven provides 9).
+    -- Together with this map's Heaven the five trees provide 159 supply.
     for x = 2, 14, 3 do Actor.Create("elf-elftree", true, { Owner = me, Location = CPos.New(x, 31) }) end
 
     Later(5, Production)
@@ -148,11 +148,26 @@ Production = function()
         local limit = PwTest.PopulationLimit(me)
         local before = #me.GetActorsByType("elf-elftree")
         PwTest.Construct(wizard, "elf-elftree", CPos.New(9, 2))
-        WaitFor("the Wizard casts beside the unfinished ElfTree", 100, function()
+        -- Keep the travel limit for all randomized Heaven exits. The Tree appears after
+        -- the nine-tick cast, then the Wizard attaches to it on the next world tick.
+        local start, arrived = DateTime.GameTime, DateTime.GameTime
+        local position = wizard.CenterPosition
+        local cast = 9
+        local placed
+        WaitFor("the Wizard casts beside the unfinished ElfTree", 128 + cast + 1, function()
+            if wizard.CenterPosition ~= position then
+                position, arrived = wizard.CenterPosition, DateTime.GameTime
+            end
             local trees = me.GetActorsByType("elf-elftree")
-            return #trees == before + 1 and PwTest.ConstructionWorkerIsOutside(trees[#trees], wizard)
+            if #trees ~= before + 1 then return false end
+            placed = placed or DateTime.GameTime
+            return PwTest.ConstructionWorkerIsOutside(trees[#trees], wizard)
         end, function(ok)
             if ok then
+                Check(arrived - start <= PwTime.Ticks(128), "the Wizard finishes moving within 128 original ticks")
+                -- Lua sees the new site one world tick after frame-end placement.
+                Check(placed - arrived == PwTime.Ticks(cast) + 1, "the Wizard casts for nine ticks before placement")
+                Check(DateTime.GameTime == placed, "the Wizard works from the first visible site tick")
                 Check(PwTest.LightningActive(wizard), "the Wizard channels lightning into the unfinished ElfTree")
                 Check(PwTest.ConstructionWorkerIsOutside(me.GetActorsByType("elf-elftree")[#me.GetActorsByType("elf-elftree")], wizard),
                     "the Wizard remains outside while building")

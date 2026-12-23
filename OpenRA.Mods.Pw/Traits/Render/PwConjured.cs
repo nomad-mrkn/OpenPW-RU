@@ -41,15 +41,41 @@ namespace OpenRA.Mods.Pw.Traits.Render
 		[SequenceReference(nameof(SparksImage))]
 		public readonly string SparksSequence = "effect";
 
+		[Desc("Construction spark anchor in pixels from the footprint center.")]
+		public readonly int2 ConstructionSparksOffset = int2.Zero;
+
 		[PaletteReference]
 		public readonly string SparksPalette = "effect";
 
 		public override object Create(ActorInitializer init) { return new PwConjured(this); }
 	}
 
-	public class PwConjured : IRenderModifier, INotifyKilled
+	public class PwConjured : IRenderModifier, INotifyKilled, INotifyCreated, ITick
 	{
 		readonly PwConjuredInfo info;
+		Animation sparks;
+
+		void INotifyCreated.Created(Actor self)
+		{
+			if (self.TraitOrDefault<UnderConstruction>() is not { IsComplete: false })
+				return;
+
+			// The foundation draws effect frame 1 on its creation tick.
+			sparks = new Animation(self.World, info.SparksImage);
+			sparks.PlayRepeating(info.SparksSequence);
+			sparks.Tick(sparks.CurrentSequence.Tick);
+		}
+
+		void ITick.Tick(Actor self)
+		{
+			if (sparks == null)
+				return;
+
+			if (self.Trait<UnderConstruction>().IsComplete)
+				sparks = null;
+			else
+				sparks.Tick();
+		}
 
 		public PwConjured(PwConjuredInfo info)
 		{
@@ -63,7 +89,9 @@ namespace OpenRA.Mods.Pw.Traits.Render
 				return r;
 
 			var alpha = info.MinAlpha + (1f - info.MinAlpha) * construction.Progress;
-			return r.Select(a => !a.IsDecoration && a is IModifyableRenderable m ? m.WithAlpha(alpha) : a);
+			var building = r.Select(a => !a.IsDecoration && a is IModifyableRenderable m ? m.WithAlpha(alpha) : a);
+			return sparks == null ? building : building.Append(
+				PwDamageRenderable.FromSprite(self.World, sparks.Image, self.CenterPosition, offset: info.ConstructionSparksOffset, zOffset: 1).AsDecoration());
 		}
 
 		IEnumerable<Rectangle> IRenderModifier.ModifyScreenBounds(Actor self, WorldRenderer wr, IEnumerable<Rectangle> bounds) => bounds;

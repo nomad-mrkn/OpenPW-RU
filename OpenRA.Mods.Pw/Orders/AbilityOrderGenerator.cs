@@ -47,7 +47,9 @@ namespace OpenRA.Mods.Pw.Orders
 			onGround = true;
 		}
 
-		bool GroundTarget(World world, CPos cell) => onGround && world.Map.Contains(cell) && caster.Owner.Shroud.IsExplored(cell);
+		internal bool IsRally => order == "SetRallyPoint";
+
+		bool GroundTarget(World world, CPos cell) => onGround && world.Map.Contains(cell) && (IsRally || caster.Owner.Shroud.IsExplored(cell));
 
 		bool CasterGone => caster.IsDead || caster.Disposed || !caster.IsInWorld;
 
@@ -74,7 +76,7 @@ namespace OpenRA.Mods.Pw.Orders
 					yield break;
 
 				world.CancelInputMode();
-				yield return new Order(order, caster, Target.FromCell(world, cell), queued) { TargetString = targetString };
+				yield return new Order(order, caster, Target.FromCell(world, cell), queued) { TargetString = targetString, SuppressVisualFeedback = IsRally };
 				yield break;
 			}
 
@@ -92,7 +94,11 @@ namespace OpenRA.Mods.Pw.Orders
 				world.CancelInputMode();
 		}
 
-		void IOrderGenerator.SelectionChanged(World world, IEnumerable<Actor> selected) { }
+		void IOrderGenerator.SelectionChanged(World world, IEnumerable<Actor> selected)
+		{
+			if (IsRally && !selected.Contains(caster))
+				world.CancelInputMode();
+		}
 
 		IEnumerable<IRenderable> IOrderGenerator.Render(WorldRenderer wr, World world) { yield break; }
 
@@ -102,7 +108,8 @@ namespace OpenRA.Mods.Pw.Orders
 
 		string IOrderGenerator.GetCursor(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
-			return (onGround ? GroundTarget(world, cell) : TargetAt(world, mi) != null) ? "ability" : "generic-blocked";
+			var valid = onGround ? GroundTarget(world, cell) : TargetAt(world, mi) != null;
+			return valid ? (IsRally ? "move" : "ability") : "generic-blocked";
 		}
 
 		bool IOrderGenerator.HandleKeyPress(KeyInput e) { return false; }

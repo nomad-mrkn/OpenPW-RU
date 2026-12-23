@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
@@ -21,11 +22,10 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	public partial class PwWorkerSpacing
 	{
-		// Buildman.chr: eight identical steps per facing. The engine runs twice
-		// per original simulation tick. Keep the idle phase when starting a walk.
 		const int Pixel = 32;
-		const int WalkFrames = 8;
-		const int IdleFrames = 12;
+		readonly PwGroundStrideInfo gait;
+		int WalkFrames => gait.East.Length;
+		int IdleFrames => gait.IdleFrames;
 
 		[VerifySync] int counter;
 		[VerifySync] int groupTick = -1;
@@ -38,7 +38,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		static int Advance(int value, int limit) => value >= limit - 1 ? 0 : value + 1;
 
-		static int2 Direction(WPos from, WPos to)
+		internal static int2 Direction(WPos from, WPos to)
 		{
 			var delta = to - from;
 			var x = Math.Abs(delta.X);
@@ -46,27 +46,26 @@ namespace OpenRA.Mods.Pw.Traits
 			return new int2(2 * x < y ? 0 : Math.Sign(delta.X), 2 * y < x ? 0 : Math.Sign(delta.Y));
 		}
 
-		static WVec Step(int2 d)
+		WVec Step(int2 d)
 		{
-			var distance = (d.X == 0 || d.Y == 0 ? 5 : 3) * Pixel;
+			var cycle = d.X == 0 || d.Y == 0 ? gait.East : gait.Southeast;
+			var distance = cycle[counter % cycle.Length].X * Pixel;
 			return new WVec(d.X * distance, d.Y * distance, 0);
 		}
 
-		static int Distance(WPos a, WPos b)
+		internal static int Distance(WPos a, WPos b)
 		{
 			var x = Math.Abs(a.X - b.X) / Pixel;
 			var y = Math.Abs(a.Y - b.Y) / Pixel;
 			return Math.Max(x, y) + Math.Min(x, y) / 4;
 		}
 
-		bool Ground(Actor self, CPos cell) => self.World.Map.Contains(cell) && self.Owner.Shroud.IsVisible(cell) &&
-			mobile.CanExistInCell(cell) && mobile.CanStayInCell(cell) && mobile.Locomotor.MovementSpeedForCell(cell) == 100;
+		bool Ground(Actor self, CPos cell) => self.World.Map.Contains(cell) && (!self.Owner.Shroud.IsExplored(cell)
+				? mobile.Info.LocomotorInfo.MoveIntoShroud
+				: mobile.CanExistInCell(cell) && mobile.CanStayInCell(cell) && mobile.Locomotor.MovementSpeedForCell(cell) == 100);
 
 		bool StandardSpeed(Actor self)
 		{
-			if (mobile.Info.Speed * 2 != 5 * Pixel)
-				return false;
-
 			foreach (var modifier in self.TraitsImplementing<ISpeedModifier>())
 				if (modifier is not PwDiagonalSpeed && modifier.GetSpeedModifier() != 100)
 					return false;
@@ -104,7 +103,7 @@ namespace OpenRA.Mods.Pw.Traits
 			var dest = new WPos(pixel.X * Pixel, pixel.Y * Pixel, 0);
 			var goal = self.World.Map.CellContaining(dest);
 			if (self.CenterPosition.Z != 0 || self.Location.Layer != 0 || !Ground(self, goal) ||
-				!mobile.PathFinder.PathExistsForLocomotor(mobile.Locomotor, self.Location, goal))
+				self.Owner.Shroud.IsExplored(goal) && !mobile.PathFinder.PathExistsForLocomotor(mobile.Locomotor, self.Location, goal))
 				return false;
 
 			var walk = new Walk(this, dest, cell);
@@ -112,6 +111,9 @@ namespace OpenRA.Mods.Pw.Traits
 				return false;
 
 			groupTick = self.World.WorldTick;
+			// On a cycle boundary this is the first step, before the next idle tick.
+			if (groupTick / 2 % IdleFrames == 0)
+				counter = WalkFrames - 1;
 			groupId = unchecked((int)order.ExtraData);
 			pixelPosition = true;
 			neighbor = null;
@@ -190,11 +192,17 @@ namespace OpenRA.Mods.Pw.Traits
 					|| !SameGroup(a.TraitOrDefault<PwWorkerSpacing>()))
 					continue;
 
-				if (first == null || a.ActorID < first.ActorID)
+				if (first == null || a.ActorID > first.ActorID)
 					first = a;
 			}
 
 			return first;
+		}
+
+		internal static int2 Away(Actor self, Actor other)
+		{
+			var direction = Direction(other.CenterPosition, self.CenterPosition);
+			return direction == int2.Zero ? new int2(self.ActorID < other.ActorID ? -1 : 1, 0) : direction;
 		}
 
 		void Push(Actor self)
@@ -203,14 +211,23 @@ namespace OpenRA.Mods.Pw.Traits
 			if (other == null || other.Trait<PwWorkerSpacing>().state == 1)
 				return;
 
-			var away = Direction(other.CenterPosition, self.CenterPosition);
+			var away = Away(self, other);
 			Position(self, self.CenterPosition + new WVec(away.X * Pixel, away.Y * Pixel, 0));
 		}
 
-		void INotifyIdle.TickIdle(Actor self)
+		// The initial formation has already resolved overlapping spawn points.
+		internal void StartIdle(int frame) => counter = frame;
+
+		int lastIdleTick = -1;
+
+		void INotifyIdle.TickIdle(Actor self) => AdvanceIdle(self);
+
+		void AdvanceIdle(Actor self)
 		{
-			if ((self.World.WorldTick & 1) != 0)
+			if ((self.World.WorldTick & 1) != 0 || self.World.WorldTick == lastIdleTick)
 				return;
+
+			lastIdleTick = self.World.WorldTick;
 
 			if (groupTick < 0 || !CanSettle(self) || !StandardSpeed(self))
 			{
@@ -220,6 +237,12 @@ namespace OpenRA.Mods.Pw.Traits
 				counter = Advance(counter, IdleFrames);
 				return;
 			}
+
+			// A worker exit groups by the newest actor. Ordinary move groups
+			// use their lowest ID. The newly born worker checks overlap first.
+			if (groupId > self.ActorID && Contact(self, self.CenterPosition) is { } peerAtExit &&
+				peerAtExit.ActorID == groupId && peerAtExit.IsIdle)
+				peerAtExit.Trait<PwWorkerSpacing>().AdvanceIdle(peerAtExit);
 
 			Push(self);
 			if (state == 1)
@@ -248,9 +271,7 @@ namespace OpenRA.Mods.Pw.Traits
 					return;
 				}
 
-				var away = Direction(neighbor.CenterPosition, self.CenterPosition);
-				if (away != int2.Zero)
-					mobile.Facing = Step(away).Yaw;
+				mobile.Facing = Step(Away(self, neighbor)).Yaw;
 				state = 73;
 				counter = 0;
 			}
@@ -331,7 +352,41 @@ namespace OpenRA.Mods.Pw.Traits
 				return true;
 			}
 
+			int advancedAt = -1;
+			bool finished;
+
 			public override bool Tick(Actor self)
+			{
+				if (advancedAt == self.World.WorldTick)
+					return finished;
+
+				// The original processes higher slots first. A worker pushed by
+				// the next slot sees that slot's new position on the same tick.
+				if (worker.groupTick >= 0 && (self.World.WorldTick & 1) == 0)
+				{
+					var group = self.World.ActorsWithTrait<PwWorkerSpacing>()
+						.Where(p => p.Actor.Owner == self.Owner && worker.SameGroup(p.Trait) && p.Actor.CurrentActivity is Walk)
+						.OrderByDescending(p => p.Actor.ActorID).ToArray();
+					if (group.Length >= 4)
+					{
+						foreach (var p in group)
+						{
+							var walk = (Walk)p.Actor.CurrentActivity;
+							if (walk.advancedAt == self.World.WorldTick)
+								continue;
+
+							walk.advancedAt = self.World.WorldTick;
+							walk.finished = walk.AdvanceOne(p.Actor);
+						}
+
+						return finished;
+					}
+				}
+
+				return AdvanceOne(self);
+			}
+
+			bool AdvanceOne(Actor self)
 			{
 				if (IsCanceling || worker.state != 21 || mobile.IsTraitDisabled || mobile.IsImmovable || PwHold.IsHolding(self))
 				{
@@ -346,9 +401,9 @@ namespace OpenRA.Mods.Pw.Traits
 					return ResumeNative(self);
 
 				worker.Push(self);
-				worker.counter = Advance(worker.counter, WalkFrames);
+				worker.counter = Advance(worker.counter, worker.WalkFrames);
 				var pos = self.CenterPosition;
-				var next = pos + Step(direction);
+				var next = pos + worker.Step(direction);
 				if (Distance(pos, waypoint) < Distance(next, waypoint))
 				{
 					// After passing a waypoint the original tests the final goal, even
@@ -372,23 +427,23 @@ namespace OpenRA.Mods.Pw.Traits
 					if (forward == int2.Zero)
 						return ResumeNative(self);
 
-					var facing = Step(forward).Yaw;
+					var facing = worker.Step(forward).Yaw;
 					foreach (var delta in Alternatives)
 					{
 						var rotation = WRot.FromYaw(facing - new WAngle(delta * 128));
 						var d = Direction(WPos.Zero, WPos.Zero + new WVec(0, -Pixel, 0).Rotate(rotation));
-						if (!worker.Position(self, pos + Step(d)))
+						if (!worker.Position(self, pos + worker.Step(d)))
 							continue;
 
 						direction = d;
-						mobile.Facing = Step(direction).Yaw;
+						mobile.Facing = worker.Step(direction).Yaw;
 						return false;
 					}
 
 					return ResumeNative(self);
 				}
 
-				mobile.Facing = Step(direction).Yaw;
+				mobile.Facing = worker.Step(direction).Yaw;
 				worker.Position(self, next);
 				return false;
 			}

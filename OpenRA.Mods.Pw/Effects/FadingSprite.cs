@@ -26,12 +26,13 @@ namespace OpenRA.Mods.Pw.Effects
 		readonly int ticks;
 		int age;
 
-		public FadingSprite(World world, WPos pos, string image, string sequence, string palette, int ticks)
+		public FadingSprite(World world, WPos pos, string image, string sequence, string palette, int ticks, int holdTicks = 0)
 		{
 			this.world = world;
 			this.pos = pos;
 			this.palette = palette;
 			this.ticks = ticks;
+			age = -holdTicks;
 			anim = new Animation(world, image);
 			anim.PlayRepeating(sequence);
 			world.ScreenMap.Add(this, pos, anim.Image);
@@ -49,7 +50,7 @@ namespace OpenRA.Mods.Pw.Effects
 			if (world.FogObscures(pos))
 				return SpriteRenderable.None;
 
-			var alpha = 1f - (float)age / ticks;
+			var alpha = age <= 0 ? 1f : 1f - (float)age / ticks;
 			return anim.Render(pos, wr.Palette(palette)).Select(r => r is IModifyableRenderable m ? m.WithAlpha(alpha) : r);
 		}
 	}

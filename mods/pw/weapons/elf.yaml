@@ -10,7 +10,11 @@ WizardFirebolt:
 	Projectile: PwBullet
 		Image: weapon-wizard-firebolt
 		Sequences: flight
-		Speed: 176
+		PixelSteps: true
+		LaunchDelay: 3
+		Glow: true
+		FlightOffset: 0,-3
+		Speed: 352
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 9
 	Report: weapon-wizard-firebolt-0.wav
@@ -26,7 +30,8 @@ RedBolt:
 	Projectile: PwBullet
 		Image: weapon-redbolt
 		Sequences: flight
-		Speed: 208
+		PixelSteps: true
+		Speed: 416
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 20
 	Report: weapon-redbolt-0.wav
@@ -42,7 +47,8 @@ WhiteBolt:
 	Projectile: PwBullet
 		Image: weapon-whitebolt
 		Sequences: flight
-		Speed: 240
+		PixelSteps: true
+		Speed: 480
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 30
 	Report: weapon-whitebolt-0.wav
@@ -81,7 +87,9 @@ DragonFire:
 	Projectile: PwBullet
 		Image: weapon-dragonfire
 		Sequences: flight
-		Speed: 288
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 576
 		Mode: 0
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 70
@@ -89,10 +97,10 @@ DragonFire:
 		Range: 0, 2c0
 		Falloff: 100, 0
 	Report: weapon-dragonfire-0.wav
-	Warhead@2Eff: CreateEffect
+	Warhead@2Eff: PwImpact
 		ValidTargets: Ground
 		Image: weapon-dragonfire
-		Explosions: impact
+		Explosion: impact
 
 # Phoenix: fire at flyers only (target mask 8; its range against air, 224 px, .chr 0x1b4).
 PhoenixFire:
@@ -117,7 +125,9 @@ AngelRing:
 	Projectile: PwBullet
 		Image: weapon-angelring
 		Sequences: flight
-		Speed: 240
+		PixelSteps: true
+		LaunchDelay: 3
+		Speed: 480
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 140
 	Report: weapon-angelring-0.wav

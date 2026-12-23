@@ -21,6 +21,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Attack rectangles from CHR 0x370, in pixels relative to the unit position.")]
 		public readonly Dictionary<string, Rectangle> Bounds = [];
 
+		[Desc("Use the rectangle for stride contact but retain normal melee side occupancy.")]
+		public readonly bool ApproachOnly = false;
+
 		public override object Create(ActorInitializer init) => new PwRectangleArmament(init.Self, this);
 	}
 
@@ -28,17 +31,21 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		readonly Dictionary<string, Rectangle> bounds;
 		readonly Rectangle source;
+		readonly bool approachOnly;
 
 		public PwRectangleArmament(Actor self, PwRectangleArmamentInfo info)
 			: base(self, info)
 		{
 			bounds = info.Bounds;
-			if (!bounds.TryGetValue(self.Info.Name, out source))
+			approachOnly = info.ApproachOnly;
+			if (!bounds.TryGetValue(self.Info.Name, out source) && !approachOnly)
 				throw new YamlException($"Missing attack rectangle for '{self.Info.Name}'.");
 		}
 
-		internal override bool UsesOrderedRange(in Target target) =>
-			target.Type == TargetType.Actor && bounds.ContainsKey(target.Actor.Info.Name);
+		internal override bool UsesOrderedRange(in Target target) => !approachOnly && HasBounds(target);
+
+		internal bool HasBounds(in Target target) =>
+			source.Width > 0 && target.Type == TargetType.Actor && bounds.ContainsKey(target.Actor.Info.Name);
 
 		// Pw.exe 0x457b43..0x457bf6 doubles the attacker's rectangle. Solve for all
 		// attacker positions that overlap the target, including edge contact.

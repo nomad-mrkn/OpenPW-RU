@@ -59,7 +59,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// A live slot of the OBC unit table: a placed unit, building or creature, at its OpenRA cell.
 		// OBC +0x10 holds the cap. Damage and regeneration change +0x18 (current HP).
 		public sealed record Placed(int Slot, int Type, int Owner, string Actor, int X, int Y, int Facing, int Hp = 0, int MaxHp = 0,
-			int Attack = 0, int Armor = 0, (int X, int Y, int Counter)? WorkerPlacement = null);
+			int Attack = 0, int Armor = 0, (int X, int Y, int Counter)? Placement = null, int Meat = 0);
 
 		// Original maps that also get a fixed copy (FixedCopy): the original's folder, the copy's folder and title.
 		static readonly Dictionary<string, (string Slug, string Title)> FixedCopies = new()
@@ -467,7 +467,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					(1024 - (facing - 1) * 128) % 1024,
 					BitConverter.ToInt32(obc, o + 0x18), BitConverter.ToInt32(obc, o + 0x10),
 					BitConverter.ToInt32(obc, o + 0x1c), BitConverter.ToInt32(obc, o + 0x20),
-					type == 0 ? (x % 32, y % 32, BitConverter.ToInt32(obc, o + 0x64)) : null));
+					type < 96 || type >= 160 ? (x % 32, y % 32, BitConverter.ToInt32(obc, o + 0x64)) : null,
+					type < 64 ? BitConverter.ToInt32(obc, o + 0x2c) : 0));
 			}
 
 			return units;

@@ -20,6 +20,13 @@ player:
 	Shroud:
 	PwUpgrades:
 worker:
+	UsesPopulation:
+	Buildable:
+		Queue: Training
+		BuildDuration: 4
+		BuildDurationModifier: 100
+	Valued:
+		Cost: 100
 	BodyOrientation:
 	Mobile:
 		Locomotor: foot
@@ -27,6 +34,9 @@ worker:
 	Builder:
 		Types: house, tower
 house:
+	ProvidesPopulation:
+		Amount: 9
+		RequiresCondition: !constructing
 	Building:
 		RequiresBaseProvider: false
 		TerrainTypes: Clear

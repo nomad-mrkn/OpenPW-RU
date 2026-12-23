@@ -22,7 +22,8 @@ def check_radar_and_progress_wiring():
     assert "world.Map.CellContaining(cue.Position)" in completion
     assert "ProjectCell(cell, world.Map.Bounds, mapRect, mapScale)" in completion
     assert "radar.IsVisible() && RadarOpen?.GetValue(radar) is true" in completion
-    assert "bar.Top" in completion
+    assert "bar.NoticeBottom - bar.NoticeHeight" in completion
+    assert "NoticeBottom => Top - 4" in (CODE / "Widgets/InterfaceBarWidget.cs").read_text(encoding="utf-8")
     assert "cue.NoticeText()" in completion
     assert "PwCompletionIndicators:" in (MOD / "rules/player.yaml").read_text(encoding="utf-8")
 

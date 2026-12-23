@@ -22,6 +22,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Maximum hit points for this unit. Zero keeps the actor type's health settings.")]
 		public readonly int MaxHP;
 
+		[Desc("Starting pixel inside the campaign cell for ground units. Legacy maps use the cell center.")]
+		public readonly int2 Pixel = new(16, 16);
+
 		[Desc("Starting hit points when MaxHP is set. Zero starts at full health.")]
 		public readonly int HP;
 
@@ -44,6 +47,10 @@ namespace OpenRA.Mods.Pw.Traits
 	public class PwPlacedStats : IPwStatBonus, IDamageModifier, INotifyCreated, INotifyDamage, ISync
 	{
 		readonly int attack, armor, damage, maxHP, hp;
+		readonly WVec initialOffset;
+		internal int PlacedAttack => attack;
+		internal int PlacedArmor => armor;
+
 		[VerifySync]
 		int powerAttack;
 
@@ -64,6 +71,10 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
+			if (init.Pixel.X is < 0 or >= 32 || init.Pixel.Y is < 0 or >= 32)
+				throw new YamlException($"Unit pixel {init.Pixel} lies outside its starting cell.");
+
+			initialOffset = new WVec((init.Pixel.X - 16) * 32, (init.Pixel.Y - 16) * 32, 0);
 			attack = init.Attack;
 			armor = init.Armor;
 			damage = init.Damage > 0 ? init.Damage : 100;
@@ -82,15 +93,22 @@ namespace OpenRA.Mods.Pw.Traits
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DisplayHP>k__BackingField")]
 		static extern ref int Displayed(Health health);
 
+		internal static void SetInitialHP(Health health, int value) =>
+			Current(health) = Displayed(health) = value;
+
 		void INotifyCreated.Created(Actor self)
 		{
+			// Keep the occupied cell. CenterPositionInit would queue a walk to its center.
+			if (initialOffset != WVec.Zero && self.TraitOrDefault<Mobile>() is { } mobile)
+				mobile.SetCenterPosition(self, self.World.Map.CenterOfCell(self.Location) + initialOffset);
+
 			if (maxHP <= 0 || self.TraitOrDefault<Health>() is not { } health)
 				return;
 
 			// Some placements start above the normal cap. Health clamps every hit to MaxHP.
 			excessHP = hp > maxHP ? hp - maxHP : 0;
 			Maximum(health) = maxHP + excessHP;
-			Current(health) = Displayed(health) = hp > 0 ? hp : maxHP;
+			SetInitialHP(health, hp > 0 ? hp : maxHP);
 		}
 
 		void INotifyDamage.Damaged(Actor self, AttackInfo info)

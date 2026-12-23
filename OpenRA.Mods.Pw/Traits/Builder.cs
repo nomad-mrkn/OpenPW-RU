@@ -21,12 +21,18 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Traits
 {
 	[Desc("A worker that builds (the Buildman's build list, .chr 0x240): ordered through the build palette ",
-		"(PwBuildAt) it pays, places the site and walks there to build it; right-clicking an unfinished site of its ",
+		"(PwBuildAt) it pays on placement, after approach when configured; right-clicking an unfinished site of its ",
 		"own (PwResumeBuild) sends it to continue. Ported from OpenSYW.")]
 	public class BuilderInfo : TraitInfo
 	{
 		[Desc("Buildings this worker can build.")]
 		public readonly string[] Types = System.Array.Empty<string>();
+
+		[Desc("Basic building palette in button order. Leave empty for an ungrouped build list.")]
+		public readonly string[] BaseBuildings = [];
+
+		[Desc("Military production palette. Remaining types go in the technology palette.")]
+		public readonly string[] WarBuildings = [];
 
 		[VoiceReference]
 		public readonly string Voice = "Action";
@@ -38,14 +44,17 @@ namespace OpenRA.Mods.Pw.Traits
 			"original).")]
 		public readonly bool Repairs = true;
 
-		[Desc("Cost to fully repair a building as a percent of its value (OpenRA default: 20).")]
-		public readonly int RepairPercent = 20;
+		[Desc("Berries spent per repair step, including the last partial step.")]
+		public readonly int RepairCost = 2;
 
-		[Desc("Maximum HP repaired per step (OpenRA default: 7).")]
-		public readonly int RepairStep = 7;
+		[Desc("Maximum HP repaired per worker per step.")]
+		public readonly int RepairStep = 5;
 
-		[Desc("Ticks between repair steps (OpenRA default: 24).")]
-		public readonly int RepairInterval = PwTime.Ticks(24);
+		[Desc("World ticks between repair steps. Workers share the same repair clock.")]
+		public readonly int RepairInterval = PwTime.Ticks(4);
+
+		[Desc("World ticks in repair range before the first eligible repair pulse.")]
+		public readonly int RepairStartDelay = 0;
 
 		[Desc("How close the worker must come to repair a building.")]
 		public readonly WDist RepairRange = WDist.FromCells(1);
@@ -184,17 +193,19 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			var owner = self.Owner;
-			world.AddFrameEndTask(w =>
+			Actor Place(World w)
 			{
 				if (!self.IsInWorld || self.IsDead || self.WillDispose || self.Owner != owner
-					|| !CanPlace(w, self, actorInfo, buildingInfo, cell))
-					return;
+					|| !CanPlace(w, self, actorInfo, buildingInfo, cell)
+					|| (buildable != null && !PwReleaseCheats.BuildingsUnlocked(owner)
+						&& !techTree.HasPrerequisites(buildable.Prerequisites)))
+					return null;
 
 				var cost = actorInfo.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 				if (!owner.PlayerActor.Trait<PlayerResources>().TakeCash(cost, true))
-					return;
+					return null;
 
-				var site = w.CreateActor(order.TargetString,
+				return w.CreateActor(actorInfo.Name,
 				[
 					new LocationInit(cell),
 					new OwnerInit(owner),
@@ -202,9 +213,23 @@ namespace OpenRA.Mods.Pw.Traits
 					new HealthInit(1),
 					new UnderConstructionInit(),
 				]);
+			}
 
-				self.QueueActivity(false, new ConstructBuilding(site, this));
-			});
+			var construction = actorInfo.TraitInfoOrDefault<UnderConstructionInfo>();
+			if (construction is { ApproachBeforePlacement: true })
+			{
+				var offset = construction.ApproachPixel is int2 pixel
+					? new WVec((pixel.X - 16) * 32, (pixel.Y - 16) * 32, 0)
+					: buildingInfo.CenterOffset(world);
+				var target = Target.FromPos(world.Map.CenterOfCell(cell) + offset);
+				self.QueueActivity(false, new ConstructBuilding(this, target, construction, Place));
+			}
+			else
+				world.AddFrameEndTask(w =>
+				{
+					if (Place(w) is { } site)
+						self.QueueActivity(false, new ConstructBuilding(site, this));
+				});
 		}
 
 		sealed class ResumeTargeter : UnitOrderTargeter

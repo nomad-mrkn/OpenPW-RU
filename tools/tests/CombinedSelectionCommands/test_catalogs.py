@@ -16,15 +16,19 @@ def test_combined_panel_catalog_registration():
     russian = messages(catalogs / "ru/selection-panel.ftl")
 
     panel_labels = {
+        "label-primitive-rally",
         "label-selection-guard-short",
         "label-selection-hold-short",
         "label-selection-base-buildings",
         "label-selection-war-buildings",
+        "label-selection-tech-buildings",
     }
     assert english.keys() == panel_labels
     assert panel_labels <= russian.keys()
     assert russian.keys() - panel_labels <= messages(catalogs / "chrome.ftl").keys()
     assert russian.keys().isdisjoint(messages(catalogs / "ru/ui.ftl"))
+    assert english["label-primitive-rally"] == "Set rally point"
+    assert russian["label-primitive-rally"] == "Указать точку сбора"
     assert russian["label-selection-guard-short"] == "Охрана"
     assert russian["label-selection-hold-short"] == "Стой"
 

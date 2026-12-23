@@ -135,6 +135,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				byte[] Section(string name)
 				{
 					var entry = entries.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+					if (entry.Name == null && name == $"{prefix}_1.JPG")
+						return [];
+
 					if (entry.Name == null)
 						throw new FileNotFoundException($"campaign {prefix}: no {name} section");
 
@@ -146,7 +149,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				{
 					textEncoding = CampaignTextEncoding(scenario);
 					russian = textEncoding.CodePage == 1251;
-					useBitmapFont = russian && BriefingFont.Export(c);
+					useBitmapFont = BriefingFont.Export(c, russian);
 				}
 
 				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding, useBitmapFont);
@@ -317,7 +320,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				if (u.Type < 96 || u.Type >= 160)
 					s.Append(CultureInfo.InvariantCulture, $"\t\tFacing: {u.Facing}\n");
 
-				if (u.WorkerPlacement is { } worker)
+				if (u.Type == 0 && u.Placement is { } worker)
 					s.Append(CultureInfo.InvariantCulture, $"\t\tPwWorkerPlacement:\n\t\t\tPixel: {worker.X},{worker.Y}\n\t\t\tCounter: {worker.Counter}\n");
 
 				AppendStats(s, u, new ChrFile(types.Read(u.Type)).Record);
@@ -372,25 +375,28 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append("\t\tMapOptions:\n\t\t\tShortGameCheckboxEnabled: False\n\t\t\tShortGameCheckboxLocked: True\n\t\t\tShortGameCheckboxVisible: False\n");
 			s.Append("\t\tMissionData:\n\t\t\tBriefing: pw-campaign-briefing\n");
 
-			// The briefing screen before the mission (Brief.mnt; PwBriefing): the header, then each page of the intro story
-			// over its picture (the story's "#<n>" lines: <prefix>_<n>.JPG, converted to briefing-<n>.png), while the
-			// narration plays.
-			// As the original shows it: one screen, the first page's picture (the map of the island) with the whole story;
-			// the second page's picture (a scene) isn't shown before the mission.
+			// The illustration replaces the map under one continuous crawl. Continue still starts the mission.
 			var story = Pages(introText);
-			var pages = story.Take(1).Select(p => (p.Picture, Text: string.Join("\n\n", story.Select(q => q.Text)))).ToList();
 			s.Append(CultureInfo.InvariantCulture,
 				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine(briefingHeader)}\n");
 			if (useBitmapFont)
+			{
 				s.Append("\t\t\tUseBitmapFont: True\n");
+				if (textEncoding.CodePage != 1251)
+					s.Append("\t\t\tEnglishBitmapFont: True\n");
+			}
 
 			s.Append("\t\t\tPages:\n");
-			for (var p = 0; p < pages.Count; p++)
+			if (story.Count > 0)
 			{
-				var picture = $"briefing-{pages[p].Picture}.png";
-				var jpg = section($"{prefix}_{pages[p].Picture}.JPG");
-				if (jpg.Length > 1)
+				var text = string.Join("\n\n", story.Select(q => q.Text));
+				s.Append(CultureInfo.InvariantCulture, $"\t\t\t\t0: briefing-{story[0].Picture}.png|{YamlLine(text)}\n");
+				foreach (var index in new[] { story[0].Picture, 1 }.Distinct())
 				{
+					var jpg = section($"{prefix}_{index}.JPG");
+					if (jpg.Length <= 1)
+						continue;
+
 					// At the top left of a 1024x1024 sheet: textures are a power of two on a side.
 					const int Sheet = 1024;
 					var (rgba, width, height) = Jpeg.Decode(jpg);
@@ -398,10 +404,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					for (var y = 0; y < Math.Min(height, Sheet); y++)
 						Array.Copy(rgba, 4 * y * width, sheet, 4 * y * Sheet, 4 * Math.Min(width, Sheet));
 
-					c.WriteFile($"maps/{folder}/{picture}", new Png(sheet, SpriteFrameType.Rgba32, Sheet, Sheet).Save());
+					c.WriteFile($"maps/{folder}/briefing-{index}.png", new Png(sheet, SpriteFrameType.Rgba32, Sheet, Sheet).Save());
 				}
-
-				s.Append(CultureInfo.InvariantCulture, $"\t\t\t\t{p}: {picture}|{YamlLine(pages[p].Text)}\n");
 			}
 
 			s.Append("\t\tObjectivesPanel:\n\t\t\tPanelName: MISSION_OBJECTIVES\n");
@@ -427,11 +431,16 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// the same number of points and a wounded unit can heal back to its own cap.
 		static void AppendStats(StringBuilder s, Maps.Placed u, byte[] type)
 		{
+			if (u.Meat > 0 && BitConverter.ToInt32(type, 0x1c8) != 0)
+				s.Append(CultureInfo.InvariantCulture, $"\t\tPwMeatAmount: {u.Meat}\n");
+
 			var attack = u.Attack - BitConverter.ToInt32(type, 0x158);
 			var armor = u.Armor - BitConverter.ToInt32(type, 0x15c);
 			if (attack != 0 || armor != 0 || u.MaxHp > 0)
 			{
 				s.Append("\t\tPwStats:\n");
+				if (u.Type != 0 && u.Placement is { } point)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tPixel: {point.X},{point.Y}\n");
 				if (attack != 0)
 					s.Append(CultureInfo.InvariantCulture, $"\t\t\tAttack: {attack}\n");
 				if (armor != 0)
@@ -825,7 +834,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		// "Powerman - Chief [Jarrmyn], We cannot ...": the speaker and the message, the names unbracketed.
 		static (string Speaker, string Message) Transmission(string raw)
 		{
-			var text = Clean(string.Join(" ", Lines(raw)));
+			var text = string.Join("\n", Lines(raw).Select(Clean)).Trim();
 			var dash = text.IndexOf(" - ", StringComparison.Ordinal);
 			return dash > 0 && dash < 40 ? (text[..dash].Trim(), text[(dash + 3)..].Trim()) : ("", text);
 		}

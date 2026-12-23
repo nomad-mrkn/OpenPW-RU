@@ -1,0 +1,93 @@
+# Pixels per original walk frame, in CHR sequence order.
+world:
+	PwStartingFormation:
+		WorkerOffsets: 96,128, 128,128, 160,145, 160,128, 192,128
+		# The middle pair spends two initial ticks resolving a shared center.
+		WorkerCounters: 11, 11, 9, 9, 11
+
+primitive-buildman:
+	PwWorkerSpacing:
+		Origin: -7,-2
+	PwGroundStride:
+		IdleFrames: 12
+		East: 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0
+		Southeast: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
+
+primitive-powerman:
+	PwGroundStride:
+		IdleFrames: 16
+		East: 7,0, 7,0, 7,0, 7,0, 7,0, 7,0, 7,0, 7,0, 7,0, 7,0, 7,0, 7,0
+		Southeast: 4,4, 4,4, 4,4, 4,4, 4,4, 4,4, 4,4, 4,4, 4,4, 4,4, 4,4, 4,4
+
+primitive-soldier:
+	PwGroundStride:
+		IdleFrames: 24
+		East: 8,0, 6,0, 5,0, 5,0, 6,0, 8,0, 6,0, 5,0, 5,0, 5,0, 5,0, 6,0
+		Southeast: 5,5, 4,4, 3,3, 3,3, 4,4, 5,5, 4,4, 3,3, 3,3, 3,3, 3,3, 4,4
+
+primitive-knight:
+	PwGroundStride:
+		IdleFrames: 54
+		East: 6,0, 5,0, 5,0, 8,0, 7,0, 6,0, 6,0, 5,0, 5,0, 5,0, 5,0, 5,0
+		Southeast: 4,4, 3,3, 3,3, 5,5, 4,4, 4,4, 4,4, 3,3, 3,3, 3,3, 3,3, 3,3
+
+elf-wizard:
+	PwWorkerSpacing:
+		Origin: -6,-7
+		Width: 0c512
+		Height: 0c640
+	PwGroundStride:
+		IdleFrames: 24
+		East: 5,0, 4,0, 5,0, 4,0, 5,0, 4,0, 5,0, 4,0, 5,0, 4,0, 5,0, 4,0, 5,0, 4,0, 5,0, 4,0
+		Southeast: 3,3, 2,2, 3,3, 2,2, 3,3, 2,2, 3,3, 2,2, 3,3, 2,2, 3,3, 2,2, 3,3, 2,2, 3,3, 2,2
+
+elf-ranger:
+	PwGroundStride:
+		IdleFrames: 12
+
+tyrano-tyranos:
+	PwGroundStride:
+		IdleFrames: 16
+
+demon-skeleton:
+	PwGroundStride:
+		IdleFrames: 13
+		East: 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0
+		Southeast: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
+
+tyrano-velocis:
+	PwGroundStride:
+		IdleFrames: 25
+
+tyrano-dinos:
+	PwWorkerSpacing:
+		Origin: -9,-11
+		Width: 0c576
+		Height: 0c576
+	PwGroundStride:
+		IdleFrames: 10
+		East: 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0
+		Southeast: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
+
+demon-insect:
+	PwWorkerSpacing:
+		Origin: -6,-6
+		Width: 0c512
+		Height: 0c512
+	PwGroundStride:
+		IdleFrames: 32
+		East: 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0
+		Southeast: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
+
+demon-gargoyle:
+	PwAirStride:
+		Cardinal: 4,5, 4,5, 4,5, 4,5, 4,5, 4,5, 4,5, 4,5
+		Diagonal: 2,3, 2,3, 2,3, 2,3, 2,3, 2,3, 2,3, 2,3
+
+^Melee:
+	PwContactPush:
+		BoundsSource: tyrano-tyranos
+
+^AirAttack:
+	PwContactPush:
+		BoundsSource: tyrano-tyranos

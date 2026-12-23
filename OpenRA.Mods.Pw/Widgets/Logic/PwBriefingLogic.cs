@@ -53,6 +53,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (alone)
 					world.SetPauseState(wasPaused);
 
+				briefing.Close();
 				world.WorldActor.TraitOrDefault<PwRaceMusic>()?.EndBriefing();
 			});
 			Game.RunAfterTick(() => Ui.Root.AddChild(widget));

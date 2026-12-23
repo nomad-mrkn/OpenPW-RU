@@ -46,11 +46,18 @@ elf-elftree:
 	Inherits: ^Building
 	Inherits@race: ^Elf
 	Inherits@conjured: ^ElfBuilding
+	PwConjured:
+		ConstructionSparksOffset: 1,-9
 	ProvidesPopulation:
 		Amount: 10
 		RequiresCondition: !constructing
 	UnderConstruction:
 		Duration: 640
+		ApproachBeforePlacement: true
+		FoundationBonus: 100
+		ApproachPixel: 38,40
+		EnterRange: 3c512
+		PlacementDelay: 18
 	Buildable:
 		Description: description-elf-elftree
 		BuildPaletteOrder: 20

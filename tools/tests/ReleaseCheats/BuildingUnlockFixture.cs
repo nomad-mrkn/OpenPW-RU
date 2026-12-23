@@ -248,9 +248,11 @@ public static partial class StartupHook
 		builder.ResolveOrder(worker, BuildOrder(world, worker, Foreign, foreignCell));
 		if (!IsUnlockCampaign)
 		{
+			SwitchBuildingGroup(world, "SLOT_15");
 			Check(cash.GetCashAndResources() < Cost(world, SkyHouse) && PaletteSlot(world, SkyHouse).IsDisabled(),
 				"unlocked palette still disables an unaffordable building");
 			builder.ResolveOrder(worker, BuildOrder(world, worker, SkyHouse, FreeCell(world, worker, SkyHouse)));
+			SwitchBuildingGroup(world, "SLOT_14");
 		}
 
 		world.AddFrameEndTask(w =>
@@ -308,10 +310,23 @@ public static partial class StartupHook
 	{
 		world.Selection.Combine(world, [worker], false, false);
 		Sync.RunUnsynced(world, Ui.Tick);
-		var group = Ui.Root.Get("COMMAND_PANEL").Get<SlotButtonWidget>("SLOT_15");
-		Check(group.IsVisible() && !group.IsDisabled(), "selected worker offers the military building group");
-		if (!group.IsHighlighted())
-			Sync.RunUnsynced(world, group.OnClick);
+		var group = Ui.Root.Get("COMMAND_PANEL").Get<SlotButtonWidget>("SLOT_14");
+		Check(group.IsVisible() && !group.IsDisabled(), "selected worker offers the basic buildings including Stone Tower");
+		Sync.RunUnsynced(world, group.OnClick);
+	}
+
+	static void SwitchBuildingGroup(World world, string group)
+	{
+		var panel = Ui.Root.Get("COMMAND_PANEL");
+		var cancel = FluentProvider.GetMessage("button-cancel");
+		var back = Enumerable.Range(6, 16).Select(i => panel.Get<SlotButtonWidget>($"SLOT_{i}"))
+			.Single(s => s.IsVisible() && s.GetTooltipText() == cancel);
+		Sync.RunUnsynced(world, back.OnClick);
+		Sync.RunUnsynced(world, Ui.Tick);
+		var button = panel.Get<SlotButtonWidget>(group);
+		Check(button.IsVisible() && !button.IsDisabled(), $"worker can switch to {group}");
+		Sync.RunUnsynced(world, button.OnClick);
+		Sync.RunUnsynced(world, Ui.Tick);
 	}
 
 	static SlotButtonWidget PaletteSlot(World world, string building)

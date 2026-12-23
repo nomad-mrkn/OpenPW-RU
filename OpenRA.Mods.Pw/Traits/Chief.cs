@@ -10,12 +10,66 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
+using OpenRA.Primitives;
 using OpenRA.Traits;
+using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Traits
 {
+	[Desc("The named campaign hero's tooltip, overhead label and starting portrait level.")]
+	public class PwCampaignHeroInfo : TooltipInfo
+	{
+		public readonly int StartingLevel = 1;
+
+		[Desc("Initial mana from the mission's placed unit record. Omit to keep the ordinary starting amount.")]
+		public readonly int? StartingMana;
+
+		public override object Create(ActorInitializer init) => new PwCampaignHero(init.Self, this);
+	}
+
+	public class PwCampaignHero : Tooltip, IRenderAnnotations
+	{
+		public readonly int StartingLevel;
+		bool initialized;
+
+		public PwCampaignHero(Actor self, PwCampaignHeroInfo info)
+			: base(self, info)
+		{
+			StartingLevel = info.StartingLevel;
+		}
+
+		protected override void TraitEnabled(Actor self)
+		{
+			if (!initialized && Info is PwCampaignHeroInfo { StartingMana: int mana })
+				self.Trait<PwMana>().SetShare(0, mana);
+
+			initialized = true;
+		}
+
+		internal static PwCampaignHero For(Actor actor) =>
+			actor.TraitOrDefault<PwCampaignHero>() is { IsTraitDisabled: false } hero ? hero : null;
+
+		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
+		{
+			if (IsTraitDisabled || self.IsDead || !self.IsInWorld || !Ui.WidgetsVisible || self.World.FogObscures(self))
+				yield break;
+
+			var font = Game.Renderer.Fonts["TinyBold"];
+			var text = FluentProvider.GetMessage(Info.Name);
+			var top = self.Trait<ISelectionDecorations>().GetDecorationOrigin(self, wr, "Top", int2.Zero);
+			var size = font.Measure(text);
+			var origin = top - new int2(size.X / 2, size.Y);
+			yield return new UITextRenderable(font, self.CenterPosition, origin.ToVector2(), 0, Color.White, text);
+		}
+
+		bool IRenderAnnotations.SpatiallyPartitionable => true;
+	}
+
 	[Desc("Mana for abilities and spells (.chr stat 4: the Chief's 100, an Elf's 100 or 200), refilling over time; ",
 		"researched mana (PwUpgrade.Mana: Study Mana Potion Secret) raises the most it holds.")]
 	public class PwManaInfo : TraitInfo

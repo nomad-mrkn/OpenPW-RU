@@ -17,7 +17,9 @@ using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Traits.Render;
 using OpenRA.Mods.Pw.Warheads;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -39,8 +41,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		InterfaceBarWidget bar;
 		readonly SelectionPortraitWidget portrait;
 		readonly ButtonWidget portraitButton;
+		readonly LabelWithTooltipWidget healing;
+		readonly SlotButtonWidget healButton;
 		readonly StretchedImageWidget levelBadge;
-		readonly LabelWithTooltipWidget name, hp, mp, level, experience, supply, meatAmount, morale;
+		readonly LabelWithTooltipWidget name, hp, mp, level, experience, supply, meatAmount, morale, detector;
 		readonly LabelWithTooltipWidget attack, attackBonus, armor, armorBonus;
 		readonly SelectionConstructionWidget progress;
 		readonly StretchedImageWidget meatIcon;
@@ -59,6 +63,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			levelBadge = widget.Get<StretchedImageWidget>("LEVEL_BADGE");
 			portraitButton = widget.Get<ButtonWidget>("PORTRAIT_BUTTON");
 			portraitButton.OnClick = CenterSelectedActor;
+			healing = widget.Get<LabelWithTooltipWidget>("HEALING");
+			healButton = widget.Get<SlotButtonWidget>("HEAL_BUTTON");
 			name = widget.Get<LabelWithTooltipWidget>("NAME");
 			hp = widget.Get<LabelWithTooltipWidget>("HEALTH_VALUE");
 			mp = widget.Get<LabelWithTooltipWidget>("MANA_VALUE");
@@ -71,6 +77,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			supply = widget.Get<LabelWithTooltipWidget>("SUPPLY");
 			meatAmount = widget.Get<LabelWithTooltipWidget>("MEAT");
 			morale = widget.Get<LabelWithTooltipWidget>("MORALE");
+			detector = widget.Get<LabelWithTooltipWidget>("DETECTOR");
 			progress = widget.Get<SelectionConstructionWidget>("CONSTRUCTION");
 			meatIcon = widget.Get<StretchedImageWidget>("MEAT_ICON");
 			meatButton = widget.Get<ButtonWidget>("MEAT_BUTTON");
@@ -111,10 +118,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				worldRenderer.Viewport.Center(selected[0].CenterPosition);
 		}
 
-		static string Name(ActorInfo info)
+		static string Name(Actor actor)
 		{
-			var tooltip = info.TraitInfos<TooltipInfo>().FirstOrDefault();
-			return tooltip != null ? FluentProvider.GetMessage(tooltip.Name) : info.Name;
+			var tooltip = PwCampaignHero.For(actor)?.Info ?? actor.Info.TraitInfos<TooltipInfo>().FirstOrDefault();
+			return tooltip != null ? FluentProvider.GetMessage(tooltip.Name) : actor.Info.Name;
 		}
 
 		Sprite Sequence(Actor actor, string sequence)
@@ -123,8 +130,18 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			return world.Map.Sequences.HasSequence(image, sequence) ? world.Map.Sequences.GetSequence(image, sequence).GetSprite(0) : null;
 		}
 
-		static Color HealthColor(IHealth health) =>
-			health.HP * 3L > 2L * health.MaxHP ? HealthGood : health.HP * 3L > health.MaxHP ? HealthHurt : HealthLow;
+		static Color HealthColor(Actor actor, IHealth health)
+		{
+			if (actor.Info.HasTraitInfo<BuildingInfo>())
+				return PwBuildingDamage.DamageBand(health) switch
+				{
+					0 => HealthGood,
+					1 => HealthHurt,
+					_ => HealthLow,
+				};
+
+			return health.HP * 3L > 2L * health.MaxHP ? HealthGood : health.HP * 3L > health.MaxHP ? HealthHurt : HealthLow;
+		}
 
 		static void SetLevel(StretchedImageWidget badge, PwLevels levels, SelectionPortraitWidget portrait, Sprite sprite,
 			int portraitSize, int x, int y, int size)
@@ -135,7 +152,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			// Keep the level value available on the widget and use it as the chrome region name.
 			var label = badge.Get<LabelWidget>("VALUE");
-			var value = PwLevels.Shown(levels.Level).ToString(CultureInfo.InvariantCulture);
+			var value = levels.DisplayLevel.ToString(CultureInfo.InvariantCulture);
 			label.GetText = () => value;
 			badge.GetImageName = label.GetText;
 
@@ -154,7 +171,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				X(x + size) - badgeLeft, Y(y + size) - badgeTop);
 		}
 
-		// The attack it deals per hit: its weapon's attack plus levels and upgrades, with morale and other modifiers.
+		// The P01 guards keep their placement bonuses and the worker keeps its base attack
+		// when the morale ring appears. Leave the combat multipliers out of those panel values.
 		static int Attack(Actor actor)
 		{
 			var armament = actor.TraitsImplementing<Armament>().FirstOrDefault();
@@ -163,13 +181,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				return 0;
 
 			var attack = warhead.Damage + actor.TraitsImplementing<IPwStatBonus>().Sum(b => b.AttackBonus);
-			return OpenRA.Mods.Common.Util.ApplyPercentageModifiers(attack, actor.TraitsImplementing<IFirepowerModifier>().Select(m => m.GetFirepowerModifier()));
+			return OpenRA.Mods.Common.Util.ApplyPercentageModifiers(attack, actor.TraitsImplementing<IFirepowerModifier>()
+				.Where(m => m is not FirepowerMultiplier f || f.Info.RequiresCondition?.Expression != "morale")
+				.Select(m => m.GetFirepowerModifier()));
 		}
 
 		static int Armor(Actor actor)
 		{
 			var armor = actor.TraitsImplementing<PwArmor>().Sum(a => a.Value) + actor.TraitsImplementing<IPwStatBonus>().Sum(b => b.ArmorBonus);
-			return OpenRA.Mods.Common.Util.ApplyPercentageModifiers(armor, actor.TraitsImplementing<PwArmorMultiplier>().Select(m => m.Modifier));
+			return OpenRA.Mods.Common.Util.ApplyPercentageModifiers(armor, actor.TraitsImplementing<PwArmorMultiplier>()
+				.Where(m => m.Info.RequiresCondition?.Expression != "morale").Select(m => m.Modifier));
 		}
 
 		public override void Tick()
@@ -206,7 +227,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			name.Visible = hp.Visible = mp.Visible = level.Visible = experience.Visible = false;
 			attack.Visible = attackBonus.Visible = armor.Visible = armorBonus.Visible = false;
 			supply.Visible = progress.Visible = false;
-			meatAmount.Visible = meatIcon.Visible = meatButton.Visible = morale.Visible = false;
+			healing.Visible = healButton.Visible = false;
+			meatAmount.Visible = meatIcon.Visible = meatButton.Visible = morale.Visible = detector.Visible = false;
 		}
 
 		void ShowOne(Actor actor, int width, float k)
@@ -233,10 +255,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var levels = actor.TraitOrDefault<PwLevels>();
 			SetLevel(levelBadge, levels, portrait, sprite, 50, 30, 30, 17);
 
-			var title = Name(actor.Info);
+			var title = Name(actor);
 			var owner = actor.Owner;
 			var description = owner.PlayerName == "Creeps" || owner.NonCombatant ? title : $"{title} ({owner.ResolvedPlayerName})";
-			foreach (var tag in Tags(actor))
+			var tags = Tags(actor);
+			foreach (var tag in tags)
 				description += "\n" + FluentProvider.GetMessage($"tooltip-tag-{tag}");
 
 			Label(name, 58, 9, width - Px(62), title, description);
@@ -245,7 +268,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				var key = actor.Info.HasTraitInfo<PwKillPointsInfo>() ? "kp" : "hp";
 				var limit = PwPlacedStats.HealthLimit(actor, health);
 				var caption = FluentProvider.GetMessage($"label-stat-{key}", "hp", health.HP, "max", limit);
-				hp.TextColor = HealthColor(health);
+				hp.TextColor = HealthColor(actor, health);
 				Label(hp, -6, 61, Px(66), $"{health.HP}/{limit}", caption + "\n" + FluentProvider.GetMessage($"tooltip-stat-{key}"));
 			}
 
@@ -270,7 +293,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var remaining = width - Px(126);
 			if (levels != null)
 			{
-				var number = PwLevels.Shown(levels.Level);
+				var number = levels.DisplayLevel;
 				var tooltip = FluentProvider.GetMessage("label-stat-level", "level", number, "xp", levels.Experience, "next", levels.ExperiencePerLevel)
 					+ "\n" + FluentProvider.GetMessage("tooltip-stat-level");
 				Label(level, 62, 22, column, FluentProvider.GetMessage("label-selection-level", "level", number), tooltip);
@@ -306,16 +329,34 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				Label(label, x, 33, space, text, tooltip);
 			}
 
-			var defense = Armor(actor);
+			// P01 shows the hero's type stats while the placed unit deals 40 per hit.
+			// Remove only the map's initial offsets, keeping earned bonuses and upgrades.
+			var placement = PwCampaignHero.For(actor) == null ? null : actor.TraitOrDefault<PwPlacedStats>();
+			var defense = Armor(actor) - (placement?.PlacedArmor ?? 0);
 			var armament = actor.TraitsImplementing<Armament>().FirstOrDefault();
 			if (armament != null)
 			{
 				var damage = armament.Weapon.Warheads.OfType<SubtractArmorDamageWarhead>().FirstOrDefault()?.Damage ?? 0;
-				Stat(attack, attackBonus, "attack", 62, defense > 0 ? column : width - Px(66), damage, Attack(actor));
+				Stat(attack, attackBonus, "attack", 62, defense > 0 ? column : width - Px(66), damage, Attack(actor) - (placement?.PlacedAttack ?? 0));
 			}
 
 			if (defense > 0)
 				Stat(armor, armorBonus, "armor", 122, remaining, actor.TraitsImplementing<PwArmor>().Sum(a => a.Value), defense);
+
+			var cure = actor.TraitsImplementing<PwSpell>().FirstOrDefault(s => s.Info.AutoHeal);
+			if (cure != null && actor.Owner == world.LocalPlayer)
+			{
+				var titleKey = cure.AutoCast ? "label-selection-healing" : "label-selection-healing-off";
+				var hint = FluentProvider.GetMessage("tooltip-selection-healing");
+				Label(healing, 62, actor.TraitOrDefault<PwMeatEater>()?.Meat > 0 ? 57 : 42, Px(92), FluentProvider.GetMessage(titleKey), hint);
+				healButton.Visible = true;
+				healButton.Bounds = healing.Bounds;
+				healButton.GetTooltipText = () => hint;
+				healButton.IsDisabled = () => !cure.IsReady(actor);
+				healButton.OnRightClick = () => world.IssueOrder(PwSpell.SetAutoCast(actor, cure.Info.Name, !cure.AutoCast));
+				healButton.OnClick = () => world.OrderGenerator =
+					new AbilityOrderGenerator(actor, PwSpell.OrderID, cure.CanTarget, cure.Info.Name);
+			}
 
 			var meat = actor.TraitOrDefault<PwMeatEater>();
 			if (meat?.Meat > 0)
@@ -335,9 +376,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				}
 			}
 
-			if (actor.Info.TraitInfos<ProximityExternalConditionInfo>().Any(t => t.Condition == "morale"))
+			if (tags.Contains("morale"))
 				Label(morale, 62, meat?.Meat > 0 ? 57 : 45, width - Px(66),
 					FluentProvider.GetMessage("label-tag-morale"), FluentProvider.GetMessage("tooltip-tag-morale"));
+
+			if (actor.Info.HasTraitInfo<BuildingInfo>() && tags.Contains("detector"))
+				Label(detector, 62, 45, width - Px(66),
+					FluentProvider.GetMessage("label-tag-detector"), FluentProvider.GetMessage("tooltip-tag-detector"));
 		}
 
 		static void SetStatText(LabelWithTooltipWidget line, string text, string tooltip)
@@ -411,7 +456,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					fill.Bounds = new WidgetBounds(0, size, barWidth * mana.Mana / mana.Max, height);
 				}
 
-				var title = Name(actor.Info);
+				var title = Name(actor);
 				icon.GetTooltipText = () =>
 				{
 					var text = health != null ? $"{title} ({health.HP}/{PwPlacedStats.HealthLimit(actor, health)}" : title;

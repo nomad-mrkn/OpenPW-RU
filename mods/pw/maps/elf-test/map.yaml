@@ -44,6 +44,10 @@ Actors:
 		Location: 28,28
 
 Rules:
+	# Parallel spell tests spawn up to 136 supply before the Wizard trains. Keep the ElfTree bonus under test.
+	elf-heaven:
+		ProvidesPopulation:
+			Amount: 109
 	player:
 		# Fog off and the map explored: the tests check rules, not visibility.
 		Shroud:

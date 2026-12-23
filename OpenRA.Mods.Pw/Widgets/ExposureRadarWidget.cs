@@ -114,7 +114,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			var font = Game.Renderer.Fonts["Bold"];
 			var bounds = bar.RenderBounds;
-			float bottom = bar.Top - 4;
+			float bottom = bar.NoticeBottom - bar.NoticeHeight;
 			for (var i = indicator.Cues.Count - 1; i >= 0; i--)
 			{
 				var cue = indicator.Cues[i];

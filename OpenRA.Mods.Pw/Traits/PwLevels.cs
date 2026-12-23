@@ -78,6 +78,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// The level as players see it: the data counts levels 0-9, the original shows them as 1-10 (its help file, Levelup.htm).
 		public static int Shown(int level) => level + 1;
+		public int DisplayLevel => Math.Min(Shown(info.MaxLevel), Level + (PwCampaignHero.For(self)?.StartingLevel ?? 1));
 		public int Experience { get; private set; }
 
 		internal void SetMaximumLevel()

@@ -77,6 +77,16 @@ try
 		Environment.Exit(0);
 	}
 
+	if (args.Skip(4).Contains("--panel-status"))
+	{
+		CheckPanelStatus();
+		Game.Disconnect();
+		Log.Dispose();
+		Check(!Directory.EnumerateFiles(log, "exception*.log", SearchOption.AllDirectories).Any(), "No exception logs");
+		Console.WriteLine("FIX07_PANEL PASS");
+		Environment.Exit(0);
+	}
+
 	RunChecks();
 	Console.WriteLine("OPW36_SELECTION_PANEL_FOCUSED PASS");
 	Environment.Exit(0);
@@ -290,6 +300,109 @@ static bool MoraleVisible(Actor actor)
 	return !glow.IsTraitDisabled;
 }
 
+void CheckPanelStatus()
+{
+	StartMission("primitive", "PRI");
+	var chief = Find("primitive-chief");
+	var sanctuary = Find("primitive-sanctuary");
+	var tent = Find("primitive-powerhouse");
+	var guards = world.Actors.Where(a => a.Owner == world.LocalPlayer && a.Info.Name == "primitive-powerman"
+		&& a.Location.Y < tent.Location.Y).ToArray();
+	Check(guards.Length == 2, "The two guards above the P01 tent are present");
+	var worker = world.Actors.Where(a => a.Owner == world.LocalPlayer && a.Info.Name == "primitive-buildman")
+		.OrderBy(a => (a.CenterPosition - sanctuary.CenterPosition).HorizontalLengthSquared).First();
+	string Text(string id) => selection.Get(id).IsVisible() ? (string)((dynamic)selection.Get(id)).GetText() : "";
+	void CheckStats(Actor unit, int attack, string attackBonus, bool ring)
+	{
+		Select(unit);
+		Console.WriteLine($"{unit.Info.Name} {unit.Location} ring={MoraleVisible(unit)} {Text("ATTACK")}{Text("ATTACK_BONUS")} {Text("ARMOR")}{Text("ARMOR_BONUS")}");
+		Check(MoraleVisible(unit) == ring, "The Chief's ring matches the test position");
+		Check(Text("ATTACK") == FluentProvider.GetMessage("label-stat-attack", "attack", attack)
+			&& Text("ATTACK_BONUS") == attackBonus, "The panel keeps the displayed attack with and without the ring");
+		if (unit != worker)
+			Check(Text("ARMOR") == FluentProvider.GetMessage("label-stat-armor", "armor", 3)
+				&& Text("ARMOR_BONUS") == "+2", "The placed guard keeps its armour bonus");
+	}
+
+	CheckStats(worker, 10, "", false);
+	foreach (var unit in guards)
+		CheckStats(unit, 25, "+5", false);
+
+	dynamic mobile = Trait(chief, "Mobile");
+	foreach (var unit in guards.Append(worker))
+	{
+		mobile.SetPosition(chief, unit.Location + new CVec(1, 0));
+		WaitFor(() => MoraleVisible(unit), "The Chief reaches the selected ally");
+		CheckStats(unit, unit == worker ? 10 : 25, unit == worker ? "" : "+5", true);
+	}
+
+	var tower = world.CreateActor("primitive-stonetower", [new OwnerInit(world.LocalPlayer), new LocationInit(sanctuary.Location + new CVec(7, 0))]);
+	world.Tick();
+	Select(tower);
+	Check(Text("ATTACK") == FluentProvider.GetMessage("label-stat-attack", "attack", 40) && Text("DETECTOR") == "",
+		"The tower starts at OP 40 without detection");
+	var renderer = (WorldRenderer)typeof(Game).GetField("worldRenderer", PrivateStatic).GetValue(null);
+	var bush = world.Actors.Where(a => a.TraitsImplementing<object>().Any(t => t.GetType().Name == "BerryBush") && !world.FogObscures(a))
+		.OrderBy(a => (a.CenterPosition - sanctuary.CenterPosition).HorizontalLengthSquared).First();
+	renderer.Viewport.Center(new[] { bush });
+	Sync.RunUnsynced(world, () => world.TickRender(renderer));
+	var bounds = bush.MouseBounds(renderer).BoundingRect;
+	var pixel = new int2(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+	Check(world.ScreenMap.ActorsAtMouse(pixel).Any(x => x.Actor == bush), "The berry bush is under the pointer");
+	void LeftClick(int2 worldPixel)
+	{
+		var input = new DefaultInputHandler(world);
+		var point = renderer.Viewport.WorldToViewPx(worldPixel);
+		input.OnMouseInput(new MouseInput(MouseInputEvent.Down, MouseButton.Left, point, default, Modifiers.None, 1));
+		Check(Ui.Root.Get("INTERACTION_CONTROLLER").HasMouseFocus, "The world receives the berry or terrain click");
+		input.OnMouseInput(new MouseInput(MouseInputEvent.Up, MouseButton.Left, point, default, Modifiers.None, 1));
+		UpdatePanel();
+	}
+
+	Select(sanctuary);
+	var training = Ui.Root.Get("TRAINING_PANEL");
+	void CheckBush(bool busy)
+	{
+		var hash = world.Selection.Hash;
+		LeftClick(pixel);
+		Check(world.Selection.Hash == hash && world.Selection.Actors.Single() == sanctuary && selection.Get("PORTRAIT").IsVisible()
+			&& cells.Any(c => c.IsVisible()) && training.Get("PROGRESS_BACK").IsVisible() == busy,
+			"Berry clicks preserve the Sanctuary portrait, commands and research state");
+		Console.WriteLine($"Bush {bush.Location} keeps Sanctuary, busy={busy}");
+	}
+
+	CheckBush(false);
+	var empty = Enumerable.Range(1, 160).Select(x => pixel + new int2(x, 0))
+		.First(p => !world.ScreenMap.ActorsInMouseBox(p - new int2(3, 3), p + new int2(3, 3)).Any());
+	LeftClick(empty);
+	Check(world.Selection.Actors.Count == 0 && !selection.Get("PORTRAIT").IsVisible(), "Empty ground clears the selection");
+	Select(sanctuary);
+	const string upgrade = "primitive-upgrade-stonetower-detection-1";
+	dynamic queue = Trait(sanctuary, "PwProductionQueue");
+	dynamic money = Trait(world.LocalPlayer.PlayerActor, "PlayerResources");
+	int cash = money.Cash + money.Resources;
+	sanctuary.ResolveOrder(Order.StartProduction(sanctuary, upgrade, 1));
+	world.Tick();
+	UpdatePanel();
+	Check(queue.CurrentItem()?.Item == upgrade && cash - money.Cash - money.Resources == 500, "The Sanctuary spends 500 on detection");
+	CheckBush(true);
+	Select(tower);
+	Check(Text("DETECTOR") == "", "Research in progress does not grant detection");
+	for (var i = 0; i < 1500 && queue.CurrentItem() != null; i++)
+		world.Tick();
+
+	world.Tick();
+	UpdatePanel();
+	Check(queue.CurrentItem() == null && Text("DETECTOR") == FluentProvider.GetMessage("label-tag-detector")
+		&& selection.Get("DETECTOR").RenderBounds.Top >= selection.Get("ATTACK").RenderBounds.Bottom,
+		"The researched tower shows localized Detector below OP");
+	Select(sanctuary);
+	Check(Text("DETECTOR") == "", "Detector clears on another building");
+	Select(tower);
+	Check(Text("DETECTOR") == FluentProvider.GetMessage("label-tag-detector"), "Reselecting the tower restores Detector");
+	Console.WriteLine($"{Text("ATTACK")} / {Text("DETECTOR")} after research and reselection");
+}
+
 void RunChecks()
 {
 	StartMission("primitive", "PRI");
@@ -337,29 +450,14 @@ void RunChecks()
 	Press(guard);
 	Check(world.OrderGenerator.GetType().Name != "PatrolOrderGenerator", "Guard clears pending map targeting");
 
-	var builder = Find("primitive-buildman");
-	Select(builder);
-	CheckGrid(Attack, Hunt, Patrol, Guard, Hold, null, null, null, "Базовые здания", "Военные здания");
+	CheckBuildGroups(Find("primitive-buildman"), 4, 4, 2);
 	CheckNoMana();
-	Press(cells[8]);
-	UpdatePanel();
-	Check(OccupiedBuildChoices() == 2, "Base buildings opens the economy choices");
-	var availableBuild = cells.Skip(5).FirstOrDefault(w => w.IsVisible() && w != cells[8] && w != cells[9]
-		&& !((dynamic)w).IsDisabled());
-	Check(availableBuild != null, "An available economy building remains buildable");
-	Press(availableBuild);
-	Check(world.OrderGenerator.GetType().Name == "BuildAtCellOrderGenerator", "The chosen building enters placement mode");
-	Press(cells[9]);
-	UpdatePanel();
-	Check(OccupiedBuildChoices() == 8, "War buildings exposes every remaining BuildMan choice");
-	Press(cells[9]);
-	UpdatePanel();
-	Check(OccupiedBuildChoices() == 0, "The open category toggles closed");
 	Select(Find("primitive-sanctuary"));
 	Check(cells.Any(w => w.IsVisible()) && orders.All(w => !w.IsVisible()), "Buildings retain the production palette");
 
 	StartMission("elf", "ELF");
 	var white = Find("elf-whiteelf");
+	CheckWorker("elf-wizard", white, 3, 4, 3);
 	Select(white);
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold, "Щит", "Массовый щит");
 	Check(!Enabled(5) && !Enabled(6), "Both WhiteElf spells are visible while level-locked");
@@ -402,6 +500,7 @@ void RunChecks()
 	}
 
 	StartMission("tyrano", "TYR");
+	CheckWorker("tyrano-dinos", Find("tyrano-masos"), 3, 2, 5);
 	Select(Find("tyrano-masos"));
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold);
 	CheckNoMana();
@@ -414,6 +513,7 @@ void RunChecks()
 	CheckNoMana();
 
 	StartMission("demon", "DEMON");
+	CheckWorker("demon-insect", Find("demon-skeleton"), 3, 4, 2);
 	Select(Find("demon-skeleton"));
 	CheckGrid(Attack, Hunt, Patrol, Guard, Hold);
 	CheckStat("Очки убийств", "label-stat-kp", "hp", world.Selection.Actors.Single().Trait<IHealth>().HP,
@@ -507,7 +607,45 @@ Actor Find(string type) => world.Actors.First(a => a.Owner == world.LocalPlayer 
 static object Trait(Actor actor, string type) => actor.TraitsImplementing<object>().Single(t => t.GetType().Name == type);
 static bool PositionVisible(Widget widget) => widget.Parent.IsVisible() && widget.IsVisible();
 bool Enabled(int index) => cells[index].IsVisible() && !((dynamic)cells[index]).IsDisabled();
-int OccupiedBuildChoices() => cells.Skip(5).Count(w => w.IsVisible()) - 2;
+void CheckWorker(string type, Actor nearby, params int[] counts)
+{
+	// The other Stage I missions start without a local worker.
+	var worker = world.CreateActor(type, [new OwnerInit(world.LocalPlayer), new LocationInit(nearby.Location)]);
+	CheckBuildGroups(worker, counts);
+	Select();
+	worker.Dispose();
+	world.Tick();
+}
+
+void CheckBuildGroups(Actor worker, params int[] counts)
+{
+	Select(worker);
+	void CheckCategories() => CheckGrid(Attack, Hunt, Patrol, Guard, Hold, null, null, null,
+		FluentProvider.GetMessage("label-selection-base-buildings"), FluentProvider.GetMessage("label-selection-war-buildings"),
+		FluentProvider.GetMessage("label-selection-tech-buildings"));
+	CheckCategories();
+	for (var i = 0; i < counts.Length; i++)
+	{
+		Press(cells[8 + i]);
+		UpdatePanel();
+		var count = counts[i];
+		Check(orders.All(w => !PositionVisible(w)) && cells.Count(PositionVisible) == count + 1 &&
+			cells.Take(count).All(PositionVisible), $"{worker.Info.Name} group {i} replaces orders with {count} buildings");
+		var back = cells[count];
+		Check((string)((dynamic)back).GetTooltipText() == FluentProvider.GetMessage("button-cancel"), "Return follows the buildings");
+		if (i == 0 && worker.Info.Name == "primitive-buildman")
+		{
+			Press(cells[0]);
+			Check(world.OrderGenerator.GetType().Name == "BuildAtCellOrderGenerator", "House enters placement mode");
+		}
+
+		Press(back);
+		UpdatePanel();
+		Check(world.OrderGenerator.GetType().Name != "BuildAtCellOrderGenerator", "Return cancels placement");
+		CheckCategories();
+	}
+}
+
 void CheckNoMana() => Check(!selection.Get("MANA_VALUE").IsVisible(), "Mana value is hidden");
 void CheckStat(string caption, string key, string amountName, int amount, int max)
 {

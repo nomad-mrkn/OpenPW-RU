@@ -1,3 +1,9 @@
+hotkey-description-pw-game-menu = Открыть игровое меню
+hotkey-description-pw-speed-options = Изменить скорость игры
+hotkey-description-pw-next-group = Выбрать следующую группу
+pw-message-prompt = Сообщение>
+pw-speed-ok = ОК
+
 pw-default-player-name = Командир
 pw-system-message-label = Командование
 pw-map-category-campaign = Кампания
@@ -68,6 +74,8 @@ actor-primitive-flattop =
     .name = Дирижабль
 actor-primitive-chief =
     .name = Вождь
+actor-primitive-jarrmyn =
+    .name = Ярмин
 actor-primitive-powerman-shield-of-peace =
     .name = Силач (Щит мира)
 actor-primitive-soldier-fire-arrow =

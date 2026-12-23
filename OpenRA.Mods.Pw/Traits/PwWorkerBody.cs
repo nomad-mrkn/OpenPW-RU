@@ -10,30 +10,21 @@
 #endregion
 
 using OpenRA.Mods.Common.Traits;
-using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
 	[Desc("Keep the walk sequence running between original worker movement ticks.")]
-	public class PwWorkerBodyInfo : WithInfantryBodyInfo, Requires<PwWorkerSpacingInfo>
+	public class PwWorkerBodyInfo : PwInfantryBodyInfo, Requires<PwWorkerSpacingInfo>
 	{
 		public override object Create(ActorInitializer init) => new PwWorkerBody(init, this);
 	}
 
-	public class PwWorkerBody(ActorInitializer init, PwWorkerBodyInfo info) : WithInfantryBody(init, info)
+	public class PwWorkerBody(ActorInitializer init, PwWorkerBodyInfo info) : PwInfantryBody(init, info)
 	{
 		readonly PwWorkerSpacing spacing = init.Self.Trait<PwWorkerSpacing>();
 		readonly Mobile mobile = init.Self.Trait<Mobile>();
 
-		protected override void Tick(Actor self)
-		{
-			// Mobile sees no displacement on alternate ticks. Keep the existing
-			// sequence so that the renderer advances past the first walk frame.
-			if (state == AnimationState.Moving && spacing.Striding && !mobile.IsTraitPaused)
-				return;
-
-			base.Tick(self);
-		}
+		protected override bool Moving => (spacing.Striding && !mobile.IsTraitPaused) || base.Moving;
 	}
 }

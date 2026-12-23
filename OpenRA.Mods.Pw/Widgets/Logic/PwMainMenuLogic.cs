@@ -23,7 +23,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	// window size: the 800x600 background scaled to fit the window and centred; the picture buttons, the version and
 	// the panel in the middle (the submenus and the Settings and Extras buttons) on their original spots, scaled with
 	// it. Each picture button draws its original art for its state. Runs beside MainMenuLogic, which does what they do;
-	// the Credits picture opens the credits as the Extras menu's button does, and Intro waits for the intro.
+	// the Credits picture opens the credits and the eye plays locally installed opening movies.
 	public class PwMainMenuLogic : ChromeLogic
 	{
 		const string Collection = "main-menu";
@@ -31,10 +31,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		const int ScreenWidth = 800;
 		const int ScreenHeight = 600;
 		const int MissionsPerRace = 12;
+		const int SceneMilliseconds = 5500;
 
 		static readonly string[] Races = { "primitive", "elf", "tyrano", "demon" };
 
-		readonly Widget surround, background, mainMenu, menus, panelButtons, version;
+		readonly Widget surround, background, mainMenu, menus, panelButtons, version, singleplayer;
+		readonly StretchedImageWidget scene;
+		readonly ColorBlockWidget shade;
 		readonly (ButtonWidget Button, string Area)[] pictures;
 
 		// The tribe selection (TRIBE_SELECT): its buttons with their image (and area) names in campaign-select, in the
@@ -103,10 +106,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				};
 			}
 
-			// The original played its intro movie (Bink) here; there's no player for it yet.
 			var intro = pictures[2].Button;
-			intro.IsDisabled = () => true;
-			intro.GetTooltipText = () => FluentProvider.GetMessage("tooltip-main-menu-intro-unavailable");
+			var installed = PwIntroWidget.Installed();
+			intro.IsDisabled = () => !installed;
+			intro.OnClick = PwIntroWidget.Start;
+			intro.GetTooltipText = () => FluentProvider.GetMessage(installed ? "button-main-menu-intro" : "tooltip-main-menu-intro-unavailable");
 
 			// As the Extras menu's Credits button: the stock MainMenuLogic set that one up already.
 			var credits = widget.Get("EXTRAS_MENU").Get<ButtonWidget>("CREDITS_BUTTON");
@@ -116,7 +120,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			// opens the tribe selection as the original's (Select.mnt): a tribe's picture while its button is hovered, and
 			// a tribe chosen shows its missions over its picture: the first, and each after one won (PwCampaignProgress,
 			// kept between games). The mission browser configures the selected mission before PwBriefing plays.
-			var singleplayer = menus.Get("SINGLEPLAYER_MENU");
+			singleplayer = menus.Get("SINGLEPLAYER_MENU");
 			var singleplayerShown = singleplayer.IsVisible;
 			singleplayer.IsVisible = () => singleplayerShown() && !tribeOpen;
 			singleplayer.Get("MISSIONS_BUTTON").IsVisible = () => false;
@@ -128,6 +132,37 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			tribe.IsVisible = () => tribeOpen;
 			tribeAtlas = new PwCampaignAtlas(Game.ModData.DefaultFileSystem, CampaignCollection);
+			scene = widget.Get<StretchedImageWidget>("MENU_SCENE");
+			shade = widget.Get<ColorBlockWidget>("MENU_SHADE");
+			scene.IsVisible = shade.IsVisible = () => mainMenu.IsVisible() || singleplayer.IsVisible();
+
+			// Crop the existing atlas once for the wide menu opening. Keep the top
+			// of the Tyrano portrait and centre the dinosaur and landscape scenes.
+			Sprite Scene(Sprite sprite, bool portrait = false)
+			{
+				var b = sprite.Bounds;
+				var height = b.Width * 5 / 12;
+				var top = portrait ? b.Y : b.Y + (b.Height - height) / 2;
+				return new Sprite(sprite.Sheet, new Rectangle(b.X, top, b.Width, height), sprite.Channel);
+			}
+
+			var scenes = new[]
+			{
+				Scene(tribeAtlas.GetImage("pic-2"), true),
+				Scene(ChromeProvider.GetImage(CampaignCollection, "area-pic")),
+				Scene(tribeAtlas.GetImage("pic-4")),
+			};
+
+			var start = Game.RunTime;
+			scene.GetImage = _ => scenes[(Game.RunTime - start) / SceneMilliseconds % scenes.Length];
+			shade.GetColor = () =>
+			{
+				var phase = (Game.RunTime - start) % SceneMilliseconds;
+				var edge = Math.Min(phase, SceneMilliseconds - phase);
+				var fade = Game.RunTime - start < SceneMilliseconds / 2 ? 0 : Math.Max(0, 500 - edge);
+				return Color.FromArgb(130 + (int)(125 * fade / 500), 0, 0, 0);
+			};
+
 			tribePicture.GetImage = tribeAtlas.GetImage;
 			bool Hover(ButtonWidget b) => Ui.MouseOverWidget == b || b.Children.Contains(Ui.MouseOverWidget);
 			tribePicture.GetImageName = () =>
@@ -248,8 +283,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			// The panel: the submenus centred in it, the Settings and Extras buttons at its bottom right.
 			var panel = Area("bink");
+			scene.Bounds = shade.Bounds = new WidgetBounds(panel.X, panel.Y, panel.Width - (int)(4 * scale), panel.Height - (int)(7 * scale));
 			menus.Bounds = new WidgetBounds(panel.X + (panel.Width - menus.Bounds.Width) / 2,
 				panel.Y + (panel.Height - menus.Bounds.Height) / 2, menus.Bounds.Width, menus.Bounds.Height);
+			var quit = pictures[4].Button.Bounds;
+			var strip = singleplayer.Bounds;
+			singleplayer.Bounds = new WidgetBounds(Math.Min((menus.Bounds.Width - strip.Width) / 2, quit.X - menus.Bounds.X - strip.Width),
+				quit.Y - menus.Bounds.Y + (quit.Height - strip.Height) / 2, strip.Width, strip.Height);
 			panelButtons.Bounds = new WidgetBounds(panel.Right - panelButtons.Bounds.Width, panel.Bottom - panelButtons.Bounds.Height,
 				panelButtons.Bounds.Width, panelButtons.Bounds.Height);
 

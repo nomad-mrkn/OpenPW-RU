@@ -28,7 +28,11 @@ elf-wizard:
 		Amount: 1
 	Builder:
 		Types: elf-heaven, elf-elftree, elf-redhall, elf-bluehall, elf-manahall, elf-skyhall, elf-elflibrary, elf-manalibrary, elf-skylibrary, elf-bubble
+		BaseBuildings: elf-elftree, elf-bubble, elf-heaven
+		WarBuildings: elf-redhall, elf-bluehall, elf-manahall, elf-skyhall
 		WorksFromRange: true
+		# Ten original ticks from casting state to eligibility for the next global repair pulse.
+		RepairStartDelay: 20
 		WorkCondition: building
 	Buildable:
 		Description: description-elf-wizard
@@ -45,6 +49,9 @@ elf-wizard:
 		HP: 90
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 7192
+		Diagonal: 5646
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: foot-worker
@@ -56,6 +63,7 @@ elf-wizard:
 		FireDelay: 18
 		Weapon: WizardFirebolt
 	BerryGatherer:
+		WorkSoundStep: 5
 		FliesBerries: true
 		FlightCondition: berry-flight
 	# The Wizard casts at the bush, then keeps casting toward the berry as it flies home.
@@ -72,7 +80,7 @@ elf-wizard:
 		Sequence: cast
 		Palette: effect
 		RequiresCondition: building || repairing
-	WithInfantryBody:
+	PwInfantryBody:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		RequiresCondition: !gathering && !carrying && !building && !repairing
@@ -87,7 +95,7 @@ elf-wizard:
 		Sequence: gather-flight
 		RequiresCondition: berry-flight
 	# It never carries (^Worker's carrying body needs art it hasn't got).
-	WithInfantryBody@CARRY:
+	PwInfantryBody@CARRY:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		IdleSequences: stand
@@ -125,9 +133,12 @@ elf-redelf:
 		HP: 130
 	PwArmor:
 		Value: 2
+	PwDiagonalSpeed:
+		Cardinal: 8542
+		Diagonal: 7536
 	Mobile:
 		TurnSpeed: 256
-		Speed: 86
+		Speed: 85
 	RevealsShroud:
 		Range: 9c0
 	Armament:
@@ -180,6 +191,9 @@ elf-whiteelf:
 		HP: 250
 	PwArmor:
 		Value: 3
+	PwDiagonalSpeed:
+		Cardinal: 10151
+		Diagonal: 8650
 	Mobile:
 		TurnSpeed: 256
 		Speed: 102
@@ -220,6 +234,9 @@ elf-ranger:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Melee
+	Inherits@reach: ^FootReach
+	PwMeleeAttack:
+		StructureReach: 38
 	PwHunter:
 		Radius: 7c0
 	Passenger:
@@ -247,12 +264,18 @@ elf-ranger:
 		HP: 120
 	PwArmor:
 		Value: 0
+	PwGroundStride:
+		East: 8,0, 8,0, 8,0, 8,0, 8,0, 8,0, 8,0, 8,0, 8,0, 6,0, 7,0, 7,0
+		Southeast: 5,5, 5,5, 5,5, 5,5, 5,5, 5,5, 5,5, 5,5, 5,5, 4,4, 4,4, 4,4
+	PwDiagonalSpeed:
+		Cardinal: 12282
+		Diagonal: 10737
 	Mobile:
 		TurnSpeed: 256
-		Speed: 86
+		Speed: 123
 	RevealsShroud:
 		Range: 8c0
-	Armament:
+	PwRectangleArmament:
 		# Strikes on step 5 of its attack animation (.chr 0x247c).
 		FireDelay: 10
 		Weapon: RangerHit
@@ -288,6 +311,8 @@ elf-blueelf:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Melee
+	PwMeleeAttack:
+		StructureReach: 51
 	PwHunter:
 		Radius: 9c0
 	-Crushable:
@@ -317,9 +342,12 @@ elf-blueelf:
 		HP: 350
 	PwArmor:
 		Value: 5
+	PwDiagonalSpeed:
+		Cardinal: 12507
+		Diagonal: 10908
 	Mobile:
 		TurnSpeed: 256
-		Speed: 126
+		Speed: 125
 	RevealsShroud:
 		Range: 10c0
 	Armament:
@@ -344,6 +372,9 @@ elf-blueelf:
 # The Unicorn heals (Cure) and, once researched, makes illusions (Fake). It doesn't fight and doesn't gain levels.
 elf-unicorn:
 	Inherits: ^Infantry
+	PwSelectionDecorations:
+		WorldBarOffset: -21, 21
+		WorldBarCells: 10
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	-Crushable:
@@ -366,9 +397,12 @@ elf-unicorn:
 		HP: 150
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 9858
+		Diagonal: 9032
 	Mobile:
 		TurnSpeed: 256
-		Speed: 81
+		Speed: 99
 	RevealsShroud:
 		Range: 9c0
 	PwMana:
@@ -391,6 +425,7 @@ elf-unicorn:
 		Steps: 15
 		StepInterval: 2
 		Image: spell-cure
+		CastSequence: cast
 		Icon: ability-cure
 		Sound: spell-cure-0.wav
 		SoundVolume: 0.5
@@ -433,12 +468,15 @@ elf-pixie:
 		HP: 100
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8800
+		Diagonal: 7920
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 88
 	RevealsShroud:
 		Range: 10c0
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: walk
@@ -472,6 +510,9 @@ elf-manaspread:
 		HP: 75
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 7192
+		Diagonal: 5646
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: foot
@@ -522,6 +563,9 @@ elf-elfring:
 		HP: 250
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 10400
+		Diagonal: 9032
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 104
@@ -538,7 +582,7 @@ elf-elfring:
 		UnloadVoice: Action
 	# Unload at a place (the command panel's Unload button).
 	PwUnloadAt:
-	WithInfantryBody@FLIGHT:
+	PwInfantryBody@FLIGHT:
 		MinIdleDelay: 60
 		MaxIdleDelay: 220
 		DefaultAttackSequence: walk
@@ -573,6 +617,9 @@ elf-phoenix:
 		HP: 200
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 11200
+		Diagonal: 9032
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 112
@@ -613,9 +660,19 @@ elf-dragon:
 		HP: 350
 	PwArmor:
 		Value: 0
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 80
+		# The Dragon keeps flying through the Dilophos hit. Its weapon still
+		# observes the stun and a grounded Dragon cannot take off while stunned.
+		PauseOnCondition: petrified || bubbled || (stunned && !airborne)
+	PwAirStride:
+		# CHR 25, group 1, sixteen frames per heading.
+		Cardinal: 5,5, 5,5, 5,5, 5,5, 5,5, 5,5, 5,5, 5,5
+		Diagonal: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
 	RevealsShroud:
 		Range: 12c0
 	Armament:
@@ -654,6 +711,9 @@ elf-angelelf:
 		HP: 700
 	PwArmor:
 		Value: 35
+	PwDiagonalSpeed:
+		Cardinal: 8000
+		Diagonal: 6788
 	Aircraft:
 		AltitudeVelocity: 0c22
 		Speed: 80

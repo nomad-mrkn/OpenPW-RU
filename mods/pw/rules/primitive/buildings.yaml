@@ -16,6 +16,7 @@ primitive-sanctuary:
 		BuildPaletteOrder: 10
 	PwProduction:
 		Produces: primitive-sanctuary
+		WorkerExit: 2,4
 	PwProductionQueue:
 		Type: primitive-sanctuary
 	RenderSprites:
@@ -47,6 +48,14 @@ primitive-house:
 		RequiresCondition: !constructing
 	UnderConstruction:
 		Duration: 640
+		ApproachBeforePlacement: true
+		FoundationBonus: 100
+		ApproachPixel: 37,22
+		EnterRange: 1c0
+		CancelBurstImage: weapon-phantom-fire
+		CancelRubbleImage: doodad-ruin-04
+		CancelRubbleSequence: v1
+		CancelRubbleDuration: 30000
 	Buildable:
 		Description: description-primitive-house
 		BuildPaletteOrder: 20
@@ -295,6 +304,7 @@ primitive-skyincreaser:
 primitive-stonetower:
 	Inherits: ^Defense
 	Inherits@race: ^Primitive
+	PwHold:
 	UnderConstruction:
 		Duration: 1120
 	Buildable:

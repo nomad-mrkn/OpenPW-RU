@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -25,8 +26,11 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("The lines at the top: the stage, title and objective (\\n between lines).")]
 		public readonly string Header = "";
 
-		[Desc("Use the local Cyrillic bitmap font when available.")]
+		[Desc("Use the installed campaign's bitmap font when available.")]
 		public readonly bool UseBitmapFont = false;
+
+		[Desc("Use the English installation's handwritten face for this mission, regardless of the UI language.")]
+		public readonly bool EnglishBitmapFont = false;
 
 		[Desc("The pages in order: \"<picture file>|<text>\" (\\n between paragraphs).")]
 		public readonly Dictionary<int, string> Pages = [];
@@ -47,5 +51,19 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		// Shown once a game (not again when the player widgets are rebuilt).
 		public bool Shown;
+		public bool Closed { get; private set; }
+
+		readonly List<(string Speaker, string Text)> pending = [];
+
+		public void QueueTransmission(string speaker, string text) => pending.Add((speaker, text));
+
+		public void Close()
+		{
+			Closed = true;
+			foreach (var (speaker, text) in pending)
+				TextNotificationsManager.AddMissionLine(speaker, text, Color.White);
+
+			pending.Clear();
+		}
 	}
 }
