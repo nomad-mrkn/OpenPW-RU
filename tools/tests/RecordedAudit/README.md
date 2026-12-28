@@ -2,6 +2,10 @@
 
 Use Python 3.10+ to run the checks in this directory against recorded logs.
 Run `sources.py` for TECH-012, TECH-015 and TECH-018 and `placed.py` for TECH-014.
+Run `python encounters.py PATH_TO_RUNTIME/tech-deep-072` for the paired log
+checker. It fails on a changed candidate snapshot, missing sample or control
+hash mismatch. A successful run can still report differences from stock.
+These are forensic snapshots, not acceptance tolerances.
 
 For fresh logs use the installed OpenPW v0.7.2-RU EN release, seed 17 and 45,
 no orders, Null platform, uncapped, Launch.MaxTicks=754. Keep separate support,
