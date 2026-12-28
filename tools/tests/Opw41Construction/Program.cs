@@ -267,6 +267,7 @@ Require(Health(hostile) < 100 && Health(distant) == 100, "Tower retargets an ene
 Console.WriteLine("Defense: targeting controls, friendly fire, enemy retargeting, range and incomplete defenses");
 CheckQueueCost();
 CheckApproachPayment();
+CheckWizardRepair();
 Console.WriteLine("OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS");
 Console.WriteLine("OPW41_CONSTRUCTION_PANEL_CANCEL PASS");
 
@@ -298,6 +299,39 @@ void CheckApproachPayment()
 	}
 
 	throw new InvalidOperationException("Builder never placed the house");
+}
+
+void CheckWizardRepair()
+{
+	// E1-22. Isolate the repair clock from pathfinding by staggering arrivals at the HQ edge.
+	var hq = Spawn("audit-heaven", local, 15, 2);
+	hq.Trait<IHealth>().InflictDamage(hq, hq, new Damage(270), true);
+	money.Cash = 400;
+	Require(Health(hq) == 3730, "E1 starting damage");
+	while (world.WorldTick % 8 != 0)
+		Tick(1);
+
+	int[] arrival = [0, 8, 16, 16, 88];
+	int[] expected = [3735, 3745, 3765, 3785, 3805, 3825, 3845, 3865, 3885, 3905, 3925, 3950, 3975, 4000];
+	var pulse = 0;
+	for (var t = 0; t < 144; t++)
+	{
+		for (var i = 0; i < arrival.Length; i++)
+			if (t == arrival[i])
+			{
+				var wizard = Spawn("audit-wizard", local, 15 + i, 1);
+				wizard.ResolveOrder(new Order(Builder.RepairOrderID, wizard, Target.FromActor(hq), false));
+			}
+
+		Tick(1);
+		if (t >= 23 && (t - 23) % 8 == 0 && pulse < expected.Length)
+			pulse++;
+		var hp = pulse == 0 ? 3730 : expected[pulse - 1];
+		Require(Health(hq) == hp && money.Cash == 400 - (hp - 3730) / 5 * 2,
+			$"Wizard repair at +{t + 1}: HP {Health(hq)}, cash {money.Cash}, expected HP {hp}");
+	}
+
+	Console.WriteLine("TECH-005 PASS");
 }
 
 void CheckRally(Actor producer, Widget widget, CommandPanelLogic panel)
