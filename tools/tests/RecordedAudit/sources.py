@@ -26,6 +26,12 @@ def check(root, seed):
         raise ValueError(f"TECH-012: {early}")
     print(f"TECH-012 seed {seed}: {early}")
 
+    tyrano = hits(root, "tyrano", seed)
+    nest = [event for event in tyrano if event[1] == 40 and event[0] <= 90]
+    if nest != [(23, 40, 43, 25), (24, 40, 44, 25), (87, 40, 43, 25), (88, 40, 44, 25)]:
+        raise ValueError(f"TECH-015: {nest}")
+    print(f"TECH-015 seed {seed}: {nest}")
+
 
 if __name__ == "__main__":
     for seed in (17, 45):

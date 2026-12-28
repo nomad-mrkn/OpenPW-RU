@@ -86,7 +86,8 @@ Check the elf-01 speaker and replay UID pins if its package changes.
 Opening removals differ by at most half a tick. At t32 slots 57 and 58
 differ by +1 and -3 HP. Six structures differ at t255 and t300. Nest 40
 loses 25 HP twice at W24 and W25 versus t11 and t23, yet matches at t255.
-Two attackers can hit one nest. Net damage cannot identify a cooldown bug.
+The source probe identifies attackers 43 and 44 at W23 and W24. Each
+hits again 64 W ticks later. This pair does not show an early reload.
 
 ## TECH-018 · partial
 
