@@ -71,6 +71,7 @@ namespace OpenRA.Mods.Pw.Traits
 	public class PwLevels : IPwStatBonus, IReloadModifier, IRangeModifier, ITransformActorInitModifier
 	{
 		readonly PwLevelsInfo info;
+		readonly int placedLevel;
 		readonly Actor self;
 		Armament[] armaments;
 
@@ -78,7 +79,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// The level as players see it: the data counts levels 0-9, the original shows them as 1-10 (its help file, Levelup.htm).
 		public static int Shown(int level) => level + 1;
-		public int DisplayLevel => Math.Min(Shown(info.MaxLevel), Level + (PwCampaignHero.For(self)?.StartingLevel ?? 1));
+		public int DisplayLevel => placedLevel > 0 ? Shown(Level) :
+			Math.Min(Shown(info.MaxLevel), Level + (PwCampaignHero.For(self)?.StartingLevel ?? 1));
 		public int Experience { get; private set; }
 
 		internal void SetMaximumLevel()
@@ -95,8 +97,10 @@ namespace OpenRA.Mods.Pw.Traits
 			self = init.Self;
 			this.info = info;
 
+			placedLevel = Math.Clamp(init.GetOrDefault<PwStatsInit>()?.Level ?? 0, 0, info.MaxLevel);
+
 			// Carried over when the unit becomes another type (an item picked up).
-			Level = init.GetValue<PwLevelInit, int>(0);
+			Level = init.GetValue<PwLevelInit, int>(placedLevel);
 			Experience = init.GetValue<PwExperienceInit, int>(0);
 		}
 
@@ -107,7 +111,8 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		// Cumulative even shares: gain(L) = ⌊d·(L+1)/9⌋ − ⌊d·L/9⌋ per level, so ⌊d·L/9⌋ in all.
-		int Share(int total) => total * Level / info.MaxLevel;
+		// OBC attack and armour already include all gains up to the placed level.
+		int Share(int total) => total * Level / info.MaxLevel - total * placedLevel / info.MaxLevel;
 
 		public int AttackBonus => Share(info.AttackGain);
 

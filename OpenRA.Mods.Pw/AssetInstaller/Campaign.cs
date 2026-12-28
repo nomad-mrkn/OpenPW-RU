@@ -436,9 +436,11 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 			var attack = u.Attack - BitConverter.ToInt32(type, 0x158);
 			var armor = u.Armor - BitConverter.ToInt32(type, 0x15c);
-			if (attack != 0 || armor != 0 || u.MaxHp > 0)
+			if (attack != 0 || armor != 0 || u.MaxHp > 0 || u.Level > 0)
 			{
 				s.Append("\t\tPwStats:\n");
+				if (u.Level > 0)
+					s.Append(CultureInfo.InvariantCulture, $"\t\t\tLevel: {u.Level}\n");
 				if (u.Type != 0 && u.Placement is { } point)
 					s.Append(CultureInfo.InvariantCulture, $"\t\t\tPixel: {point.X},{point.Y}\n");
 				if (attack != 0)

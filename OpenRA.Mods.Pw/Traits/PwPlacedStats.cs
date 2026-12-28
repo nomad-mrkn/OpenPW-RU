@@ -28,6 +28,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Starting hit points when MaxHP is set. Zero starts at full health.")]
 		public readonly int HP;
 
+		[Desc("Initial zero-based level. The placed attack and armour already include its stat gains.")]
+		public readonly int Level;
+
 		[Desc("Added to its attack.")]
 		public readonly int Attack;
 

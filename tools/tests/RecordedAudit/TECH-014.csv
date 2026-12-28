@@ -1,0 +1,17 @@
+map,slot,field,stock,17,45
+demon,111,zero,54,135,135
+demon,107,zero,58,115,115
+demon,112,zero,73,167,167
+demon,106,zero,89,185,185
+demon,110,zero,119,273,273
+demon,105,zero,127,319,319
+demon,105,move,16,208,208
+demon,106,hp15,75,99,99
+demon,111,hp15,2,90,90
+demon,106,hp32,76,85,85
+demon,111,hp32,2,2,2
+demon,107,hp32,10,10,10
+demon,112,hp32,60,60,60
+demon,17,hp32,699,700,700
+demon,101,hp25,800,799,799
+demon,101,hp32,800,800,800
