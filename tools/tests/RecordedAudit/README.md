@@ -43,7 +43,13 @@ Both seeds retain the 54, 20, 19 order and the undamaged Tomb. The first two
 disappear about one and three ticks early. All three last live centers differ.
 Skeleton 36 starts five pixels west of the recorded position and moves at W151.
 It has 66 instead of 74 HP at t25 and recovers to 54 at t74. Check contact paths
-before changing hit timing. The observer does not expose attack ownership.
+before changing hit timing. For source attribution repeat the W754 runs
+with origin.lua instead of observe.lua and store stdout under origin/
+instead of audit/. Run `python sources.py PATH_TO_RUNTIME/tech-deep-072`.
+The damage callback runs one W tick before the HP poll. It covers named
+slots 1 to 200 present at W1. Slot 19 hits 36 at W25, then 20 and 54
+each hit 36 at W43. Each hit costs eight HP. The external trace lacks
+the attackers needed to identify which contact differs.
 
 ## TECH-014 · partial
 
