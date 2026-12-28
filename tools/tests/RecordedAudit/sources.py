@@ -32,6 +32,15 @@ def check(root, seed):
         raise ValueError(f"TECH-015: {nest}")
     print(f"TECH-015 seed {seed}: {nest}")
 
+    demon = hits(root, "demon", seed)
+    hunt = [event for event in demon if event[1] in (57, 58) and event[0] <= 600]
+    prey = [event for event in primitive if event[1] in (22, 39) and event[0] <= 600]
+    expected = [(550, 57, 28, 30), (587, 39, 36, 22)] if seed == 17 else [
+        (550, 58, 28, 30), (596, 22, 36, 22)]
+    if hunt + prey != expected:
+        raise ValueError(f"TECH-018: {hunt}, {prey}")
+    print(f"TECH-018 seed {seed}: {hunt}, {prey}")
+
 
 if __name__ == "__main__":
     for seed in (17, 45):

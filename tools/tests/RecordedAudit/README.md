@@ -97,3 +97,5 @@ slot 57 takes damage for seed 17 and slot 58 for seed 45. The next hit follows
 at W611. In P01 slot 39 loses 22 HP at W588 for seed 17 and slot 22 at W597
 for seed 45. Both animals retain full HP through t300 in the recorded run.
 One external late trace cannot establish a preferred prey or a probability.
+The source probe identifies the same attacker across both seeds in each
+mission. D01 slot 28 hits 57 or 58. P01 slot 36 hits 39 or 22.
