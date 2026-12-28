@@ -74,6 +74,12 @@ class RecordedEvidence(unittest.TestCase):
                                     (17, 800, 857, 0), (17, 844, 920, 0)], (45, 630, 107))
 
 
+    def test_fire(self):
+        # DEEP-028: use all three 23-phase windows, including the falling edge.
+        self.check_effect("fire", [(23, 947, 1004, -1), (23, 955, 1038, -1),
+                                   (23, 1029, 957, -1)], (34, 5788, 6663))
+
+
 if __name__ == "__main__":
     root = Path(sys.argv.pop(1))
     unittest.main()

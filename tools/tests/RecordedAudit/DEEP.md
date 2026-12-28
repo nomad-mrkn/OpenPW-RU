@@ -34,3 +34,13 @@ at frame end. PwSpriteEffect skips a frame on casting only. The throw-bomb
 impact starts at frame 1 after the flight frame, with 20 frames at Tick 80.
 Both one-tick shifts increase whole-window XOR. The four-pixel approach
 difference and compositing remain possible causes.
+
+## DEEP-028 · persisting in the archive
+
+The three dragon fire peaks move one tick earlier. Their signed areas change
+by +57, +83 and -72 pixels. The 20 impact frames use odd indices 3 through 41
+at Tick 80. Shifting all frames by one tick worsens the 63 interior comparisons.
+Only the first Dec 22 hit controls victim facing. The two reference masks
+differ by 6663 pixels over the 34 shared samples, and V10 differs on 5788
+pixels where the references agree. Isolate facing, palette and neighbors
+before changing the screen blend or the impact sequence.
