@@ -14,8 +14,8 @@ using OpenRA.Mods.Common.AudioLoaders;
 
 namespace OpenRA.Mods.Pw.AudioLoaders
 {
-	// Keep stereo reporting for the engine loader path. OpenRA's probe accepts ID3 and MPEG-1.
-	// For the raw MPEG-2 ending, use the pinned decoder's native PCM format directly.
+	// The pinned MP3Sharp decoder returns native mono or stereo PCM on both paths.
+	// OpenRA's probe misses the raw MPEG-2 campaign ending.
 	public class PwMp3Loader : ISoundLoader
 	{
 		readonly ISoundLoader engine = new Mp3Loader();
@@ -33,36 +33,14 @@ namespace OpenRA.Mods.Pw.AudioLoaders
 					return true;
 				}
 
-				if (engine.TryParseSound(stream, out var mp3))
-				{
-					sound = new StereoMp3(mp3);
-					return true;
-				}
+				return engine.TryParseSound(stream, out sound);
 			}
 			catch
 			{
 				// The stream is unreadable or the decoder rejected it.
+				sound = null;
+				return false;
 			}
-
-			sound = null;
-			return false;
-		}
-
-		sealed class StereoMp3 : ISoundFormat
-		{
-			readonly ISoundFormat mp3;
-
-			public StereoMp3(ISoundFormat mp3)
-			{
-				this.mp3 = mp3;
-			}
-
-			public int Channels => 2;
-			public int SampleBits => mp3.SampleBits;
-			public int SampleRate => mp3.SampleRate;
-			public float LengthInSeconds => mp3.LengthInSeconds;
-			public Stream GetPCMInputStream() => mp3.GetPCMInputStream();
-			public void Dispose() => mp3.Dispose();
 		}
 	}
 }
