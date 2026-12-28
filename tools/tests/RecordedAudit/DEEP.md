@@ -14,3 +14,13 @@ MinAlpha 0 with sparks offset (1,-9). PwConjured.cs fades the building and draws
 sparks as a separate decoration. A composite white mask cannot identify which
 layer differs. Keep the shared RGB565 conversion unchanged until isolated layer
 measurements distinguish opacity, registration and blending.
+
+## DEEP-026 · partial
+
+The four long D01 EN/RU captures each show one radar episode and one caption.
+The recorded V10 caption ends sooner. That is a separate duration issue.
+In the older paced_A overlay admissions occur at 2046 and 13545 ms. Paced_B
+records one. MinimapAttackIndicator exercises those times on PwAttackAnnouncement
+at a controlled position, including the instant before the cooldown expires.
+An expired marker alone cannot rearm the warning. The Null runs cannot establish
+wall time or confirm audible repeats. Keep the ten-second gate.

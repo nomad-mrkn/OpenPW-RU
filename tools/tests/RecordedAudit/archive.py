@@ -29,6 +29,21 @@ class RecordedEvidence(unittest.TestCase):
             print(f"DEEP-004 RGB min >{cut}: 38/38 different, mean XOR {total/38:.3f}")
 
 
+    def test_warnings(self):
+        lanes = "audit4-full-20261226/lanes/"
+        records = rows(lanes + "audio/episodes.csv")
+        for tag in ("en-d01", "ru-d01", "v10-en-d01", "v10-ru-d01-b"):
+            for measure in ("text", "radar"):
+                episodes = [r for r in records if r["tag"] == tag and r["measure"] == measure]
+                self.assertEqual([r["episode"] for r in episodes], ["1"])
+                self.assertGreaterEqual(int(episodes[0]["throughMs"]), 34650)
+        transitions = rows(lanes + "encounters/warning_transitions.csv")
+        for side, times in [("paced_A", [2046, 13545]), ("paced_B", [1860])]:
+            self.assertEqual([int(r["ms"]) for r in transitions if r["mission"] == "D"
+                              and r["side"] == side and r["admitted"] == "True"], times)
+        print("DEEP-026: one visible episode per long capture, audible repeats unknown")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv.pop(1))
     unittest.main()
