@@ -151,3 +151,12 @@ minimap-fighter:
 	AutoTargetPriority:
 		ValidTargets: Ground
 		ValidRelationships: Enemy
+audit-builder:
+	Inherits: worker
+	-Buildable:
+	Builder:
+		Types: approach-house
+approach-house:
+	Inherits: house
+	UnderConstruction:
+		ApproachBeforePlacement: true
