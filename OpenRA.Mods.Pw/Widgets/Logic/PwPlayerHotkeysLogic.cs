@@ -86,28 +86,31 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 				// A drag owns mouse events until release, even above a full-screen panel.
 				if (Ui.MouseFocusWidget == null)
-					OpenSpeedPanel(world, modData, speed);
+					OpenSpeedPanel(world, speed);
 
 				return true;
 			});
 		}
 
-		static void OpenSpeedPanel(World world, ModData modData, PwLocalSpeedLogic speed)
+		internal static void OpenSpeedPanel(World world, PwLocalSpeedLogic speed, bool fromMenu = false)
 		{
-			var choices = modData.GetOrCreate<GameSpeeds>().Speeds.Where(s => s.Key != "test")
-				.Select(s => s.Value).OrderByDescending(s => s.Timestep).ToArray();
+			if (!speed.CanChange)
+				return;
+
 			var menuRoot = Ui.Root.Get("MENU_ROOT");
 			var paused = world.PredictedPaused;
-			world.SetPauseState(true);
+			if (!fromMenu)
+				world.SetPauseState(true);
+
 			var panel = Game.LoadWidget(world, "PW_SPEED_PANEL", menuRoot, []);
 			// The full-screen panel already blocks clicks. Keep keyboard input here until removal.
 			panel.TakeKeyboardFocus();
 			var slider = panel.Get<SliderWidget>("GAME_SPEED");
-			slider.Ticks = choices.Length;
-			slider.MaximumValue = choices.Length - 1;
-			slider.Value = Math.Max(0, Array.IndexOf(choices, speed.Selected ?? world.GameSpeed));
+			slider.Ticks = PwLocalSpeedLogic.StepCount;
+			slider.MaximumValue = slider.Ticks - 1;
+			slider.Value = speed.CurrentStep;
 			slider.OnChange += value => slider.Value = MathF.Round(value);
-			panel.Get<LabelWidget>("SPEED_NAME").GetText = () => FluentProvider.GetMessage(choices[(int)slider.Value].Name);
+			panel.Get<LabelWidget>("SPEED_NAME").GetText = () => PwSpeedMenuLogic.StepLabel((int)slider.Value);
 			panel.Get<ButtonWidget>("SLOWER").OnClick = () => slider.UpdateValue(slider.Value - 1);
 			panel.Get<ButtonWidget>("FASTER").OnClick = () => slider.UpdateValue(slider.Value + 1);
 
@@ -120,13 +123,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			panel.Get<SliderWidget>("LATENCY").IsDisabled = () => true;
 			var pause = panel.Get<CheckboxWidget>("PAUSE_GAME");
 			var keepPaused = paused;
+			pause.IsVisible = () => !fromMenu;
 			pause.IsChecked = () => keepPaused;
 			pause.OnClick = () => keepPaused = !keepPaused;
 
 			void Close()
 			{
 				menuRoot.RemoveChild(panel);
-				world.SetPauseState(paused);
+				if (!fromMenu)
+					world.SetPauseState(paused);
 			}
 
 			panel.Get<ButtonWidget>("CANCEL").OnClick = Close;
@@ -138,7 +143,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				Game.Sound.SoundVolume = sound.Value;
 				Game.Settings.Save();
 				paused = keepPaused;
-				speed.Select(choices[(int)slider.Value]);
+				speed.Select((int)slider.Value);
 				Close();
 			};
 		}

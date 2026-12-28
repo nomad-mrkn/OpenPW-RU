@@ -104,12 +104,54 @@ public static class StartupHook
 			"F10 shows the pause menu");
 		Frame("menu", () =>
 		{
+			var button = Ui.Root.Get<ButtonWidget>("PW_SPEED_BUTTON");
+			Check(button.IsVisible() && !button.IsDisabled(), "Pause menu exposes local speed");
+			Click(button);
+			var panel = Ui.Root.Get("PW_SPEED_PANEL");
+			var slider = panel.Get<SliderWidget>("GAME_SPEED");
+			Check(panel.HasKeyboardFocus && slider.Ticks == 16 && slider.Value == 7, "Menu opens the normal speed at stop 8/16");
+			slider.UpdateValue(0);
+			Click(panel.Get("SLOWER"));
+			Check(slider.Value == 0, "Slower stops at the minimum");
+			slider.UpdateValue(15);
+			Click(panel.Get("FASTER"));
+			Check(slider.Value == 15, "Faster stops at the maximum");
+			slider.UpdateValue(7);
+			Click(panel.Get("SLOWER"));
+			Key(Keycode.RETURN);
+			Check(world.PredictedPaused && manager.SuggestedTimestep == 38 && Ui.Root.GetOrNull("PW_SPEED_PANEL") == null,
+				"OK applies one slower step without leaving the pause menu");
+			Click(button);
+			Check(Ui.Root.Get("PW_SPEED_PANEL").Get<SliderWidget>("GAME_SPEED").Value == 6, "Menu reopens on the selected step");
 			Key(Keycode.ESCAPE);
-			Wait(() => Ui.Root.GetOrNull("INGAME_MENU") == null, () =>
+			Check(world.PredictedPaused && manager.SuggestedTimestep == 38, "Cancel leaves the menu paused");
+			Click(Ui.Root.Get("TAB_CONTAINER_3").Get<ButtonWidget>("BUTTON3"));
+			var options = Ui.Root.Get("LOBBY_OPTIONS").Children.SelectMany(row => row.Children)
+				.OfType<DropDownButtonWidget>().Single(b => b.IsVisible() && !b.IsDisabled());
+			Check(options.GetText() == "7 / 16", "Options reflects the pause menu selection");
+			Click(options);
+			var list = Ui.Root.Get<ScrollPanelWidget>("LABEL_DROPDOWN_TEMPLATE");
+			Check(list.Children.Count == 16, "Options lists all speed steps");
+			Frame("speed-options", () =>
 			{
-				Check(!world.PredictedPaused && Ui.Root.Get("WORLD_ROOT").IsVisible(), "Escape resumes the mission");
-				Game.RunAfterDelay(300, Speed);
+				Click(list.Children[5]);
+				Check(options.GetText() == "6 / 16" && manager.SuggestedTimestep == 42 && world.PredictedPaused,
+					"Options applies the selected step while paused");
+				Click(options);
+				Click(Ui.Root.Get("LABEL_DROPDOWN_TEMPLATE").Children[6]);
+				Check(manager.SuggestedTimestep == 38, "Options restores the previous menu selection");
+				Resume();
 			});
+		});
+	}
+
+	static void Resume()
+	{
+		Key(Keycode.ESCAPE);
+		Wait(() => Ui.Root.GetOrNull("INGAME_MENU") == null, () =>
+		{
+			Check(!world.PredictedPaused && Ui.Root.Get("WORLD_ROOT").IsVisible(), "Escape resumes the mission");
+			Game.RunAfterDelay(300, Speed);
 		});
 	}
 
@@ -141,16 +183,16 @@ public static class StartupHook
 		}
 		var slider = panel.Get<SliderWidget>("GAME_SPEED");
 		var current = slider.Value;
-		Check(slider.Ticks == 6 && world.PredictedPaused, $"F4 shows six speed stops, current index {current}");
+		Check(slider.Ticks == 16 && current == 6 && world.PredictedPaused, $"F4 shares all 16 menu stops, current index {current}");
 		Frame("speed-before", () =>
 		{
 			Click(panel.Get("FASTER"));
-			Check(slider.Value == current + 1 && speed.Selected == null, "Increase moves the knob one stop without applying");
+			Check(slider.Value == current + 1 && speed.SelectedStep == 6, "Increase moves the knob one stop without applying");
 			Frame("speed-increase", () =>
 			{
 				Key(Keycode.ESCAPE);
 				Check(hud.IsVisible() && Ui.KeyboardFocusWidget == null, "Escape returns input to the visible HUD");
-				Check(Ui.Root.GetOrNull("PW_SPEED_PANEL") == null && !world.PredictedPaused && speed.Selected == null &&
+				Check(Ui.Root.GetOrNull("PW_SPEED_PANEL") == null && !world.PredictedPaused && speed.SelectedStep == 6 &&
 					initial == manager.SuggestedTimestep, $"Cancel restores {initial} ms and resumes play");
 				Key(Keycode.F4);
 				Click(Ui.Root.Get("PW_SPEED_PANEL").Get("FASTER"));
@@ -159,7 +201,7 @@ public static class StartupHook
 					"OK returns input to the visible HUD");
 				Game.RunAfterDelay(500, () =>
 				{
-					Check(!world.PredictedPaused && speed.Selected != null && manager.SuggestedTimestep == speed.Selected.Timestep &&
+					Check(!world.PredictedPaused && speed.SelectedStep == 7 && manager.SuggestedTimestep == 36 &&
 						manager.SuggestedTimestep < initial, $"OK applies {manager.SuggestedTimestep} ms during the mission");
 					Chat();
 				});

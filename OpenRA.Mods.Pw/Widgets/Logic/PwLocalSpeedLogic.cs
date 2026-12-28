@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Linq;
 using OpenRA.Mods.Pw.ServerTraits;
 using OpenRA.Network;
@@ -20,35 +21,47 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 	// this world's player HUD, without changing the recorded timestep or order latency.
 	public sealed class PwLocalSpeedLogic : ChromeLogic
 	{
+		// Options run from slow to fast. These are milliseconds per original tick (docs/game/rules.md).
+		// Lobby speeds are network presets and must remain independent of these local stops.
+		static readonly int[] Intervals = [142, 125, 111, 100, 90, 83, 76, 71, 66, 62, 58, 55, 52, 50, 47, 45];
 		readonly OrderManager orders;
-		public GameSpeed Selected { get; private set; }
+		readonly World world;
+
+		public static int StepCount => Intervals.Length;
+		public int? SelectedStep { get; private set; }
+		public int CurrentStep => SelectedStep ?? Enumerable.Range(0, StepCount)
+			.MinBy(i => Math.Abs(PwTime.PerTick(Intervals[i]) - world.Timestep));
 
 		[ObjectCreator.UseCtor]
 		public PwLocalSpeedLogic(World world, OrderManager orderManager)
 		{
+			this.world = world;
 			if (world.Type == WorldType.Regular && world.LocalPlayer != null && !world.IsReplay
 				&& world.LobbyInfo.NonBotClients.Count() == 1 && PwPrivateCheatSession.IsPrivateGame(world))
 				orders = orderManager;
 		}
 
-		public bool CanChange => orders != null && !orders.World.IsLoadingGameSave && !orders.World.IsGameOver;
+		public bool CanChange => orders != null && orders.World == world && !world.IsLoadingGameSave && !world.IsGameOver
+			&& world.LobbyInfo.NonBotClients.Count() == 1 && PwPrivateCheatSession.IsPrivateGame(world);
 
-		public void Select(GameSpeed speed)
+		public void Select(int step)
 		{
-			if (!CanChange)
+			if (!CanChange || step < 0 || step >= StepCount)
 				return;
 
-			Selected = speed;
+			SelectedStep = step;
 			Tick();
 		}
 
 		public override void Tick()
 		{
-			if (Selected == null || !CanChange || orders.SuggestedTimestep == Selected.Timestep)
+			if (SelectedStep is not int step || !CanChange)
 				return;
 
+			var interval = PwTime.PerTick(Intervals[step]);
 			// SuggestedTimestep truncates the scaled interval to whole milliseconds.
-			orders.ReceiveTickScale((Selected.Timestep + 0.5f) / orders.World.Timestep);
+			if (orders.SuggestedTimestep != interval)
+				orders.ReceiveTickScale((interval + 0.5f) / world.Timestep);
 		}
 	}
 }

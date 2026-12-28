@@ -38,6 +38,13 @@ Container@INGAME_MENU:
 					Text: label-menu-buttons-title
 					Align: Center
 					Font: Bold
+				Button@PW_SPEED_BUTTON:
+					X: (PARENT_WIDTH - WIDTH) / 2
+					Width: 140
+					Height: 30
+					Font: Bold
+					Text: dropdown-game-speed.label
+					Visible: false
 				Button@BUTTON_TEMPLATE:
 					X: (PARENT_WIDTH - WIDTH) / 2
 					Y: 60

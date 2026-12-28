@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
@@ -18,18 +19,37 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 {
 	public sealed class PwSpeedMenuLogic : ChromeLogic
 	{
+		internal static string StepLabel(int step) => $"{step + 1} / {PwLocalSpeedLogic.StepCount}";
+
 		[ObjectCreator.UseCtor]
-		public PwSpeedMenuLogic(Widget widget, World world, ModData modData)
+		public PwSpeedMenuLogic(Widget widget, World world, ModData modData, Dictionary<string, MiniYaml> logicArgs)
 		{
 			var speed = Ui.Root.GetOrNull("PLAYER_WIDGETS")?.LogicObjects.OfType<PwLocalSpeedLogic>().FirstOrDefault();
 			if (speed == null || !speed.CanChange)
 				return;
 
-			// LobbyOptionsLogic creates identical A/B controls for each pair of options.
-			// Match the map's translated speed caption, leaving all other controls locked.
-			var options = widget.GetOrNull("LOBBY_OPTIONS");
 			var info = world.WorldActor.Info.TraitInfoOrDefault<MapOptionsInfo>();
-			if (options == null || info == null || !info.GameSpeedDropdownVisible || info.GameSpeedDropdownLocked)
+			if (info == null || !info.GameSpeedDropdownVisible || info.GameSpeedDropdownLocked)
+				return;
+
+			// IngameMenuLogic has already arranged the applicable actions. Insert speed after Resume.
+			var buttons = widget.Get("MENU_BUTTONS");
+			var speedButton = buttons.Get<ButtonWidget>("PW_SPEED_BUTTON");
+			var stride = FieldLoader.GetValue<int2>("ButtonStride", logicArgs["ButtonStride"].Value).Y;
+			speedButton.Bounds.Y = buttons.Get("RESUME").Bounds.Y + stride;
+			foreach (var other in buttons.Children.OfType<ButtonWidget>())
+				if (other != speedButton && other.Bounds.Y >= speedButton.Bounds.Y)
+					other.Bounds.Y += stride;
+
+			buttons.Bounds.Y -= stride / 2;
+			buttons.Bounds.Height += stride;
+			speedButton.IsVisible = () => true;
+			speedButton.IsDisabled = () => !speed.CanChange;
+			speedButton.OnClick = () => PwPlayerHotkeysLogic.OpenSpeedPanel(world, speed, true);
+
+			// Keep the options tab in sync even if the menu opened on a different tab.
+			var options = widget.GetOrNull("LOBBY_OPTIONS");
+			if (options == null)
 				return;
 
 			var caption = modData.MapCache[world.Map.Uid].GetMessage(info.GameSpeedDropdownLabel) + ":";
@@ -38,14 +58,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (button == null)
 				return;
 
-			var choices = modData.GetOrCreate<GameSpeeds>().Speeds.Where(s => s.Key != "test").Select(s => s.Value).ToArray();
-			GameSpeed Current() => speed.Selected ?? world.GameSpeed;
+			var choices = Enumerable.Range(0, PwLocalSpeedLogic.StepCount).ToArray();
 			button.IsDisabled = () => !speed.CanChange;
-			button.GetText = () => FluentProvider.GetMessage(Current().Name);
-			button.OnMouseDown = _ => button.ShowDropDown("LABEL_DROPDOWN_TEMPLATE", choices.Length * 30, choices, (choice, template) =>
+			button.GetText = () => StepLabel(speed.CurrentStep);
+			button.OnMouseDown = _ => button.ShowDropDown("LABEL_DROPDOWN_TEMPLATE", 180, choices, (choice, template) =>
 			{
-				var item = ScrollItemWidget.Setup(template, () => Current() == choice, () => speed.Select(choice));
-				item.Get<LabelWidget>("LABEL").GetText = () => FluentProvider.GetMessage(choice.Name);
+				var item = ScrollItemWidget.Setup(template, () => speed.CurrentStep == choice, () => speed.Select(choice));
+				item.Get<LabelWidget>("LABEL").GetText = () => StepLabel(choice);
 				return item;
 			});
 		}

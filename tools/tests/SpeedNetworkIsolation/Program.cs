@@ -17,21 +17,45 @@ var server = Blank<Server>();
 Set(server, "listeners", new List<TcpListener> { listener });
 CurrentServerSettings.Target = server.GetEndpointForLocalConnection();
 var session = new PwPrivateCheatSession();
-var fast = Speed(20, 1);
+const int fast = 15;
 Set(server, nameof(Server.Type), ServerType.Local);
 ((INotifyServerStart)session).ServerStarted(server);
 
 using var local = NewWorld(new EchoConnection());
 local.LobbyInfo.Clients.Add(new Session.Client { Index = 2, Slot = "B", Bot = "bot" });
 var previous = new PwLocalSpeedLogic(local.World, local);
+int[] intervals = [71, 63, 56, 50, 45, 42, 38, 36, 33, 31, 29, 28, 26, 25, 24, 23];
+Check(PwLocalSpeedLogic.StepCount == intervals.Length, "Incorrect speed step count");
+for (var step = 0; step < intervals.Length; step++)
+{
+	previous.Select(step);
+	Check(previous.SelectedStep == step && local.SuggestedTimestep == intervals[step], $"Incorrect interval at step {step}");
+	CheckTiming(local);
+}
+
+Console.WriteLine("PASS all 16 private speed steps");
 previous.Select(fast);
-Check(previous.CanChange && previous.Selected == fast && local.SuggestedTimestep == 20,
+Check(previous.CanChange && previous.SelectedStep == fast && local.SuggestedTimestep == 23,
 	"Private game with a bot did not accept the local speed");
 local.ReceiveTickScale(1.25f);
 previous.Tick();
-Check(local.SuggestedTimestep == 20, "Private HUD lost its selection on a timing correction");
+Check(local.SuggestedTimestep == 23, "Private HUD lost its selection on a timing correction");
 CheckTiming(local);
 Console.WriteLine("PASS private game with bot and timing correction");
+
+local.LobbyInfo.Clients.Add(new Session.Client { Index = 3, Slot = "C" });
+local.ReceiveTickScale(0.75f);
+previous.Tick();
+Check(!previous.CanChange && local.SuggestedTimestep == 30, "Private HUD overrode a correction after a second human joined");
+local.LobbyInfo.Clients.RemoveAt(2);
+using (var next = NewWorld(new EchoConnection()))
+{
+	previous.Tick();
+	Check(!previous.CanChange && local.SuggestedTimestep == 30, "Inactive HUD changed the old clock");
+}
+
+typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, local);
+Check(previous.CanChange, "Active private world is locked");
 
 // Isolate each guard: keep the registered target even for an extra human and a replay.
 using (var pair = NewWorld(new EchoConnection()))
@@ -48,7 +72,10 @@ using (var replay = NewWorld(playback))
 	CheckLocked(replay, "replay with previous private endpoint");
 }
 
+typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, local);
+Check(previous.CanChange, "Expected live private session before shutdown");
 ((INotifyServerShutdown)session).ServerShutdown(server);
+Check(!previous.CanChange, "Stale HUD accepted a selection after private server shutdown");
 foreach (var type in new[] { ServerType.Multiplayer, ServerType.Dedicated })
 {
 	// Reuse the very same endpoint after shutdown, with only one human in the lobby.
@@ -81,10 +108,10 @@ void CheckLocked(OrderManager orders, string route)
 		Set(orders, "<NetFrameNumber>k__BackingField", 8);
 	}
 
-	Check(!controller.CanChange && controller.Selected == null && orders.SuggestedTimestep == 50,
+	Check(!controller.CanChange && controller.SelectedStep == null && orders.SuggestedTimestep == 50,
 		$"{route}: local selection overrode the session clock");
 	orders.ReceiveTickScale(0.75f);
-	previous.Select(Speed(60, 5));
+	previous.Select(0);
 	CheckScale(0.75f, "previous selection");
 	previous.Tick();
 	CheckScale(0.75f, "previous tick");
