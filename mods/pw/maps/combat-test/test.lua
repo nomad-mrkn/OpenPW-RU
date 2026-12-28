@@ -203,9 +203,7 @@ do
             PwTest.Select(sanctuary)
             local slots = PwTest.CommandSlots()
             Check(string.find(slots, "^%-,%-,%-,%-,%-,%-|.+") ~= nil, "a building alone has no Orders, only what it trains (" .. slots .. ")")
-            Check(PwTest.ActionsOffset() == 0, "what it trains starts at the panel's left (" .. PwTest.ActionsOffset() .. ")")
-            PwTest.Select(holder)
-            Check(PwTest.ActionsOffset() > 0, "a unit's own actions come after its Orders (" .. PwTest.ActionsOffset() .. ")")
+            -- Upstream's training-menu-left layout (its ActionsOffset checks) is not taken: our panel keeps its grid.
         end)
     end
 
@@ -245,27 +243,23 @@ do
     end
 
     MeleeAround = function()
-        Check(PwTest.Weapon("PowerManHit", "Range") == 1280 and PwTest.Weapon("BuildManHit", "Range") == 1280,
-            "Powerman and Buildman inherit the 1c256 melee range")
+        Check(PwTest.Weapon("PowerManHit", "Range") == 1536 and PwTest.Weapon("BuildManHit", "Range") == 1536,
+            "Powerman and Buildman inherit the 1c512 melee range")
         Check(PwTest.Weapon("SoldierArrow", "Range") == 8192, "the Soldier keeps its 8-cell arrow range")
         local foe = Player.GetPlayer("CombatFoe")
         local giant = Actor.Create("primitive-giant", true, { Owner = foe, Location = At(10, 36) })
         local attackers, hitBy, count = { }, { }, 0
-        local sides, corners = { }, { }
         for dx = -1, 1 do
             for dy = -1, 1 do
                 if dx ~= 0 or dy ~= 0 then
-                    local a = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(10 + dx, 36 + dy) })
-                    attackers[#attackers + 1] = a
-                    local group = (dx == 0 or dy == 0) and sides or corners
-                    group[#group + 1] = a
+                    attackers[#attackers + 1] = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(10 + dx, 36 + dy) })
                 end
             end
         end
         Trigger.OnDamaged(giant, function(_, attacker)
             if Contains(attackers, attacker) and not Contains(hitBy, attacker) then
                 local d = attacker.Location - giant.Location
-                Check(math.abs(d.X) + math.abs(d.Y) == 1, "Powerman first hits from a side at " .. tostring(attacker.Location))
+                Check(math.abs(d.X) <= 1 and math.abs(d.Y) <= 1, "Powerman first hits from an adjacent cell at " .. tostring(attacker.Location))
                 count = count + 1
                 hitBy[count] = attacker
             end
@@ -279,15 +273,10 @@ do
             holder.Stance = "Defend"
             for _, a in ipairs(attackers) do a.Attack(giant) end
         end)
-        -- Keep all four sides occupied for a full reload, then let the other four step in.
+        -- The 1c512 reach covers all eight cells around the target, the diagonal ones too.
         Later(31, function()
-            for _, a in ipairs(sides) do
-                Check(Contains(hitBy, a), "side Powerman hits the Giant from " .. tostring(a.Location))
-                a.Stop() -- Destroy queues behind the attack.
-                a.Destroy()
-            end
-            for _, a in ipairs(corners) do
-                Check(not Contains(hitBy, a), "diagonal Powerman cannot hit the Giant from " .. tostring(a.Location))
+            for _, a in ipairs(attackers) do
+                Check(Contains(hitBy, a), "Powerman hits the Giant from " .. tostring(a.Location))
             end
         end)
         WaitFor("eight Powermen around an enemy all hit it, the diagonal ones too", 120, function() return count == 8 end)
@@ -311,7 +300,7 @@ do
         WaitFor("both Buildmen hit the House", 120, function() return sideHit ~= nil and cornerHit ~= nil end, function(ok)
             if not ok then return end
             Check(sideHit == At(29, 50), "a Buildman can hit beside the House footprint without moving")
-            Check(cornerHit == At(31, 49) or cornerHit == At(32, 50), "a Buildman must leave the diagonal to hit the House")
+            Check(cornerHit == At(32, 49), "a Buildman hits the House from the diagonal without moving")
         end)
     end
 
