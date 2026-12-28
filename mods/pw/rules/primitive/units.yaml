@@ -360,16 +360,17 @@ primitive-chief:
 	# Fall out (aimed: wears the target's life down to 1) for 80 of his 100 mana, once researched.
 	PwMana:
 	PwFallOut:
-	# Allied units within 5 cells gain 50% attack. Primitive units also receive the armour bonus (^Morale).
+	# Morale: friendly units of every race within 9 cells (288 px, .chr 0x19c) attack with half as much again
+	# (^Unit carries the bonus). Primitive units under morale also display the ring (^Morale).
 	ProximityExternalCondition@MORALE:
 		Condition: morale
-		Range: 5c0
+		Range: 9c0
 		ValidRelationships: Ally
-	# P01 shows a ring on the Powerman at (+5,-2) converted cells. The smallest
-	# range covering this pair is ceil(sqrt(29) * 1024). Keep combat unchanged.
+	# The ring marks the same radius as the morale bonus. P01 shows it on the Powerman at (+5,-2) converted
+	# cells, inside the decompiled 9-cell range.
 	ProximityExternalCondition@MORALE_GLOW:
 		Condition: morale-glow
-		Range: 5c395
+		Range: 9c0
 		ValidRelationships: Ally
 
 primitive-powerman-shield-of-peace:

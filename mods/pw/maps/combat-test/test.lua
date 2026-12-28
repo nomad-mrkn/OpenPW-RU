@@ -203,7 +203,9 @@ do
             PwTest.Select(sanctuary)
             local slots = PwTest.CommandSlots()
             Check(string.find(slots, "^%-,%-,%-,%-,%-,%-|.+") ~= nil, "a building alone has no Orders, only what it trains (" .. slots .. ")")
+            Check(PwTest.ActionsOffset() == 0, "what it trains starts at the panel's left (" .. PwTest.ActionsOffset() .. ")")
             PwTest.Select(holder)
+            Check(PwTest.ActionsOffset() > 0, "a unit's own actions come after its Orders (" .. PwTest.ActionsOffset() .. ")")
         end)
     end
 

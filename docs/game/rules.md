@@ -90,9 +90,15 @@ until the next order). OpenPW's Hold does that through the Defend stance, put ba
 holding unit doesn't hunt. Control groups work as in the manual too: Ctrl+number makes one of the
 selected units, the number selects it again (a double press also centres the view on it).
 
+A group sent somewhere with a right click gets a cell for each unit around the place, in the arrangement the units
+already have (`PwGroupMove`; the original gives each its own target too, seen in OpenPW-RU's capture of P01's three BuildMen). A unit others
+stopped on the way goes on once they have moved (`PwMoveFinish`): OpenRA's move ends for good where the unit is blocked
+within 8 cells of its destination.
+
 The command panel shows them in two groups: the Orders (Attack, Hunt, Patrol; Hold, Guard, and Share meat when it can
 be done), always in the same places and greyed out where none of the selected units can use one, and then the unit's
-own actions (build list, training, abilities and spells, Unload, the Tyrano commands). The icons are the original's
+own actions (build list, training, abilities and spells, Unload, the Tyrano commands). A building selected alone has no
+Orders: what it trains starts at the panel's left. The icons are the original's
 `Action.trt` buttons. In the original Stage I samples across all four races, players saw Guard in slot 4 and
 Hold Position in slot 5. Under Guard, Jarrmyn pursued a hostile and stayed at the combat position for 290 observed
 idle ticks after the kill. In OpenPW, Guard (D) asks you to select a friendly unit to escort. After combat the
@@ -105,8 +111,10 @@ Damage per hit (C, `0x457cc4`):
 
     damage = max(1, attacker attack + attack upgrades − (target armour + armour upgrades))
 
-- Morale adds half the attack, rounded down, before armour (unit flags 0x1f000, 0x457d29).
+- The attacker's side is ×1.5, rounded down, under the Chief's morale (unit flags 0x1f000; [The Chief](#the-chief)).
 - The target's armour is raised by a percentage under a shield effect (flags 0xc00).
+- **Mod change:** a melee unit stands still from the start of its blow until it lands (`PwStandToStrike`), so that its
+  attack shows; after a target on the run it then has to catch up. Ranged units shoot on the move.
 - Weapons with a splash radius (weapon record 0x1f8) hit everything inside it
   ([effect.md](../formats/effect.md)).
 - Whether a weapon can hit a unit is the bit of its target mask (weapon 0x154) for the unit's movement class (`.chr`
@@ -214,9 +222,14 @@ recorded in the mission's OBC record at offset `0x2c`.
 
 ## The Chief
 
-- Morale adds 50% attack to allies within 5 cells. In same-owner duels at 3 cells the Ranger hit the Chief for
-  30 + 15 - 40 = 5 and Velocis for 35 + 17 - 40 = 12. The nominal 5-cell radius and the Primitive units'
-  10% armour bonus remain mod settings. The Chief does not grant himself morale.
+- Morale (help file, Special Abilities: "the Morale of chiefs can add to nearby primitive units"): every 16 ticks the
+  Chief (`.chr` 0x1f8 bit 0x8) marks the friendly units within 288 px, 9 cells (0x19c), that can take it (0x1f4 bit
+  0x400: most living units of every race; not the BowMachine, nor the Chief himself), and a marked unit attacks with half
+  as much again, rounded down, before armour (C, `FUN_00457480`, `0x4576d7`, `0x457d29`). It gives no armour: the armour
+  bonus next to it in the code has its own flag (0xc00, set at `0x47850d`). OpenPW-RU keeps the original's bonus,
+  range and cross-race scope. In same-owner duels at 3 cells the Ranger hit the Chief for
+  30 + 15 - 40 = 5 and Velocis for 35 + 17 - 40 = 12. Primitive units under morale display the ring (^Morale). The
+  BowMachine exclusion is not implemented yet and stays on the known-difference list.
 - Fall out (`JW2_11` `Fall out.maz`, unlocked by the upgrade Improve Fall out for Chief): aimed at an enemy unit for
   80 mana (record 0x1e4); it wears the target's HP down to 1 (1 HP per tick) without killing it. The Chief has 100
   mana (`.chr` stat 4), regained at 1 every 16 ticks, as every unit with mana (C, `0x46090a`).
