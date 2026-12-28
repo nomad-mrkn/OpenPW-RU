@@ -17,6 +17,65 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
+	// The original counters use proportional spacing. FreeSans has tabular digits.
+	public sealed class ResourceCounterWidget : LabelWithTooltipWidget
+	{
+		readonly bool compact;
+		static readonly string[] Digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+		[ObjectCreator.UseCtor]
+		public ResourceCounterWidget(ModData modData)
+			: base(modData)
+		{
+			compact = modData.FileSystemLoader is PwFileSystemLoader { UiLocale: "ru" };
+		}
+
+		// Keep a pixel between narrow strokes. The measured zero pitches are 7 (EN) and 6 (RU).
+		int Advance(char c, int digitWidth) => c == '/' ? (compact ? 3 : 4)
+			: digitWidth - (compact ? 1 : 0) - (c == '1' ? 2 : 0);
+
+		// The compact leading one already occupies the gap before the next digit.
+		int Leading(string text) => text.Length == 0 || (compact && text[0] == '1') ? 0 : 1;
+
+		static bool IsCounter(string text) => text.AsSpan().IndexOfAnyExcept("0123456789/") < 0;
+
+		internal int TextWidth()
+		{
+			var text = GetText();
+			var font = Game.Renderer.Fonts[Font];
+			if (!IsCounter(text))
+				return font.Measure(text).X;
+
+			var digitWidth = font.Measure("0").X;
+			var width = Leading(text);
+			foreach (var c in text)
+				width += Advance(c, digitWidth);
+
+			return width;
+		}
+
+		public override void Draw()
+		{
+			var text = GetText();
+			if (!IsCounter(text))
+			{
+				base.Draw();
+				return;
+			}
+
+			var font = Game.Renderer.Fonts[Font];
+			var size = font.Measure("0");
+			var bounds = RenderBounds;
+			var position = new Vector2(bounds.Left + Leading(text), bounds.Top + (bounds.Height - size.Y - font.TopOffset) / 2);
+			var color = GetColor();
+			foreach (var c in text)
+			{
+				font.DrawTextWithShadow(c == '/' ? "/" : Digits[c - '0'], position, color, Color.Black, 1);
+				position.X += Advance(c, size.X);
+			}
+		}
+	}
+
 	public class InterfaceBarWidget : Widget
 	{
 		const int ReferenceHeight = 161;

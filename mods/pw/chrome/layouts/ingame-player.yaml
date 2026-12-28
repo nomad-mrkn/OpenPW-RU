@@ -44,11 +44,12 @@ PwPlayerContainer@PLAYER_WIDGETS:
 			ImageName: food
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
-		LabelWithTooltip@CASH:
+		ResourceCounter@CASH:
 			Width: 120
 			Height: 20
-			Font: Bold
-			Contrast: true
+			Font: ResourceDigits
+			Shadow: true
+			Contrast: false
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
 		StretchedImage@POPULATION_ICON:
@@ -58,18 +59,20 @@ PwPlayerContainer@PLAYER_WIDGETS:
 			ImageName: house
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
-		LabelWithTooltip@POPULATION_LIMIT:
+		ResourceCounter@POPULATION_LIMIT:
 			Width: 60
 			Height: 20
-			Font: Bold
-			Contrast: true
+			Font: ResourceDigits
+			Shadow: true
+			Contrast: false
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
-		LabelWithTooltip@POPULATION:
+		ResourceCounter@POPULATION:
 			Width: 120
 			Height: 20
-			Font: Bold
-			Contrast: true
+			Font: ResourceDigits
+			Shadow: true
+			Contrast: false
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
 		# The minimap in the HUD's right dock.

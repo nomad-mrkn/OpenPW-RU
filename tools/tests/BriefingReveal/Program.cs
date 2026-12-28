@@ -49,6 +49,11 @@ if (!wrapped.SequenceEqual(new[] { "Абв", "Где", "", "Ёж" }))
 
 Console.WriteLine("Briefing crawl clock, viewport, line pitch and advances passed.");
 
+var shortObjective = PwBriefingCrawl.HeaderLines("Objective: Take vengeance on A-tamantar!",
+	PwBriefingCrawl.HeaderWidth, c => PwBriefingCrawl.ReferenceAdvance(c) ?? 1).ToArray();
+if (shortObjective.Length != 1 || shortObjective[0] != ("Objective : Take vengeance on A-tamantar!", 0))
+	throw new InvalidOperationException("The first Demon objective should fit on one line.");
+
 var title = PwBriefingCrawl.HeaderLines("Stage 1\nTitle: Test\nObjective: Obstruct the Skeletons and Zombies in Sellbaros",
 	PwBriefingCrawl.HeaderWidth, c => PwBriefingCrawl.ReferenceAdvance(c) ?? 1).ToArray();
 if (title.Length != 4 || title[2] != ("Objective : Obstruct the Skeletons and", 0) || title[3] != ("Zombies in Sellbaros", 96))
@@ -65,6 +70,13 @@ if (!translated.SequenceEqual(new[] { ("Первобытные, миссия 1",
 	throw new InvalidOperationException("The UI font must receive intact translated lines with measured indentation.");
 
 Console.WriteLine("Translated briefing lines, punctuation and indentation passed.");
+
+// Include the one-pixel outline on both axes, even on the fallback face.
+foreach (var (width, height, fits) in new[] { (74, 10, true), (75, 10, false), (74, 14, false), (84, 10, false), (74, 12, false) })
+	if (PwBriefingCrawl.CaptionFits(80, 12, width, height) != fits)
+		throw new InvalidOperationException($"Unexpected caption fit for {width}x{height} inside 80x12.");
+
+Console.WriteLine("Briefing caption padding and outline passed.");
 
 const int CellWidth = 3;
 const int CellHeight = 2;

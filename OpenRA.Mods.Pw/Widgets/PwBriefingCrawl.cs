@@ -24,8 +24,13 @@ namespace OpenRA.Mods.Pw.Widgets
 		public const int EntryDelayMs = 1320;
 		public const int PixelIntervalMs = 80;
 		public const int IllustrationDelayMs = 15000;
-		public const int HeaderWidth = 320;
+		// The first Demon objective uses 354 pixels of advance including the trailing bearing.
+		public const int HeaderWidth = 354;
+		public const int TranslatedHeaderWidth = 320;
 		const int LastLineTravel = 114;
+
+		public static bool CaptionFits(int width, int height, int textWidth, int textHeight) =>
+			textWidth <= width - 6 && textHeight <= height - 2;
 
 		// Advance measurements in Unicode order for the FreeSans fallback.
 		static readonly byte[] CyrillicUpper = [9, 10, 9, 9, 10, 11, 12, 9, 9, 9, 8, 8, 11, 9, 11, 9,

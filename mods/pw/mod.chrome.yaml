@@ -99,6 +99,18 @@ Fonts:
 		Font: common|FreeSansBold.ttf
 		Size: 32
 		Ascender: 24
+	ResourceDigits:
+		Font: common|FreeSans.ttf
+		Size: 12
+		Ascender: 6
+	OptionsAction:
+		Font: common|FreeSans.ttf
+		Size: 23
+		Ascender: 18
+	BriefingBody:
+		Font: common|FreeSans.ttf
+		Size: 15
+		Ascender: 11
 
 Hotkeys:
 	common|hotkeys/chat.yaml

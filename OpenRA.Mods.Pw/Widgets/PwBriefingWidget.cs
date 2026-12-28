@@ -138,7 +138,8 @@ namespace OpenRA.Mods.Pw.Widgets
 				headerArea = ChromeProvider.GetImage(collection, "area-0").Bounds;
 				crawlArea = ChromeProvider.GetImage(collection, "area-1").Bounds;
 				// The ink extends past the chrome regions. Lay it out on the original 800x600 canvas.
-				headerArea = new Rectangle(200, headerArea.Y, PwBriefingCrawl.HeaderWidth, headerArea.Height);
+				var headerWidth = translatedHeader ? PwBriefingCrawl.TranslatedHeaderWidth : PwBriefingCrawl.HeaderWidth;
+				headerArea = new Rectangle(200, headerArea.Y, headerWidth, headerArea.Height);
 				crawlArea = new Rectangle(crawlArea.X, crawlArea.Y, 460, crawlArea.Height);
 				buttonArea = ChromeProvider.GetImage(collection, "area-2").Bounds;
 			}
@@ -242,8 +243,11 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (crawlStory)
 			{
 				var fallback = scale >= 2f ? "Title" : scale >= 1.5f ? "BigBold" : scale >= 1.15f ? "MediumBold" : "Bold";
-				DrawTitle(Game.Renderer.Fonts[fallback], headerArea, titleColor);
-				DrawCrawl(scale < 1.15f ? storyFont : Game.Renderer.Fonts[fallback], text, crawlArea, storyColor, elapsed);
+				var heading = Game.Renderer.Fonts[fallback];
+				var translated = scale < 1.15f ? Game.Renderer.Fonts["BriefingBody"] : heading;
+				var story = scale < 1.15f ? storyFont : heading;
+				DrawTitle(translatedHeader ? translated : heading, headerArea, titleColor);
+				DrawCrawl(translatedStory ? translated : story, text, crawlArea, storyColor, elapsed);
 			}
 			else
 			{
@@ -258,10 +262,19 @@ namespace OpenRA.Mods.Pw.Widgets
 				WidgetUtils.FillRectWithColor(area, hover ? Color.FromArgb(255, 210, 129) : Color.FromArgb(157, 116, 68));
 				WidgetUtils.FillRectWithColor(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2),
 					Color.FromArgb(51, 36, 22));
-				var font = titleFont.Measure(continueLabel).X <= area.Width - 6 ? titleFont : Game.Renderer.Fonts["Small"];
-				var labelSize = font.Measure(continueLabel);
-				var position = new Vector2(area.X + (area.Width - labelSize.X) / 2f, area.Y + (area.Height - labelSize.Y) / 2f);
-				font.DrawTextWithContrast(continueLabel, position, Color.White, Color.Black, 1);
+				foreach (var role in CaptionFonts)
+				{
+					var font = Game.Renderer.Fonts[role];
+					var label = role == "Tiny" ? WidgetUtils.TruncateText(continueLabel, Math.Max(0, area.Width - 6), font) : continueLabel;
+					var sizePx = font.Measure(label);
+					if (!PwBriefingCrawl.CaptionFits(area.Width, area.Height, sizePx.X, sizePx.Y))
+						continue;
+
+					var top = Math.Max(1, (area.Height - sizePx.Y - font.TopOffset) / 2);
+					var position = new Vector2(area.X + (area.Width - sizePx.X) / 2, area.Y + top);
+					font.DrawTextWithContrast(label, position, Color.White, Color.Black, 1);
+					break;
+				}
 				return;
 			}
 
@@ -270,12 +283,14 @@ namespace OpenRA.Mods.Pw.Widgets
 				new Vector3(area.Width, area.Height, 0) / new Vector3(image.Size.X, image.Size.Y, 1));
 		}
 
+		static readonly string[] CaptionFonts = ["Bold", "Small", "Tiny"];
+
 		void DrawTitle(SpriteFont font, Rectangle area, Color color)
 		{
 			if (translatedHeader)
 			{
 				var window = OnWindow(area);
-				var y = window.Y;
+				var y = window.Y - font.TopOffset;
 				var pitch = Math.Max(font.Measure("A").Y + 2, (int)(20 * Screen().Scale));
 				foreach (var (line, offset) in PwBriefingCrawl.TranslatedHeaderLines(header, window.Width, s => font.Measure(s).X))
 				{

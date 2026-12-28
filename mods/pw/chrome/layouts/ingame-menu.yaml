@@ -185,6 +185,9 @@ Container@PW_SPEED_PANEL:
 					Width: 120
 					Height: 30
 					Text: pw-speed-ok
+					Font: OptionsAction
+					Shadow: true
+					TextColor: C68642
 					Key: return
 				Button@CANCEL:
 					X: PARENT_WIDTH - WIDTH - 38
@@ -192,4 +195,7 @@ Container@PW_SPEED_PANEL:
 					Width: 120
 					Height: 30
 					Text: button-cancel
+					Font: OptionsAction
+					Shadow: true
+					TextColor: C68642
 					Key: escape

@@ -39,8 +39,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly World world;
 		readonly InterfaceBarWidget bar;
 		readonly RadarWidget radar;
-		readonly (Widget Icon, LabelWidget Label)[] counters;
-		readonly LabelWithTooltipWidget limit;
+		readonly (Widget Icon, ResourceCounterWidget Label)[] counters;
+		readonly ResourceCounterWidget limit;
 		readonly PwExposure exposure;
 		readonly Widget noHQPanel, noHQBack;
 		readonly LabelWidget noHQTitle, noHQRowTemplate;
@@ -106,7 +106,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				menu.GetColor = () => menu.Depressed ? Color.White : Color.FromArgb(255, 202, 126);
 			}
 
-			var cash = widget.Get<LabelWithTooltipWidget>("CASH");
+			var cash = widget.Get<ResourceCounterWidget>("CASH");
 			cash.GetText = () =>
 			{
 				var resources = world.LocalPlayer?.PlayerActor.TraitOrDefault<PlayerResources>();
@@ -116,16 +116,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var cashIcon = widget.Get<StretchedImageWidget>("CASH_ICON");
 			cashIcon.GetTooltipText = cash.GetTooltipText;
 
-			var population = widget.Get<LabelWithTooltipWidget>("POPULATION");
+			var population = widget.Get<ResourceCounterWidget>("POPULATION");
 			population.GetText = () => world.LocalPlayer is { } p ? PwPopulation.Displayed(p).ToStringInvariant() : "";
 			population.GetColor = () => world.LocalPlayer is { } p && PwPopulation.Displayed(p) > PwPopulation.Capacity(p)
 				? Color.Red : population.TextColor;
-			limit = widget.Get<LabelWithTooltipWidget>("POPULATION_LIMIT");
+			limit = widget.Get<ResourceCounterWidget>("POPULATION_LIMIT");
 			limit.GetText = () => world.LocalPlayer is { } p ? "/" + PwPopulation.Capacity(p).ToStringInvariant() : "";
 			population.GetTooltipText = () => FluentProvider.GetMessage("tooltip-population");
 			var populationIcon = widget.Get<StretchedImageWidget>("POPULATION_ICON");
 			limit.GetTooltipText = populationIcon.GetTooltipText = population.GetTooltipText;
-			counters = new (Widget, LabelWidget)[] { (cashIcon, cash), (populationIcon, population) };
+			counters = [(cashIcon, cash), (populationIcon, population)];
 
 			// The players without a main building and their time before being exposed (PwExposure), at the top left:
 			// one row each (name, race, time), the player's own red, allies' orange, enemies' green.
@@ -175,8 +175,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			for (var i = counters.Length - 1; i >= 0; i--)
 			{
 				var (icon, label) = counters[i];
-				var width = Game.Renderer.Fonts[label.Font].Measure(label.GetText()).X;
-				var suffix = i == 1 ? Game.Renderer.Fonts[limit.Font].Measure(limit.GetText()).X : 0;
+				var width = label.TextWidth();
+				var suffix = i == 1 ? limit.TextWidth() : 0;
 				right -= Math.Max((int)(70 * bar.Scale), iconSize + 6 + width + suffix);
 				icon.Bounds = new WidgetBounds(right, y, iconSize, iconSize);
 				var textX = right + iconSize + 2;
