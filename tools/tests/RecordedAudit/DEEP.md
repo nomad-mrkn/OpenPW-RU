@@ -24,3 +24,13 @@ records one. MinimapAttackIndicator exercises those times on PwAttackAnnouncemen
 at a controlled position, including the instant before the cooldown expires.
 An expired marker alone cannot rearm the warning. The Null runs cannot establish
 wall time or confirm audible repeats. Keep the ten-second gate.
+
+## DEEP-027 · persisting in the archive
+
+The Dec 26 cloud peaks differ by +46, +13, +57 and +76 pixels. The second
+window contains only 10 clean samples. The first peak is six ticks early
+against Dec 26 but aligned against Dec 22. PwImpactWarhead queues the sprite
+at frame end. PwSpriteEffect skips a frame on casting only. The throw-bomb
+impact starts at frame 1 after the flight frame, with 20 frames at Tick 80.
+Both one-tick shifts increase whole-window XOR. The four-pixel approach
+difference and compositing remain possible causes.
