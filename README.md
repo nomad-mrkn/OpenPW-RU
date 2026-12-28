@@ -1,12 +1,17 @@
-# OpenPW
+# OpenPW-RU
 
-A restoration of **Primitive Wars** (Arxel Tribe, Wizard Soft, 2001) on the [OpenRA](https://www.openra.net)
-engine, built with the OpenRA Mod SDK. The engine is downloaded automatically by the first build, from our fork
-[iakraptis/OpenRA](https://github.com/iakraptis/OpenRA) (branch `headless-rl`: upstream OpenRA `bleed` plus our engine
+A community, open-source RTS built on the [OpenRA](https://www.openra.net) engine and the OpenRA Mod SDK,
+forked from [iakraptis/OpenPW](https://github.com/iakraptis/OpenPW) and extended with a Russian localization.
+Its gameplay design follows the classic 2001 RTS **Primitive Wars** (Arxel Tribe, Wizard Soft). The engine is
+downloaded automatically by the first build, from the fork
+[iakraptis/OpenRA](https://github.com/iakraptis/OpenRA) (branch `headless-rl`: upstream OpenRA `bleed` plus engine
 fixes, pinned by commit in `mod.config`).
 
-This repository holds only code, rules and documentation. No original game files are included: the asset installer
-converts the art, sounds, terrain and maps from your own copy of the game.
+This repository contains only the project authors' own code, rules and documentation. No third-party game
+files are included or distributed. As with OpenRA and the classic C&C titles, players point the bundled asset
+installer at their own legally purchased copy of the original game, and the art, sounds, terrain and maps are
+converted locally on the player's machine. All development, testing and behavior comparisons in this project
+are performed by the owner against that same lawfully installed local copy.
 
 ## Original Game Description
 
