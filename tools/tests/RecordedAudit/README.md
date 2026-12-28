@@ -23,6 +23,22 @@ Last live centers and recorded death coordinates can refer to different frames.
 The external seed is unknown. Equal final hashes check the observer against
 unmodified OpenPW for that seed, not against an external run.
 
+## TECH-005 · repair position replay
+
+Run `python repair.py PATH_TO_RUNTIME` on the six Null runs in
+`tech-deep-072/recheck/<fixture>-<locale>-<seed>/game.log`. Copy the two
+maps from audit4-full-20261226/lanes/economy/runtime/mods/pw/maps to a private
+OpenPW game directory. Replay the corresponding runs/*/command.json game
+options with isolated support, replay and log directories. Use EN and RU,
+seed 17 for wizdetail and seeds 17 and 45 for e1-wizards-southeast.
+
+All six runs match the 14 gain batches and HP at W=2t. Only E1-26 records
+cash. All four E1-26 runs match it. E1-22 matches 375/375 positions per run,
+E1-26 matches 185/370. At t536, slots 39 and 40 start with five pixels in
+the recording and four in OpenPW. Slot 42 starts with four in both. Changing
+the common gait phase would break that control. The fixture begins after the
+prior walk and lacks each worker's animation state.
+
 ## TECH-012 · partial
 
 Both seeds retain the 54, 20, 19 order and the undamaged Tomb. The first two
