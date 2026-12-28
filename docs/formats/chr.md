@@ -19,7 +19,7 @@ Ghidra. `research/tools/ghidra/TableRefsPw.java` lists every code reference by o
 used); `research/tools/chr_stats.py` dumps the fields below to CSV. Indices below 96 are units, 96 and up are
 buildings.
 
-Confidence: **C** confirmed in decompiled code, **D** deduced from the values only.
+Confidence: **C** confirmed in the reference program's code (static analysis of the owner's own copy), **D** deduced from the values only.
 
 | Offset | Type | Field | | Evidence |
 |---|---|---|---|---|

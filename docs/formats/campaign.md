@@ -5,7 +5,7 @@
 Each converted mission's text (briefing, objective, ending story, transmissions and their speakers) is in its
 `map.ftl`; its `mission.lua` names the messages by key (`transmission-5`, `speaker-5`): the engine loads Lua scripts
 without UTF-8, so text kept in them would lose every character outside ASCII, and a Fluent file can be translated.
-Evidence: D = decompiled from `Pw.exe` (Ghidra), C = checked against the data.
+Evidence: D = read from the reference program's code (static analysis of the owner's own copy), C = checked against the data.
 
 ## `JW2_06.TRC`: one scenario after another
 

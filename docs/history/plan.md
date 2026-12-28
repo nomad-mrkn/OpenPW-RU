@@ -28,7 +28,7 @@ Original game: `../Primitive Wars` (read-only, never modified or committed).
 | `Maps/*.jw2`, `Maps/Rank/*.jw2` | 10 + 7 multiplayer maps. Same TRC container, zlib-compressed sections |
 | `Save/*.sav` | Same layout as maps. Out of scope |
 | `Binkw32.dll`, `Mss32.dll`, `Mp3Dec.asi` | Bink video, Miles audio. Music is MP3 |
-| `PwHelp.chm` | Help file: likely unit/building descriptions and stats. Decompile with `hh -decompile` |
+| `PwHelp.chm` | Help file: likely unit/building descriptions and stats. Extract with `hh -decompile` |
 
 ### 1.2 TRC container (decoded)
 
@@ -273,8 +273,8 @@ OpenRA side is well understood from OpenSYW.
       OpenSYW parts to bring over as they are needed: `run_tests.py`, CI tweaks, the content installer mod.
 - [x] Ghidra: `Pw.exe` imported and analysed (2026-10-31) into `research/ghidra/PrimitiveWars.gpr` with
       `research/tools/ghidra/Run-PwAnalysis.ps1` (uses OpenSY's Ghidra and JDK) and `SurveyPw.java` (strings and
-      format landmarks; `-Addresses` decompiles more). `Pw.exe` is a **debug build** (`0xCC` stack fill,
-      `__chkesp`), so it decompiles cleanly.
+      format landmarks; `-Addresses` analyses more). `Pw.exe` is a **debug build** (`0xCC` stack fill,
+      `__chkesp`), so it reads cleanly.
 - [x] `trc_extract.py`: unpack every archive and map into `research/extracted/<archive>/` (zlib, duplicates,
       masked names). Done 2026-10-31, see §1.2.
 
@@ -367,7 +367,7 @@ The spell costs, levels and research were found since (2026-11-03, [rules.md](do
 - Parse `Upgrade.upi`, `Level.lvt`, `Item.itm` (fixed records, English names).
 - Ghidra: unit constructors / stat tables for HP, damage, armour, range, speed, sight, cost, build time; tech
   trees; spell costs and effects; resource gathering rates. Follow OpenSY's method: extract into JSON, then verify
-  each value against the decompiled code.
+  each value against the analysed code.
 - Read `PwHelp.chm` and the `Mm_eng.txt` strings for descriptions and names.
 - Deliverable: `docs/game/<race>.md` with stats tables and `docs/game/TechTree.md`.
 
