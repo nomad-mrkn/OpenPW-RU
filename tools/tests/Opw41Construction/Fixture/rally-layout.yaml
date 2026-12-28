@@ -1,0 +1,13 @@
+Container@RALLY_FIXTURE:
+	X: 30
+	Y: 50
+	Width: 118
+	Height: 127
+	Children:
+		Radar@RADAR:
+			Width: 118
+			Height: 127
+			WorldInteractionController: INTERACTION_CONTROLLER
+			ColorFog: 0
+			Children:
+				PwMinimap@PW_MINIMAP:

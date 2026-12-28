@@ -37,6 +37,7 @@ public static class StartupHook
 	static void Start()
 	{
 		Game.OnShellmapLoaded -= Start;
+		Require(!Game.Settings.Game.ViewportEdgeScroll, "Disable edge scrolling for HUD captures.");
 		Game.RunAfterTick(() =>
 		{
 			if (Mode == "campaign")

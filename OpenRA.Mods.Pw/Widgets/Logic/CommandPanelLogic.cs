@@ -55,6 +55,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		Actor paletteBuilder;
 		int? openBuildingGroup;
 		int? trainingSelection;
+		object actionCancelTarget;
+		(Actor Tower, int Selection) defenseAttack;
 		(SlotButtonWidget Slot, ProductionItem Active, ProductionItem Target, int Position, int Selection) queueCancel;
 
 		// Keep the logical hotkey order. The stock first row puts Guard before Hold.
@@ -115,9 +117,18 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		public override void Tick()
 		{
+			var previousTarget = actionCancelTarget;
+			var previousAttack = defenseAttack;
+			defenseAttack = default;
+			actionCancelTarget = null;
 			var previous = queueCancel;
 			queueCancel = default;
 			BindSlots();
+
+			// Do not transfer a held action to another command or target when the shared slot changes.
+			var action = slots[OrderSlots];
+			if ((previousTarget != actionCancelTarget || previousAttack != defenseAttack) && action.HasMouseFocus)
+				action.CancelMousePress();
 
 			// A held press and a cached tooltip belong to the same queue snapshot.
 			if (previous != queueCancel)
@@ -175,7 +186,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (HasInputModeCancel())
 			{
 				openBuildingGroup = null;
-				ShowCancel(slots[OrderSlots], () => true, world.CancelInputMode);
+				var mode = world.OrderGenerator;
+				actionCancelTarget = mode;
+				ShowCancel(slots[OrderSlots], () => world.OrderGenerator == mode, world.CancelInputMode);
 				slots[OrderSlots].Key = escapeKey;
 				return;
 			}
@@ -185,7 +198,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				site.TraitOrDefault<UnderConstruction>() is { IsComplete: false } active && active.Builder == producer)
 			{
 				openBuildingGroup = null;
-				ShowCancel(slots[OrderSlots], () => active.CanCancel(site),
+				actionCancelTarget = site;
+				ShowCancel(slots[OrderSlots], () => active.CanCancel(site) && world.Selection.Contains(producer) && !HasInputModeCancel(),
 					() => world.IssueOrder(new Order(UnderConstruction.CancelOrderID, site, false)));
 				slots[OrderSlots].Key = escapeKey;
 				return;
@@ -218,7 +232,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			if (!finished)
 			{
-				ShowCancel(slots[OrderSlots], () => construction.CanCancel(producer),
+				actionCancelTarget = producer;
+				ShowCancel(slots[OrderSlots], () => construction.CanCancel(producer) && world.Selection.Contains(producer) && !HasInputModeCancel(),
 					() => world.IssueOrder(new Order(UnderConstruction.CancelOrderID, producer, false)));
 				slots[OrderSlots].Key = escapeKey;
 				return;
@@ -529,14 +544,17 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		{
 			if (world.OrderGenerator is DefenseAttackOrderGenerator targeting && targeting.Tower == tower)
 			{
-				ShowCancel(slot, () => true, world.CancelInputMode);
+				actionCancelTarget = targeting;
+				ShowCancel(slot, () => world.OrderGenerator == targeting, world.CancelInputMode);
 				return;
 			}
 
+			var selection = world.Selection.Hash;
+			defenseAttack = (tower, selection);
 			var icon = CommandIcon("command-attack");
 			slot.Visible = true;
 			slot.GetText = () => "";
-			slot.IsDisabled = () => !defense.CanAim(tower);
+			slot.IsDisabled = () => world.Selection.Hash != selection || !defense.CanAim(tower);
 			slot.IsHighlighted = () => false;
 			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage("label-attack"), attackMoveKey);
 			slot.GetTooltipDesc = () => "";
@@ -684,7 +702,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var actions = slots.Skip(OrderSlots).ToArray();
 			var sanctuary = producer.Info.Name == "primitive-sanctuary";
 			if (sanctuary && producer.TraitOrDefault<RallyPoint>() != null)
-				ShowRally(actions[2], producer);
+				ShowRally(actions[2], producer, CanUseQueue);
 
 			var nextUnit = 0;
 			var nextUpgrade = SlotColumns;
@@ -813,18 +831,22 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 		}
 
-		void ShowRally(SlotButtonWidget slot, Actor producer)
+		void ShowRally(SlotButtonWidget slot, Actor producer, Func<bool> canUseQueue)
 		{
 			var icon = CommandIcon("command-unload");
 			slot.Visible = true;
 			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
-			slot.IsDisabled = () => !CanCommand(producer);
+			slot.IsDisabled = () => !canUseQueue();
 			slot.GetTooltipText = () => FluentProvider.GetMessage("label-primitive-rally");
 			slot.GetTooltipDesc = () => "";
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
-			slot.OnClick = () => world.OrderGenerator = new AbilityOrderGenerator(producer, "SetRallyPoint", targetString: null);
+			slot.OnClick = () =>
+			{
+				if (canUseQueue())
+					world.OrderGenerator = new AbilityOrderGenerator(producer, "SetRallyPoint", targetString: null);
+			};
 		}
 
 		void ShowCancel(ButtonWidget slot, Func<bool> canCancel, Action cancel)

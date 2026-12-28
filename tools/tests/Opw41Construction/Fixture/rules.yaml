@@ -2,7 +2,7 @@ world:
 	ActorMap:
 	ScreenMap:
 	PathFinder:
-	Selection:
+	PwPrimarySelection:
 	ControlGroups:
 	BuildingInfluence:
 	Faction@primitive:
@@ -61,8 +61,21 @@ factory:
 		Type: Training
 	Exit:
 		ExitCell: 1, 0
+rally-factory:
+	Inherits: factory
+	RallyPoint:
+		Cursor: move
+		LineWidth: 0
+		CirclesSequence: flag
 primitive-sanctuary:
 	Inherits: factory
+	-Production:
+	PwProduction:
+		Produces: Training
+	RallyPoint:
+		Cursor: move
+		LineWidth: 0
+		CirclesSequence: flag
 panel-worker:
 	Inherits: worker
 	Health:
@@ -121,3 +134,20 @@ victim:
 	HitShape:
 	Targetable:
 		TargetTypes: Ground
+minimap-fighter:
+	BodyOrientation:
+	Mobile:
+		Locomotor: foot
+	Selectable:
+		Bounds: 768, 768
+	Health:
+		HP: 100
+	HitShape:
+	AttackMove:
+	Armament:
+		Weapon: Stone
+	AttackFrontal:
+	AutoTarget:
+	AutoTargetPriority:
+		ValidTargets: Ground
+		ValidRelationships: Enemy

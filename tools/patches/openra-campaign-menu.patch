@@ -1,15 +1,17 @@
 diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
 --- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
 +++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
-@@ -11,6 +11,7 @@
+@@ -11,6 +11,9 @@
  
  using System;
  using System.Collections.Generic;
 +using System.IO;
  using System.Linq;
++using System.Security.Cryptography;
++using System.Text;
  using OpenRA.Mods.Common.Scripting;
  using OpenRA.Mods.Common.Traits;
-@@ -133,7 +134,7 @@
+@@ -133,7 +136,7 @@
  
  			var titleText = widget.Get<LabelWidget>("TITLE");
  
@@ -18,7 +20,7 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.M
  			var firstCategory = world.Map.Categories.FirstOrDefault();
  			if (firstCategory == "Campaign" && FluentProvider.TryGetMessage("pw-map-category-campaign", out var category))
  				firstCategory = category;
-@@ -142,6 +143,36 @@
+@@ -142,6 +145,66 @@
  				mapTitle = firstCategory + ": " + mapTitle;
  
  			titleText.GetText = () => mapTitle;
@@ -41,17 +43,47 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.M
 +				!mod.TryGetMessage(key, out var translated) || string.IsNullOrWhiteSpace(translated))
 +				return default;
 +
-+			// map.ftl is outside the map UID. Keep a custom task or briefing and
-+			// preserve every character after the generated header.
-+			var header = map.RuleDefinitions?.NodeWithKeyOrDefault("world")?.Value
-+				.NodeWithKeyOrDefault("PwBriefing")?.Value.NodeWithKeyOrDefault("Header")?.Value.Value?.Replace("\\n", "\n");
++			// Keep custom tasks and briefings that do not match the generated header.
++			var info = map.RuleDefinitions?.NodeWithKeyOrDefault("world")?.Value
++				.NodeWithKeyOrDefault("PwBriefing")?.Value;
++			var header = info?.NodeWithKeyOrDefault("Header")?.Value.Value?.Replace("\\n", "\n");
 +			if (header == null || !FluentProvider.TryGetMessage("objective", out var source) ||
 +				!header.EndsWith("\nObjective: " + source, StringComparison.Ordinal) ||
 +				!FluentProvider.TryGetMessage("pw-campaign-briefing", out var briefing) ||
 +				(briefing != header && !briefing.StartsWith(header + "\n\n", StringComparison.Ordinal)))
 +				return default;
 +
-+			return (title, objective, translated + briefing[header.Length..]);
++			var suffix = briefing[header.Length..];
++			var pages = info.NodeWithKeyOrDefault("Pages")?.Value;
++			if (suffix.Length > 2 && (header.StartsWith("Title: ", StringComparison.Ordinal) ||
++				header.Contains("\nTitle: ", StringComparison.Ordinal)) && pages?.Nodes.Length == 1 &&
++				pages.Nodes[0].Key == "0" && pages.Nodes[0].Value.Value is string page)
++				suffix = LocalizeCampaignStory(key, page, suffix);
++
++			return (title, objective, translated + suffix);
++		}
++
++		static string LocalizeCampaignStory(string key, string page, string suffix)
++		{
++			const string Prefix = "briefing-0.png|";
++			if (!page.StartsWith(Prefix, StringComparison.Ordinal))
++				return suffix;
++
++			var text = page[Prefix.Length..].Replace("\\n", "\n");
++			var mod = MapCache.UnknownMap;
++			if (string.IsNullOrWhiteSpace(text) || !mod.TryGetMessage(key + ".story-sha256", out var digest) ||
++				digest != Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant())
++				return suffix;
++
++			// The converter joins hard-wrapped lines within each paragraph. Compare
++			// the entire resolved suffix verbatim: map.ftl is outside the map UID.
++			var paragraphs = text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
++				.Select(p => p.Trim('\n').Replace('\n', ' '));
++			if (suffix != "\n\n" + string.Join("\n\n", paragraphs) ||
++				!mod.TryGetMessage(key + ".story", out var story) || string.IsNullOrWhiteSpace(story))
++				return suffix;
++
++			return "\n\n" + story;
  		}
  
  		void SetupObjectivesPanel(ButtonWidget objectivesTabButton, Widget objectivesPanelContainer)

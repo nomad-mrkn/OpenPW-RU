@@ -7,3 +7,6 @@ trainee:
 worker:
 panel-worker:
 primitive-powerman:
+rallypoint:
+	flag:
+		Filename: flag.png

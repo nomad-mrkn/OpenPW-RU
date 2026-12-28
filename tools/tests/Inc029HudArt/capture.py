@@ -60,7 +60,7 @@ def launch(stack, game, hook, output, race, mode, size, locale):
         "Graphics.Mode=Windowed",
         f"Graphics.WindowedSize={size}",
         "Graphics.UIScale=1",
-        "Graphics.ViewportEdgeScroll=false",
+        "Game.ViewportEdgeScroll=false",
         "Graphics.GLProfile=Embedded",
     ]
     log = stack.enter_context((output / "process.log").open("wb"))

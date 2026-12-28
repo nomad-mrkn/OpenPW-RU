@@ -8,7 +8,8 @@ MapFolders:
 	fixture|maps: System
 Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Pw.dll
 LoadScreen: BlankLoadScreen
-DefaultOrderGenerator: UnitOrderGenerator
+DefaultOrderGenerator: PwUnitOrderGenerator
+SpriteFormats: PngSheet
 SoundFormats: Wav
 SpriteSequenceFormat: DefaultSpriteSequence
 TerrainFormat: DefaultTerrain
@@ -33,5 +34,7 @@ Sequences:
 ChromeMetrics:
 	fixture|metrics.yaml
 	fixture|panel-metrics.yaml
+ChromeLayout:
+	fixture|rally-layout.yaml
 FluentMessages:
 	fixture|chrome.ftl

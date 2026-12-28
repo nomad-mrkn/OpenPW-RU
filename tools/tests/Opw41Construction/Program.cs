@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using OpenRA;
+using OpenRA.FileFormats;
 using OpenRA.FileSystem;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
@@ -26,7 +27,7 @@ Platform.OverrideLogDir(support);
 using var logging = new DisposableAction(Log.Dispose, () => { });
 foreach (var channel in new[] { "debug", "perf", "sound" })
 	Log.AddChannel(channel, $"{channel}.log");
-Game.Settings = new Settings(Path.Combine(support, "settings.yaml"), new Arguments(["Game.Platform=Null"]));
+Game.Settings = new Settings(Path.Combine(support, "settings.yaml"), new Arguments(["Game.Platform=Null", "Game.MouseControlStyle=Modern"]));
 var platformAssembly = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, "OpenRA.Platforms.Null.dll"));
 var platform = (IPlatform)Activator.CreateInstance(platformAssembly.GetType("OpenRA.Platforms.Null.NullPlatform", true));
 using var graphics = Game.Renderer = new Renderer(platform, Game.Settings.Graphics, 256);
@@ -48,6 +49,9 @@ MiniYamlNode[] productionRules =
 		.Prepend(new MiniYamlNode("Inherits", "trainee")))
 ];
 File.AppendAllText(Path.Combine(fixture, "rules.yaml"), "\n" + productionRules.WriteToString());
+// The real rally indicator ticks its animation on the Null platform.
+File.WriteAllBytes(Path.Combine(fixture, "flag.png"),
+	new Png(new byte[] { 255, 255, 255, 255 }, SpriteFrameType.Rgba32, 1, 1).Save());
 var installed = new InstalledMods([], [fixture]);
 var assemblies = (Dictionary<string, Assembly>)typeof(ObjectCreator)
 	.GetField("ResolvedAssemblies", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -74,6 +78,7 @@ using (var template = new Map(mod, mod.DefaultTerrainInfo["TEST"], new Size(24, 
 
 mod.MapCache.LoadMaps(mod);
 using var map = new Map(mod, folder);
+map.Sequences.LoadSprites();
 using var manager = new OrderManager(new EchoConnection());
 using var world = (World)Activator.CreateInstance(typeof(World), Internal, null, [map, mod, manager, WorldType.Regular], null);
 var local = new Player(world, null, new PlayerReference { Name = "Local", Faction = "primitive" }, world.SharedRandom);
@@ -259,6 +264,665 @@ Console.WriteLine("Defense: targeting controls, friendly fire, enemy retargeting
 CheckQueueCost();
 Console.WriteLine("OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS");
 Console.WriteLine("OPW41_CONSTRUCTION_PANEL_CANCEL PASS");
+
+void CheckRally(Actor producer, Widget widget, CommandPanelLogic panel)
+{
+	var waypoint = new CPos(18, 11);
+	var destination = new CPos(18, 18);
+	var exit = new CPos(13, 11);
+	var rally = producer.Trait<RallyPoint>();
+
+	void SetPoint(Actor selected, CPos cell, bool queued)
+	{
+		var order = Sync.RunUnsynced(world, () =>
+		{
+			panel.Tick();
+			var button = widget.Get<SlotButtonWidget>($"SLOT_{CommandPanelLogic.OrderSlots + 2}");
+			Require(button.IsVisible() && !button.IsDisabled(), "The selected Sanctuary exposes the rally action");
+			button.OnClick();
+			var targeting = world.OrderGenerator;
+			var pixel = renderer.ScreenPxPosition(map.CenterOfCell(cell));
+			var down = Mouse(MouseButton.Left, MouseInputEvent.Down) with { Modifiers = queued ? Modifiers.Shift : Modifiers.None };
+			Require(!targeting.Order(world, cell, pixel, down).Any() && world.OrderGenerator == targeting,
+				"Pressing the mouse must not commit a rally point");
+			var result = targeting.Order(world, cell, pixel, down with { Event = MouseInputEvent.Up }).Single();
+			Require(world.OrderGenerator != targeting && result.OrderString == "SetRallyPoint" && result.Subject == selected &&
+				result.Queued == queued && map.CellContaining(result.Target.CenterPosition) == cell,
+				"Releasing the mouse issues one rally order for the selected producer and exits targeting");
+			return result;
+		});
+
+		selected.ResolveOrder(order);
+	}
+
+	SetPoint(producer, new CPos(15, 14), false);
+	SetPoint(producer, waypoint, false);
+	Require(rally.Path.SequenceEqual([waypoint]), "A new rally order replaces the previous route");
+	SetPoint(producer, destination, true);
+	Require(rally.Path.SequenceEqual([waypoint, destination]), "Shift appends the destination after the first rally point");
+
+	var cash = money.Cash;
+	var prior = world.Actors.ToHashSet();
+	Start(producer, "worker");
+	Actor trained = null;
+	var reached = false;
+	for (var tick = 0; tick < 400; tick++)
+	{
+		Tick(1);
+		if (trained == null)
+		{
+			trained = world.Actors.SingleOrDefault(a => a.Info.Name == "worker" && a.Owner == local && !prior.Contains(a));
+			if (trained == null)
+				continue;
+
+			Require(trained.Location == exit, $"Worker left the wrong exit: {trained.Location}");
+		}
+
+		reached |= trained.Location == waypoint;
+		Require(reached || trained.Location != destination, "The trained worker skipped its rally waypoint");
+		if (trained.Location == destination && trained.IsIdle)
+			break;
+	}
+
+	Require(trained != null && reached && trained.Location == destination && trained.IsIdle,
+		$"Trained worker must visit {waypoint} then settle at {destination}, got {trained?.Location}, waypoint={reached}");
+	Console.WriteLine($"OPW45AO_RALLY PASS exit={exit} waypoint={waypoint} destination={trained.Location}");
+	trained.Dispose();
+	Tick(1);
+	money.Cash = cash;
+	CheckTwoProducers(producer, SetPoint, widget, panel);
+}
+
+void CheckExplicitRally(Actor producer, Widget widget, CommandPanelLogic panel, Actor second, Actor witness)
+{
+	var controller = new PwWorldInteractionControllerWidget(world, renderer) { Id = "INTERACTION_CONTROLLER" };
+	Ui.Root.AddChild(controller);
+	var ui = mod.WidgetLoader.LoadWidget(new WidgetArgs
+	{
+		{ "modData", mod }, { "world", world }, { "worldRenderer", renderer },
+	}, Ui.Root, "RALLY_FIXTURE");
+	var radar = ui.Get<RadarWidget>("RADAR");
+	var minimap = radar.Get<PwMinimapWidget>("PW_MINIMAP");
+	for (var i = 0; i <= radar.AnimationLength; i++)
+		radar.TickOuter();
+
+	var rect = minimap.EventBounds;
+	var start = rect.Location + new int2(83, 34);
+	var end = new int2(rect.Right - 1, rect.Bottom - 1);
+	var outside = new int2(rect.Right, start.Y);
+	var pending = (List<Order>)typeof(OrderManager).GetField("localOrders", Internal).GetValue(manager);
+	Require(world.Selection.Actors.SequenceEqual([producer]) && pending.Count == 0, "Start with only the producer selected");
+
+	void Send(MouseButton button, MouseInputEvent action, int2 point, Modifiers modifiers = Modifiers.None)
+	{
+		var input = Mouse(button, action) with { Location = point, Modifiers = modifiers };
+		Require(Ui.HandleInput(input), $"Explicit rally must handle {button} {action}");
+	}
+
+	void Arm()
+	{
+		panel.Tick();
+		var button = widget.Get<SlotButtonWidget>($"SLOT_{CommandPanelLogic.OrderSlots + 2}");
+		Require(button.IsVisible() && !button.IsDisabled(), "Rally action must be available");
+		button.OnClick();
+		Require(world.OrderGenerator is AbilityOrderGenerator && pending.Count == 0, "Arm the rally action");
+	}
+
+	void Press(MouseButton button)
+	{
+		var mode = world.OrderGenerator;
+		Send(button, MouseInputEvent.Down, start);
+		Console.WriteLine($"EXPLICIT_DOWN {Game.Settings.Game.MouseControlStyle} {button} focus={minimap.HasMouseFocus} " +
+			$"same={world.OrderGenerator == mode} orders={pending.Count}");
+		Require(minimap.HasMouseFocus && world.OrderGenerator == mode && pending.Count == 0, "A rally press must wait for release");
+	}
+
+	var original = Game.Settings.Game.MouseControlStyle;
+	Sync.RunUnsynced(world, () =>
+	{
+		foreach (var style in Enum.GetValues<MouseControlStyle>())
+		{
+			Game.Settings.Game.MouseControlStyle = style;
+			Arm();
+			var targeting = world.OrderGenerator;
+			Send(MouseButton.Left, MouseInputEvent.Up, start);
+			Require(world.OrderGenerator == targeting && pending.Count == 0, "Ignore a release without a matching press");
+			Press(MouseButton.Left);
+			Send(MouseButton.Left, MouseInputEvent.Up, outside);
+			Require(!minimap.HasMouseFocus && pending.Count == 0 && world.OrderGenerator == targeting,
+				"Releasing outside must drop capture and preserve targeting");
+			Press(MouseButton.Right);
+			Send(MouseButton.Right, MouseInputEvent.Up, start);
+			Require(!minimap.HasMouseFocus && pending.Count == 0 && world.OrderGenerator is PwUnitOrderGenerator,
+				"Right release cancels without a contextual order");
+
+			Arm();
+			Press(MouseButton.Left);
+			world.CancelInputMode();
+			Arm();
+			var replacement = world.OrderGenerator;
+			Send(MouseButton.Left, MouseInputEvent.Up, start);
+			Require(!minimap.HasMouseFocus && pending.Count == 0 && world.OrderGenerator == replacement,
+				"An old press must not confirm a new targeting mode");
+
+			Press(MouseButton.Left);
+			Require(minimap.YieldMouseFocus(default), "Release fixture capture");
+			Send(MouseButton.Left, MouseInputEvent.Up, start);
+			Require(!minimap.HasMouseFocus && pending.Count == 0 && world.OrderGenerator == replacement,
+				"A release after loss of capture cannot issue a waypoint");
+
+			Press(MouseButton.Left);
+			var revision = world.Selection.Hash;
+			world.Selection.Combine(world, [producer], false, false);
+			Require(world.Selection.Hash != revision && world.OrderGenerator == replacement, "Reselect the same caster in rally mode");
+			Send(MouseButton.Left, MouseInputEvent.Up, start);
+			Require(!minimap.HasMouseFocus && pending.Count == 0 && world.OrderGenerator == replacement,
+				"Reject a stale press after reselection");
+
+			Press(MouseButton.Left);
+			Send(MouseButton.Right, MouseInputEvent.Down, start);
+			Send(MouseButton.Right, MouseInputEvent.Up, start);
+			Console.WriteLine($"EXPLICIT_CHORD {style} focus={minimap.HasMouseFocus} same={world.OrderGenerator == replacement} orders={pending.Count}");
+			Require(minimap.HasMouseFocus && pending.Count == 0 && world.OrderGenerator == replacement,
+				"A second button must not steal an active rally press");
+			Send(MouseButton.Left, MouseInputEvent.Up, start);
+			var direct = pending.Single();
+			Require(!minimap.HasMouseFocus && world.OrderGenerator is PwUnitOrderGenerator && direct.OrderString == "SetRallyPoint" &&
+				direct.Subject == producer && !direct.Queued && map.CellContaining(direct.Target.CenterPosition) == new CPos(16, 7),
+				"Left release must set the selected producer's rally point exactly once");
+			pending.Clear();
+
+			Arm();
+			Press(MouseButton.Left);
+			Send(MouseButton.Left, MouseInputEvent.Move, end);
+			Require(pending.Count == 0 && minimap.HasMouseFocus, "Dragging must keep the order pending");
+			Send(MouseButton.Left, MouseInputEvent.Up, end, Modifiers.Shift);
+			var queued = pending.Single();
+			var cell = map.CellContaining(queued.Target.CenterPosition);
+			Require(!minimap.HasMouseFocus && world.OrderGenerator is PwUnitOrderGenerator && queued.OrderString == "SetRallyPoint" &&
+				queued.Subject == producer && queued.Queued && cell == new CPos(map.Bounds.Right - 1, map.Bounds.Bottom - 1),
+				"Use the release location and Shift state for the queued waypoint");
+			pending.Clear();
+			Console.WriteLine($"EXPLICIT_RALLY_RELEASE {style} PASS target=16,7 shift={cell} cancel=0 outside=0 replacement=0");
+		}
+
+
+		var rally = widget.Get<SlotButtonWidget>($"SLOT_{CommandPanelLogic.OrderSlots + 2}");
+		var stale = 0;
+		foreach (var style in Enum.GetValues<MouseControlStyle>())
+		{
+			Game.Settings.Game.MouseControlStyle = style;
+			world.Selection.Combine(world, [producer, second], false, false);
+			panel.Tick();
+			Console.WriteLine($"GROUP_PANEL {style} AB visible={rally.IsVisible()}");
+			foreach (var change in new[] { "stable", "queued", "retain", "return", "replace", "cancel" })
+			{
+				world.Selection.Combine(world, [producer], false, false);
+				Arm();
+				var mode = world.OrderGenerator;
+				world.Selection.Combine(world, [producer, second], false, false);
+				panel.Tick();
+				Require(world.OrderGenerator == mode && world.Selection.Actors.Count() == 2, "Keep A armed while selecting A+B");
+				var button = change == "cancel" ? MouseButton.Right : MouseButton.Left;
+				Press(button);
+				var revision = world.Selection.Hash;
+				if (change is "retain" or "return" or "cancel")
+					world.Selection.Combine(world, [producer, witness], false, false);
+				if (change == "return")
+					world.Selection.Combine(world, [producer, second], false, false);
+				if (change == "replace")
+					world.Selection.Combine(world, [second, witness], false, false);
+				var stable = change is "stable" or "queued";
+				Require((world.Selection.Hash == revision) == stable, "Check the held selection revision");
+				var same = world.OrderGenerator == mode;
+				Require(same == (change != "replace"), "Only removing A should leave rally mode before release");
+				var queued = change == "queued";
+				Send(button, MouseInputEvent.Up, queued ? end : start, queued ? Modifiers.Shift : Modifiers.None);
+				Console.WriteLine($"GROUP_MAP {style} {change} sameMode={same} focus={minimap.HasMouseFocus} orders={pending.Count} " +
+					$"A={pending.Count(o => o.Subject == producer)} B={pending.Count(o => o.Subject == second)} C={pending.Count(o => o.Subject == witness)}");
+				Require(!minimap.HasMouseFocus, "Release must clear capture");
+				if (stable)
+				{
+					var sent = pending.Single();
+					var target = queued ? new CPos(map.Bounds.Right - 1, map.Bounds.Bottom - 1) : new CPos(16, 7);
+					Require(sent.Subject == producer && sent.OrderString == "SetRallyPoint" && sent.Queued == queued &&
+						sent.Target.Type == TargetType.Terrain && map.CellContaining(sent.Target.CenterPosition) == target,
+						"The explicit action stays bound to its original caster");
+				}
+				else
+					Require(pending.Count == 0, "No stale order may cross a selection change");
+				Require((world.OrderGenerator == mode) == (change is "retain" or "return"), "Retain unchanged mode after rejected confirmation only");
+				pending.Clear();
+				world.CancelInputMode();
+			}
+
+			foreach (var change in new[] { "stable", "retain", "return", "replace", "tick" })
+			{
+				world.Selection.Combine(world, [producer], false, false);
+				panel.Tick();
+				var bounds = rally.Bounds;
+				rally.Bounds = new WidgetBounds(10, 10, 32, 32);
+				var point = new int2(rally.RenderBounds.Left + 16, rally.RenderBounds.Top + 16);
+				var down = Mouse(MouseButton.Left, MouseInputEvent.Down) with { Location = point };
+				Require(rally.IsVisible() && !rally.IsDisabled() && rally.HandleMouseInput(down) && rally.HasMouseFocus, "Press the rally slot for A");
+				if (change is "retain" or "return")
+					world.Selection.Combine(world, [producer, second], false, false);
+				if (change == "return")
+					world.Selection.Combine(world, [producer], false, false);
+				if (change is "replace" or "tick")
+					world.Selection.Combine(world, [second, witness], false, false);
+				if (change == "tick")
+					panel.Tick();
+				rally.HandleMouseInput(down with { Event = MouseInputEvent.Up });
+				rally.Bounds = bounds;
+				Require(!rally.HasMouseFocus && pending.Count == 0, "The slot release must clear capture without issuing an order");
+				var armed = world.OrderGenerator is AbilityOrderGenerator;
+				if (armed)
+				{
+					Press(MouseButton.Left);
+					Send(MouseButton.Left, MouseInputEvent.Up, start);
+				}
+
+				Console.WriteLine($"GROUP_SLOT {style} {change} armed={armed} selectedA={world.Selection.Contains(producer)} orders={pending.Count} " +
+					$"A={pending.Count(o => o.Subject == producer)} B={pending.Count(o => o.Subject == second)} C={pending.Count(o => o.Subject == witness)}");
+				if (change == "stable")
+					Require(armed && pending.Single().Subject == producer, "A stable panel gesture must still work");
+				else if (armed || pending.Count != 0)
+					stale++;
+				pending.Clear();
+				world.CancelInputMode();
+			}
+		}
+
+		world.Selection.Combine(world, [producer], false, false);
+		Console.WriteLine($"GROUP_REGRESSION stale={stale}");
+		Require(stale == 0, "A stale panel press must not arm a new rally action");
+
+		Game.Settings.Game.MouseControlStyle = original;
+	});
+	Ui.Root.RemoveChild(ui);
+	Ui.Root.RemoveChild(controller);
+}
+
+void CheckMinimap(Actor first, Actor second, Actor witness)
+{
+	var ui = mod.WidgetLoader.LoadWidget(new WidgetArgs
+	{
+		{ "modData", mod }, { "world", world }, { "worldRenderer", renderer },
+	}, Ui.Root, "RALLY_FIXTURE");
+	var radar = ui.Get<RadarWidget>("RADAR");
+	var minimap = radar.Get<PwMinimapWidget>("PW_MINIMAP");
+	for (var i = 0; i <= radar.AnimationLength; i++)
+		radar.TickOuter();
+
+	var rect = minimap.EventBounds;
+	Require(rect.Width == 118 && rect.Height == 118, $"Unexpected minimap rectangle {rect}");
+	var pending = (List<Order>)typeof(OrderManager).GetField("localOrders", Internal).GetValue(manager);
+	Require(pending.Count == 0 && world.OrderGenerator is PwUnitOrderGenerator { ActionButton: MouseButton.Right },
+		"Use the OpenPW modern controls and start with an empty order buffer");
+
+	void Send(MouseInputEvent action, int2 position, MouseButton button, Modifiers modifiers)
+	{
+		var input = Mouse(button, action) with { Location = position, Modifiers = modifiers };
+		Require(Sync.RunUnsynced(world, () => Ui.HandleInput(input)), $"Minimap did not handle {button} {action}");
+	}
+
+	void Click(int2 point, MouseButton button, Modifiers modifiers, int2? release = null)
+	{
+		Send(MouseInputEvent.Down, point, button, modifiers);
+		Require(minimap.HasMouseFocus && pending.Count == 0, "The minimap owns the press without issuing orders");
+		Send(MouseInputEvent.Up, release ?? point, button, modifiers);
+		Require(!minimap.HasMouseFocus, "The minimap must release mouse capture");
+	}
+
+	var firstRoute = first.Trait<RallyPoint>();
+	var secondRoute = second.Trait<RallyPoint>();
+	var third = witness.Trait<RallyPoint>();
+	var expectedCell = new CPos(16, 7);
+	var pixel = rect.Location + new int2((int)((expectedCell.X - map.Bounds.Left + 0.5f) * rect.Width / map.Bounds.Width),
+		(int)((expectedCell.Y - map.Bounds.Top + 0.5f) * rect.Height / map.Bounds.Height));
+	Click(pixel, MouseButton.Left, Modifiers.None);
+	Require(pending.Count == 0, "Left-click must not issue a rally command");
+	Click(pixel, MouseButton.Right, Modifiers.None, new int2(rect.Right, pixel.Y));
+	Require(pending.Count == 0, "Release outside the minimap must not issue orders");
+
+	void Apply(int2 point, CPos cell, bool queued, params Actor[] selected)
+	{
+		Click(point, MouseButton.Right, queued ? Modifiers.Shift : Modifiers.None);
+		var orders = pending.Where(o => o.OrderString == "SetRallyPoint").ToArray();
+		Console.WriteLine($"RALLY_MINIMAP pixel={point} expected={cell} shift={queued} selected={selected.Length} " +
+			$"commands={string.Join(",", pending.Select(o => o.OrderString))} cells={string.Join(";", orders.Select(o => map.CellContaining(o.Target.CenterPosition)))}");
+		Require(pending.Count == selected.Length + 1 && pending[0].OrderString == "CreateGroup" &&
+			orders.Length == selected.Length && selected.All(actor => orders.Count(o => o.Subject == actor) == 1) &&
+			orders.All(o => o.Queued == queued && !RallyPoint.IsForceSet(o) && o.Target.Type == TargetType.Terrain &&
+				map.CellContaining(o.Target.CenterPosition) == cell),
+			"Minimap release must set the clicked cell for each selected producer");
+		pending.Clear();
+		foreach (var order in orders)
+			order.Subject.ResolveOrder(order);
+		Require(third.Path.Count == 0, "The unselected producer must keep its empty route");
+	}
+
+	world.Selection.Remove(second);
+	foreach (var reselect in new[] { false, true })
+	{
+		Send(MouseInputEvent.Down, pixel, MouseButton.Right, Modifiers.None);
+		Require(minimap.HasMouseFocus && pending.Count == 0, "Press the minimap with A selected");
+		world.Selection.Remove(first);
+		world.Selection.Add(second);
+		if (reselect)
+		{
+			world.Selection.Remove(second);
+			world.Selection.Add(first);
+		}
+
+		Send(MouseInputEvent.Up, pixel, MouseButton.Right, Modifiers.None);
+		Console.WriteLine($"MINIMAP_TRANSFER reselect={reselect} focus={minimap.HasMouseFocus} orders={pending.Count} " +
+			$"A={pending.Count(o => o.Subject == first)} B={pending.Count(o => o.Subject == second)}");
+		Require(!minimap.HasMouseFocus && pending.Count == 0, "A selection change invalidates the held minimap order");
+		if (!reselect)
+		{
+			world.Selection.Remove(second);
+			world.Selection.Add(first);
+		}
+	}
+
+	world.Selection.Add(second);
+	Apply(pixel, expectedCell, false, first, second);
+	Require(firstRoute.Path.SequenceEqual([expectedCell]) && secondRoute.Path.SequenceEqual([expectedCell]),
+		"Minimap must replace both selected routes");
+	world.Selection.Remove(second);
+	var lastCell = new CPos(map.Bounds.Right - 1, map.Bounds.Bottom - 1);
+	Apply(new int2(rect.Right - 1, rect.Bottom - 1), lastCell, true, first);
+	Require(firstRoute.Path.SequenceEqual([expectedCell, lastCell]) && secondRoute.Path.SequenceEqual([expectedCell]),
+		"Shift-right at the last pixel must append only to the selected route");
+	world.Selection.Remove(first);
+	Click(pixel, MouseButton.Right, Modifiers.None);
+	Require(pending.Count == 0, "An empty selection cannot issue minimap orders");
+
+	// A control-group switch replaces the selection in one step, keeping attack mode alive.
+	Actor[] groupA = [Spawn("minimap-fighter", local, 6, 11), Spawn("minimap-fighter", local, 6, 12)];
+	Actor[] groupB = [Spawn("minimap-fighter", local, 8, 11), Spawn("minimap-fighter", local, 8, 12)];
+	var staleOrders = 0;
+	void AttackGesture(MouseButton button, int switches)
+	{
+		world.Selection.Combine(world, groupA, false, false);
+		var generator = new PwAttackMoveOrderGenerator(world, groupA);
+		Sync.RunUnsynced(world, () => world.OrderGenerator = generator);
+		Send(MouseInputEvent.Down, pixel, button, Modifiers.None);
+		Require(minimap.HasMouseFocus && pending.Count == 0, "Attack minimap must capture without ordering on press");
+		var revision = world.Selection.Hash;
+		if (switches > 0)
+			world.Selection.Combine(world, groupB, false, false);
+		if (switches == 2)
+			world.Selection.Combine(world, groupA, false, false);
+		var selected = switches == 1 ? groupB : groupA;
+		Require(world.Selection.Actors.SequenceEqual(selected) && world.OrderGenerator == generator &&
+			(switches == 0 || world.Selection.Hash != revision), "Combine must change selection without cancelling attack mode");
+		Send(MouseInputEvent.Up, pixel, button, Modifiers.None);
+		var recipients = pending.SelectMany(o => o.GroupedActors ?? []).ToArray();
+		Console.WriteLine($"ATTACK_MOVE_GROUP_TRANSFER button={button} switches={switches} sameGeneratorBeforeUp=True " +
+			$"focus={minimap.HasMouseFocus} orders={pending.Count} A={recipients.Count(groupA.Contains)} B={recipients.Count(groupB.Contains)} " +
+			$"commands={string.Join(",", pending.Select(o => o.OrderString))} after={world.OrderGenerator.GetType().Name}");
+		Require(!minimap.HasMouseFocus, "Attack minimap release must yield focus");
+		if (button == MouseButton.Right)
+			Require(pending.Count == 0 && world.OrderGenerator is PwUnitOrderGenerator, "Right click must still cancel targeting");
+		else if (switches == 0)
+			Require(pending.Count == 1 && pending[0].OrderString == "AttackMove" && !pending[0].Queued &&
+				pending[0].Target.Type == TargetType.Terrain && map.CellContaining(pending[0].Target.CenterPosition) == expectedCell &&
+				recipients.SequenceEqual(groupA) && world.OrderGenerator is PwUnitOrderGenerator,
+				"A stable attack must order exactly the selected group to the clicked cell");
+		else
+			staleOrders += pending.Count;
+		pending.Clear();
+		if (world.OrderGenerator == generator)
+			Sync.RunUnsynced(world, world.CancelInputMode);
+	}
+
+	AttackGesture(MouseButton.Left, 0);
+	AttackGesture(MouseButton.Right, 0);
+	AttackGesture(MouseButton.Right, 1);
+	AttackGesture(MouseButton.Left, 1);
+	AttackGesture(MouseButton.Left, 2);
+	Require(staleOrders == 0, "A held attack must not transfer across a selection change or round trip");
+	world.Selection.Combine(world, [], false, false);
+	foreach (var unit in groupA.Concat(groupB))
+	{
+		// Dispose runs at frame end. Keep these input-only actors out of the next simulation tick.
+		world.Remove(unit);
+		unit.Dispose();
+	}
+
+	Console.WriteLine("ATTACK_MOVE_GROUP_TRANSFER PASS");
+	world.Selection.Add(first);
+	world.Selection.Add(second);
+	Ui.Root.RemoveChild(ui);
+	Console.WriteLine("RALLY_MINIMAP PASS");
+}
+
+void CheckMixedRally(Actor first, Actor witness)
+{
+	var alternate = Spawn("rally-factory", local, 12, 8);
+	var mobile = Spawn("worker", local, 3, 11);
+	techTree.Update();
+	var generator = new PwUnitOrderGenerator(world);
+	var a = first.Trait<RallyPoint>();
+	var b = alternate.Trait<RallyPoint>();
+	var other = witness.Trait<RallyPoint>();
+	var sentinel = new CPos(7, 19);
+	var start = new CPos(18, 10);
+	var corner = new CPos(18, 6);
+	var branch = new CPos(15, 6);
+	var end = new CPos(15, 9);
+	witness.ResolveOrder(new Order("SetRallyPoint", witness, Target.FromCell(world, sentinel), false));
+	Require(other.Path.SequenceEqual([sentinel]), "Seed the unselected producer's own route");
+
+	void Send(CPos target, bool queued, params Actor[] producers)
+	{
+		var pixel = renderer.ScreenPxPosition(map.CenterOfCell(target));
+		var input = Mouse(generator.ActionButton, MouseInputEvent.Up) with { Modifiers = queued ? Modifiers.Shift : Modifiers.None };
+		var orders = Sync.RunUnsynced(world, () => generator.Order(world, target, pixel, input).ToArray());
+		var actions = orders.Where(o => o.OrderString != "CreateGroup").ToArray();
+		Console.WriteLine($"MIXED target={target} queued={queued} orders=" +
+			string.Join(";", actions.Select(o => $"{o.Subject.Info.Name}:{o.OrderString}:{o.Queued}")));
+		Require(world.Selection.Actors.Count == producers.Length + 1 && world.Selection.Contains(mobile) &&
+			producers.All(p => world.Selection.Contains(p)) && !world.Selection.Contains(witness), "Expected mixed selection");
+		Require(actions.Length == producers.Length + 1 && actions.Count(o => o.Subject == mobile && o.OrderString == "Move") == 1 &&
+			producers.All(p => actions.Count(o => o.Subject == p && o.OrderString == "SetRallyPoint" && !RallyPoint.IsForceSet(o)) == 1) &&
+			actions.All(o => o.Queued == queued && o.Target.Type == TargetType.Terrain && map.CellContaining(o.Target.CenterPosition) == target),
+			"Only selected producers receive rally orders and the selected worker retains its move");
+		foreach (var action in actions)
+			action.Subject.ResolveOrder(action);
+
+		Require(other.Path.SequenceEqual([sentinel]), "Keep the unselected producer's nonempty route");
+	}
+
+	world.Selection.Add(alternate);
+	world.Selection.Add(mobile);
+	Send(start, false, first, alternate);
+	Require(a.Path.SequenceEqual([start]) && b.Path.SequenceEqual([start]), "Replace both producer routes");
+	Send(corner, true, first, alternate);
+	Require(a.Path.SequenceEqual([start, corner]) && b.Path.SequenceEqual([start, corner]), "Append both producer routes");
+	world.Selection.Remove(first);
+	Send(branch, true, alternate);
+	world.Selection.Remove(alternate);
+	Send(end, true);
+	Require(a.Path.SequenceEqual([start, corner]) && b.Path.SequenceEqual([start, corner, branch]),
+		"Only the selected producer receives the branch and a worker alone cannot update either route");
+	world.Selection.Remove(mobile);
+	world.Selection.Add(first);
+
+	void Follow(Actor unit, params CPos[] path)
+	{
+		var next = 0;
+		var ticks = 0;
+		for (; ticks < 700; ticks++)
+		{
+			if (next < path.Length && unit.Location == path[next])
+				next++;
+			if (next == path.Length && unit.IsIdle)
+				break;
+
+			Tick(1);
+		}
+
+		Require(unit.IsInWorld && unit.IsIdle && unit.Location == path[^1] && next == path.Length,
+			$"Expected {path.Length} ordered waypoints, saw {next}, ended at {unit.Location}");
+		Console.WriteLine($"MIXED_ROUTE actor={unit.ActorID} ticks={ticks} visited={string.Join(";", path)} final={unit.Location}");
+		unit.Dispose();
+		Tick(1);
+	}
+
+	Follow(mobile, start, corner, branch, end);
+	void Train(Actor producer, params CPos[] path)
+	{
+		var prior = world.Actors.ToHashSet();
+		Start(producer, "worker");
+		Actor trained = null;
+		for (var tick = 0; tick < 100 && trained == null; tick++)
+		{
+			Tick(1);
+			trained = world.Actors.SingleOrDefault(u => u.Owner == local && u.Info.Name == "worker" && !prior.Contains(u));
+		}
+
+		Require(trained != null && trained.Location == producer.Location + new CVec(1, 0), "Expected worker at the producer exit");
+		Console.WriteLine($"MIXED_TRAIN producer={producer.Info.Name} actor={trained.ActorID} exit={trained.Location}");
+		Follow(trained, path);
+	}
+
+	Train(first, start, corner);
+	Train(alternate, start, corner, branch);
+	Train(witness, sentinel);
+	Require(a.Path.SequenceEqual([start, corner]) && b.Path.SequenceEqual([start, corner, branch]) && other.Path.SequenceEqual([sentinel]),
+		"Production must retain the three independent routes");
+	alternate.Dispose();
+	Tick(1);
+	Console.WriteLine("RALLY_84_GROUP PASS");
+}
+
+void CheckTwoProducers(Actor first, Action<Actor, CPos, bool> setPoint, Widget widget, CommandPanelLogic panel)
+{
+	var second = Spawn("primitive-sanctuary", local, 12, 5);
+	var witness = Spawn("primitive-sanctuary", local, 4, 18);
+	techTree.Update();
+	var a = first.Trait<RallyPoint>();
+	var b = second.Trait<RallyPoint>();
+	var other = witness.Trait<RallyPoint>();
+	var firstExit = first.Location + new CVec(1, 0);
+	var secondExit = second.Location + new CVec(1, 0);
+	var firstGoal = new CPos(19, 11);
+	var secondGoal = new CPos(17, 5);
+	var groupGoal = new CPos(19, 8);
+	var cash = money.Cash;
+
+	void Paths(CPos[] pathA, CPos[] pathB, string stage)
+	{
+		Require(a.Path.SequenceEqual(pathA) && b.Path.SequenceEqual(pathB) && other.Path.Count == 0,
+			$"{stage}: unexpected routes A=[{string.Join(";", a.Path)}] B=[{string.Join(";", b.Path)}] unselected=[{string.Join(";", other.Path)}]");
+	}
+
+	void TrainPair(CPos goalA, string stage)
+	{
+		var prior = world.Actors.ToHashSet();
+		Start(first, "worker");
+		Start(second, "worker");
+		Require(first.Trait<PwProductionQueue>().CurrentItem()?.Item == "worker" &&
+			second.Trait<PwProductionQueue>().CurrentItem()?.Item == "worker", $"{stage}: both queues must accept training");
+		Actor workerA = null, workerB = null;
+		for (var tick = 0; tick < 400; tick++)
+		{
+			Tick(1);
+			foreach (var unit in world.Actors.Where(u => u.Owner == local && u.Info.Name == "worker" && !prior.Contains(u)))
+			{
+				if (unit == workerA || unit == workerB)
+					continue;
+
+				if (unit.Location == firstExit && workerA == null)
+					workerA = unit;
+				else if (unit.Location == secondExit && workerB == null)
+					workerB = unit;
+				else
+					throw new InvalidOperationException($"{stage}: unexpected worker at {unit.Location}");
+			}
+
+			if (goalA == firstExit && workerA != null)
+				Require(workerA.Location == firstExit, "A worker left its exit after the rally reset");
+
+			if (workerA is { IsIdle: true } && workerB is { IsIdle: true } &&
+				workerA.Location == goalA && workerB.Location == secondGoal)
+				break;
+		}
+
+		Require(workerA is { IsIdle: true, IsInWorld: true } && workerB is { IsIdle: true, IsInWorld: true } &&
+			workerA.Location == goalA && workerB.Location == secondGoal,
+			$"{stage}: expected idle A={goalA} B={secondGoal}, got A={workerA?.Location} B={workerB?.Location}");
+		Console.WriteLine($"RALLY_PAIR {stage} A={firstExit}->{workerA.Location} B={secondExit}->{workerB.Location}");
+		workerA.Dispose();
+		workerB.Dispose();
+		Tick(1);
+	}
+
+	Require(first.Owner == local && second.Owner == local && witness.Owner == local, "All producers must have the same owner");
+	var initial = a.Path.ToArray();
+	Require(initial.Length == 2, "Keep the first producer's queued route from the waypoint check");
+	Paths(initial, [], "spawn");
+	world.Selection.Remove(first);
+	world.Selection.Add(second);
+	setPoint(second, secondGoal, false);
+	Paths(initial, [secondGoal], "set B");
+	world.Selection.Remove(second);
+	world.Selection.Add(first);
+	setPoint(first, firstGoal, false);
+	Paths([firstGoal], [secondGoal], "replace A");
+	TrainPair(firstGoal, "separate");
+	Paths([firstGoal], [secondGoal], "after first production");
+
+	first.ResolveOrder(new Order("Stop", first, false));
+	Paths([], [secondGoal], "reset A");
+	TrainPair(firstExit, "reset");
+	Paths([], [secondGoal], "after second production");
+
+	// Use the mod's contextual input path. CreateGroup records selection for APM.
+	var generator = new PwUnitOrderGenerator(world);
+	var pixel = renderer.ScreenPxPosition(map.CenterOfCell(groupGoal));
+	Order[] ContextOrders(Modifiers modifiers) => Sync.RunUnsynced(world, () =>
+		generator.Order(world, groupGoal, pixel, Mouse(generator.ActionButton, MouseInputEvent.Up) with { Modifiers = modifiers }).ToArray());
+
+	world.Selection.Remove(first);
+	Require(ContextOrders(Modifiers.None).Length == 0, "An empty selection must issue no rally command");
+	world.Selection.Add(first);
+	world.Selection.Add(second);
+	foreach (var modifiers in new[] { Modifiers.None, Modifiers.Ctrl })
+	{
+		if (modifiers == Modifiers.Ctrl)
+		{
+			groupGoal = new CPos(18, 7);
+			pixel = renderer.ScreenPxPosition(map.CenterOfCell(groupGoal));
+		}
+
+		var orders = ContextOrders(modifiers);
+		var points = orders.Where(o => o.OrderString == "SetRallyPoint").ToArray();
+		Require(orders.Length == 3 && orders.Count(o => o.OrderString == "CreateGroup") == 1 &&
+			points.Length == 2 && points.Any(o => o.Subject == first) && points.Any(o => o.Subject == second) &&
+			points.All(o => !o.Queued && !RallyPoint.IsForceSet(o) && map.CellContaining(o.Target.CenterPosition) == groupGoal),
+			$"{modifiers}: expected one direct rally order per selected producer, got {string.Join(",", orders.Select(o => o.OrderString))}");
+		foreach (var order in points)
+			order.Subject.ResolveOrder(order);
+
+		Paths([groupGoal], [groupGoal], $"group {modifiers}");
+		Console.WriteLine($"RALLY_GROUP modifiers={modifiers} goal={groupGoal} selected=2 per_actor={points.Length} unselected={other.Path.Count}");
+	}
+
+	CheckMinimap(first, second, witness);
+	world.Selection.Remove(second);
+	CheckExplicitRally(first, widget, panel, second, witness);
+	CheckMixedRally(first, witness);
+	second.Dispose();
+	witness.Dispose();
+	Tick(1);
+	money.Cash = cash;
+	Console.WriteLine("RALLY_TWO_PRODUCERS PASS");
+}
 
 void CheckQueueCost()
 {
@@ -683,6 +1347,200 @@ void CheckResearchPanel()
 		Cancel(sanctuary, "worker");
 	panel.Tick();
 	Require(!stop.Visible, "Cancel hides when training ends");
+	Sync.RunUnsynced(world, () =>
+	{
+		var rally = new AbilityOrderGenerator(sanctuary, "SetRallyPoint", targetString: null);
+		world.OrderGenerator = rally;
+		var cancelMode = CancelButton();
+		var bounds = cancelMode.Bounds;
+		cancelMode.Bounds = new WidgetBounds(10, 10, 32, 32);
+		var point = new int2(cancelMode.RenderBounds.Left + 16, cancelMode.RenderBounds.Top + 16);
+		var press = down with { Location = point };
+		var releaseMode = up with { Location = point };
+		Require(cancelMode.HandleMouseInput(press) && cancelMode.HasMouseFocus, "Hold the rally Cancel action");
+		world.CancelInputMode();
+		panel.Tick();
+		Require(cancelMode.Visible && !cancelMode.IsDisabled(), "A usable training action replaces Cancel");
+		cancelMode.HandleMouseInput(releaseMode);
+		Console.WriteLine($"MODE_CANCEL_REBIND afterExit={string.Join(",", issued.Select(o => o.OrderString))} focus={cancelMode.HasMouseFocus}");
+		Require(!cancelMode.HasMouseFocus && issued.Count == 0, "Releasing the previous Cancel must not start production");
+		Require(cancelMode.HandleMouseInput(press), "A fresh press can train");
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(issued.Count == 1 && issued[0].OrderString == "StartProduction" && issued[0].Subject == sanctuary &&
+			issued[0].ExtraData == 1 && issued[0].TargetString == "worker", "Only a fresh click starts training");
+		issued.Clear();
+		world.OrderGenerator = rally;
+		Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press), "Hold Cancel in the same mode");
+		panel.Tick();
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(!cancelMode.HasMouseFocus && world.OrderGenerator != rally && issued.Count == 0, "A stable Cancel still exits rally mode");
+		foreach (var tick in new[] { false, true })
+		{
+			world.OrderGenerator = new AbilityOrderGenerator(sanctuary, "SetRallyPoint", targetString: null);
+			Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press), "Press Cancel before replacing the target mode");
+			var next = new AbilityOrderGenerator(sanctuary, "SetRallyPoint", targetString: null);
+			world.OrderGenerator = next;
+			if (tick)
+				panel.Tick();
+			cancelMode.HandleMouseInput(releaseMode);
+			Require(!cancelMode.HasMouseFocus && world.OrderGenerator == next && issued.Count == 0,
+				"A held Cancel cannot dismiss a replacement mode even before the next tick");
+			world.CancelInputMode();
+		}
+
+		world.OrderGenerator = new AbilityOrderGenerator(sanctuary, "SetRallyPoint", targetString: null);
+		Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press), "Hold Cancel before an immediate exit");
+		world.CancelInputMode();
+		var normal = world.OrderGenerator;
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(!cancelMode.HasMouseFocus && world.OrderGenerator == normal && issued.Count == 0,
+			"Releasing before rebinding must leave the default generator intact");
+		panel.Tick();
+
+		var unfinished = world.CreateActor("house",
+			[new OwnerInit(local), new LocationInit(new CPos(17, 16)), new UnderConstructionInit()]);
+		world.Selection.Remove(sanctuary);
+		world.Selection.Add(unfinished);
+		Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press), "Hold Cancel on the unfinished house");
+		panel.Tick();
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(!cancelMode.HasMouseFocus && issued.Count == 1 && issued[0].OrderString == UnderConstruction.CancelOrderID &&
+			issued[0].Subject == unfinished, "A stable press still cancels the selected site");
+		issued.Clear();
+		Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press), "Press Cancel on the unfinished house");
+		world.Selection.Remove(unfinished);
+		world.Selection.Add(sanctuary);
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(!cancelMode.HasMouseFocus && issued.Count == 0, "Do not cancel a deselected site before the next UI tick");
+		world.Selection.Remove(sanctuary);
+		world.Selection.Add(unfinished);
+		Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press), "Hold construction Cancel");
+		world.Selection.Remove(unfinished);
+		world.Selection.Add(sanctuary);
+		panel.Tick();
+		cancelMode.HandleMouseInput(releaseMode);
+		Console.WriteLine($"SITE_CANCEL_REBIND afterSwitch={string.Join(",", issued.Select(o => o.OrderString))}");
+		Require(!cancelMode.HasMouseFocus && issued.Count == 0, "A construction Cancel cannot turn into training");
+		Require(cancelMode.Visible && cancelMode.HandleMouseInput(press), "The replacement action accepts a new press");
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(issued.Count == 1 && issued[0].OrderString == "StartProduction" && issued[0].Subject == sanctuary &&
+			issued[0].ExtraData == 1 && issued[0].TargetString == "worker", "A new press trains one worker after switching sites");
+		issued.Clear();
+		unfinished.Dispose();
+
+		var turret = Spawn("tower", local, 17, 15);
+		world.Selection.Remove(sanctuary);
+		world.Selection.Add(turret);
+		DefenseAttackOrderGenerator Aim() => new(turret, turret.Trait<PwDefenseAttack>());
+		void HoldDefenseCancel()
+		{
+			world.OrderGenerator = Aim();
+			Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press) && cancelMode.HasMouseFocus,
+				"Press Cancel while the tower is targeting");
+		}
+
+		HoldDefenseCancel();
+		panel.Tick();
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(!cancelMode.HasMouseFocus && world.OrderGenerator is not DefenseAttackOrderGenerator && issued.Count == 0,
+			"A stable tower Cancel ends targeting without issuing an order");
+		var preserved = true;
+		foreach (var tick in new[] { false, true })
+		{
+			HoldDefenseCancel();
+			var replacement = Aim();
+			world.OrderGenerator = replacement;
+			if (tick)
+				panel.Tick();
+			cancelMode.HandleMouseInput(releaseMode);
+			Console.WriteLine($"DEFENSE_CANCEL replace tick={tick} preserved={world.OrderGenerator == replacement}");
+			preserved &= world.OrderGenerator == replacement && !cancelMode.HasMouseFocus && issued.Count == 0;
+			world.CancelInputMode();
+		}
+
+		HoldDefenseCancel();
+		world.Selection.Remove(turret);
+		world.Selection.Add(sanctuary);
+		panel.Tick();
+		Require(cancelMode.Visible && !cancelMode.IsDisabled(), "Training replaces tower Cancel");
+		cancelMode.HandleMouseInput(releaseMode);
+		Console.WriteLine($"DEFENSE_CANCEL afterSwitch={string.Join(",", issued.Select(o => o.OrderString))}");
+		Require(!cancelMode.HasMouseFocus && issued.Count == 0, "A held tower Cancel cannot train a unit");
+		Require(preserved, "A held tower Cancel cannot dismiss a replacement targeting session");
+		Require(cancelMode.HandleMouseInput(press), "A fresh training press works after leaving the tower");
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(issued.Count == 1 && issued[0].OrderString == "StartProduction" && issued[0].Subject == sanctuary &&
+			issued[0].ExtraData == 1 && issued[0].TargetString == "worker", "A fresh click trains one worker");
+		issued.Clear();
+		foreach (var tick in new[] { false, true })
+		{
+			world.Selection.Remove(sanctuary);
+			world.Selection.Add(turret);
+			panel.Tick();
+			Require(cancelMode.Visible && !cancelMode.IsDisabled() && cancelMode.HandleMouseInput(press) &&
+				cancelMode.HasMouseFocus, "Hold the tower Attack button");
+			world.Selection.Remove(turret);
+			world.Selection.Add(sanctuary);
+			if (tick)
+				panel.Tick();
+			cancelMode.HandleMouseInput(releaseMode);
+			Console.WriteLine($"DEFENSE_ATTACK tick={tick} targeting={world.OrderGenerator is DefenseAttackOrderGenerator} orders={issued.Count}");
+			Require(!cancelMode.HasMouseFocus && world.OrderGenerator is not DefenseAttackOrderGenerator && issued.Count == 0,
+				"A held tower Attack cannot start targeting or training after switching buildings");
+		}
+
+		world.Selection.Remove(sanctuary);
+		world.Selection.Add(turret);
+		panel.Tick();
+		Require(cancelMode.HandleMouseInput(press) && cancelMode.HasMouseFocus, "Hold Attack before reselecting the tower");
+		world.Selection.Remove(turret);
+		world.Selection.Add(sanctuary);
+		world.Selection.Remove(sanctuary);
+		world.Selection.Add(turret);
+		panel.Tick();
+		cancelMode.HandleMouseInput(releaseMode);
+		var revived = world.OrderGenerator is DefenseAttackOrderGenerator;
+		Console.WriteLine($"DEFENSE_RESELECT targeting={revived}");
+		if (revived)
+			world.CancelInputMode();
+		Require(!cancelMode.HasMouseFocus && issued.Count == 0, "Tower reselection releases the press without orders");
+
+		var foundation = world.CreateActor("tower",
+			[new OwnerInit(local), new LocationInit(new CPos(18, 16)), new UnderConstructionInit()]);
+		world.Selection.Remove(turret);
+		world.Selection.Add(foundation);
+		Require(CancelButton() == cancelMode && cancelMode.HandleMouseInput(press) && cancelMode.HasMouseFocus,
+			"Hold construction Cancel before this tower completes");
+		// Exercise the completion callback without advancing other production in this fixture.
+		var construction = foundation.Trait<UnderConstruction>();
+		typeof(UnderConstruction).GetMethod("Complete", Internal).Invoke(construction, [foundation]);
+		panel.Tick();
+		Require(construction.IsComplete && foundation.Trait<PwDefenseAttack>().CanAim(foundation) &&
+			cancelMode.Visible && !cancelMode.IsDisabled(), "The same tower now offers Attack");
+		cancelMode.HandleMouseInput(releaseMode);
+		Console.WriteLine($"DEFENSE_COMPLETE targeting={world.OrderGenerator is DefenseAttackOrderGenerator}");
+		Require(!cancelMode.HasMouseFocus && world.OrderGenerator is not DefenseAttackOrderGenerator && issued.Count == 0,
+			"Completing the same building must not turn Cancel into Attack");
+		Require(!revived, "Reselecting the tower must not restore an old press");
+		world.Selection.Remove(foundation);
+		foundation.Dispose();
+		world.Selection.Add(turret);
+		panel.Tick();
+		Require(cancelMode.HandleMouseInput(press), "A fresh tower attack press works");
+		panel.Tick();
+		cancelMode.HandleMouseInput(releaseMode);
+		Require(world.OrderGenerator is DefenseAttackOrderGenerator selectedTower && selectedTower.Tower == turret &&
+			!cancelMode.HasMouseFocus && issued.Count == 0, "Stable tower attack selects the correct source");
+		world.CancelInputMode();
+		world.Selection.Remove(turret);
+		world.Selection.Add(sanctuary);
+		panel.Tick();
+		Console.WriteLine("ATTACK_DEFENSE_REBIND PASS");
+		turret.Dispose();
+		Console.WriteLine("CANCEL_DEFENSE_REBIND PASS");
+		cancelMode.Bounds = bounds;
+	});
+	Console.WriteLine("MODE_CANCEL_REBIND PASS");
 	BindStrip();
 	Require(icons.All(i => !i.IsVisible()) && !stripRoot.Get("PROGRESS_BACK").IsVisible(), "Empty training clears the row");
 	var second = Spawn("primitive-sanctuary", local, 15, 11);
@@ -808,6 +1666,7 @@ void CheckResearchPanel()
 	Cancel(sanctuary, "panel-worker");
 	Require(!RefreshSelection() && !icons[0].IsVisible(), "Removing the last training entry restores the stat rows immediately");
 	Console.WriteLine("QUEUE_GESTURES_MIXED PASS");
+	CheckRally(sanctuary, widget, panel);
 	world.Selection.Remove(sanctuary);
 	sanctuary.Dispose();
 

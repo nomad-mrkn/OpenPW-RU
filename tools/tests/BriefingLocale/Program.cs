@@ -1,11 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 using OpenRA;
 
 static class BriefingLocale
 {
-	static readonly BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
+	const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
 	static int failures;
 
 	static void Set(string field, string locale, string source)
@@ -21,6 +26,143 @@ static class BriefingLocale
 		if (!ok)
 			failures++;
 		Console.WriteLine($"{(ok ? "PASS" : "FAIL")}\t{label}\t{(actual == null ? "fallback" : string.IsNullOrWhiteSpace(actual) ? "blank" : "localized")}");
+	}
+
+	sealed record Package(string Name) : OpenRA.FileSystem.IReadOnlyPackage
+	{
+		public IEnumerable<string> Contents => throw new NotSupportedException();
+		public Stream GetStream(string filename) => throw new NotSupportedException();
+		public bool Contains(string filename) => throw new NotSupportedException();
+		public OpenRA.FileSystem.IReadOnlyPackage OpenPackage(string filename, OpenRA.FileSystem.FileSystem context) =>
+			throw new NotSupportedException();
+		public void Dispose() { }
+	}
+
+	static void CheckMenu(string catalogRoot)
+	{
+		const string Header = "Stage\nTitle: Synthetic\nObjective: Hold";
+		const string Source = "#0\r\nFirst [word]\r\nsecond line\r\n\r\nLast line";
+		const string Intro = "briefing-0.png|";
+		var converter = typeof(OpenRA.Mods.Pw.AssetInstaller.Campaign);
+		var pages = (List<(int Picture, string Text)>)converter.GetMethod("Pages", PrivateStatic).Invoke(null, [Source]);
+		var page = pages.Single().Text;
+		var paragraphs = converter.GetMethod("StoryParagraphs", PrivateStatic).Invoke(null, [Source]);
+		var messages = converter.GetMethod("BriefingFtl", PrivateStatic).Invoke(null, ["P01", Header, paragraphs]).ToString();
+		Set("mapFluentBundle", "en", messages + "objective = Hold\n");
+		var briefing = FluentProvider.GetMessage("pw-campaign-briefing");
+		Check("menu-converter", Header + "\n\nFirst word second line\n\nLast line", briefing);
+		var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(page))).ToLowerInvariant();
+		var method = Assembly.Load("OpenRA.Mods.Common").GetType("OpenRA.Mods.Common.Widgets.Logic.GameInfoLogic", true)
+			.GetMethod("CampaignText", PrivateStatic);
+
+		var map = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
+		map.RequiresMod = "pw";
+		map.Categories = ["Campaign"];
+		map.Visibility = MapVisibility.MissionSelector;
+		void Rules(string body, string header = Header, bool extra = false, string index = "0")
+		{
+			var items = new List<MiniYamlNode> { new(index, body.Replace("\n", "\\n")) };
+			if (extra)
+				items.Add(new MiniYamlNode("1", "briefing-1.png|Extra"));
+			var trait = new MiniYamlNode("PwBriefing", null, [
+				new MiniYamlNode("Header", header.Replace("\n", "\\n")),
+				new MiniYamlNode("Pages", null, items)]);
+			map.RuleDefinitions = new MiniYaml(null, [new MiniYamlNode("world", null, [trait])]);
+		}
+
+		string Menu() => (((string, string, string))method.Invoke(null, [map])).Item3;
+		string Catalog(string locale) => File.ReadAllText(Path.Combine(catalogRoot, locale, "briefing.ftl")) + "\n" +
+			File.ReadAllText(Path.Combine(catalogRoot, locale, "ui.ftl"));
+		var russian = Catalog("ru");
+		var english = Catalog("en");
+		foreach (var tribe in new[] { "primitive", "elf", "demon", "tyrano" })
+		{
+			var mission = tribe + "-01";
+			var key = "pw-briefing-" + mission;
+			Set("modFluentBundle", "ru", russian);
+			var mod = OpenRA.MapCache.UnknownMap;
+			if (!mod.TryGetMessage(key + ".map-id", out var uid) || !mod.TryGetMessage(key + ".story-sha256", out var pin) ||
+				!mod.TryGetMessage(key + ".story", out var story) || string.IsNullOrWhiteSpace(story) ||
+				!mod.TryGetMessage(key, out var title) || pin.Length != 64 || uid.Length != 40)
+				throw new InvalidDataException(key);
+
+			void Identify(string name, string id)
+			{
+				typeof(Map).GetProperty("Package").SetValue(map, name == null ? null : new Package(name));
+				typeof(Map).GetProperty("Uid").SetValue(map, id);
+			}
+
+			Identify(mission, uid);
+			Rules(Intro + page);
+			var original = title + briefing[Header.Length..];
+			var expected = title + "\n\n" + story;
+			Check(mission + "-real-pin-rejects-synthetic", original, Menu());
+
+			// Bind only this test bundle to the synthetic page. Never edit the tracked catalog.
+			var fixture = russian.Replace(pin, digest);
+			Set("modFluentBundle", "ru", fixture);
+			Check(mission + "-paired-body", expected, Menu());
+			Set("modFluentBundle", "en", english);
+			Check(mission + "-english", null, Menu());
+			Set("modFluentBundle", "ru", fixture);
+			Identify(mission, new string('0', 40));
+			Check(mission + "-wrong-id", null, Menu());
+			Identify(mission + "-copy", uid);
+			Check(mission + "-renamed", null, Menu());
+			Identify(mission, uid);
+			Rules(Intro + page.Replace("word\nsecond", "word second"));
+			Check(mission + "-reflowed-page", original, Menu());
+			Rules(Intro + page, extra: true);
+			Check(mission + "-extra-page", original, Menu());
+			Rules(Intro + page, index: "1");
+			Check(mission + "-wrong-index", original, Menu());
+			Rules("briefing-1.png|" + page);
+			Check(mission + "-wrong-image", original, Menu());
+			Rules(Intro + page);
+			if (tribe != "tyrano")
+				continue;
+
+			foreach (var (label, suffix) in new[] { ("changed", "First word second line\n\nLast edit"),
+				("rewrapped", "First word\nsecond line\n\nLast line"), ("space", "First  word second line\n\nLast line"),
+				("paragraphs", "First word second line Last line") })
+			{
+				Set("mapFluentBundle", "en", "objective = Hold\npw-campaign-briefing =\n    " +
+					(Header + "\n\n" + suffix).Replace("\n", "\n    ") + "\n");
+				Check("menu-" + label, title + "\n\n" + suffix, Menu());
+			}
+
+			Set("mapFluentBundle", "en", "objective = Hold\npw-campaign-briefing =\n    " + Header.Replace("\n", "\n    ") + "\n");
+			Check("menu-header-only", title, Menu());
+			Rules(Intro + page, Header.Replace("Title:", "Caption:"));
+			Set("mapFluentBundle", "en", messages.Replace("Title:", "Caption:") + "objective = Hold\n");
+			Check("menu-changed-title-key", original, Menu());
+			var other = Header.Replace("Title:", "\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435:")
+				.Replace("Objective:", "\u0426\u0435\u043b\u044c:");
+			Rules(Intro + page, other);
+			Set("mapFluentBundle", "ru", messages.Replace("Title:", "\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435:")
+				.Replace("Objective:", "\u0426\u0435\u043b\u044c:") + "objective = Hold\n");
+			Check("menu-russian-source", null, Menu());
+			Rules(Intro + page);
+			Set("mapFluentBundle", "en", messages + "objective = Edited\n");
+			Check("menu-edited-objective", null, Menu());
+			Set("mapFluentBundle", "en", messages + "objective = Hold\n" + key + " = Spoof\n    .story-sha256 = " + digest + "\n    .story = Spoof\n");
+			Set("modFluentBundle", "ru", russian.Replace(".story-sha256", ".unused-digest"));
+			Check("menu-map-cannot-pin", original, Menu());
+			Set("modFluentBundle", "ru", fixture.Replace(".story =", ".unused-story ="));
+			Check("menu-map-cannot-translate", original, Menu());
+			Set("modFluentBundle", "ru", fixture);
+			map.Visibility = MapVisibility.Lobby;
+			Check("menu-lobby", null, Menu());
+			map.Visibility = MapVisibility.MissionSelector;
+			map.Categories = ["Campaign", "Custom"];
+			Check("menu-custom-category", null, Menu());
+			map.Categories = ["Campaign"];
+			map.RequiresMod = "other";
+			Check("menu-other-mod", null, Menu());
+			map.RequiresMod = "pw";
+			Identify(null, uid);
+			Check("menu-no-package", null, Menu());
+		}
 	}
 
 	static int Main(string[] args)
@@ -60,25 +202,41 @@ static class BriefingLocale
 			var path = Path.Combine(args[0], locale);
 			Set("modFluentBundle", locale, File.ReadAllText(Path.Combine(path, "briefing.ftl")) + "\n" +
 				File.ReadAllText(Path.Combine(path, "ui.ftl")));
+			var seen = new HashSet<string>(StringComparer.Ordinal);
 			foreach (var tribe in new[] { "primitive", "elf", "demon", "tyrano" })
 			{
-				var mission = tribe + "-01";
-				var key = "pw-briefing-" + mission;
-				var uid = Id;
-				string title = null;
-				if (locale == "ru")
+				for (var number = 1; number <= 12; number++)
 				{
-					if (!FluentProvider.TryGetMessage(key + ".map-id", out uid) || uid.Length != 40 ||
-						!FluentProvider.TryGetMessage(key, out title) || string.IsNullOrWhiteSpace(title))
-						throw new InvalidDataException(key);
-				}
+					var mission = FormattableString.Invariant($"{tribe}-{number:00}");
+					var key = "pw-briefing-" + mission;
+					var uid = Id;
+					string title = null;
+					if (locale == "ru")
+					{
+						if (!FluentProvider.TryGetMessage(key + ".map-id", out uid) || uid.Length != 40 ||
+							!uid.All(Uri.IsHexDigit) || !seen.Add(uid) ||
+							!FluentProvider.TryGetMessage(key + ".story-sha256", out var hash) || hash.Length != 64 ||
+							!hash.All(char.IsAsciiHexDigitLower) ||
+							!FluentProvider.TryGetMessage(key, out title) || string.IsNullOrWhiteSpace(title))
+							throw new InvalidDataException(key);
 
-				Check($"{locale}-{mission}", title, Labels(mission, uid).Header);
-				Check($"{locale}-{mission}-copy", null, Labels(mission, Other).Header);
-				Check($"{locale}-{mission}-button", locale == "ru" ? "Продолжить" : null, Labels(mission, uid).Continue);
+						foreach (var suffix in new[] { "-title", "-objective", ".menu-title", ".story" })
+							if (!FluentProvider.TryGetMessage(key + suffix, out var value) ||
+								!value.Any(c => c >= '\u0400' && c <= '\u04ff') || value.Any(char.IsAsciiLetter))
+								throw new InvalidDataException(key + suffix);
+					}
+					else if (FluentProvider.TryGetMessage(key + ".map-id", out _) ||
+						FluentProvider.TryGetMessage(key + ".story", out _))
+						throw new InvalidDataException(key);
+
+					Check($"{locale}-{mission}", title, Labels(mission, uid).Header);
+					Check($"{locale}-{mission}-copy", null, Labels(mission, Other).Header);
+					Check($"{locale}-{mission}-button", locale == "ru" ? "Продолжить" : null, Labels(mission, uid).Continue);
+				}
 			}
 		}
 
+		CheckMenu(args[0]);
 		return failures == 0 ? 0 : 1;
 	}
 }

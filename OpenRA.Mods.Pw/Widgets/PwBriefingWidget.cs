@@ -307,7 +307,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			var window = OnWindow(area);
 			if (translatedStory)
 			{
-				// Measure the same Unicode runs we draw, in window pixels. Leave room for the shadow.
+				// Measure the same Unicode runs we draw, in window pixels. Leave room for the outline on both sides.
 				// A DPI change updates the same SpriteFont in place, even at a fixed logical width.
 				var windowScale = Game.Renderer.WindowScale;
 				if (translatedLines == null || translatedWidth != window.Width || translatedFont != font || translatedScale != windowScale)
@@ -337,7 +337,7 @@ namespace OpenRA.Mods.Pw.Widgets
 						continue;
 
 					if (translatedStory)
-						font.DrawTextWithShadow(translatedLines[i], new Vector2(window.X + 1, screenY + top * scale), color, Color.Black, 1);
+						font.DrawTextWithContrast(translatedLines[i], new Vector2(window.X + 1, screenY + top * scale), color, Color.Black, 1);
 					else
 						DrawGlyphs(font, storyLines[i].Glyphs, area.X, top, color);
 				}

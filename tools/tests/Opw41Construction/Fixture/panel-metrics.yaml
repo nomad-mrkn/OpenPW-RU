@@ -1,4 +1,5 @@
 Panel:
+	DefaultCursor: default
 	ButtonDepth: 0
 	ButtonFont: Regular
 	ButtonTextColor: FFFFFF

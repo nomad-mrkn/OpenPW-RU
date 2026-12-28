@@ -163,20 +163,21 @@ diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/Repla
  
  		public readonly int TickCount;
  		public readonly int FinalGameTick;
-@@ -38,6 +47,12 @@
+@@ -38,6 +47,13 @@
  		{
  			Filename = replayFilename;
  			var metadata = ReplayMetadata.Read(replayFilename);
 +			var info = metadata?.GameInfo;
 +			// Automated mission recordings can close before FinalGameTick is populated.
-+			// A completed mission needs the last local ticks. Only the simulation can report the result.
-+			var soloResult = Game.IsHeadless && info is { Mod: "pw", FinalGameTick: 0, Players.Count: 1 } &&
-+				info.Players[0] is { IsHuman: true, IsBot: false, Outcome: WinState.Won or WinState.Lost, DisconnectFrame: 0 };
-+			var inspect = Game.VerifySoloReplay || soloResult;
++			// Even without a tick limit, an unfinished mission must process the last order before reporting exhaustion.
++			var soloMission = Game.IsHeadless && info is { Mod: "pw", FinalGameTick: 0, Players.Count: 1 } &&
++				info.Players[0] is { IsHuman: true, IsBot: false, DisconnectFrame: 0 } &&
++				info.Players[0].Outcome is WinState.Won or WinState.Lost or WinState.Undefined;
++			var inspect = Game.VerifySoloReplay || soloMission;
  
  			// Parse replay data into a struct that can be fed to the game in chunks
  			// to avoid issues with all immediate orders being resolved on the first tick.
-@@ -45,18 +60,48 @@
+@@ -45,18 +61,48 @@
  			{
  				var packets = new List<(int ClientId, byte[] Packet)>();
  				var chunk = new Chunk();
@@ -225,12 +226,12 @@ diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/Repla
  					packets.Add((client, packet));
  
  					if (packet.Length > 4 && (packet[4] == (byte)OrderType.Disconnect || packet[4] == (byte)OrderType.SyncHash))
-@@ -88,6 +133,41 @@
+@@ -88,6 +134,41 @@
  						TickCount = Math.Max(TickCount, frame);
  					}
  				}
 +
-+				FinishSolo = Game.VerifySoloReplay || (soloResult && LobbyInfo?.Clients.Count == 1 &&
++				FinishSolo = Game.VerifySoloReplay || (soloMission && LobbyInfo?.Clients.Count == 1 &&
 +					LobbyInfo.Clients[0] is { IsBot: false, IsObserver: false } clientInfo &&
 +					clientInfo.Index == info.Players[0].ClientIndex && LobbyInfo.GlobalSettings.EnableSingleplayer &&
 +					!LobbyInfo.GlobalSettings.Dedicated && !string.IsNullOrEmpty(info.MapUid) &&
@@ -249,7 +250,7 @@ diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/Repla
 +
 +				if (FinishSolo)
 +				{
-+					if (soloResult)
++					if (soloMission && info.Players[0].Outcome != WinState.Undefined)
 +						RecordedOutcome = info.Players[0].Outcome;
 +
 +					var clients = LobbyInfo?.Clients.Where(c => !c.IsBot).ToArray();
@@ -267,7 +268,7 @@ diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/Repla
  			}
  
  			// Use the metadata's FinalGameTick if available, otherwise fall back to TickCount: a game that was
-@@ -95,11 +175,30 @@
+@@ -95,11 +176,30 @@
  			// From OpenRA-RL (yxc20089/OpenRA@9b271c1).
  			FinalGameTick = metadata?.GameInfo?.FinalGameTick ?? TickCount;
  
@@ -298,7 +299,7 @@ diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/Repla
  		void IConnection.StartGame() { }
  
  		// Do nothing: ignore locally generated orders
-@@ -108,6 +207,15 @@
+@@ -108,6 +208,15 @@
  
  		void IConnection.SendSync(int frame, int syncHash, ulong defeatState)
  		{

@@ -85,7 +85,8 @@ jobs:
           path: dist/*
 
       - name: Publish the release
-        if: github.ref_type == 'tag'
+        # Keep the locally verified v0.7.1-RU binaries and their published SHA256SUMS intact.
+        if: github.ref_type == 'tag' && github.ref_name != 'v0.7.1-RU'
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*

@@ -55,6 +55,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		Rectangle terrainBounds;
 		MouseButton pressedButton;
 		IOrderGenerator pressedGenerator;
+		int pressedSelection;
 
 		[ObjectCreator.UseCtor]
 		public PwMinimapWidget(World world, WorldRenderer worldRenderer)
@@ -224,26 +225,37 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			var generator = world.OrderGenerator;
 			var inside = EventBounds.Contains(mi.Location);
-			var enabled = (bool)OpenField.GetValue(radar);
+			var enabled = (bool)OpenField.GetValue(radar) && world.LocalPlayer != null && !world.LocalPlayer.Spectating;
 
 			if (HasMouseFocus && mi.Event == MouseInputEvent.Up && mi.Button == pressedButton)
 			{
 				var sameMode = generator == pressedGenerator;
+				// A new group must not inherit the press. Cancellation still belongs to the active mode.
+				var sameSelection = world.Selection.Hash == pressedSelection;
+				var issue = generator is PwUnitOrderGenerator
+					? sameSelection && mi.Button == MouseButton.Right
+					: sameSelection || TargetingButtons.IsCancel(mi);
 				YieldMouseFocus(mi);
-				if (inside && enabled && sameMode && (generator is PwAttackMoveOrderGenerator || mi.Button == MouseButton.Right))
+				if (inside && enabled && sameMode && issue)
 					IssueOrders(TargetCell(mi.Location), mi);
 
 				return true;
 			}
 
-			if (!inside || !enabled || world.LocalPlayer == null || world.LocalPlayer.Spectating
-				|| generator is not (PwUnitOrderGenerator { ActionButton: MouseButton.Right } or PwAttackMoveOrderGenerator))
+			// Keep the first button's capture until its release, including outside the radar.
+			if (HasMouseFocus && mi.Event is MouseInputEvent.Down or MouseInputEvent.Up && mi.Button is MouseButton.Left or MouseButton.Right)
+				return true;
+
+			if (!inside || !enabled
+				|| generator is not (PwUnitOrderGenerator { ActionButton: MouseButton.Right } or PwAttackMoveOrderGenerator
+					or AbilityOrderGenerator { IsRally: true }))
 				return false;
 
 			if (mi.Event == MouseInputEvent.Down && mi.Button is MouseButton.Left or MouseButton.Right && TakeMouseFocus(mi))
 			{
 				pressedButton = mi.Button;
 				pressedGenerator = generator;
+				pressedSelection = world.Selection.Hash;
 				if (generator is PwUnitOrderGenerator && mi.Button == MouseButton.Left)
 					worldRenderer.Viewport.Center(map.CenterOfCell(TargetCell(mi.Location)));
 				return true;
