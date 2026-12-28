@@ -91,6 +91,16 @@ foreach (var id in new[] { "Unit128", "Unit2", "Unit37", "Unit56", "Unit58" })
 Select();
 CheckEmpty();
 CheckHeroLabel();
+var idle = Game.ModData.Cursors["pw-idle"];
+Check(idle.Start == 64 && idle.Length == 1, "Idle pointer stays on frame 64");
+foreach (var (action, first) in new[] { ("move", 64), ("attack", 40) })
+	for (var frame = 0; frame < 8; frame++)
+	{
+		var cursor = Game.ModData.Cursors[$"pw-{action}-{frame}"];
+		Check(cursor.Start == first + frame && cursor.Length == 1 && cursor.Src == idle.Src &&
+			cursor.Hotspot == idle.Hotspot, $"{action} frame {frame} keeps the idle hotspot");
+	}
+
 Check(hud.SelectionArea.Right < hud.RadarArea.Left && hud.RadarArea.Right < hud.CommandArea.Left,
 	"Selection, radar and orders occupy separate columns");
 Check(Ui.Root.Get("RADAR").Bounds.ToRectangle() == hud.RadarArea, "Radar uses the HUD aperture");
@@ -515,9 +525,16 @@ void CheckStats(string fluentKey, string valueKey, int value, int max)
 
 void CheckHeroLabel()
 {
-	var text = ((IRenderAnnotations)hero).RenderAnnotations(chief, renderer).OfType<UITextRenderable>().Single();
-	var field = typeof(UITextRenderable).GetField("text", BindingFlags.Instance | BindingFlags.NonPublic);
-	Check((string)field.GetValue(text) == heroName, "World label persists with and without selection");
+	var label = ((IRenderAnnotations)hero).RenderAnnotations(chief, renderer).Single();
+	var fields = label.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic);
+	T Value<T>() => (T)fields.Single(f => f.FieldType == typeof(T)).GetValue(label);
+	Check(label.IsDecoration && label.Pos == chief.CenterPosition && Value<string>() == heroName,
+		"World label persists with and without selection");
+	var font = Game.Renderer.Fonts["Small"];
+	var size = font.Measure(heroName);
+	var top = chief.Trait<ISelectionDecorations>().GetDecorationOrigin(chief, renderer, "Top", int2.Zero);
+	Check(Value<SpriteFont>() == font && Value<int2>() == top - new int2(size.X / 2, size.Y + 3),
+		"The chief's name is centered three pixels above the top anchor");
 }
 
 void CheckWorldCue(Actor actor, bool selected)

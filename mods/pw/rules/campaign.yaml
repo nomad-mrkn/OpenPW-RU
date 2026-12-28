@@ -47,6 +47,7 @@ primitive-chief:
 	PwCampaignHero:
 		RequiresCondition: jarrmyn
 		Name: actor-primitive-jarrmyn.name
+		LabelOffset: 0,-3
 		StartingLevel: 2
 		HidePlacedBonuses: true
 		# P01 OBC Unit128, current mana at +0x24.
@@ -58,6 +59,7 @@ elf-angelelf:
 		Mission: elf-01
 		MapUid: 7f584020ce0a1ba95dbbaedf07c664b4ed832c75
 		PlacedActor: Unit116
+		LabelOffset: -10,4
 		Owner: Elf1
 		Exchanges: transmission-0, transmission-4, transmission-5
 
@@ -69,6 +71,7 @@ elf-wizard:
 	PwCampaignHero:
 		RequiresCondition: a-tamantar
 		Name: actor-story-a-tamantar.name
+		LabelOffset: -2,-2
 
 demon-devil:
 	ExternalCondition@STORY:
@@ -78,6 +81,7 @@ demon-devil:
 	PwCampaignHero:
 		RequiresCondition: deca
 		Name: actor-story-deca.name
+		LabelOffset: 0,7
 
 # Story items (Item.itm records 10-22: the Dragon's Pearl, the Sword of Jurrasic, ...): placed by a mission's script
 # (action 2, scripts/campaign.lua) on the ground, as JW2_07 I<nn>.spz. Nobody equips them: the human's units take

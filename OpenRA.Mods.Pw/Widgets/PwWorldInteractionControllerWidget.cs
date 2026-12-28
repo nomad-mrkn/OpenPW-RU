@@ -31,6 +31,14 @@ namespace OpenRA.Mods.Pw.Widgets
 
 	public sealed class PwWorldInteractionControllerWidget : WorldInteractionControllerWidget
 	{
+		// Eight highlights per cycle. The stock ground hover starts halfway through
+		// the gold sequence and the A command starts at the first red highlight.
+		const int CycleMilliseconds = 1140;
+		static readonly string[] MoveFrames = Enumerable.Range(0, 8).Select(i => $"pw-move-{i}").ToArray();
+		static readonly string[] AttackFrames = Enumerable.Range(0, 8).Select(i => $"pw-attack-{i}").ToArray();
+		string previousCursor;
+		long cursorStarted;
+
 		readonly WorldRenderer worldRenderer;
 		int2 down;
 
@@ -53,6 +61,25 @@ namespace OpenRA.Mods.Pw.Widgets
 			Id = stock.Id;
 			base.Initialize(args);
 			Bounds = stock.Bounds;
+		}
+
+		public override string GetCursor(int2 screenPos)
+		{
+			var cursor = base.GetCursor(screenPos);
+			var now = Game.RunTime;
+			if (cursor != previousCursor)
+			{
+				previousCursor = cursor;
+				cursorStarted = now;
+			}
+
+			var phase = (int)((now - cursorStarted) % CycleMilliseconds * 8 / CycleMilliseconds);
+			return cursor switch
+			{
+				"move" => MoveFrames[(phase + 4) % 8],
+				"attack" => AttackFrames[phase],
+				_ => cursor
+			};
 		}
 
 		public override bool HandleMouseInput(MouseInput mi)

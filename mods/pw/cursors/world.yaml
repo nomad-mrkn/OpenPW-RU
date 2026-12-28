@@ -5,3 +5,69 @@ Cursors:
 			Start: 64
 			X: -15
 			Y: -15
+
+# The player viewport times these frames independently of the UI cursor clock.
+		pw-move-0:
+			Start: 64
+			X: -15
+			Y: -15
+		pw-move-1:
+			Start: 65
+			X: -15
+			Y: -15
+		pw-move-2:
+			Start: 66
+			X: -15
+			Y: -15
+		pw-move-3:
+			Start: 67
+			X: -15
+			Y: -15
+		pw-move-4:
+			Start: 68
+			X: -15
+			Y: -15
+		pw-move-5:
+			Start: 69
+			X: -15
+			Y: -15
+		pw-move-6:
+			Start: 70
+			X: -15
+			Y: -15
+		pw-move-7:
+			Start: 71
+			X: -15
+			Y: -15
+		pw-attack-0:
+			Start: 40
+			X: -15
+			Y: -15
+		pw-attack-1:
+			Start: 41
+			X: -15
+			Y: -15
+		pw-attack-2:
+			Start: 42
+			X: -15
+			Y: -15
+		pw-attack-3:
+			Start: 43
+			X: -15
+			Y: -15
+		pw-attack-4:
+			Start: 44
+			X: -15
+			Y: -15
+		pw-attack-5:
+			Start: 45
+			X: -15
+			Y: -15
+		pw-attack-6:
+			Start: 46
+			X: -15
+			Y: -15
+		pw-attack-7:
+			Start: 47
+			X: -15
+			Y: -15

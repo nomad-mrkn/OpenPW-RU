@@ -15,7 +15,6 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using OpenRA.Graphics;
-using OpenRA.Mods.Common.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Primitives;
@@ -27,6 +26,9 @@ namespace OpenRA.Mods.Pw.Traits
 	[Desc("The named campaign hero's tooltip, overhead label and starting portrait level.")]
 	public class PwCampaignHeroInfo : TooltipInfo
 	{
+		[Desc("Name offset in UI pixels from the top decoration anchor.")]
+		public readonly int2 LabelOffset = int2.Zero;
+
 		public readonly int StartingLevel = 1;
 
 		[Desc("Hide the placed attack and armor modifiers in this hero's selection panel.")]
@@ -63,19 +65,35 @@ namespace OpenRA.Mods.Pw.Traits
 		internal static bool CanLabel(Actor self) =>
 			!self.IsDead && self.IsInWorld && Ui.WidgetsVisible && !self.World.FogObscures(self);
 
-		internal static IRenderable Label(Actor self, WorldRenderer wr, string text)
+		// UITextRenderable always draws a one-pixel outline, even for transparent contrast colors.
+		sealed class HeroLabel(SpriteFont font, WPos pos, int2 origin, string text, int zOffset = 0)
+			: IRenderable, IFinalizedRenderable
 		{
-			var font = Game.Renderer.Fonts["TinyBold"];
+			public WPos Pos => pos;
+			public int ZOffset => zOffset;
+			public bool IsDecoration => true;
+			public IRenderable WithZOffset(int offset) => new HeroLabel(font, pos, origin, text, offset);
+			public IRenderable OffsetBy(in WVec vec) => new HeroLabel(font, pos + vec, origin, text, zOffset);
+			public IRenderable AsDecoration() => this;
+			public IFinalizedRenderable PrepareRender(WorldRenderer wr) => this;
+			public void Render(WorldRenderer wr) => font.DrawText(text, origin.ToVector2(), Color.White);
+			public void RenderDebugGeometry(WorldRenderer wr) { }
+			public Rectangle ScreenBounds(WorldRenderer wr) => Rectangle.Empty;
+		}
+
+		internal static IRenderable Label(Actor self, WorldRenderer wr, string text, int2 offset)
+		{
+			var font = Game.Renderer.Fonts["Small"];
 			var top = self.Trait<ISelectionDecorations>().GetDecorationOrigin(self, wr, "Top", int2.Zero);
 			var size = font.Measure(text);
-			var origin = top - new int2(size.X / 2, size.Y);
-			return new UITextRenderable(font, self.CenterPosition, origin.ToVector2(), 0, Color.White, text);
+			var origin = top + offset - new int2(size.X / 2, size.Y);
+			return new HeroLabel(font, self.CenterPosition, origin, text);
 		}
 
 		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
 		{
 			if (!IsTraitDisabled && CanLabel(self))
-				yield return Label(self, wr, FluentProvider.GetMessage(Info.Name));
+				yield return Label(self, wr, FluentProvider.GetMessage(Info.Name), ((PwCampaignHeroInfo)Info).LabelOffset);
 		}
 
 		bool IRenderAnnotations.SpatiallyPartitionable => true;
@@ -89,6 +107,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[FieldLoader.Require] public readonly string PlacedActor;
 		[FieldLoader.Require] public readonly string Owner;
 		[FieldLoader.Require] public readonly ImmutableArray<string> Exchanges = [];
+
+		[Desc("Name offset in UI pixels from the top decoration anchor.")]
+		public readonly int2 LabelOffset = int2.Zero;
 
 		public override object Create(ActorInitializer init) => new PwCampaignSpeaker(this);
 	}
@@ -154,7 +175,7 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			if (label.Length != 0)
-				yield return PwCampaignHero.Label(self, wr, label);
+				yield return PwCampaignHero.Label(self, wr, label, info.LabelOffset);
 		}
 
 		bool IRenderAnnotations.SpatiallyPartitionable => true;
