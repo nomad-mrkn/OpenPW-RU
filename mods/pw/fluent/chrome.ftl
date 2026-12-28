@@ -3,6 +3,11 @@ hotkey-description-pw-speed-options = Adjust game speed
 hotkey-description-pw-next-group = Select next group
 pw-message-prompt = Message>
 pw-speed-ok = OK
+pw-options-scroll-speed = Scroll speed
+pw-options-music-volume = Music
+pw-options-sound-volume = Sound
+pw-options-latency = Latency
+pw-options-pause = Pause game
 
 ## Shroud
 checkbox-fog-of-war =
@@ -42,7 +47,7 @@ notification-no-hq-hidden = { $player } has an HQ again: their army is hidden
 
 ## World
 options-starting-units =
-    .unlabeled = Unlabeled
+    .unlabeled = Standard
 
 ## ingame-observer.yaml
 options-game-speed-test = Test (5x, test maps)
@@ -148,7 +153,7 @@ tooltip-slot = { $name } ({ $cost } berries)
 tooltip-build = Takes { $time } s. Click, then click where to build.
 tooltip-build-needs = Needs { $needs }.
 tooltip-not-enough-berries = Not enough berries. Takes { $time } s to build.
-tooltip-train = Takes { $time } s. Click to queue one, right-click to cancel one.
+tooltip-train = Takes { $time } s. Click to queue one, Shift-click to cancel one.
 button-bar-menu = Menu
 button-bar-allies = Players and objectives
 button-bar-msg = Messages

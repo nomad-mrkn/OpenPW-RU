@@ -67,7 +67,8 @@ namespace OpenRA.Mods.Pw.Projectiles
 		readonly PwBulletInfo info;
 		readonly PwSplashGeometry geometry;
 		readonly HashSet<Actor> hitActors = [];
-		readonly WVec targetOffset;
+		WVec targetOffset;
+		readonly MeleeAttack launchOrder;
 
 		// The original hands a tracking shot without splash straight to its target (Pw.exe 0x4770f7 passes the target
 		// to the damage routine 0x457d4b): no one beside it is hurt. With splash, the damage spreads around it.
@@ -75,7 +76,7 @@ namespace OpenRA.Mods.Pw.Projectiles
 
 		// Fired at a unit (mode 2): if it is gone when the shot arrives, a shot without splash hurts no one (Pw.exe
 		// 0x477107 skips the damage for a dead target).
-		readonly bool tracking;
+		bool tracking;
 
 		bool exploded;
 
@@ -88,11 +89,14 @@ namespace OpenRA.Mods.Pw.Projectiles
 			this.info = info;
 			geometry = args.SourceActor.World.WorldActor.Trait<PwSplashGeometry>();
 			flightTicks = -info.LaunchDelay - ApproachTicks(info, args);
+			splash = args.Weapon.Warheads.Any(w => w is SpreadDamageWarhead s && s.Range != null);
+			if (info.PixelSteps && (info.Mode == 4 || (info.Mode == 2 && !splash))
+				&& args.SourceActor.CurrentActivity is MeleeAttack { CampaignScan: true } order)
+				launchOrder = order;
 
 			if (info.Mode == 2 && args.GuidedTarget.Type == TargetType.Actor)
 				targetOffset = target - args.GuidedTarget.Actor.CenterPosition;
 
-			splash = args.Weapon.Warheads.Any(w => w is SpreadDamageWarhead s && s.Range != null);
 			tracking = info.Mode == 2 && args.GuidedTarget.Type == TargetType.Actor;
 		}
 
@@ -139,7 +143,9 @@ namespace OpenRA.Mods.Pw.Projectiles
 				}
 
 				var aim = args.GuidedTarget.Type == TargetType.Actor ? args.GuidedTarget.CenterPosition : args.PassiveTarget;
-				var center = geometry.Center(args.GuidedTarget.Actor, aim);
+				var center = info.Mode == 4
+					? geometry.PiercingCenter(args.GuidedTarget.Actor, aim)
+					: geometry.Center(args.GuidedTarget.Actor, aim);
 				var start = geometry.Origin(args.SourceActor, origin, center) * PwSplashGeometry.Pixel;
 				var end = center * PwSplashGeometry.Pixel;
 				args.Source = new WPos(start.X, start.Y, origin.Z);
@@ -150,7 +156,10 @@ namespace OpenRA.Mods.Pw.Projectiles
 				return args;
 
 			var direction = args.PassiveTarget - args.Source;
-			var horizontalLength = direction.HorizontalLength;
+			// A pixel step consumes two pixels on the major axis, including diagonal shots.
+			var horizontalLength = info.PixelSteps
+				? Math.Max(Math.Abs(direction.X), Math.Abs(direction.Y))
+				: direction.HorizontalLength;
 			var range = Util.ApplyPercentageModifiers(args.Weapon.Range.Length, args.RangeModifiers ?? Array.Empty<int>());
 			if (horizontalLength == 0 || horizontalLength >= range)
 				return args;
@@ -177,12 +186,18 @@ namespace OpenRA.Mods.Pw.Projectiles
 
 		public override void Tick(World world)
 		{
+			var previous = target;
 			if (info.Mode == 2 && Args.GuidedTarget.Type == TargetType.Actor)
 				target = Args.GuidedTarget.Actor.CenterPosition + targetOffset;
 
 			if (info.PixelSteps)
 			{
-				TickPixelSteps(world);
+				// A whole flight stride runs before projectiles in the port.
+				// Sample travel against the pre-stride center, but keep the
+				// current target for impact, including death and miss checks.
+				var preStride = tracking && Args.GuidedTarget.Type == TargetType.Actor &&
+					Args.GuidedTarget.Actor.TraitOrDefault<PwAirStride>() is { Striding: true };
+				TickPixelSteps(world, preStride ? previous : target);
 				return;
 			}
 
@@ -200,16 +215,52 @@ namespace OpenRA.Mods.Pw.Projectiles
 				CheckPath(world, from, pos);
 		}
 
-		void TickPixelSteps(World world)
+		// A campaign unit can lose its target during windup and select another
+		// before releasing the shot. Target changes end when the first batch moves.
+		void UpdateLaunchTarget()
+		{
+			var actor = Args.SourceActor;
+			if (actor.IsDead || !actor.IsInWorld || launchOrder != actor.CurrentActivity
+				|| launchOrder.IsCanceling || Args.GuidedTarget.Actor is not { IsDead: true }
+				|| ((IMeleeEngagement)launchOrder).Engaged is not { IsDead: false, IsInWorld: true } next
+				|| !next.CanBeViewedByPlayer(actor.Owner) || actor.Owner.RelationshipWith(next.Owner) != PlayerRelationship.Enemy)
+				return;
+
+			var candidate = Target.FromActor(next);
+			var range = new WDist(Util.ApplyPercentageModifiers(Args.Weapon.Range.Length, Args.RangeModifiers ?? Array.Empty<int>()));
+			if (!candidate.IsValidFor(actor) || !Args.Weapon.IsValidAgainst(candidate, actor.World, actor)
+				|| !candidate.IsInRange(actor.CenterPosition, range))
+				return;
+
+			Args.GuidedTarget = candidate;
+			PrepareShot(info, Args);
+			lastPos = pos = source = Args.Source;
+			target = Args.PassiveTarget;
+			if (info.Mode == 2)
+			{
+				tracking = true;
+				targetOffset = target - next.CenterPosition;
+			}
+
+			Args.Facing = (target - source).Yaw;
+		}
+
+		void TickPixelSteps(World world, WPos aim)
 		{
 			Animation?.Tick();
 			var tick = flightTicks++;
 			if (tick < 0 || tick % PwTime.TicksPerOriginal != 0)
 				return;
 
+			if (tick == 0 && launchOrder != null)
+			{
+				UpdateLaunchTarget();
+				aim = target;
+			}
+
 			// 0x477347 advances a full batch on the launch tick. The step after
 			// the closest point ends flight, even if it starts a new batch.
-			var delta = new int2(target.X - source.X, target.Y - source.Y) / PwSplashGeometry.Pixel;
+			var delta = new int2(aim.X - source.X, aim.Y - source.Y) / PwSplashGeometry.Pixel;
 			var span = Math.Max(1, Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)));
 			var batch = PwTime.Ticks(info.Speed[0].Length) / (2 * PwSplashGeometry.Pixel);
 			var steps = (1 + tick / PwTime.TicksPerOriginal) * batch;

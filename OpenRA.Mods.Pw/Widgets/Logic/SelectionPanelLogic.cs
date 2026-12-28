@@ -39,6 +39,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly WorldRenderer worldRenderer;
 		readonly Widget panel;
 		InterfaceBarWidget bar;
+		PwTrainingStrip training;
 		readonly SelectionPortraitWidget portrait;
 		readonly ButtonWidget portraitButton;
 		readonly LabelWithTooltipWidget healing;
@@ -198,6 +199,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			bar ??= Ui.Root.GetOrNull<InterfaceBarWidget>("INTERFACE_BAR");
 			var selected = world.Selection.Actors.Where(a => a.IsInWorld && !a.IsDead).ToArray();
 
+			// Bind and lay out both panels before choosing which stats fit this tick.
+			if (bar != null && training == null && panel.Parent?.GetOrNull("TRAINING_PANEL") is { } root)
+				training = new PwTrainingStrip(root, worldRenderer);
+
+			var wide = training?.Refresh(world, panel, bar.SelectionArea, bar.Scale, TrainingSprite) == true;
+
 			// The container stays visible (a hidden widget's logic doesn't tick); its contents come and go.
 			if (selected.Length == 0)
 			{
@@ -210,9 +217,20 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var r = panel.Bounds;
 			var k = bar?.Scale ?? 1f;
 			if (selected.Length == 1)
-				ShowOne(selected[0], r.Width, k);
+				ShowOne(selected[0], r.Width, k, wide);
 			else
 				ShowMany(selected, r.Width, k);
+		}
+
+		Sprite TrainingSprite(string name)
+		{
+			var actorInfo = world.Map.Rules.Actors[name];
+			var image = actorInfo.TraitInfoOrDefault<RenderSpritesInfo>()?.Image ?? actorInfo.Name;
+			var iconSequence = actorInfo.TraitInfo<BuildableInfo>().Icon;
+			var sequences = world.Map.Sequences;
+			return sequences.Images.Contains(image) && sequences.HasSequence(image, iconSequence)
+				? sequences.GetSequence(image, iconSequence).GetSprite(0)
+				: null;
 		}
 
 		static void Hide(IEnumerable<Widget> widgets)
@@ -231,7 +249,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			meatAmount.Visible = meatIcon.Visible = meatButton.Visible = morale.Visible = detector.Visible = false;
 		}
 
-		void ShowOne(Actor actor, int width, float k)
+		void ShowOne(Actor actor, int width, float k, bool wide)
 		{
 			Hide(icons);
 			HideSingle();
@@ -289,6 +307,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				return;
 			}
 
+			// The producer's queue uses the rows below its name beside the portrait.
+			if (wide)
+				return;
+
 			var column = Px(58);
 			var remaining = width - Px(126);
 			if (levels != null)
@@ -331,7 +353,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			// P01 shows the hero's type stats while the placed unit deals 40 per hit.
 			// Remove only the map's initial offsets, keeping earned bonuses and upgrades.
-			var placement = PwCampaignHero.For(actor) == null ? null : actor.TraitOrDefault<PwPlacedStats>();
+			var placement = PwCampaignHero.For(actor)?.Info is PwCampaignHeroInfo { HidePlacedBonuses: true }
+				? actor.TraitOrDefault<PwPlacedStats>() : null;
 			var defense = Armor(actor) - (placement?.PlacedArmor ?? 0);
 			var armament = actor.TraitsImplementing<Armament>().FirstOrDefault();
 			if (armament != null)

@@ -2,6 +2,7 @@
 # at 0x360. Muzzles use the eight firing directions at 0x38c, clockwise from north.
 world:
 	PwSplashGeometry:
+		PiercingTopRow: tyrano-nest
 		Centers:
 			primitive-buildman: 2,-3
 			primitive-powerman: 1,-13

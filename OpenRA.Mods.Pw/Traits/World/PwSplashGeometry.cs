@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using OpenRA.GameRules;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Projectiles;
 using OpenRA.Traits;
 
@@ -24,6 +25,9 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		[Desc("Unit hit rectangle centres relative to the actor position.")]
 		public readonly Dictionary<string, int2> Centers = [];
+
+		[Desc("Buildings where piercing shots aim at the centre of the first footprint row.")]
+		public readonly ImmutableArray<string> PiercingTopRow = [];
 
 		[Desc("Projectile origins in the eight directions clockwise from north.")]
 		public readonly Dictionary<string, ImmutableArray<int2>> Muzzles = [];
@@ -54,6 +58,16 @@ namespace OpenRA.Mods.Pw.Traits
 			actor != null && info.Centers.TryGetValue(actor.Info.Name, out var offset) ? offset : int2.Zero;
 
 		internal int2 Center(Actor actor, WPos position) => Pixels(position) + Offset(actor);
+
+		internal int2 PiercingCenter(Actor actor, WPos position)
+		{
+			if (actor == null || !info.PiercingTopRow.Contains(actor.Info.Name)
+				|| actor.Info.TraitInfoOrDefault<BuildingInfo>() is not { } building)
+				return Center(actor, position);
+
+			var rise = WDist.FromCells(building.Dimensions.Y - 1).Length / (2 * Pixel);
+			return Pixels(actor.CenterPosition) - new int2(0, rise);
+		}
 
 		static int MuzzleFacing(int2 delta)
 		{

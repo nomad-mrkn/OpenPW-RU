@@ -41,6 +41,26 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 	}
 
+	[Desc("Measure mobile target range between the original hit rectangle centres.")]
+	public sealed class PwCenterArmamentInfo : ArmamentInfo
+	{
+		public override object Create(ActorInitializer init) => new PwCenterArmament(init.Self, this);
+	}
+
+	public sealed class PwCenterArmament(Actor self, PwCenterArmamentInfo info) : PwOrderedArmament(self, info)
+	{
+		readonly Actor source = self;
+
+		internal override bool UsesOrderedRange(in Target target) =>
+			target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>();
+
+		internal override bool IsInOrderedRange(WPos origin, in Target target, WDist range)
+		{
+			var geometry = source.World.WorldActor.Trait<PwSplashGeometry>();
+			return geometry.Distance(target.Actor, geometry.Center(source, origin)) * PwSplashGeometry.Pixel <= range.Length;
+		}
+	}
+
 	public abstract class PwOrderedArmament(Actor self, ArmamentInfo info) : Armament(self, info)
 	{
 		WDist? orderedRange;

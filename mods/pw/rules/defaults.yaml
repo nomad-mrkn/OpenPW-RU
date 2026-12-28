@@ -53,6 +53,7 @@
 	PwArmor:
 	RevealsShroud:
 	AttackMove:
+		AttackMoveCursor: attack
 	# The Attack command goes on to the enemies at the place, for a unit whose walk there ended blocked by others.
 	PwAttackMoveFinish:
 	# Back and forth between two places, attack-moving (the command panel's Patrol).
@@ -500,7 +501,7 @@
 ^AirAttack:
 	PwAttackRecovery:
 	PwTakeOff:
-	AttackAircraft:
+	PwAttackAircraft:
 		AttackType: Hover
 		FacingTolerance: 128
 		PauseOnCondition: petrified || stunned || bubbled
@@ -2196,7 +2197,7 @@
 
 ^DisguisableArmedFlyer:
 	Inherits: ^DisguisableFlyer
-	AttackAircraft:
+	PwAttackAircraft:
 		RequiresCondition: !disguised
 	AutoTarget:
 		MinimumScanTimeInterval: 6

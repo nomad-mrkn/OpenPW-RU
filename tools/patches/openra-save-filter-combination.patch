@@ -1,0 +1,17 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+@@ -614,11 +614,8 @@
+ 			}
+ 
+ 			// Duration
+-			if (filter.Duration != DurationType.Any)
+-			{
+-				if (!entry.Duration.HasValue)
+-					return true;
+-
++			if (filter.Duration != DurationType.Any && entry.Duration.HasValue)
++			{
+ 				var minutes = entry.Duration.Value.TotalMinutes;
+ 				switch (filter.Duration)
+ 				{

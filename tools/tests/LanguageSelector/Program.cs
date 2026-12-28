@@ -49,6 +49,20 @@ try
 				FluentProvider.GetMessage("label-pw-settings-language"));
 			Equal("Русский", FluentProvider.GetMessage("options-pw-settings-language.ru"));
 			Equal("English", FluentProvider.GetMessage("options-pw-settings-language.en"));
+			Equal(expected == "ru", FluentProvider.TryGetMessage("pw-briefing-continue", out var action));
+			if (expected == "ru")
+				Equal("Продолжить", action);
+
+			foreach (var tribe in new[] { "primitive", "elf", "tyrano", "demon" })
+			{
+				Equal(expected == "ru", FluentProvider.TryGetMessage($"pw-briefing-{tribe}-01", out var header));
+				if (expected == "ru")
+				{
+					Equal(FluentProvider.GetMessage($"button-campaign-{tribe}") + ", миссия 1", header.Split('\n')[0]);
+					Equal(true, header.Contains("\nЦель: ", StringComparison.Ordinal) && !header.Any(char.IsAsciiLetter));
+				}
+			}
+
 			pw.ModFiles.UnmountAll();
 		}
 

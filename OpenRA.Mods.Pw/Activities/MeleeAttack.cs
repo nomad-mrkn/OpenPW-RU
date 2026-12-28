@@ -61,6 +61,8 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly int checkInterval;
 		readonly bool groupWise;
 		readonly bool hunting;
+		readonly bool campaignScan;
+		readonly bool campaignWorker;
 
 		bool attackedOrdered;
 		int ticksToCheck;
@@ -69,7 +71,9 @@ namespace OpenRA.Mods.Pw.Activities
 		Actor engaged;
 
 		Actor IMeleeEngagement.Engaged => engaged;
-		internal bool Pursuing => ChildActivity is PwRangedPursuit;
+		internal WPos? ApproachPoint { get; set; }
+		internal bool Pursuing => ChildActivity is PwRangedPursuit { Approaching: true };
+		internal bool CampaignScan => campaignScan;
 
 		// The original stops on contact. Keep that launch point for the remaining
 		// swings of this order even as Mobile finishes moving to the cell centre.
@@ -92,11 +96,67 @@ namespace OpenRA.Mods.Pw.Activities
 			this.groupWise = groupWise;
 			this.hunting = hunting;
 			mobile = self.Trait<Mobile>();
-			orderedArmament = !groupWise && !hunting ? self.TraitOrDefault<PwOrderedArmament>() : null;
+			if (!groupWise && !hunting)
+			{
+				var direct = self.TraitOrDefault<PwOrderedArmament>();
+				if (direct is not PwCenterArmament)
+					orderedArmament = direct;
+			}
+			else if (groupWise && !forceAttack && !hunting && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>())
+			{
+				campaignScan = true;
+				campaignWorker = self.Info.HasTraitInfo<PwWorkerPlacementInfo>();
+				if (self.TraitOrDefault<PwCenterArmament>() is { } center)
+					orderedArmament = center;
+				else if (self.TraitOrDefault<PwRectangleArmament>() is { } rectangle && rectangle.UsesOrderedRange(target))
+					orderedArmament = rectangle;
+				else if (target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>()
+					&& attack.GetMaximumRangeVersusTarget(target) < MeleeReach)
+					ChildHasPriority = false;
+			}
+		}
+
+		internal bool ReachesBlockedTarget(CPos cell, WPos position)
+		{
+			if (!campaignWorker || engaged == null || engaged.Location != cell || !engaged.Info.HasTraitInfo<MobileInfo>())
+				return false;
+
+			var target = Target.FromActor(engaged);
+			return target.IsInRange(position, attack.GetMaximumRangeVersusTarget(target));
 		}
 
 		public override bool Tick(Actor self)
 		{
+			if (!ChildHasPriority && ChildActivity != null)
+			{
+				// A closer enemy can intercept a melee unit en route to a ranged defender.
+				if (!IsCanceling && !ChildActivity.IsCanceling && engaged != null && ordered.IsValidFor(self)
+					&& self.World.WorldTick % PwTime.TicksPerOriginal == 0
+					&& !ordered.IsInRange(self.CenterPosition, attack.GetMaximumRangeVersusTarget(ordered))
+					&& engaged.TraitOrDefault<AttackBase>() is { } victimAttack
+					&& victimAttack.GetMaximumRangeVersusTarget(Target.FromActor(self)) >= MeleeReach)
+				{
+					var distance = (ordered.CenterPosition - self.CenterPosition).HorizontalLengthSquared;
+					var next = self.World.FindActorsInCircle(self.CenterPosition, MeleeReach)
+						.Where(IsEnemy(self))
+						.Where(a => a != engaged && a.CurrentActivity is IMeleeEngagement other && other.Engaged == self
+							&& (a.CenterPosition - self.CenterPosition).HorizontalLengthSquared < distance)
+						.OrderBy(a => (a.CenterPosition - self.CenterPosition).HorizontalLengthSquared).ThenBy(a => a.ActorID)
+						.Select(Target.FromActor)
+						.FirstOrDefault(t => attack.ChooseArmamentsForTarget(t, false).Any() && !IsTaken(self, t) && CanFight(self, t));
+					if (next.Type == TargetType.Actor)
+					{
+						ChildActivity.Cancel(self);
+						ordered = next;
+						engaged = null;
+						attackedOrdered = false;
+					}
+				}
+
+				if (!TickChild(self))
+					return false;
+			}
+
 			if (IsCanceling)
 				return true;
 
@@ -107,6 +167,8 @@ namespace OpenRA.Mods.Pw.Activities
 				if (next.Type != TargetType.Actor)
 					return true;
 
+				// A blocked replacement may queue a fallback without setting engaged.
+				engaged = null;
 				ordered = next;
 				attackedOrdered = false;
 				ticksToCheck = 0;
@@ -136,8 +198,9 @@ namespace OpenRA.Mods.Pw.Activities
 				engaged = ordered.Type == TargetType.Actor ? ordered.Actor : null;
 				var range = attack.GetMaximumRangeVersusTarget(ordered);
 				if (!groupWise && !hunting && engaged != null && range >= MeleeReach && orderedArmament == null &&
-					engaged.Info.HasTraitInfo<MobileInfo>() && !ordered.IsInRange(self.CenterPosition, range) &&
-					PwRangedPursuit.TryCreate(self, ordered, range, out var pursuit))
+					(engaged.Info.HasTraitInfo<MobileInfo>() || engaged.Info.HasTraitInfo<AircraftInfo>()) &&
+					!ordered.IsInRange(self.CenterPosition, range) &&
+					PwRangedPursuit.TryCreate(self, ordered, range, ApproachPoint ?? ordered.CenterPosition, forceAttack, out var pursuit))
 				{
 					QueueChild(pursuit);
 					QueueChild(new Attack(self, ordered, true, forceAttack, targetLineColor));
@@ -169,7 +232,11 @@ namespace OpenRA.Mods.Pw.Activities
 			var armament = OrderedArmament(target, range);
 			// Test contact after each original walk frame. The cell path remains
 			// the fallback when terrain, a blocker or a moving target interrupts pursuit.
-			if (!groupWise && !hunting && target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>()
+			if (campaignScan && armament == null && range >= MeleeReach && target.Type == TargetType.Actor
+				&& target.Actor.Info.HasTraitInfo<MobileInfo>() && !target.IsInRange(self.CenterPosition, range)
+				&& PwRangedPursuit.TryCreate(self, target, range, target.CenterPosition, force, out var pursuit))
+				QueueChild(pursuit);
+			else if ((!groupWise || campaignScan) && !hunting && target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>()
 				&& range > WDist.Zero && !IsInRange(self.CenterPosition, target, range, armament)
 				&& self.TraitOrDefault<IPwApproach>() is { } stride)
 			{
@@ -182,7 +249,8 @@ namespace OpenRA.Mods.Pw.Activities
 					QueueChild(approach);
 			}
 
-			if (target.Type == TargetType.Actor && range < MeleeReach && !IsInRange(self.CenterPosition, target, range, armament))
+			if (target.Type == TargetType.Actor && range < MeleeReach && armament is not PwCenterArmament
+				&& !IsInRange(self.CenterPosition, target, range, armament))
 			{
 				if (target.Actor.Info.HasTraitInfo<BuildingInfo>() && attack is Traits.PwMeleeAttack { HasStructureReach: true } melee)
 				{
@@ -193,12 +261,26 @@ namespace OpenRA.Mods.Pw.Activities
 				}
 				else if (armament is PwRectangleArmament rectangle)
 					QueueChild(new MoveToRectangle(self, target, rectangle, targetLineColor));
-				else if (orderedArmament is PwRectangleArmament foot && foot.HasBounds(target))
+				// Recheck reach after a worker stride before centering for a cell move.
+				else if (campaignWorker && target.Actor.Info.HasTraitInfo<MobileInfo>() ||
+					orderedArmament is PwRectangleArmament foot && foot.HasBounds(target))
 					QueueChild(new MoveToSide(self, target, range, targetLineColor));
 				else if (!ReachesDiagonal(range) && target.Actor.Info.HasTraitInfo<BuildingInfo>())
 					QueueChild(MoveToFootprint(self, target, range, targetLineColor));
 				else
 					QueueChild(mobile.MoveToTarget(self, target, targetLineColor: targetLineColor));
+			}
+
+			// An in-range direct order starts on the next full step. A cell-based
+			// approach also needs a walk step; CHR pursuit handles its own timing.
+			if (!groupWise && !hunting && range >= MeleeReach && target.Type == TargetType.Actor &&
+				target.Actor.TraitOrDefault<Mobile>() is { } victimMobile &&
+				!victimMobile.CurrentMovementTypes.HasMovementType(MovementType.Horizontal))
+			{
+				if (target.IsInRange(self.CenterPosition, range))
+					QueueChild(new Wait(PwTime.TicksPerOriginal - 1));
+				else if (self.TraitOrDefault<IPwApproach>() == null)
+					QueueChild(new Wait(PwTime.Ticks(2) - 1));
 			}
 
 			QueueChild(armament != null
@@ -298,6 +380,10 @@ namespace OpenRA.Mods.Pw.Activities
 		// Count friendly attackers against those sides, including the ones already standing there.
 		bool IsTaken(Actor self, in Target target)
 		{
+			// A ranged attacker does not occupy a melee contact cell.
+			if (campaignScan && attack.GetMaximumRangeVersusTarget(target) >= MeleeReach)
+				return false;
+
 			var count = Attackers(self, target.Actor);
 			if (count >= MaxAttackersPerTarget)
 				return true;
@@ -348,11 +434,24 @@ namespace OpenRA.Mods.Pw.Activities
 		Target NextOfGroup(Actor self)
 		{
 			var position = self.CenterPosition;
-			return self.World.FindActorsInCircle(lastTargetPosition, WDist.FromCells(searchRadius))
+			var next = self.World.FindActorsInCircle(lastTargetPosition, WDist.FromCells(searchRadius))
 				.Where(IsEnemy(self))
 				.OrderBy(a => (a.CenterPosition - position).LengthSquared).ThenBy(a => a.ActorID)
 				.Select(Target.FromActor)
 				.FirstOrDefault(t => attack.ChooseArmamentsForTarget(t, false).Any());
+
+			// A defeated defender may leave a building closest to the last contact.
+			// Check the attacker's own sight for surviving defenders before switching to it.
+			if (campaignScan && next.Type == TargetType.Actor && next.Actor.Info.HasTraitInfo<BuildingInfo>()
+				&& self.TraitOrDefault<AutoTarget>() is { IsTraitDisabled: false } scanner)
+			{
+				var candidate = scanner.ScanForTarget(self, true, true, ignoreScanInterval: true);
+				if (candidate.Type == TargetType.Actor
+					&& attack.ChooseArmamentsForTarget(candidate, false).Any())
+					return candidate;
+			}
+
+			return next;
 		}
 
 		static Func<Actor, bool> IsEnemy(Actor self) => a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant

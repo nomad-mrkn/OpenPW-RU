@@ -33,6 +33,7 @@ namespace OpenRA.Mods.Pw.Traits
 		[VerifySync] int state;
 		[VerifySync] Actor neighbor;
 		[VerifySync] bool pixelPosition;
+		[VerifySync] bool settlingHold;
 
 		internal bool Striding => state == 21 || state == 73;
 
@@ -110,6 +111,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (!walk.Route(self))
 				return false;
 
+			settlingHold = false;
 			groupTick = self.World.WorldTick;
 			// On a cycle boundary this is the first step, before the next idle tick.
 			if (groupTick / 2 % IdleFrames == 0)
@@ -124,6 +126,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void EndWalk()
 		{
+			settlingHold = false;
 			groupTick = -1;
 			groupId = 0;
 			state = 0;
@@ -134,7 +137,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			if (groupTick >= 0 && (state == 21 ? self.CurrentActivity is not Walk : !self.IsIdle))
+			if (groupTick >= 0 && (state == 21 && !settlingHold ? self.CurrentActivity is not Walk : !self.IsIdle))
 				EndWalk();
 		}
 
@@ -229,13 +232,35 @@ namespace OpenRA.Mods.Pw.Traits
 
 			lastIdleTick = self.World.WorldTick;
 
-			if (groupTick < 0 || !CanSettle(self) || !StandardSpeed(self))
+			if (groupTick < 0 || !CanSettle(self, settlingHold) || !StandardSpeed(self))
 			{
 				if (groupTick >= 0)
 					EndWalk();
 
 				counter = Advance(counter, IdleFrames);
 				return;
+			}
+
+			// On Hold, finish only the contact already in progress. As with walking,
+			// process the higher slot first, then allow a single separation step.
+			if (settlingHold)
+			{
+				if (!PwHold.IsHolding(self) || neighbor == null || !neighbor.IsInWorld || neighbor.IsDead ||
+					neighbor.Owner != self.Owner || !PwHold.IsHolding(neighbor))
+				{
+					EndWalk();
+					return;
+				}
+
+				var peer = neighbor.Trait<PwWorkerSpacing>();
+				if (state != 73 && (!peer.settlingHold || !SameGroup(peer)))
+				{
+					EndWalk();
+					return;
+				}
+
+				if (neighbor.ActorID > self.ActorID && neighbor.IsIdle && peer.settlingHold && SameGroup(peer))
+					peer.AdvanceIdle(neighbor);
 			}
 
 			// A worker exit groups by the newest actor. Ordinary move groups
@@ -245,7 +270,9 @@ namespace OpenRA.Mods.Pw.Traits
 				peerAtExit.Trait<PwWorkerSpacing>().AdvanceIdle(peerAtExit);
 
 			Push(self);
-			if (state == 1)
+			if (settlingHold && state == 21)
+				state = 72;
+			else if (state == 1)
 			{
 				if (counter == 0)
 				{
@@ -280,6 +307,14 @@ namespace OpenRA.Mods.Pw.Traits
 				counter = Advance(counter, WalkFrames);
 				var offset = Step(Direction(WPos.Zero, WPos.Zero + new WVec(0, -Pixel, 0).Rotate(WRot.FromYaw(mobile.Facing))));
 				var next = self.CenterPosition + offset;
+				if (settlingHold)
+				{
+					if (Contact(self, next) == null)
+						Position(self, next);
+					EndWalk();
+					return;
+				}
+
 				var other = Contact(self, next);
 				if (other != null && other != neighbor && counter == 0)
 				{
@@ -388,6 +423,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 			bool AdvanceOne(Actor self)
 			{
+				if (worker.settlingHold && PwHold.IsHolding(self))
+					return true;
+
 				if (IsCanceling || worker.state != 21 || mobile.IsTraitDisabled || mobile.IsImmovable || PwHold.IsHolding(self))
 				{
 					worker.EndWalk();

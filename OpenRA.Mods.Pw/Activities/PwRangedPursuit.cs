@@ -12,6 +12,7 @@
 using System;
 using System.Linq;
 using OpenRA.Activities;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
@@ -21,14 +22,29 @@ namespace OpenRA.Mods.Pw.Activities
 	// Ranged pursuit samples reach before each CHR step. Allied units attacking
 	// the same target can pass through contact, even on a full-cell locomotor.
 	// Hand blocked paths and changed terrain back to the normal Attack child.
-	sealed class PwRangedPursuit(Mobile mobile, PwGroundStrideInfo gait, Target victim, WDist reach, int budget) : Activity
+	sealed class PwRangedPursuit(Mobile mobile, PwGroundStrideInfo gait, Target victim, WDist reach, WPos point, bool forceAttack, int budget) : Activity
 	{
 		const int Pixel = 32;
-		int frame;
+		int frame = gait.PursuitFrame;
 		int2 direction;
 		bool waiting;
+		WPos? destination;
 
-		public static bool TryCreate(Actor self, Target victim, WDist reach, out PwRangedPursuit pursuit)
+		void Route(Actor self, WPos goal)
+		{
+			var map = self.World.Map;
+			bool Known(CPos cell) => map.Contains(cell) && self.Owner.Shroud.IsExplored(cell);
+			bool Blocked(CPos cell) => !mobile.CanExistInCell(cell) || !mobile.CanStayInCell(cell)
+				|| self.World.ActorMap.GetActorsAt(cell).Any(a => a.Info.HasTraitInfo<BuildingInfo>() && a.CanBeViewedByPlayer(self.Owner));
+			var via = PwWorkerWaypoint.Find(self.Location, map.CellContaining(goal), Known, Blocked);
+			destination = via.HasValue ? goal : null;
+			point = via.HasValue ? map.CenterOfCell(via.Value) : goal;
+			direction = int2.Zero;
+		}
+
+		public bool Approaching { get; private set; } = true;
+
+		public static bool TryCreate(Actor self, Target victim, WDist reach, WPos point, bool forceAttack, out PwRangedPursuit pursuit)
 		{
 			pursuit = null;
 			var mobile = self.Trait<Mobile>();
@@ -37,7 +53,10 @@ namespace OpenRA.Mods.Pw.Activities
 				mobile.FromCell != mobile.ToCell || mobile.IsTraitDisabled || mobile.IsImmovable || mobile.IsTraitPaused)
 				return false;
 
-			pursuit = new PwRangedPursuit(mobile, gait, victim, reach, PwWorkerSpacing.Distance(self.CenterPosition, victim.CenterPosition) + 64);
+			pursuit = new PwRangedPursuit(mobile, gait, victim, reach, point, forceAttack, PwWorkerSpacing.Distance(self.CenterPosition, victim.CenterPosition) + 64);
+			if (self.CurrentActivity is MeleeAttack { CampaignScan: true })
+				pursuit.Route(self, point);
+
 			return true;
 		}
 
@@ -72,18 +91,55 @@ namespace OpenRA.Mods.Pw.Activities
 			if (mobile.IsTraitPaused)
 				return false;
 
+			if (!Approaching)
+			{
+				// Native attack stopped when the target moved out of reach. Never
+				// queue a cell-centering move while this weapon is recovering.
+				if (victim.IsInRange(self.CenterPosition, reach))
+					return true;
+
+				if (self.TraitsImplementing<ISpeedModifier>().Any(m => m is PwAttackRecovery && m.GetSpeedModifier() == 0))
+					return false;
+
+				frame = 0;
+				Approaching = true;
+				point = victim.CenterPosition;
+				direction = int2.Zero;
+				waiting = false;
+				return false;
+			}
+
 			waiting = !waiting;
 			if (waiting)
 				return false;
 
+			var push = self.TraitOrDefault<PwContactPush>();
+			if (push != null)
+			{
+				// Higher slots resolve their contact before this unit's stride.
+				foreach (var peer in self.World.FindActorsInCircle(self.CenterPosition, WDist.FromCells(4))
+					.Where(a => a.Owner == self.Owner && a.ActorID > self.ActorID && a.CurrentActivity is IMeleeEngagement other &&
+						other.Engaged == victim.Actor).OrderByDescending(a => a.ActorID))
+					peer.TraitOrDefault<PwContactPush>()?.Push(peer);
+				push.Push(self);
+			}
+
 			var pos = self.CenterPosition;
-			if (victim.IsInRange(pos, reach) || --budget == 0 ||
+			if (victim.IsInRange(pos, reach))
+			{
+				mobile.FinishedMoving(self);
+				Approaching = false;
+				QueueChild(new Attack(self, victim, false, forceAttack));
+				return false;
+			}
+
+			if (--budget == 0 ||
 				self.TraitsImplementing<ISpeedModifier>().Any(m => m is not PwDiagonalSpeed && m.GetSpeedModifier() != 100))
 				return true;
 
 			var map = self.World.Map;
 			if (direction == int2.Zero)
-				direction = PwWorkerSpacing.Direction(pos, victim.CenterPosition);
+				direction = PwWorkerSpacing.Direction(pos, point);
 
 			WPos Step(int2 d)
 			{
@@ -93,13 +149,42 @@ namespace OpenRA.Mods.Pw.Activities
 			}
 
 			var next = Step(direction);
-			if (map.CellContaining(next) != self.Location)
+			// Retain the order's first waypoint until a step would pass it.
+			var passed = direction == int2.Zero || PwWorkerSpacing.Distance(pos, point) < PwWorkerSpacing.Distance(next, point);
+			if (passed)
 			{
-				direction = PwWorkerSpacing.Direction(pos, victim.CenterPosition);
+				// The rejected step consumes a walk frame before the new heading.
+				frame = (frame + 1) % gait.East.Length;
+				if (destination is WPos goal)
+				{
+					Route(self, goal);
+					return false;
+				}
+
+				point = victim.CenterPosition;
+			}
+
+			if (passed || map.CellContaining(next) != self.Location)
+			{
+				var previous = direction;
+				direction = PwWorkerSpacing.Direction(pos, point);
+				if (direction == int2.Zero)
+					return true;
+
 				next = Step(direction);
 				var cell = map.CellContaining(next);
 				if (cell != self.Location && !ChangeCell(self, cell))
-					return true;
+				{
+					// Hold the previous heading when the turn would cut a blocked corner.
+					if (!destination.HasValue || direction == previous)
+						return true;
+
+					direction = previous;
+					next = Step(direction);
+					cell = map.CellContaining(next);
+					if (cell != self.Location && !ChangeCell(self, cell))
+						return true;
+				}
 			}
 
 			frame = (frame + 1) % gait.East.Length;

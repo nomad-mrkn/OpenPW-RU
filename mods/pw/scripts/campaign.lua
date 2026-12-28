@@ -148,7 +148,7 @@ end
 
 local function Look(x, y)
 	if x then
-		Camera.Position = ToWorld(x, y)
+		PwCampaign.CenterView(ToWorld(x, y))
 	end
 end
 
@@ -176,10 +176,8 @@ local function Win()
 
 	-- The ending story, read out by the map's "outro" music track; the mission is won when it has been told (or after
 	-- two minutes, should the music not play).
-	local won = false
 	local function Complete()
-		if not won then
-			won = true
+		if not Human.IsObjectiveCompleted(Objective) then
 			Human.MarkCompletedObjective(Objective)
 			EndHeadless(true)
 		end
@@ -189,7 +187,9 @@ local function Win()
 		Media.DisplayMessage(Message(Mission.Ending), "")
 	end
 
-	Media.PlayMusic("outro", Complete)
+	-- Audio completion depends on the local device. Record it before changing synchronized state.
+	PwCampaign.BeginOutro(Human, Objective)
+	Media.PlayMusic("outro", function() PwCampaign.OutroFinished(Human) end)
 	Trigger.AfterDelay(DateTime.Minutes(2), Complete)
 end
 
@@ -251,7 +251,7 @@ local Actions = {
 				text = string.gsub(text, "^(%S+ %S+,) ", "%1\n", 1)
 			end
 
-			PwCampaign.DisplayTransmission(text, Message(trigger.Speaker))
+			PwCampaign.DisplayTransmission(text, Message(trigger.Speaker), PwTime.Ticks(trigger.Duration))
 			ShowUntil[index] = Now + trigger.Duration
 		end
 
@@ -431,6 +431,15 @@ function WorldLoaded()
 
 	-- The intro narration is the map's "intro" music track, which PwRaceMusic plays first.
 	local camera = CPos.New(Mission.Camera[1], Mission.Camera[2])
+	if PwCampaign.MissionId == "demon-01" then
+		local wizard, devil = Member("Unit101"), Member("Unit2")
+		if wizard and wizard.Type == "elf-wizard" then
+			wizard.GrantCondition("a-tamantar")
+		end
+		if devil and devil.Type == "demon-devil" then
+			devil.GrantCondition("deca")
+		end
+	end
 	if PwCampaign.MissionId == "primitive-01" then
 		local chief = Member("Unit128")
 		if chief and chief.Type == "primitive-chief" and chief.Owner == Human then

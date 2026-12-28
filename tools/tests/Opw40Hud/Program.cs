@@ -49,7 +49,7 @@ typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 		$"Engine.LogDir={log}", $"Engine.ReplayDir={log}",
 	])]);
 
-foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "MISSION_01", "STARTGAME_BUTTON" })
+foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "STARTGAME_BUTTON" })
 	Ui.Root.Get<ButtonWidget>(id).OnClick();
 
 var mission = Game.ModData.MapCache.Single(m => m.Path != null && Path.GetFileName(m.Path.TrimEnd('/', '\\')) == "primitive-01");
@@ -137,9 +137,11 @@ Check(healthLabel.RenderBounds.Top >= portraitBounds.Bottom && manaLabel.RenderB
 Check(healthLabel.GetColor() == Color.FromArgb(0, 255, 0) && manaLabel.GetColor() == Color.FromArgb(0, 255, 255),
 	"Full HP is green and mana is cyan");
 if (size == "800,600")
-	Check(portraitBounds == new Rectangle(19, 518, 50, 50) && selection.Get("NAME").RenderBounds.Left == 75 &&
-		selection.Get("LEVEL").RenderBounds.Left == 79 && selection.Get("EXPERIENCE").RenderBounds.Left == 139,
-		"Native portrait, title and stat columns match the stock panel");
+	// The asymmetric radar leaves the native left panel at the atlas origin (16, 509).
+	Check(selection.RenderBounds == new Rectangle(16, 509, 294, 80) &&
+		portraitBounds == new Rectangle(18, 518, 50, 50) && selection.Get("NAME").RenderBounds.Left == 74 &&
+		selection.Get("LEVEL").RenderBounds.Left == 78 && selection.Get("EXPERIENCE").RenderBounds.Left == 138,
+		"Native portrait, title and stat columns align with the left panel");
 CheckStats("label-stat-hp", "hp", health.HP, health.MaxHP);
 CheckStats("label-stat-mana", "mana", mana.Mana, mana.Max);
 chief.InflictDamage(chief, new Damage(15));
@@ -224,8 +226,8 @@ for (var i = 0; i < groupActors.Length; i++)
 Check(group[0].Bounds.X == group[1].Bounds.X && group[0].RenderBounds.Bottom <= group[1].RenderBounds.Top,
 	"Group fills the first column from top to bottom");
 if (size == "800,600")
-	Check(group[0].Get("ICON").RenderBounds == new Rectangle(15, 513, 38, 38) &&
-		group[1].Get("ICON").RenderBounds == new Rectangle(15, 554, 38, 38), "Native group coordinates match stock");
+	Check(group[0].Get("ICON").RenderBounds == new Rectangle(14, 513, 38, 38) &&
+		group[1].Get("ICON").RenderBounds == new Rectangle(14, 554, 38, 38), "Native group coordinates align with the left panel");
 
 var fighterLevels = fighter.Trait<PwLevels>();
 var levelBefore = fighterLevels.Level;
@@ -287,7 +289,9 @@ TickUi();
 Check(training.Get("NEXT_ICON").IsVisible() && training.Get<LabelWidget>("NEXT_NUMBER").GetText() == "2" &&
 	training.Get("NEXT_ICON").RenderBounds.Left >= training.Get("ICON").RenderBounds.Right,
 	"The second job gets a numbered portrait beside the first");
-slots[0].OnRightClick();
+var cancelJob = slots.Single(s => s.IsVisible() && s.GetTooltipText() == FluentProvider.GetMessage("button-cancel"));
+Check(!cancelJob.IsDisabled() && slots[0].OnRightClick == null, "Use the dedicated cancel action for trained units");
+Press(cancelJob);
 WaitFor(() => queue.AllQueued().Count() == 1, "Second BuildMan is canceled");
 TickUi();
 Check(!training.Get("NEXT_ICON").IsVisible() && !training.Get("NEXT_NUMBER").IsVisible(), "Pending portrait clears on cancel");
@@ -318,7 +322,7 @@ var progress = selection.Get<SelectionConstructionWidget>("CONSTRUCTION");
 Check(progress.IsVisible() && progress.Progress > 0 && progress.Progress == work.Progress &&
 	healthLabel.GetColor() == Color.Red && !selection.Get("SUPPLY").IsVisible(), "Construction shows progress and critical HP without supply");
 if (size == "800,600")
-	Check(progress.RenderBounds == new Rectangle(126, 534, 133, 9), "Native construction track matches stock");
+	Check(progress.RenderBounds == new Rectangle(125, 534, 133, 9), "Native construction track aligns with the left panel");
 
 Select(house);
 Check(!progress.IsVisible(), "Construction clears when switching to a completed building");

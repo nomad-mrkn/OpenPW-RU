@@ -1,0 +1,55 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs b/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
+@@ -35,10 +35,16 @@
+ 
+ 		public static TimeSpan? GetGameDuration(GameSave save)
+ 		{
+-			if (save == null || save.GlobalSettings.GameTimestep <= 0 || save.LastOrdersFrame < 0)
++			var settings = save?.GlobalSettings;
++			if (settings == null || settings.GameTimestep <= 0 || settings.NetFrameInterval <= 0 || save.LastOrdersFrame < 0)
+ 				return null;
+ 
+-			return TimeSpan.FromMilliseconds((long)save.LastOrdersFrame * save.GlobalSettings.GameTimestep);
++			// Order frames span multiple ticks and may include pauses and buffered orders.
++			var frameMs = (long)settings.GameTimestep * settings.NetFrameInterval;
++			if (save.LastOrdersFrame > TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerMillisecond / frameMs)
++				return null;
++
++			return TimeSpan.FromTicks(save.LastOrdersFrame * frameMs * TimeSpan.TicksPerMillisecond);
+ 		}
+ 
+ 		public static string FormatGameDuration(TimeSpan? duration)
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+@@ -487,6 +487,11 @@
+ 			}
+ 		}
+ 
++		static string MapFilterText(string title, string anyText)
++		{
++			return string.IsNullOrEmpty(title) ? anyText : MapDisplayNames.Title(title);
++		}
++
+ 		void SetupSaveDependentFilters()
+ 		{
+ 			// Map name
+@@ -504,7 +509,7 @@
+ 					mapNames.Insert(0, null);
+ 
+ 					var anyText = ddb.GetText();
+-					ddb.GetText = () => string.IsNullOrEmpty(filter.MapName) ? anyText : filter.MapName;
++					ddb.GetText = () => MapFilterText(filter.MapName, anyText);
+ 					ddb.OnMouseDown = _ =>
+ 					{
+ 						ScrollItemWidget SetupItem(string option, ScrollItemWidget tpl)
+@@ -513,7 +518,7 @@
+ 								tpl,
+ 								() => string.Equals(filter.MapName, option, StringComparison.CurrentCultureIgnoreCase),
+ 								() => { filter.MapName = option; ApplyFilter(); });
+-							item.Get<LabelWidget>("LABEL").GetText = () => option ?? anyText;
++							item.Get<LabelWidget>("LABEL").GetText = () => MapFilterText(option, anyText);
+ 							return item;
+ 						}
+ 

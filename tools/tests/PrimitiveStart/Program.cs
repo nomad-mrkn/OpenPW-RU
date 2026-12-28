@@ -84,7 +84,7 @@ void Shot(string name)
 
 LabelWithTooltipWidget Label(string id) => Ui.Root.Get("SELECTION_PANEL").Get<LabelWithTooltipWidget>(id);
 
-foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "MISSION_01", "STARTGAME_BUTTON" })
+foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "STARTGAME_BUTTON" })
 	Ui.Root.Get<ButtonWidget>(id).OnClick();
 Wait(() => Ui.Root.Children.Any(c => c is PwBriefingWidget));
 Ui.Root.Children.OfType<PwBriefingWidget>().Single().HandleKeyPress(new KeyInput { Key = Keycode.ESCAPE, Event = KeyInputEvent.Down });

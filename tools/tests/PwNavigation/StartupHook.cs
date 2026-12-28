@@ -32,7 +32,7 @@ public static class StartupHook
 		Game.OnShellmapLoaded -= Start;
 		Game.RunAfterTick(() =>
 		{
-			foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "MISSION_01", "STARTGAME_BUTTON" })
+			foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "STARTGAME_BUTTON" })
 				Ui.Root.Get<ButtonWidget>(id).OnClick();
 
 			Wait(() => Ui.Root.Children.Any(c => c is PwBriefingWidget), () =>
@@ -117,8 +117,28 @@ public static class StartupHook
 	{
 		var speed = Ui.Root.Get("PLAYER_WIDGETS").LogicObjects.OfType<PwLocalSpeedLogic>().Single();
 		var initial = manager.SuggestedTimestep;
+		var hud = Ui.Root.Get("WORLD_ROOT");
+		Check(hud.TakeMouseFocus(default), "Simulate a captured mouse gesture");
+		try
+		{
+			Key(Keycode.F4);
+			Check(hud.HasMouseFocus && !world.PredictedPaused && Ui.Root.GetOrNull("PW_SPEED_PANEL") == null,
+				"F4 waits for a new press after mouse capture ends");
+		}
+		finally
+		{
+			hud.YieldMouseFocus(default);
+		}
+
 		Key(Keycode.F4);
 		var panel = Ui.Root.Get("PW_SPEED_PANEL");
+		Check(hud.IsVisible() && panel.HasKeyboardFocus, "F4 keeps the HUD visible behind the modal panel");
+		foreach (var key in new[] { Keycode.TAB, Keycode.F4, Keycode.F10 })
+		{
+			SendKey(key);
+			Check(panel.HasKeyboardFocus && hud.IsVisible() && world.Selection.Actors.SequenceEqual([chief]),
+				$"{key} leaves the speed panel open and the chief selected");
+		}
 		var slider = panel.Get<SliderWidget>("GAME_SPEED");
 		var current = slider.Value;
 		Check(slider.Ticks == 6 && world.PredictedPaused, $"F4 shows six speed stops, current index {current}");
@@ -129,11 +149,14 @@ public static class StartupHook
 			Frame("speed-increase", () =>
 			{
 				Key(Keycode.ESCAPE);
+				Check(hud.IsVisible() && Ui.KeyboardFocusWidget == null, "Escape returns input to the visible HUD");
 				Check(Ui.Root.GetOrNull("PW_SPEED_PANEL") == null && !world.PredictedPaused && speed.Selected == null &&
 					initial == manager.SuggestedTimestep, $"Cancel restores {initial} ms and resumes play");
 				Key(Keycode.F4);
 				Click(Ui.Root.Get("PW_SPEED_PANEL").Get("FASTER"));
 				Key(Keycode.RETURN);
+				Check(hud.IsVisible() && Ui.KeyboardFocusWidget == null && Ui.Root.GetOrNull("PW_SPEED_PANEL") == null,
+					"OK returns input to the visible HUD");
 				Game.RunAfterDelay(500, () =>
 				{
 					Check(!world.PredictedPaused && speed.Selected != null && manager.SuggestedTimestep == speed.Selected.Timestep &&
@@ -173,12 +196,16 @@ public static class StartupHook
 		});
 	}
 
-	static void Key(Keycode key, Modifiers modifiers = Modifiers.None, int taps = 1)
+	static void Key(Keycode key, Modifiers modifiers = Modifiers.None, int taps = 1) =>
+		Check(SendKey(key, modifiers, taps), $"Handled {modifiers} {key}");
+
+	static bool SendKey(Keycode key, Modifiers modifiers = Modifiers.None, int taps = 1)
 	{
 		var input = new KeyInput { Key = key, Modifiers = modifiers, MultiTapCount = taps, Event = KeyInputEvent.Down };
-		Check(Sync.RunUnsynced(world, () => Ui.HandleKeyPress(input)), $"Handled {modifiers} {key}");
+		var handled = Sync.RunUnsynced(world, () => Ui.HandleKeyPress(input));
 		input.Event = KeyInputEvent.Up;
 		Sync.RunUnsynced(world, () => Ui.HandleKeyPress(input));
+		return handled;
 	}
 
 	static void Click(Widget widget)

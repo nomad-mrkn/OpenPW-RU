@@ -53,7 +53,12 @@ namespace OpenRA.Mods.Pw.Traits
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			waitingFor = 0;
-			if (order.OrderString is "Stop" or PwHold.OrderID or PwHunter.OrderID)
+			if (order.OrderString == PwHold.OrderID && state == 21 && Contact(self, self.CenterPosition) is { } peer)
+			{
+				neighbor = peer;
+				settlingHold = true;
+			}
+			else if (order.OrderString is "Stop" or PwHold.OrderID or PwHunter.OrderID)
 				EndWalk();
 
 			// The two workers have distinct destinations inside one map cell. Mobile
@@ -110,8 +115,8 @@ namespace OpenRA.Mods.Pw.Traits
 			EndWalk();
 		}
 
-		bool CanSettle(Actor self) =>
-			!mobile.IsTraitDisabled && !mobile.IsTraitPaused && !mobile.IsImmovable && !PwHold.IsHolding(self);
+		bool CanSettle(Actor self, bool allowHold = false) =>
+			!mobile.IsTraitDisabled && !mobile.IsTraitPaused && !mobile.IsImmovable && (allowHold || !PwHold.IsHolding(self));
 
 		bool Overlap(WPos a, WPos b) =>
 			Math.Abs(a.X - b.X) < info.Width.Length && Math.Abs(a.Y - b.Y) < info.Height.Length;

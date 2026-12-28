@@ -11,11 +11,13 @@
 
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using OpenRA.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets;
 using OpenRA.Mods.Pw.Widgets.Logic;
-using OpenRA.Primitives;
+using OpenRA.Widgets;
 using OpenRA.Scripting;
 using OpenRA.Traits;
 
@@ -30,8 +32,17 @@ namespace OpenRA.Mods.Pw.Scripting
 		[Desc("The campaign map's folder name.")]
 		public string MissionId => Path.GetFileName(Context.World.Map.Package?.Name.TrimEnd('/', '\\'));
 
-		[Desc("Start the notification lifetime when the player can see the transmission.")]
-		public void DisplayTransmission(string text, string speaker)
+		[Desc("Center a scripted shot in the visible play area above the interface bar.")]
+		public void CenterView(WPos point)
+		{
+			var viewport = Context.WorldRenderer.Viewport;
+			viewport.Center(point);
+			if (Ui.Root.GetOrNull<InterfaceBarWidget>("INTERFACE_BAR") is { } bar)
+				viewport.Scroll(new Vector2(0, bar.RaisedBounds.Height * Game.Settings.Graphics.UIScale / 2f), false);
+		}
+
+		[Desc("Show a transmission for the given world ticks after briefing. Zero uses the standard chat timeout.")]
+		public void DisplayTransmission(string text, string speaker, int duration = 0)
 		{
 			if (string.IsNullOrEmpty(text))
 				return;
@@ -39,9 +50,9 @@ namespace OpenRA.Mods.Pw.Scripting
 			var world = Context.World;
 			var briefing = world.WorldActor.TraitOrDefault<PwBriefing>();
 			if (briefing is { Closed: false } && PwBriefingLogic.WillShow(world))
-				briefing.QueueTransmission(speaker, text);
+				briefing.QueueTransmission(speaker, text, duration);
 			else
-				TextNotificationsManager.AddMissionLine(speaker, text, Color.White);
+				PwBriefingLogic.DisplayTransmission(world, speaker, text, duration);
 		}
 
 		[Desc("Reveal the area around an actor to one player for the given number of world ticks.")]
@@ -63,6 +74,13 @@ namespace OpenRA.Mods.Pw.Scripting
 			var selected = world.LobbyInfo.GlobalSettings.OptionOrDefault("startingcash", defaultCash.ToStringInvariant());
 			return int.TryParse(selected, out var cash) && cash != defaultCash ? cash : scenarioAmount;
 		}
+
+		[Desc("Allow the winner's recorded outro notification to complete this objective.")]
+		public void BeginOutro(Player player, int objective) =>
+			player.PlayerActor.Trait<PwCampaignOutro>().Begin(objective);
+
+		[Desc("Submit the local audio completion as a simulation order.")]
+		public void OutroFinished(Player player) => PwCampaignOutro.Notify(player);
 
 		[Desc("Record this campaign mission as won (PwCampaignProgress), which opens the next one in the campaign menu.",
 			"Not in a replay.")]

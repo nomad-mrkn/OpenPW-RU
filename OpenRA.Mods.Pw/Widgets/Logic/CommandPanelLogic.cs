@@ -54,6 +54,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly HotkeyReference trainWorkerKey, gatheringKey, escapeKey;
 		Actor paletteBuilder;
 		int? openBuildingGroup;
+		int? trainingSelection;
+		(SlotButtonWidget Slot, ProductionItem Active, ProductionItem Target, int Position, int Selection) queueCancel;
 
 		// Keep the logical hotkey order. The stock first row puts Guard before Hold.
 		internal static int GridCell(int slot) => slot switch
@@ -113,6 +115,33 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		public override void Tick()
 		{
+			var previous = queueCancel;
+			queueCancel = default;
+			BindSlots();
+
+			// A held press and a cached tooltip belong to the same queue snapshot.
+			if (previous != queueCancel)
+			{
+				if (previous.Slot?.HasMouseFocus == true)
+					previous.Slot.CancelMousePress();
+				if (queueCancel.Slot?.HasMouseFocus == true)
+					queueCancel.Slot.CancelMousePress();
+
+				if (Ui.MouseOverWidget is SlotButtonWidget hovered && (hovered == previous.Slot || hovered == queueCancel.Slot))
+				{
+					if (hovered.IsVisible())
+						hovered.MouseEntered();
+					else
+						hovered.MouseExited();
+				}
+			}
+		}
+
+		bool HasInputModeCancel() => world.OrderGenerator is PwAttackMoveOrderGenerator or PatrolOrderGenerator or BuildAtCellOrderGenerator
+				or AbilityOrderGenerator { IsRally: true };
+
+		void BindSlots()
+		{
 			var selected = world.Selection.Actors.Where(CanCommand).ToArray();
 			var builder = selected.FirstOrDefault(a => a.TraitOrDefault<Builder>() != null);
 			var producer = selected.Length == 1 ? selected[0] : null;
@@ -127,17 +156,23 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 
 			slots[FirstAbilitySlot].IsVisible = firstAbilitySlotIsVisible;
+			// Do not transfer a held production action to a new selection, even after a round trip.
+			var discardPress = trainingSelection is int previous && (previous != world.Selection.Hash || queue == null || HasInputModeCancel());
+			trainingSelection = null;
+
 			// Clear the previous selection's mouse actions and contextual keys.
 			foreach (var slot in slots)
 			{
+				if (discardPress && slot.HasMouseFocus)
+					slot.CancelMousePress();
+
 				slot.Visible = false;
 				slot.OnRightClick = null;
 				slot.Key = NoKey;
 				slot.AlternateKey = null;
 			}
 
-			if (world.OrderGenerator is PwAttackMoveOrderGenerator or PatrolOrderGenerator or BuildAtCellOrderGenerator
-				or AbilityOrderGenerator { IsRally: true })
+			if (HasInputModeCancel())
 			{
 				openBuildingGroup = null;
 				ShowCancel(slots[OrderSlots], () => true, world.CancelInputMode);
@@ -588,6 +623,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					world.CancelInputMode();
 					openBuildingGroup = null;
 				});
+				slots[OrderSlots + types.Length].Key = escapeKey;
 			}
 
 			foreach (var (slot, actorInfo) in actions.Zip(types))
@@ -636,6 +672,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		void ShowTraining(Actor producer, ProductionQueue queue)
 		{
+			var selection = world.Selection.Hash;
+			trainingSelection = selection;
+			bool CanUseQueue() => !HasInputModeCancel() && CanCommand(producer) && queue.Enabled &&
+				world.Selection.Hash == selection && world.Selection.Contains(producer);
+
 			// Everything it trains, also what isn't available yet (greyed out, its tooltip says what it needs). Items with
 			// hidden prerequisites ("~": researched upgrades, ...) stay out of the list.
 			var techTree = producer.Owner.PlayerActor.Trait<TechTree>();
@@ -671,7 +712,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					var ordered = queue.AllQueued().ToArray();
 					var position = Array.FindIndex(ordered, q => q.Item == name);
 					if (research && position > 0)
-						return $"#{position}";
+						return $"#{position + 1}";
 
 					var queued = ordered.Where(q => q.Item == name).ToList();
 					if (queued.Count == 0)
@@ -690,30 +731,85 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					? FluentProvider.GetMessage("tooltip-train", "time", Seconds(actorInfo))
 					: FluentProvider.GetMessage("tooltip-build-needs", "needs", missing));
 
-				// Click queues one; right click, or Shift+click, cancels one (the last of its kind in the queue: the one
-				// in training when it is the only one, and its cost comes back). OnMouseUp is left alone: the button
-				// calls OnClick from it.
+				// A pending upgrade may be removed and requeued under the same name before the order arrives.
+				void CancelMatching()
+				{
+					if (!CanUseQueue())
+						return;
+
+					if (research && queue is PwProductionQueue pw)
+					{
+						var entry = queue.AllQueued().LastOrDefault(item => item.Item == name);
+						if (entry != null)
+							pw.CancelEntry(entry);
+					}
+					else
+						world.IssueOrder(Order.CancelProduction(producer, name, 1));
+				}
+
+				// Shift-click cancels the last matching order. Right-clicking Train leaves the queue intact.
 				slot.OnClick = () =>
 				{
 					if (Game.GetModifierKeys().HasModifier(Modifiers.Shift))
-						world.IssueOrder(Order.CancelProduction(producer, name, 1));
-					else
+						CancelMatching();
+					else if (CanUseQueue())
 						world.IssueOrder(Order.StartProduction(producer, name, 1));
 				};
-				slot.OnRightClick = () => world.IssueOrder(Order.CancelProduction(producer, name, 1));
+
+				if (!actorInfo.HasTraitInfo<IMoveInfo>())
+					slot.OnRightClick = CancelMatching;
 			}
 
 			var active = queue.CurrentItem();
-			if (active != null && world.Map.Rules.Actors[active.Item].HasTraitInfo<PwUpgradeInfo>()
-				&& actions.FirstOrDefault(s => !s.Visible) is { } cancel)
+			if (active == null)
+				return;
+
+			var researchOnly = world.Map.Rules.Actors[active.Item].HasTraitInfo<PwUpgradeInfo>();
+			var training = queue as PwProductionQueue;
+			if (!researchOnly && (training == null || !PwTrainingStrip.Expanded(queue)))
+				return;
+
+			var cancel = actions.Skip(researchOnly ? 0 : SlotColumns).FirstOrDefault(s => !s.Visible);
+			if (cancel == null)
+				return;
+
+			// Only research can be cancelled during an upgrade. Count all entries for the position.
+			(ProductionItem Entry, int Position) FindTarget()
 			{
-				ShowCancel(cancel, () => queue.CurrentItem() == active, () =>
+				(ProductionItem, int) result = default;
+				var index = 0;
+				foreach (var item in queue.AllQueued())
 				{
-					var latest = queue.AllQueued().LastOrDefault(item => world.Map.Rules.Actors[item.Item].HasTraitInfo<PwUpgradeInfo>());
-					if (latest != null)
-						world.IssueOrder(Order.CancelProduction(producer, latest.Item, 1));
-				});
+					index++;
+					if (!researchOnly || world.Map.Rules.Actors[item.Item].HasTraitInfo<PwUpgradeInfo>())
+						result = (item, index);
+				}
+
+				return result;
+			}
+
+			var target = FindTarget();
+			if (target.Entry == null)
+				return;
+
+			queueCancel = (cancel, active, target.Entry, target.Position, selection);
+			bool CanCancel() => CanUseQueue() && queue.CurrentItem() == active && FindTarget() == target;
+			ShowCancel(cancel, CanCancel, () =>
+			{
+				if (training != null)
+					training.CancelEntry(target.Entry);
+				else
+					world.IssueOrder(Order.CancelProduction(producer, target.Entry.Item, 1));
+			});
+
+			if (researchOnly)
 				cancel.Key = escapeKey;
+
+			if (target.Position > (researchOnly ? PwTrainingStrip.CompactSlots : PwTrainingStrip.ExpandedSlots))
+			{
+				var label = $"#{target.Position}";
+				cancel.Get<LabelWidget>("PROGRESS").GetText = () => label;
+				cancel.GetTooltipDesc = () => $"{label} {ActorName(world.Map.Rules.Actors[target.Entry.Item])}";
 			}
 		}
 

@@ -65,6 +65,10 @@ actor-primitive-flattop =
 actor-primitive-chief =
     .name = Chief
 
+actor-story-a-tamantar =
+    .name = A-tamantar
+actor-story-deca =
+    .name = Deca
 actor-primitive-jarrmyn =
     .name = Jarrmyn
 

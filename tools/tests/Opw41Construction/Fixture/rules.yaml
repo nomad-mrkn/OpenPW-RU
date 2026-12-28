@@ -61,6 +61,13 @@ factory:
 		Type: Training
 	Exit:
 		ExitCell: 1, 0
+primitive-sanctuary:
+	Inherits: factory
+panel-worker:
+	Inherits: worker
+	Health:
+		HP: 100
+	HitShape:
 research-a:
 	Buildable:
 		Queue: Training

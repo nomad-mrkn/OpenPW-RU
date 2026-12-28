@@ -11,6 +11,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
@@ -53,6 +55,15 @@ namespace OpenRA.Mods.Pw.Widgets
 			return (int)Math.Min((elapsedMs - EntryDelayMs) / PixelIntervalMs, (lineCount - 1) * LinePitch + LastLineTravel);
 		}
 
+		static int Width(string text, Func<char, int> advance)
+		{
+			var width = 0;
+			foreach (var c in text)
+				width += advance(c);
+
+			return width;
+		}
+
 		// Keep wrapped objectives aligned with the value after the localized field name.
 		public static IEnumerable<(string Text, int Offset)> HeaderLines(string header, int width, Func<char, int> advance)
 		{
@@ -60,44 +71,105 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				var colon = line.IndexOf(':');
 				var prefix = colon < 0 ? "" : line[..colon].TrimEnd() + " : ";
-				var indent = 0;
-				foreach (var c in prefix)
-					indent += advance(c);
-
 				var body = line[(colon + 1)..].TrimStart();
-				foreach (var segment in Wrap(body, Math.Max(1, width - indent), advance))
-				{
-					yield return (prefix + segment, prefix.Length == 0 ? indent : 0);
-					prefix = "";
-				}
+				foreach (var row in HeaderRows(prefix, body, width, text => Width(text, advance)))
+					yield return row;
 			}
 		}
 
-		// Preserve authored line breaks. Rewrap older converted paragraphs and lines that exceed the viewport.
+		// Translations use a single UI font. Measure and draw complete runs in window pixels.
+		public static IEnumerable<(string Text, int Offset)> TranslatedHeaderLines(string header, int width, Func<string, int> measure)
+		{
+			foreach (var line in header.Split('\n'))
+			{
+				var start = line.IndexOf(": ", StringComparison.Ordinal);
+				var split = start < 0 ? 0 : start + 2;
+				foreach (var row in HeaderRows(line[..split], line[split..], width, measure))
+					yield return row;
+			}
+		}
+
+		static IEnumerable<(string Text, int Offset)> HeaderRows(string prefix, string body, int width, Func<string, int> measure)
+		{
+			var line = prefix + body;
+			if (measure(line) <= width)
+			{
+				yield return (line, 0);
+				yield break;
+			}
+
+			var indent = measure(prefix);
+			if (indent > 0 && indent < width)
+			{
+				var rows = WrapLine(body, width - indent, measure).ToArray();
+				rows[0] = prefix + rows[0];
+				if (measure(rows[0]) <= width && rows.Skip(1).All(s => indent + measure(s) <= width))
+				{
+					for (var i = 0; i < rows.Length; i++)
+						yield return (rows[i], i == 0 ? 0 : indent);
+
+					yield break;
+				}
+			}
+
+			// A wide field name can leave too little room for even one text element.
+			foreach (var row in WrapLine(line, width, measure))
+				yield return (row, 0);
+		}
+
 		public static IEnumerable<string> Wrap(string text, int width, Func<char, int> advance)
 		{
 			foreach (var line in text.Split('\n'))
+				foreach (var segment in WrapLine(line, width, s => Width(s, advance)))
+					yield return segment;
+		}
+
+		static IEnumerable<string> WrapLine(string line, int width, Func<string, int> measure)
+		{
+			if (measure(line) <= width)
 			{
-				var start = 0;
-				var lastSpace = -1;
-				var used = 0;
-				for (var i = 0; i < line.Length; i++)
+				yield return line;
+				yield break;
+			}
+
+			line = line.TrimEnd(' ');
+			var row = "";
+			var first = true;
+			foreach (var word in line.Split(' '))
+			{
+				var candidate = first ? word : row + " " + word;
+				first = false;
+				if (measure(candidate) <= width)
 				{
-					if (line[i] == ' ')
-						lastSpace = i;
-
-					used += advance(line[i]);
-					if (used <= width || lastSpace <= start)
-						continue;
-
-					yield return line[start..lastSpace];
-					i = lastSpace;
-					start = i + 1;
-					used = 0;
+					row = candidate;
+					continue;
 				}
 
-				yield return line[start..];
+				if (row.Length > 0)
+					yield return row;
+
+				row = word;
+				if (measure(word) <= width)
+					continue;
+
+				// Only split oversized words. A single wide text element must still make progress.
+				var start = 0;
+				for (var i = 0; i < word.Length;)
+				{
+					var end = i + StringInfo.GetNextTextElementLength(word, i);
+					if (i > start && measure(word[start..end]) > width)
+					{
+						yield return word[start..i];
+						start = i;
+					}
+
+					i = end;
+				}
+
+				row = word[start..];
 			}
+
+			yield return row;
 		}
 	}
 }

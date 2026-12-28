@@ -181,7 +181,7 @@ namespace OpenRA.Mods.Pw.Traits.Render
 				// World bars keep the first column lit at zero mana. HUD bars use whole segments.
 				var fill = settings.WorldBarCells > 0
 					? 1 + (int)((long)cells * Pitch * Math.Clamp(value, 0, max) / max)
-					: Pitch * (int)MathF.Ceiling(cells * Math.Clamp((float)value / max, 0f, 1f));
+					: Pitch * (int)(((long)cells * Math.Clamp(value, 0, max) + max - 1) / max);
 
 				for (var i = 0; i < cells; i++, start.X += Pitch)
 				{

@@ -1,0 +1,112 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+@@ -11,6 +11,7 @@
+ 
+ using System;
+ using System.Collections.Generic;
++using System.IO;
+ using System.Linq;
+ using OpenRA.Mods.Common.Scripting;
+ using OpenRA.Mods.Common.Traits;
+@@ -133,7 +134,7 @@
+ 
+ 			var titleText = widget.Get<LabelWidget>("TITLE");
+ 
+-			var mapTitle = world.Map.Title;
++			var mapTitle = CampaignText(world.Map).Title ?? world.Map.Title;
+ 			var firstCategory = world.Map.Categories.FirstOrDefault();
+ 			if (firstCategory == "Campaign" && FluentProvider.TryGetMessage("pw-map-category-campaign", out var category))
+ 				firstCategory = category;
+@@ -142,6 +143,36 @@
+ 				mapTitle = firstCategory + ": " + mapTitle;
+ 
+ 			titleText.GetText = () => mapTitle;
++		}
++
++		// Only use the mod's translations for known campaign maps. An empty preview
++		// consults the mod bundle without falling back to the active map's messages.
++		internal static (string Title, string Objective, string Briefing) CampaignText(Map map)
++		{
++			if (map.RequiresMod != "pw" || map.Visibility != MapVisibility.MissionSelector ||
++				map.Categories.Length != 1 || map.Categories[0] != "Campaign" || map.Package == null)
++				return default;
++
++			var mission = Path.GetFileName(map.Package.Name.TrimEnd('/', '\\'));
++			var key = $"pw-briefing-{mission}";
++			var mod = MapCache.UnknownMap;
++			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != map.Uid ||
++				!mod.TryGetMessage(key + ".menu-title", out var title) || string.IsNullOrWhiteSpace(title) ||
++				!mod.TryGetMessage(key + "-objective", out var objective) || string.IsNullOrWhiteSpace(objective) ||
++				!mod.TryGetMessage(key, out var translated) || string.IsNullOrWhiteSpace(translated))
++				return default;
++
++			// map.ftl is outside the map UID. Keep a custom task or briefing and
++			// preserve every character after the generated header.
++			var header = map.RuleDefinitions?.NodeWithKeyOrDefault("world")?.Value
++				.NodeWithKeyOrDefault("PwBriefing")?.Value.NodeWithKeyOrDefault("Header")?.Value.Value?.Replace("\\n", "\n");
++			if (header == null || !FluentProvider.TryGetMessage("objective", out var source) ||
++				!header.EndsWith("\nObjective: " + source, StringComparison.Ordinal) ||
++				!FluentProvider.TryGetMessage("pw-campaign-briefing", out var briefing) ||
++				(briefing != header && !briefing.StartsWith(header + "\n\n", StringComparison.Ordinal)))
++				return default;
++
++			return (title, objective, translated + briefing[header.Length..]);
+ 		}
+ 
+ 		void SetupObjectivesPanel(ButtonWidget objectivesTabButton, Widget objectivesPanelContainer)
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoObjectivesLogic.cs
+@@ -59,18 +59,20 @@
+ 			missionStatus.GetColor = () => player.WinState == WinState.Undefined ? Color.White :
+ 				player.WinState == WinState.Won ? Color.LimeGreen : Color.Red;
+ 
+-			PopulateObjectivesList(mo, objectivesPanel, template);
++			var translatedObjective = player == world.LocalPlayer && !player.IsBot
++				? GameInfoLogic.CampaignText(world.Map).Objective : null;
++			PopulateObjectivesList(mo, objectivesPanel, template, translatedObjective);
+ 
+ 			void RedrawObjectives(Player p, bool _)
+ 			{
+ 				if (p == player)
+-					PopulateObjectivesList(mo, objectivesPanel, template);
++					PopulateObjectivesList(mo, objectivesPanel, template, translatedObjective);
+ 			}
+ 
+ 			mo.ObjectiveAdded += RedrawObjectives;
+ 		}
+ 
+-		static void PopulateObjectivesList(MissionObjectives mo, ScrollPanelWidget parent, ContainerWidget template)
++		static void PopulateObjectivesList(MissionObjectives mo, ScrollPanelWidget parent, ContainerWidget template, string translatedObjective)
+ 		{
+ 			parent.RemoveChildren();
+ 
+@@ -84,7 +86,12 @@
+ 				var checkbox = widget.Get<CheckboxWidget>("OBJECTIVE_STATUS");
+ 				checkbox.IsChecked = () => objective.State != ObjectiveState.Incomplete;
+ 				checkbox.GetCheckmark = () => objective.State == ObjectiveState.Completed ? "tick" : "cross";
+-				checkbox.GetText = () => objective.Description;
++				var description = objective.Description;
++				if (translatedObjective != null && objective == mo.Objectives[0] && objective.Required &&
++					objective.Type == "Primary" && FluentProvider.TryGetMessage("objective", out var source) && description == source)
++					description = translatedObjective;
++
++				checkbox.GetText = () => description;
+ 
+ 				parent.AddChild(widget);
+ 			}
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoBriefingLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoBriefingLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoBriefingLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoBriefingLogic.cs
+@@ -30,6 +30,10 @@
+ 			if (missionData != null)
+ 			{
+ 				var briefing = previewWidget.Preview().TryGetMessage(missionData.Briefing, out var translation) ? translation : missionData.Briefing;
++				if (missionData.Briefing == "pw-campaign-briefing" &&
++					FluentProvider.TryGetMessage(missionData.Briefing, out var active) && briefing == active)
++					briefing = GameInfoLogic.CampaignText(world.Map).Briefing ?? briefing;
++
+ 				var text = WidgetUtils.WrapText(briefing, mapDescription.Bounds.Width, mapFont);
+ 				mapDescription.GetText = () => text;
+ 				mapDescription.Bounds.Height = mapFont.Measure(text).Y;

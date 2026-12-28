@@ -11,7 +11,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using OpenRA.Primitives;
+using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -44,24 +44,24 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public static string Unescape(string text) => text.Replace("\\n", "\n");
 
-		public override object Create(ActorInitializer init) { return new PwBriefing(); }
+		public override object Create(ActorInitializer init) { return new PwBriefing(init.World); }
 	}
 
-	public class PwBriefing
+	public class PwBriefing(World world)
 	{
 		// Shown once a game (not again when the player widgets are rebuilt).
 		public bool Shown;
 		public bool Closed { get; private set; }
 
-		readonly List<(string Speaker, string Text)> pending = [];
+		readonly List<(string Speaker, string Text, int Duration)> pending = [];
 
-		public void QueueTransmission(string speaker, string text) => pending.Add((speaker, text));
+		public void QueueTransmission(string speaker, string text, int duration) => pending.Add((speaker, text, duration));
 
 		public void Close()
 		{
 			Closed = true;
-			foreach (var (speaker, text) in pending)
-				TextNotificationsManager.AddMissionLine(speaker, text, Color.White);
+			foreach (var (speaker, text, duration) in pending)
+				PwBriefingLogic.DisplayTransmission(world, speaker, text, duration);
 
 			pending.Clear();
 		}

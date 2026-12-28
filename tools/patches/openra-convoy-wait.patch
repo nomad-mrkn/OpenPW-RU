@@ -1,0 +1,134 @@
+diff --git a/OpenRA.Mods.Common/Activities/Move/Move.cs b/OpenRA.Mods.Common/Activities/Move/Move.cs
+--- a/OpenRA.Mods.Common/Activities/Move/Move.cs
++++ b/OpenRA.Mods.Common/Activities/Move/Move.cs
+@@ -47,6 +47,8 @@
+ 		bool hadNoPath;
+ 
+ 		// For dealing with blockers
++		internal const string ConvoyVersion = "pw-convoy-version";
++		bool deferredForConvoy;
+ 		bool hasWaited;
+ 		int waitTicksRemaining;
+ 
+@@ -326,6 +328,15 @@
+ 				var (_, newPath) = EvalPath(BlockedByActor.All);
+ 				mobile.AddInfluence();
+ 
++				// Allow one extra wait when the shared route is active and the bypass is missing or very long.
++				if (!containsTemporaryBlocker && !deferredForConvoy &&
++					(newPath.Count == 0 || newPath.Count - path.Count > path.Count) &&
++					ConvoyIsAdvancing(self, newPath.Count == 0))
++				{
++					deferredForConvoy = true;
++					return (null, true);
++				}
++
+ 				if (newPath.Count != 0)
+ 				{
+ 					path = newPath;
+@@ -362,6 +373,51 @@
+ 		protected override void OnLastRun(Actor self)
+ 		{
+ 			path = null;
++		}
++
++		bool ConvoyIsAdvancing(Actor self, bool noBypass)
++		{
++			if (path.Count < 3 || self.CurrentActivity != this || ChildActivity != null || IsCanceling ||
++				mobile.IsMovingBetweenCells || self.World.LobbyInfo.GlobalSettings.OptionOrDefault(ConvoyVersion, "") != "1")
++				return false;
++
++			// The first unit must be waiting on the same route.
++			var leader = SingleMover(self, path[^1]);
++			if (leader == null || !leader.hasWaited || leader.ChildActivity != null || leader.mobile.IsMovingBetweenCells ||
++				leader.path.Count < 2 || leader.path[^1] != path[^2] || leader.path[^2] != path[^3] ||
++				!leader.mobile.CanEnterCell(path[^2], leader.ignoreActor, BlockedByActor.Immovable) ||
++				leader.mobile.MovementSpeedForCell(path[^2]) <= 0)
++				return false;
++
++			var front = SingleMover(self, path[^2]);
++			if (front == null)
++				return false;
++
++			if (!front.mobile.CurrentMovementTypes.HasMovementType(MovementType.Horizontal))
++				return false;
++
++			// A unit merging onto the shared route is not a reason to reject a usable bypass.
++			if (noBypass && front.mobile.IsMovingBetweenCells && front.mobile.ToCell == path[^2] && front.path[^1] == path[^3])
++				return true;
++
++			return front.ChildActivity is MoveFirstHalf && front.mobile.IsLeavingCell(path[^2]) && front.mobile.ToCell == path[^3];
++		}
++
++		Move SingleMover(Actor self, CPos cell)
++		{
++			Move mover = null;
++			foreach (var actor in self.World.ActorMap.GetActorsAt(cell))
++			{
++				if (mover != null || actor == self || actor.Owner != self.Owner || actor.IsDead || actor.WillDispose ||
++					actor.CurrentActivity is not Move move || move.State != ActivityState.Active ||
++					move.mobile.IsTraitDisabled || move.mobile.IsTraitPaused || move.mobile.IsImmovable ||
++					move.path == null || move.path.Count == 0 || move.path[0] != path[0])
++					return null;
++
++				mover = move;
++			}
++
++			return mover;
+ 		}
+ 
+ 		static bool CellIsEvacuating(Actor self, CPos cell)
+@@ -577,6 +633,9 @@
+ 				var fromSubcellOffset = map.Grid.OffsetOfSubCell(mobile.FromSubCell);
+ 				var toSubcellOffset = map.Grid.OffsetOfSubCell(mobile.ToSubCell);
+ 
++				if (mobile.FromCell != mobile.ToCell)
++					parent.deferredForConvoy = false;
++
+ 				var (nextCell, _) = parent.PopPath(self);
+ 				if (nextCell != null)
+ 				{
+diff --git a/OpenRA.Mods.Common/ServerTraits/LobbyCommands.cs b/OpenRA.Mods.Common/ServerTraits/LobbyCommands.cs
+--- a/OpenRA.Mods.Common/ServerTraits/LobbyCommands.cs
++++ b/OpenRA.Mods.Common/ServerTraits/LobbyCommands.cs
+@@ -288,7 +288,7 @@
+ 				if (LobbyUtils.InsufficientEnabledSpawnPoints(server.Map, server.LobbyInfo))
+ 					return;
+ 
+-				server.StartGame();
++				StartConfiguredGame(server);
+ 			}
+ 		}
+ 
+@@ -313,6 +313,22 @@
+ 			}
+ 		}
+ 
++		static void StartConfiguredGame(S server)
++		{
++			// Record the rules in the final lobby snapshot, after option resets and restarts.
++			// Loaded games retain their own revision, including the absence of a revision.
++			if (server.ModData.Manifest.Id == "pw" && server.GameSave == null)
++			{
++				var options = server.LobbyInfo.GlobalSettings.LobbyOptions;
++				if (server.IsMultiplayer)
++					options.Remove(Activities.Move.ConvoyVersion);
++				else
++					options[Activities.Move.ConvoyVersion] = new Session.LobbyOptionState { Value = "1", IsLocked = true };
++			}
++
++			server.StartGame();
++		}
++
+ 		static bool StartGame(S server, Connection conn, Session.Client client, string s)
+ 		{
+ 			lock (server.LobbyInfoLock)
+@@ -347,7 +363,7 @@
+ 					return true;
+ 				}
+ 
+-				server.StartGame();
++				StartConfiguredGame(server);
+ 
+ 				return true;
+ 			}

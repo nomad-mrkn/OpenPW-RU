@@ -1,5 +1,44 @@
 # Rules only the campaign missions use; their maps load this file (AssetInstaller/Campaign.cs).
 
+player:
+	PwCampaignOutro:
+
+# Opening engagements start as soon as shroud reveals the opposing force.
+# Keep structures as fallback targets while defenders are in sight.
+^Melee:
+	AutoTarget:
+		MinimumScanTimeInterval: 3
+		MaximumScanTimeInterval: 4
+	AutoTargetPriority@DEFAULT:
+		InvalidTargets: Wild, Structure
+	AutoTargetPriority@STRUCTURE:
+		ValidTargets: Structure
+		InvalidTargets: Wild
+		ValidRelationships: Enemy
+		Priority: 0
+
+# This mixin declares its own scanner after ^Melee.
+^Disguisable:
+	AutoTarget:
+		MinimumScanTimeInterval: 3
+		MaximumScanTimeInterval: 4
+
+demon-skeleton:
+	AutoTarget:
+		ScanRadius: 7
+
+tyrano-velocis:
+	AutoTarget:
+		ScanRadius: 3
+
+primitive-giant:
+	AutoTarget:
+		ScanRadius: 10
+
+demon-kingdemon:
+	AutoTarget:
+		ScanRadius: 10
+
 primitive-chief:
 	ExternalCondition@JARRMYN:
 		Condition: jarrmyn
@@ -9,8 +48,36 @@ primitive-chief:
 		RequiresCondition: jarrmyn
 		Name: actor-primitive-jarrmyn.name
 		StartingLevel: 2
+		HidePlacedBonuses: true
 		# P01 OBC Unit128, current mana at +0x24.
 		StartingMana: 37
+
+# E01 team 0 is the camera subject. Its placed actor and exchanges belong to this map revision.
+elf-angelelf:
+	PwCampaignSpeaker:
+		Mission: elf-01
+		MapUid: 7f584020ce0a1ba95dbbaedf07c664b4ed832c75
+		PlacedActor: Unit116
+		Owner: Elf1
+		Exchanges: transmission-0, transmission-4, transmission-5
+
+elf-wizard:
+	ExternalCondition@STORY:
+		Condition: a-tamantar
+	Tooltip:
+		RequiresCondition: !a-tamantar
+	PwCampaignHero:
+		RequiresCondition: a-tamantar
+		Name: actor-story-a-tamantar.name
+
+demon-devil:
+	ExternalCondition@STORY:
+		Condition: deca
+	Tooltip:
+		RequiresCondition: !deca
+	PwCampaignHero:
+		RequiresCondition: deca
+		Name: actor-story-deca.name
 
 # Story items (Item.itm records 10-22: the Dragon's Pearl, the Sword of Jurrasic, ...): placed by a mission's script
 # (action 2, scripts/campaign.lua) on the ground, as JW2_07 I<nn>.spz. Nobody equips them: the human's units take

@@ -396,7 +396,7 @@ primitive-powerman-shield-of-peace:
 		Speed: 112
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwRectangleArmament:
 		# Strikes on step 4 of its attack animation (.chr 0x247c).
 		FireDelay: 8
 		Weapon: PowerManShieldHit

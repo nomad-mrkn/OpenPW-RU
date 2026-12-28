@@ -72,9 +72,15 @@ namespace OpenRA.Mods.Pw.Widgets
 			var clicked = isClick ? SelectionUtils.SelectHighestPriorityActorAtPoint(World, pixel, mi.Modifiers).FirstOrDefault() : null;
 			selection.FromMouse = true;
 			selection.Clicked = clicked;
-			selection.KeepBuilding = isClick && clicked == null && World.OrderGenerator is UnitOrderGenerator
-				&& selection.Actors.Count == 1 && selection.Actors.First().Info.HasTraitInfo<BuildingInfo>()
-				&& World.ScreenMap.ActorsAtMouse(pixel).Any(x => x.Actor.Info.HasTraitInfo<BerryBushInfo>() && !World.FogObscures(x.Actor));
+			if (isClick && clicked == null && World.OrderGenerator is UnitOrderGenerator && selection.Actors.Count != 0)
+			{
+				var visible = World.ScreenMap.ActorsAtMouse(pixel).Where(x => !World.FogObscures(x.Actor));
+				var singleBuilding = selection.Actors.Count == 1 && selection.Actors.First().Info.HasTraitInfo<BuildingInfo>();
+				selection.KeepSelection = singleBuilding
+					? visible.Any(x => x.Actor.Info.HasTraitInfo<BerryBushInfo>())
+					: mi.Modifiers == Modifiers.None && !visible.Any();
+			}
+
 			if (mi.Modifiers == Modifiers.Ctrl && clicked != null && clicked.Owner == World.LocalPlayer
 				&& World.OrderGenerator is UnitOrderGenerator)
 			{
@@ -98,7 +104,7 @@ namespace OpenRA.Mods.Pw.Widgets
 					attack.FromWorldViewport = false;
 
 				selection.FromMouse = false;
-				selection.KeepBuilding = false;
+				selection.KeepSelection = false;
 				selection.Clicked = null;
 				selection.SameType = null;
 			}

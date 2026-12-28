@@ -30,6 +30,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Ticks between search opportunities.")]
 		public readonly int ScanInterval = PwTime.Ticks(32);
 
+		[Desc("Delay from arrival at a campaign herd to the first idle search.")]
+		public readonly int CampaignSearchDelay = PwTime.Ticks(111);
+
 		[Desc("Ticks a creature or pickup it gave up on is left alone.")]
 		public readonly int GiveUpTicks = PwTime.Ticks(500);
 
@@ -64,11 +67,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		const int PickupRadius = 6;
 		const int WorldUnitsPerOriginalPixel = 32;
+		const uint CampaignRoute = 2;
 
 		readonly Dictionary<Actor, int> givenUp = new();
 		int token = Actor.InvalidConditionToken;
 		Actor prey;
 		Actor fetching;
+		int? firstSearch;
 
 		public bool Hunting { get; private set; }
 
@@ -87,6 +92,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public static Order Toggle(Actor self, bool on) => new(OrderID, self, false) { ExtraData = on ? 1u : 0u };
 
+		internal static Order Dispatch(Actor self) => new(OrderID, self, false) { ExtraData = CampaignRoute };
+
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			if (IsTraitDisabled)
@@ -103,7 +110,10 @@ namespace OpenRA.Mods.Pw.Traits
 					self.CancelActivity();
 
 				SetHunting(self, order.ExtraData != 0);
+				firstSearch = self.Owner.IsBot && order.ExtraData == CampaignRoute ? -1 : null;
 			}
+			else if (firstSearch.HasValue && order.OrderString == "AttackMove")
+				firstSearch = -1;
 		}
 
 		void SetHunting(Actor self, bool on)
@@ -140,8 +150,21 @@ namespace OpenRA.Mods.Pw.Traits
 		void INotifyIdle.TickIdle(Actor self)
 		{
 			if (!Hunting || IsTraitDisabled || PwHold.IsHolding(self)
-				|| (!self.IsIdle && self.CurrentActivity is not FlyIdle { NextActivity: null })
-				|| (self.World.WorldTick + self.ActorID) % Info.ScanInterval != 0)
+				|| (!self.IsIdle && self.CurrentActivity is not FlyIdle { NextActivity: null }))
+				return;
+
+			// A campaign party waits after the last leg, then searches once
+			// before resuming the normal actor-staggered scan interval.
+			if (firstSearch.HasValue)
+			{
+				if (firstSearch < 0)
+					firstSearch = self.World.WorldTick + Info.CampaignSearchDelay;
+				if (self.World.WorldTick < firstSearch)
+					return;
+
+				firstSearch = null;
+			}
+			else if ((self.World.WorldTick + self.ActorID) % Info.ScanInterval != 0)
 				return;
 
 			var attacks = self.TraitsImplementing<AttackBase>().Where(a => !a.IsTraitDisabled && !a.IsTraitPaused).ToArray();

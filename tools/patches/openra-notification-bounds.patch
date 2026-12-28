@@ -1,0 +1,44 @@
+diff --git a/OpenRA.Mods.Common/Widgets/TextNotificationsDisplayWidget.cs b/OpenRA.Mods.Common/Widgets/TextNotificationsDisplayWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/TextNotificationsDisplayWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/TextNotificationsDisplayWidget.cs
+@@ -33,7 +33,7 @@
+ 
+ 		readonly List<long> expirations = [];
+ 
+-		Rectangle overflowDrawBounds = Rectangle.Empty;
++		int lineHeight;
+ 		public override Rectangle EventBounds => Rectangle.Empty;
+ 
+ 		public override void Initialize(WidgetArgs args)
+@@ -47,12 +47,7 @@
+ 			templates.Add(TextNotificationPool.Transients, Ui.LoadWidget(TransientsTemplate, null, []));
+ 
+ 			// HACK: Assume that all templates use the same font
+-			var lineHeight = Game.Renderer.Fonts[templates[TextNotificationPool.Chat].Get<LabelWidget>("TEXT").Font].Measure("").Y;
+-			var wholeLines = (int)Math.Floor((double)((Bounds.Height - BottomSpacing) / lineHeight));
+-			var visibleChildrenHeight = wholeLines * lineHeight;
+-
+-			var y = RenderOrigin.Y + Bounds.Height - visibleChildrenHeight;
+-			overflowDrawBounds = new Rectangle(RenderOrigin.X, y, Bounds.Width, visibleChildrenHeight);
++			lineHeight = Game.Renderer.Fonts[templates[TextNotificationPool.Chat].Get<LabelWidget>("TEXT").Font].Measure("").Y;
+ 		}
+ 
+ 		public override void DrawOuter()
+@@ -63,7 +58,16 @@
+ 			var mostRecentMessageOverflows = Bounds.Height < Children[^1].Bounds.Height;
+ 
+ 			if (mostRecentMessageOverflows && HideOverflow)
+-				Game.Renderer.EnableScissor(overflowDrawBounds);
++			{
++				// HUD layout can move or resize the display after initialization.
++				var area = RenderBounds;
++				var visibleHeight = (area.Height - BottomSpacing) / lineHeight * lineHeight;
++				if (visibleHeight <= 0)
++					return;
++
++				// Keep the original bottom alignment so descenders can use the spacing.
++				Game.Renderer.EnableScissor(new Rectangle(area.X, area.Bottom - visibleHeight, area.Width, visibleHeight));
++			}
+ 
+ 			var bounds = Bounds.ToRectangle();
+ 			for (var i = Children.Count - 1; i >= 0; i--)

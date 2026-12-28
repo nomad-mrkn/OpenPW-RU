@@ -12,7 +12,7 @@ from pathlib import Path
 RACES = ("primitive", "elf", "tyrano", "demon")
 
 
-def launch(stack, game, hook, output, race, mode, size):
+def launch(stack, game, hook, output, race, mode, size, locale):
     output.mkdir(parents=True)
     support = output / "support"
     support.mkdir()
@@ -35,8 +35,8 @@ def launch(stack, game, hook, output, race, mode, size):
         INC029_MODE=mode,
         INC029_RACE=race,
         INC029_OUTPUT=str(output),
-        OPENPW_UI_LOCALE="ru",
-        OPENPW_UI_LOCALE_DEFAULT="ru",
+        OPENPW_UI_LOCALE=locale,
+        OPENPW_UI_LOCALE_DEFAULT=locale,
         DOTNET_GCConserveMemory="9",
     )
     if mode == "guest":
@@ -83,11 +83,11 @@ def launch(stack, game, hook, output, race, mode, size):
 def run(args):
     with ExitStack() as stack:
         if args.mode == "pvp":
-            host = launch(stack, args.game, args.hook, args.output / "host", "demon", "host", args.size)
-            guest = launch(stack, args.game, args.hook, args.output / "guest", "elf", "guest", args.size)
+            host = launch(stack, args.game, args.hook, args.output / "host", "demon", "host", args.size, args.locale)
+            guest = launch(stack, args.game, args.hook, args.output / "guest", "elf", "guest", args.size, args.locale)
             processes = [host, guest]
         else:
-            processes = [launch(stack, args.game, args.hook, args.output, args.mode, "campaign", args.size)]
+            processes = [launch(stack, args.game, args.hook, args.output, args.mode, "campaign", args.size, args.locale)]
         deadline = time.monotonic() + 55
         for process in processes:
             process.wait(timeout=max(1, deadline - time.monotonic()))
@@ -101,6 +101,8 @@ def main():
     parser.add_argument("hook", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("mode", choices=(*RACES, "pvp"))
+    # Atlas comparisons use English. Capture Russian separately for the text variant.
+    parser.add_argument("--locale", choices=("en", "ru"), default="en")
     parser.add_argument("--size", default="1280,720")
     args = parser.parse_args()
     args.game = args.game.resolve()

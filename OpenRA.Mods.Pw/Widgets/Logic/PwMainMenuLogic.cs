@@ -118,8 +118,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			// Mod change: the Single Player menu's Missions (the engine's mission browser) gives way to Campaign, which
 			// opens the tribe selection as the original's (Select.mnt): a tribe's picture while its button is hovered, and
-			// a tribe chosen shows its missions over its picture: the first, and each after one won (PwCampaignProgress,
-			// kept between games). The mission browser configures the selected mission before PwBriefing plays.
+			// a tribe with multiple playable missions shows its grid. A fresh tribe goes straight to mission options.
 			singleplayer = menus.Get("SINGLEPLAYER_MENU");
 			var singleplayerShown = singleplayer.IsVisible;
 			singleplayer.IsVisible = () => singleplayerShown() && !tribeOpen;
@@ -201,7 +200,19 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (b.IsDisabled())
 					b.GetTooltipText = () => FluentProvider.GetMessage("tooltip-campaign-unavailable");
 
-				b.OnClick = () => race = r;
+				b.OnClick = () =>
+				{
+					if (CampaignMap(PwCampaignProgress.Folder(r, 1)) is not { } first)
+						return;
+
+					// Preserve the selected tribe when Back closes the options window.
+					race = r;
+					for (var number = 2; number <= MissionsPerRace; number++)
+						if (PwCampaignProgress.IsOpen(r, number) && CampaignMap(PwCampaignProgress.Folder(r, number)) != null)
+							return;
+
+					OpenMissionOptions(first);
+				};
 			}
 
 			tribeMissions.IsVisible = () => race != null;

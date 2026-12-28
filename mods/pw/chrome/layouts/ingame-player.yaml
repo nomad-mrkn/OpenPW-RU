@@ -58,6 +58,13 @@ PwPlayerContainer@PLAYER_WIDGETS:
 			ImageName: house
 			TooltipContainer: TOOLTIP_CONTAINER
 			TooltipTemplate: SIMPLE_TOOLTIP
+		LabelWithTooltip@POPULATION_LIMIT:
+			Width: 60
+			Height: 20
+			Font: Bold
+			Contrast: true
+			TooltipContainer: TOOLTIP_CONTAINER
+			TooltipTemplate: SIMPLE_TOOLTIP
 		LabelWithTooltip@POPULATION:
 			Width: 120
 			Height: 20

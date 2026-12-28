@@ -30,6 +30,7 @@ namespace OpenRA.Mods.Pw.Warheads
 		public readonly string Explosion = "impact";
 
 		public readonly bool Darken = false;
+		public readonly int2 RenderOffset = int2.Zero;
 		public readonly ImmutableArray<string> ImpactSounds = [];
 
 		public override void DoImpact(in Target target, WarheadArgs args)
@@ -48,7 +49,7 @@ namespace OpenRA.Mods.Pw.Warheads
 					new BitSet<TargetableType>("Air") : world.Map.GetTerrainInfo(cell).TargetTypes))
 				return;
 
-			world.AddFrameEndTask(w => w.Add(new PwSpriteEffect(w, Image, Explosion, pos, darken: Darken)));
+			world.AddFrameEndTask(w => w.Add(new PwSpriteEffect(w, Image, Explosion, pos, darken: Darken, offset: RenderOffset)));
 			var sound = ImpactSounds.RandomOrDefault(world.LocalRandom);
 			if (sound != null)
 				Game.Sound.Play(SoundType.World, sound, pos);

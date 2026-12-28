@@ -183,6 +183,12 @@ public static partial class StartupHook
 					"first slot can be reused by the next live selection");
 				world.Selection.Combine(world, [missionChief], false, false);
 				logic.Tick();
+				var liveMana = Trait(missionChief, "PwMana");
+				Check(slot.IsVisible() && slot.IsDisabled() && progress.GetText() == $"37/{max}" &&
+					slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-ability-fall-out"),
+					"mission Chief reuses the researched slot with 37 mana, below the cost");
+				manaType.GetMethod("Give").Invoke(liveMana, [cost - 37]);
+				Check(progress.GetText() == $"{cost}/{max}", "mission Chief reaches the exact casting cost");
 				Check(slot.IsVisible() && !slot.IsDisabled() && slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-ability-fall-out"),
 					"the same ability slot can be reused by the live mission Chief");
 				Finish();

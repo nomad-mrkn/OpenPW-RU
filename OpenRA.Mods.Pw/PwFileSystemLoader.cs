@@ -31,6 +31,7 @@ namespace OpenRA.Mods.Pw
 			contentInstaller.Mount(manifest, fileSystem, objectCreator);
 			UiLocale = PwUiSettings.ResolveLocale();
 			fileSystem.Mount($"pw|fluent/{UiLocale}", "pw-ui");
+			fileSystem.Mount(new PwDialogLayouts(fileSystem, UiLocale), "pw-dialogs");
 		}
 
 		bool IFileSystemExternalContent.InstallContentIfRequired(ModData modData)

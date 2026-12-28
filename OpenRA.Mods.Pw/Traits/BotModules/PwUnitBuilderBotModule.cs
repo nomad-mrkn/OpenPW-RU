@@ -70,24 +70,20 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwUnitBuilderBotModule(init.Self, this); }
 	}
 
-	public class PwUnitBuilderBotModule : ConditionalTrait<PwUnitBuilderBotModuleInfo>, IBotTick
+	public class PwUnitBuilderBotModule : PwTimedBotModule<PwUnitBuilderBotModuleInfo>
 	{
 		readonly World world;
 		readonly Player player;
-		int ticks;
 
 		public PwUnitBuilderBotModule(Actor self, PwUnitBuilderBotModuleInfo info)
-			: base(info)
+			: base(info, info.ScanInterval)
 		{
 			world = self.World;
 			player = self.Owner;
 		}
 
-		void IBotTick.BotTick(IBot bot)
+		protected override void Scan(IBot bot)
 		{
-			if (++ticks % Info.ScanInterval != 0)
-				return;
-
 			var queues = world.ActorsWithTrait<ProductionQueue>()
 				.Where(q => q.Actor.Owner == player && !q.Actor.IsDead && q.Actor.IsInWorld && q.Trait.Enabled
 					&& PwBotUtils.IsComplete(q.Actor) && !q.Trait.AllQueued().Any())

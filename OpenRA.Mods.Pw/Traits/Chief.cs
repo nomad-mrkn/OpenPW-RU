@@ -11,6 +11,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.IO;
+using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Graphics;
 using OpenRA.Mods.Common.Traits;
@@ -25,6 +28,9 @@ namespace OpenRA.Mods.Pw.Traits
 	public class PwCampaignHeroInfo : TooltipInfo
 	{
 		public readonly int StartingLevel = 1;
+
+		[Desc("Hide the placed attack and armor modifiers in this hero's selection panel.")]
+		public readonly bool HidePlacedBonuses = false;
 
 		[Desc("Initial mana from the mission's placed unit record. Omit to keep the ordinary starting amount.")]
 		public readonly int? StartingMana;
@@ -54,17 +60,101 @@ namespace OpenRA.Mods.Pw.Traits
 		internal static PwCampaignHero For(Actor actor) =>
 			actor.TraitOrDefault<PwCampaignHero>() is { IsTraitDisabled: false } hero ? hero : null;
 
-		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
-		{
-			if (IsTraitDisabled || self.IsDead || !self.IsInWorld || !Ui.WidgetsVisible || self.World.FogObscures(self))
-				yield break;
+		internal static bool CanLabel(Actor self) =>
+			!self.IsDead && self.IsInWorld && Ui.WidgetsVisible && !self.World.FogObscures(self);
 
+		internal static IRenderable Label(Actor self, WorldRenderer wr, string text)
+		{
 			var font = Game.Renderer.Fonts["TinyBold"];
-			var text = FluentProvider.GetMessage(Info.Name);
 			var top = self.Trait<ISelectionDecorations>().GetDecorationOrigin(self, wr, "Top", int2.Zero);
 			var size = font.Measure(text);
 			var origin = top - new int2(size.X / 2, size.Y);
-			yield return new UITextRenderable(font, self.CenterPosition, origin.ToVector2(), 0, Color.White, text);
+			return new UITextRenderable(font, self.CenterPosition, origin.ToVector2(), 0, Color.White, text);
+		}
+
+		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
+		{
+			if (!IsTraitDisabled && CanLabel(self))
+				yield return Label(self, wr, FluentProvider.GetMessage(Info.Name));
+		}
+
+		bool IRenderAnnotations.SpatiallyPartitionable => true;
+	}
+
+	[Desc("Label a verified story actor with the one speaker shared by the configured exchanges.")]
+	public sealed class PwCampaignSpeakerInfo : TraitInfo
+	{
+		[FieldLoader.Require] public readonly string Mission;
+		[FieldLoader.Require] public readonly string MapUid;
+		[FieldLoader.Require] public readonly string PlacedActor;
+		[FieldLoader.Require] public readonly string Owner;
+		[FieldLoader.Require] public readonly ImmutableArray<string> Exchanges = [];
+
+		public override object Create(ActorInitializer init) => new PwCampaignSpeaker(this);
+	}
+
+	public sealed class PwCampaignSpeaker(PwCampaignSpeakerInfo info) : IRenderAnnotations
+	{
+		string label;
+
+		// The same character can speak in different positions within each multiline exchange.
+		internal static string SharedSpeaker(IEnumerable<string> exchanges)
+		{
+			HashSet<string> common = null;
+			var count = 0;
+			foreach (var exchange in exchanges)
+			{
+				var names = exchange.Split('\n').Select(line => line.Trim())
+					.Where(line => line.EndsWith(" -", StringComparison.Ordinal))
+					.Select(line => line[..^2].Trim()).Where(name => name.Length is > 0 and < 40);
+				if (common == null)
+					common = new HashSet<string>(names, StringComparer.Ordinal);
+				else
+					common.IntersectWith(names);
+
+				if (common.Count == 0)
+					return "";
+
+				count++;
+			}
+
+			return count >= 2 && common.Count == 1 ? common.Single() : "";
+		}
+
+		internal static string LocalizeSpeaker(string mission, string mapUid, string speaker)
+		{
+			if (string.IsNullOrWhiteSpace(speaker) || string.IsNullOrWhiteSpace(mapUid) || string.IsNullOrWhiteSpace(mission))
+				return speaker;
+
+			// Only the mod can translate the speaker identified by the map exchanges.
+			var mod = MapCache.UnknownMap;
+			var key = $"pw-briefing-{mission}";
+			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != mapUid ||
+				!mod.TryGetMessage(key + ".source-label", out var source) || source != speaker ||
+				!mod.TryGetMessage(key + ".speaker-label", out var name) || string.IsNullOrWhiteSpace(name) ||
+				name.Length >= 40 || name.Trim() != name || name.Any(char.IsControl))
+				return speaker;
+
+			return name;
+		}
+
+		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
+		{
+			var map = self.World.Map;
+			if (map.Uid != info.MapUid || Path.GetFileName(map.Package?.Name.TrimEnd('/', '\\')) != info.Mission ||
+				self.Owner.InternalName != info.Owner || !PwCampaignHero.CanLabel(self) ||
+				self.World.WorldActor.TraitOrDefault<SpawnMapActors>()?.Actors.GetValueOrDefault(info.PlacedActor) != self)
+				yield break;
+
+			if (label == null)
+			{
+				var speaker = SharedSpeaker(info.Exchanges.Distinct().Select(key =>
+					FluentProvider.TryGetMessage(key, out var text) ? text : ""));
+				label = LocalizeSpeaker(info.Mission, map.Uid, speaker);
+			}
+
+			if (label.Length != 0)
+				yield return PwCampaignHero.Label(self, wr, label);
 		}
 
 		bool IRenderAnnotations.SpatiallyPartitionable => true;

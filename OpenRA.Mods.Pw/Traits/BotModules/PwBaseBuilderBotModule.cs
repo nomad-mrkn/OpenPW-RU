@@ -14,6 +14,7 @@ using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -98,20 +99,19 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwBaseBuilderBotModule(init.Self, this); }
 	}
 
-	public class PwBaseBuilderBotModule : ConditionalTrait<PwBaseBuilderBotModuleInfo>, IBotTick
+	public class PwBaseBuilderBotModule : PwTimedBotModule<PwBaseBuilderBotModuleInfo>
 	{
 		readonly World world;
 		readonly Player player;
 		TechTree techTree;
 		IPathFinder pathFinder;
-		int ticks;
 
 		// The berries the next building needs (its cost and CashReserve) while the bot can't afford it, else 0:
 		// PwUnitBuilderBotModule holds this back from army units and research, so the base keeps growing.
 		public int SavingFor { get; private set; }
 
 		public PwBaseBuilderBotModule(Actor self, PwBaseBuilderBotModuleInfo info)
-			: base(info)
+			: base(info, info.DecisionInterval)
 		{
 			world = self.World;
 			player = self.Owner;
@@ -124,11 +124,8 @@ namespace OpenRA.Mods.Pw.Traits
 			base.Created(self);
 		}
 
-		void IBotTick.BotTick(IBot bot)
+		protected override void Scan(IBot bot)
 		{
-			if (++ticks % Info.DecisionInterval != 0)
-				return;
-
 			var owned = PwBotUtils.Owned(world, player).ToList();
 			var free = owned.Where(a => a.IsInWorld && a.Info.HasTraitInfo<BuilderInfo>() && !IsConstructing(a)).ToList();
 			if (free.Count == 0)
@@ -246,7 +243,7 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			// The second base: a main building by the nearest berries no drop-off serves, once its time has come.
-			if (Info.ExpansionDelay > 0 && ticks >= Info.ExpansionDelay && producing
+			if (Info.ExpansionDelay > 0 && Ticks >= Info.ExpansionDelay && producing
 				&& owned.Count(a => PwBotUtils.IsDropOff(a.Info)) < 2)
 			{
 				var main = buildable.Where(PwBotUtils.IsDropOff).MinByOrDefault(PwBotUtils.Cost);
@@ -353,7 +350,12 @@ namespace OpenRA.Mods.Pw.Traits
 					break;
 			}
 
-			return valid.Count == 0 ? null : valid.Random(world.LocalRandom);
+			if (valid.Count == 0)
+				return null;
+
+			// Restore skips earlier bot decisions, so the local random stream may be at a different draw.
+			var seed = world.LobbyInfo.GlobalSettings.RandomSeed ^ (int)worker.ActorID ^ world.WorldTick;
+			return valid.Random(new MersenneTwister(seed));
 		}
 
 		// Spacing free cells around the footprint: no other building with health, and no berry bush (workers gather from

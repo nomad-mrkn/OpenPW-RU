@@ -143,11 +143,37 @@ def scene_scores(folder, chrome, race):
     return bounds, scores
 
 
-def check(root, chrome):
+def check_menu(folder, race, locale):
+    menu = read(folder / "menu.json")
+    assert read(folder / "world.json")["race"] == race
+    assert menu["locale"] == locale and menu["tooltip"] == ("Меню" if locale == "ru" else "Menu"), menu
+    localized = locale == "ru" and race in ("primitive", "tyrano")
+    assert menu["image"] is not localized and menu["caption"] == ("МЕНЮ" if localized else ""), menu
+    if localized:
+        x, y, w, h = read(folder / "bounds.json")["buttons"][0]
+        assert 0 < menu["width"] <= w and 0 < menu["height"] <= h, menu
+        button = (x, y, x + w, y + h)
+        idle = image(folder / "idle.png").crop(button)
+        held = image(folder / "pressed.png").crop(button)
+        assert idle.tobytes() != held.tobytes(), (race, "Missing press feedback")
+
+
+def check(root, chrome, russian=None):
     results = {}
     for race in SHELF_CROPS:
         before, before_scores = scene_scores(root / "baseline" / race, chrome, race)
         after, after_scores = scene_scores(root / "fixed" / race, chrome, race)
+        if russian is not None:
+            check_menu(root / "fixed" / race, race, "en")
+            check_menu(russian / race, race, "ru")
+            assert read(russian / race / "bounds.json") == after, race
+            for state in ("idle.png", "pressed.png"):
+                en = image(root / "fixed" / race / state)
+                ru = image(russian / race / state)
+                for index, (x, y, w, h) in enumerate(after["buttons"]):
+                    box = (x, y, x + w, y + h)
+                    changed = index == 0 and race in ("primitive", "tyrano")
+                    assert (en.crop(box).tobytes() != ru.crop(box).tobytes()) == changed, (race, state, index)
         assert before == after, (race, before, after)
         assert all(score < 0.5 for score in before_scores.values()), (race, before_scores)
         assert all(score >= 0.9 for score in after_scores.values()), (race, after_scores)
@@ -172,8 +198,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture_root", type=Path)
     parser.add_argument("chrome", type=Path)
+    parser.add_argument("--russian", type=Path, help="Additional --locale ru captures by faction")
     args = parser.parse_args()
-    print(json.dumps(check(args.capture_root, args.chrome), indent=2))
+    print(json.dumps(check(args.capture_root, args.chrome, args.russian), indent=2))
     print("INC029_HUD_BAR_ART_FOCUSED PASS")
 
 

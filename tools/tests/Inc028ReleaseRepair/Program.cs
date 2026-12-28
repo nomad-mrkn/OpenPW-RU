@@ -69,11 +69,23 @@ static void CheckAtlas(IReadOnlyFileSystem files)
 	using var png = files.Open(collection.Image);
 	var atlas = new Png(png);
 	var regions = PwCampaignAtlas.ReadRegions(atlas, collection.Regions);
-	Equal(new Rectangle(1377, 0, 113, 33), regions["elf"]);
-	Equal(new Rectangle(312, 601, 155, 39), regions["tyr-disabled"]);
-	Equal(new Rectangle(468, 601, 141, 33), regions["demon"]);
-	Equal(new Rectangle(1036, 601, 110, 35), regions["exit"]);
-	Equal(new Rectangle(1480, 601, 459, 385), regions["pic-0"]);
+	// Changing the UI locale does not change the installed campaign artwork.
+	if (regions["elf"].Width == 65)
+	{
+		Equal(new Rectangle(1377, 0, 65, 33), regions["elf"]);
+		Equal(new Rectangle(156, 601, 155, 39), regions["tyr-disabled"]);
+		Equal(new Rectangle(312, 601, 141, 33), regions["demon"]);
+		Equal(new Rectangle(880, 601, 85, 35), regions["exit"]);
+		Equal(new Rectangle(1224, 601, 459, 385), regions["pic-0"]);
+	}
+	else
+	{
+		Equal(new Rectangle(1377, 0, 113, 33), regions["elf"]);
+		Equal(new Rectangle(312, 601, 155, 39), regions["tyr-disabled"]);
+		Equal(new Rectangle(468, 601, 141, 33), regions["demon"]);
+		Equal(new Rectangle(1036, 601, 110, 35), regions["exit"]);
+		Equal(new Rectangle(1480, 601, 459, 385), regions["pic-0"]);
+	}
 
 	// The checked-in layout describes the narrow English artwork. Reproduce its shelf occupancy.
 	var rgba = new byte[atlas.Width * atlas.Height * 4];

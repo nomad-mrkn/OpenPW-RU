@@ -33,6 +33,21 @@ using var graphics = Game.Renderer = new Renderer(platform, Game.Settings.Graphi
 Game.Sound = new Sound(platform, Game.Settings.Sound);
 
 var fixture = Path.Combine(modsPath, "fixture");
+// Load the shipped queue and unit prices into the small synthetic map.
+const string PowerHouse = "primitive-powerhouse";
+const string PowerMan = "primitive-powerman";
+var primitive = Path.Combine(AppContext.BaseDirectory, "Primitive");
+var building = MiniYaml.FromFile(Path.Combine(primitive, "buildings.yaml")).Single(n => n.Key == PowerHouse);
+var fighter = MiniYaml.FromFile(Path.Combine(primitive, "units.yaml")).Single(n => n.Key == PowerMan);
+MiniYamlNode[] productionRules =
+[
+	new(PowerHouse, null, [new MiniYamlNode("Inherits", "factory"),
+		new MiniYamlNode("Production", null, [new MiniYamlNode("Produces", PowerHouse)]),
+		building.Value.Nodes.Single(n => n.Key == "PwProductionQueue")]),
+	new(PowerMan, null, fighter.Value.Nodes.Where(n => n.Key is "Valued" or "Buildable" or "UsesPopulation")
+		.Prepend(new MiniYamlNode("Inherits", "trainee")))
+];
+File.AppendAllText(Path.Combine(fixture, "rules.yaml"), "\n" + productionRules.WriteToString());
 var installed = new InstalledMods([], [fixture]);
 var assemblies = (Dictionary<string, Assembly>)typeof(ObjectCreator)
 	.GetField("ResolvedAssemblies", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -241,8 +256,68 @@ tower.ResolveOrder(new Order(PwDefenseAttack.OrderID, tower, Target.FromActor(ho
 Tick(8);
 Require(Health(hostile) < 100 && Health(distant) == 100, "Tower retargets an enemy in reach and ignores distant targets");
 Console.WriteLine("Defense: targeting controls, friendly fire, enemy retargeting, range and incomplete defenses");
+CheckQueueCost();
 Console.WriteLine("OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS");
 Console.WriteLine("OPW41_CONSTRUCTION_PANEL_CANCEL PASS");
+
+void CheckQueueCost()
+{
+	var power = Spawn(PowerHouse, remote, 3, 14);
+	var sanctuary = Spawn("factory", remote, 7, 14);
+	Spawn("house", remote, 3, 17);
+	remote.PlayerActor.Trait<TechTree>().Update();
+	var training = power.Trait<PwProductionQueue>();
+	var balance = remote.PlayerActor.Trait<PlayerResources>();
+	Require(balance.Cash == 1000 && PwPopulation.Capacity(remote) == 9, "Initial training budget and supply");
+	Start(power, PowerMan);
+	Start(power, PowerMan);
+	Require(training.AllQueued().Count() == 2 && balance.Cash == 600,
+		$"Two Powermen should leave 600 berries, got {balance.Cash}");
+	Tick(5);
+	Require(training.CurrentItem().Started && balance.Cash == 600, "Active training cannot charge a second time");
+	Require(PwPopulation.Displayed(remote) == 2 && PwPopulation.Used(remote) == 4,
+		$"Two Powermen should display 2 and reserve 4, got {PwPopulation.Displayed(remote)} and {PwPopulation.Used(remote)}");
+	power.ResolveOrder(Order.StartProduction(power, PowerMan, 3));
+	Require(training.AllQueued().Count() == 4 && balance.Cash == 200, "A supply rejection does not debit the fifth unit");
+	Spawn("house", remote, 7, 17);
+	Start(power, PowerMan);
+	Start(sanctuary, "worker");
+	Require(training.AllQueued().Count() == 5 && balance.Cash == 0 && sanctuary.Trait<PwProductionQueue>().CurrentItem() == null,
+		"Five Powermen exhaust the budget across buildings even with spare supply");
+	Require(PwPopulation.Displayed(remote) == 2 && PwPopulation.Used(remote) == 10,
+		"Only the active Powerman appears on the HUD while the queue reserves ten slots");
+	for (var i = 0; i < 4; i++)
+		Cancel(power, PowerMan);
+	Require(training.CurrentItem().Started && balance.Cash == 800, "Pending cancellations leave active progress intact");
+	Require(PwPopulation.Displayed(remote) == 2 && PwPopulation.Used(remote) == 2,
+		"Cancelling pending Powermen frees reservations without changing the HUD");
+	Tick(training.CurrentItem().RemainingTime + 2);
+	Require(training.CurrentItem() == null && balance.Cash == 800 && world.Actors.Count(a => a.Info.Name == PowerMan) == 1,
+		"Completion consumes the single prepaid cost");
+	Require(PwPopulation.Displayed(remote) == 2 && PwPopulation.Used(remote) == 2,
+		"Completion replaces active supply with the spawned Powerman exactly once");
+
+	balance.Cash = 199;
+	balance.AddStorageCapacity(100);
+	balance.GiveResources(100);
+	power.ResolveOrder(Order.StartProduction(power, PowerMan, 3));
+	Require(training.AllQueued().Count() == 1 && balance.Cash == 99 && balance.Resources == 0,
+		"Only the affordable order in a batch reserves stored berries and cash");
+	Tick(5);
+	Cancel(power, PowerMan);
+	Cancel(power, PowerMan);
+	Require(training.CurrentItem() == null && balance.Cash == 199 && balance.Resources == 100,
+		"Cancelling partially completed training restores both balances exactly once");
+	balance.Cash = 400;
+	power.ResolveOrder(Order.StartProduction(power, PowerMan, 2));
+	Tick(5);
+	Require(PwPopulation.Displayed(remote) == 4 && PwPopulation.Used(remote) == 6, "One live and one active Powerman appear");
+	Tick(training.CurrentItem().RemainingTime + 3);
+	Require(training.AllQueued().Count() == 1 && training.CurrentItem().Started &&
+		PwPopulation.Displayed(remote) == 6 && PwPopulation.Used(remote) == 6, "The next Powerman appears when training starts");
+	Console.WriteLine("POPULATION_QUEUE PASS");
+	Console.WriteLine("QUEUE_COST PASS");
+}
 
 void CheckResearchPanel()
 {
@@ -264,7 +339,7 @@ void CheckResearchPanel()
 		action();
 		var order = issued.Single();
 		issued.Clear();
-		Require(order.Subject == factory && order.OrderString == "CancelProduction" && order.ExtraData == 1,
+		Require(order.Subject == factory && order.OrderString == "PwCancelProductionEntry" && order.ExtraData != 0,
 			"Panel issues one cancellation for the selected factory");
 		factory.ResolveOrder(order);
 	}
@@ -289,7 +364,115 @@ void CheckResearchPanel()
 	var remaining = active.RemainingTime;
 	Require(remaining > 0 && remaining < active.TotalTime, "Active panel research is in progress");
 	var cancel = CancelButton();
-	ApplyPanelAction(cancel.OnClick);
+	void CheckDelayedCancel(Action dispatch)
+	{
+		var first = queue.AllQueued().Last();
+		Require(first.Item == PendingResearch && money.Cash == 0, "Start with a paid pending research");
+		dispatch();
+		var delayed = issued.Single();
+		issued.Clear();
+		Require(delayed.Subject == factory && delayed.TargetString == PendingResearch, "Dispatch for the pending entry");
+
+		// Simulate a different action removing and requeuing this upgrade before delivery.
+		Cancel(factory, PendingResearch);
+		Require(money.Cash == 500 && Names().SequenceEqual([ActiveResearch]), "Independent cancellation refunds 500");
+		Start(factory, PendingResearch);
+		var replacement = queue.AllQueued().Last();
+		Require(first != replacement && replacement.Item == first.Item && money.Cash == 0, "The replacement is a distinct prepaid entry");
+		factory.ResolveOrder(delayed);
+		factory.ResolveOrder(delayed);
+		Console.WriteLine($"QUEUE_DELAYED command={delayed.OrderString} target={delayed.TargetString} kept={queue.AllQueued().Contains(replacement)} cash={money.Cash}");
+		Require(queue.AllQueued().SequenceEqual([active, replacement]) && active.RemainingTime == remaining &&
+			money.Cash == 0 && money.Resources == 0, "Late delivery must not cancel or refund the replacement");
+	}
+
+	CheckDelayedCancel(cancel.OnClick);
+	SlotButtonWidget SecondResearch()
+	{
+		panel.Tick();
+		return widget.Children.OfType<SlotButtonWidget>().Single(s => s.Visible && s.Get<LabelWidget>("PROGRESS").GetText() == "#2");
+	}
+
+	CheckDelayedCancel(SecondResearch().OnRightClick);
+	var setModifiers = typeof(Game).GetMethod("HandleModifierKeys", BindingFlags.Static | BindingFlags.NonPublic);
+	var modifiers = Game.GetModifierKeys();
+	try
+	{
+		setModifiers.Invoke(null, [Modifiers.Shift]);
+		CheckDelayedCancel(SecondResearch().OnClick);
+	}
+	finally
+	{
+		setModifiers.Invoke(null, [modifiers]);
+	}
+
+	Console.WriteLine("QUEUE_DELAYED_IDENTITY PASS");
+	void CheckResearchGesture(MouseButton button, Modifiers mask, bool tick, bool changeSelection, bool reselect)
+	{
+		var slot = SecondResearch();
+		var bounds = slot.Bounds;
+		slot.Bounds = new WidgetBounds(10, 10, 32, 32);
+		var location = new int2(slot.RenderBounds.Left + 16, slot.RenderBounds.Top + 16);
+		var press = Mouse(button, MouseInputEvent.Down) with { Location = location, Modifiers = mask };
+		try
+		{
+			setModifiers.Invoke(null, [mask]);
+			Require(slot.HandleMouseInput(press) && slot.HasMouseFocus && issued.Count == 0, "Hold the pending research button");
+			var pending = queue.AllQueued().Last();
+			if (changeSelection)
+			{
+				world.Selection.Remove(factory);
+				if (reselect)
+					world.Selection.Add(factory);
+			}
+			else
+			{
+				Cancel(factory, PendingResearch);
+				Start(factory, PendingResearch);
+				Require(queue.AllQueued().Last() != pending, "Replace the pending research while holding its button");
+				pending = queue.AllQueued().Last();
+			}
+
+			if (tick)
+				panel.Tick();
+			slot.HandleMouseInput(press with { Event = MouseInputEvent.Up });
+			Console.WriteLine($"RESEARCH_GESTURE button={button} tick={tick} changed={changeSelection} reselected={reselect} focus={slot.HasMouseFocus} orders={issued.Count}");
+			Require(!slot.HasMouseFocus, "Release the research button even if the panel hid it");
+			if (changeSelection)
+				Require(issued.Count == 0, "Selection changes discard held research actions");
+			else
+			{
+				var order = issued.Single();
+				issued.Clear();
+				Require(order.Subject == factory && order.OrderString == "PwCancelProductionEntry" && order.TargetString == PendingResearch,
+					"The research button cancels by name on release while selection stays stable");
+				factory.ResolveOrder(order);
+				Require(money.Cash == 500 && queue.AllQueued().SequenceEqual([active]), "Refund the replacement once");
+				Start(factory, PendingResearch);
+				pending = queue.AllQueued().Last();
+			}
+
+			Require(queue.AllQueued().SequenceEqual([active, pending]) && active.RemainingTime == remaining &&
+				money.Cash == 0 && money.Resources == 0, "Preserve both prepaid entries and active progress");
+		}
+		finally
+		{
+			setModifiers.Invoke(null, [modifiers]);
+			slot.Bounds = bounds;
+			if (!world.Selection.Contains(factory))
+				world.Selection.Add(factory);
+		}
+	}
+
+	foreach (var (button, mask) in new[] { (MouseButton.Right, Modifiers.None), (MouseButton.Left, Modifiers.Shift) })
+		foreach (var tick in new[] { false, true })
+		{
+			CheckResearchGesture(button, mask, tick, changeSelection: false, reselect: false);
+			CheckResearchGesture(button, mask, tick, changeSelection: true, reselect: false);
+			CheckResearchGesture(button, mask, tick, changeSelection: true, reselect: true);
+		}
+
+	ApplyPanelAction(CancelButton().OnClick);
 	Require(money.Cash == 500 && money.Resources == 0 && Names().SequenceEqual([ActiveResearch]),
 		"First shared Cancel refunds 500 and removes the pending research");
 	Require(queue.CurrentItem() == active && active.RemainingTime == remaining, "First shared Cancel preserves active research progress");
@@ -302,9 +485,7 @@ void CheckResearchPanel()
 	Tick(5);
 	active = queue.CurrentItem();
 	remaining = active.RemainingTime;
-	panel.Tick();
-	var pending = widget.Children.OfType<SlotButtonWidget>().Single(s => s.Visible && s.Get<LabelWidget>("PROGRESS").GetText() == "#1");
-	ApplyPanelAction(pending.OnRightClick);
+	ApplyPanelAction(SecondResearch().OnRightClick);
 	Require(money.Cash == 500 && money.Resources == 0 && Names().SequenceEqual([ActiveResearch])
 		&& queue.CurrentItem() == active && active.RemainingTime == remaining,
 		"Targeted right-click refunds pending research and preserves the active item and progress");
@@ -313,15 +494,376 @@ void CheckResearchPanel()
 	money.Cash = 1400;
 	Start(factory, "research-a");
 	Start(factory, PendingResearch);
+	var down = Mouse(MouseButton.Left, MouseInputEvent.Down);
+	var up = down with { Event = MouseInputEvent.Up };
+	var held = CancelButton();
+	Require(held.HandleMouseInput(down) && held.HasMouseFocus, "Hold Cancel before queuing another research");
 	Start(factory, "research-c");
+	held.HandleMouseInput(up);
+	Require(issued.Count == 0 && !held.HasMouseFocus, "A held Cancel cannot transfer to a new research before the next UI tick");
 	Start(factory, "trainee");
 	Require(Names().SequenceEqual(["research-a", PendingResearch, "research-c", "trainee"]), "Mixed queue has two pending upgrades and a trainee");
+	void CheckTarget(int position, string name)
+	{
+		var button = CancelButton();
+		var label = button.Get<LabelWidget>("PROGRESS").GetText();
+		var description = button.GetTooltipDesc();
+		Console.WriteLine($"QUEUE_TARGET expected=#{position} {name} label={label} description={description}");
+		Require(label == $"#{position}" && description.Contains(label) && description.Contains(name),
+			"Cancel identifies the off-strip target by absolute position and name");
+	}
+
+	void CheckResearchPositions(int latest)
+	{
+		var badges = widget.Children.OfType<SlotButtonWidget>().Where(s => s.Visible && s.OnRightClick != null)
+			.Select(s => s.Get<LabelWidget>("PROGRESS").GetText()).Where(text => text.StartsWith('#')).OrderBy(text => text).ToArray();
+		Console.WriteLine($"QUEUE_NUMBERS badges={string.Join(",", badges)} target=#{latest}");
+		Require(badges.SequenceEqual(["#2", $"#{latest}"]), "Research and Cancel must use the same positions as the portrait strip");
+	}
+
+	CheckTarget(3, "research-c");
+	CheckResearchPositions(3);
+	held = CancelButton();
+	Require(held.HandleMouseInput(down), "Hold the third research");
+	Cancel(factory, "research-c");
+	Start(factory, "research-c");
+	panel.Tick();
+	held.HandleMouseInput(up);
+	Require(issued.Count == 0 && !held.HasMouseFocus, "Rebinding cannot transfer a press to another instance of the same research");
+	CheckTarget(4, "research-c");
+	CheckResearchPositions(4);
 	ApplyPanelAction(CancelButton().OnClick);
 	Require(Names().SequenceEqual(["research-a", PendingResearch, "trainee"]), "Shared Cancel removes the latest pending upgrade and leaves training queued");
 	Cancel(factory, PendingResearch);
 	Cancel(factory, "research-a");
 	Cancel(factory, "trainee");
 	world.Selection.Remove(factory);
+
+	var sanctuary = Spawn("primitive-sanctuary", local, 12, 11);
+	techTree.Update();
+	world.Selection.Add(sanctuary);
+	var training = sanctuary.Trait<PwProductionQueue>();
+	money.Cash = 1000;
+	sanctuary.ResolveOrder(Order.StartProduction(sanctuary, "worker", 5));
+	Tick(1);
+	var five = training.AllQueued().ToArray();
+	Require(five.Length == 5 && five[0].Started, "Training panel starts with five distinct entries");
+	var stripRoot = new ContainerWidget();
+	stripRoot.AddChild(new PwTrainingIconWidget(renderer) { Id = "ICON" });
+	stripRoot.AddChild(new PwTrainingIconWidget(renderer) { Id = "NEXT_ICON" });
+	stripRoot.AddChild(new LabelWidget(mod) { Id = "NEXT_NUMBER", GetText = () => "2" });
+	stripRoot.AddChild(new ColorBlockWidget(mod) { Id = "PROGRESS_BACK" });
+	stripRoot.AddChild(new ColorBlockWidget(mod) { Id = "PROGRESS_FILL" });
+	var strip = new PwTrainingStrip(stripRoot, renderer);
+	// Only widget bounds and input are exercised. The sprite token is never drawn.
+	var token = (Sprite)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
+	void BindStrip() => strip.Bind(training, _ => token);
+	BindStrip();
+	var selection = new ContainerWidget();
+	var native = new Rectangle(16, 509, 294, 80);
+	Require(strip.Layout(selection, native, 1f), "Selected Sanctuary uses the extended training row");
+	var icons = stripRoot.Children.OfType<PwTrainingIconWidget>().OrderBy(i => i.RenderBounds.Left).ToArray();
+	Require(icons.Length == 5 && icons.All(i => i.IsVisible()) &&
+		icons.Select(i => i.RenderBounds.Left).SequenceEqual([84, 132, 175, 218, 261]), "Five distinct training portraits occupy the lower shelf");
+	Require(stripRoot.Children.OfType<LabelWidget>().Where(l => l.IsVisible()).OrderBy(l => l.RenderBounds.Left)
+		.Select(l => l.GetText()).SequenceEqual(["1", "2", "3", "4", "5"]), "Every portrait has its queue number");
+	Require(stripRoot.Get("PROGRESS_BACK").RenderBounds == new Rectangle(126, 535, 132, 7) &&
+		stripRoot.Get("PROGRESS_FILL").Bounds.Width > 0, "Active training advances on the wide track");
+	strip.Layout(selection, new Rectangle(32, 816, 588, 160), 2f);
+	Require(icons.All(i => i.RenderBounds.Right <= 620 && i.RenderBounds.Bottom <= 976) &&
+		icons.Zip(icons.Skip(1), (a, b) => a.RenderBounds.Right <= b.RenderBounds.Left).All(x => x), "Scaled portraits fit without overlap");
+	strip.Layout(selection, native, 1f);
+	panel.Tick();
+	var stop = widget.Children.OfType<SlotButtonWidget>()
+		.SingleOrDefault(s => s.Visible && s.GetTooltipText() == FluentProvider.GetMessage("button-cancel"));
+	Require(stop != null && !stop.IsDisabled(), "Active Sanctuary training needs a separate Cancel button");
+	var initialTime = five[0].RemainingTime;
+	// ButtonWidget caches the description delegate on entry. Keep the cursor still across both changes.
+	var tips = new TooltipContainerWidget { Id = "QUEUE_TOOLTIPS" };
+	var containerField = typeof(ButtonWidget).GetField("TooltipContainer");
+	var argsField = typeof(TooltipContainerWidget).GetField("widgetArgs", Internal);
+	var oldHover = Ui.MouseOverWidget;
+	var oldTip = containerField.GetValue(stop);
+	Ui.Root.AddChild(tips);
+	containerField.SetValue(stop, tips.Id);
+	Ui.MouseOverWidget = stop;
+	stop.MouseEntered();
+	string HoverText() => ((Func<string>)((WidgetArgs)argsField.GetValue(tips))["getDesc"])();
+
+	void CheckSixth(string name, int balance)
+	{
+		Start(sanctuary, name);
+		BindStrip();
+		Require(training.AllQueued().Count() == 6 && money.Cash == balance && icons.Count(i => i.IsVisible()) == 5,
+			"A sixth entry leaves the five portraits in place");
+		CheckTarget(6, name);
+		Require(HoverText() == stop.GetTooltipDesc(), "Hover updates without moving the mouse");
+		var argsBeforeTick = argsField.GetValue(tips);
+		panel.Tick();
+		Require(argsField.GetValue(tips) == argsBeforeTick, "An unchanged target preserves the cached tooltip");
+		stop.OnClick();
+		var order = issued.Single();
+		issued.Clear();
+		Require(order.OrderString == "PwCancelProductionEntry" && order.Subject == sanctuary && order.TargetString == name,
+			"Cancel identifies the sixth entry by ID");
+		sanctuary.ResolveOrder(order);
+		sanctuary.ResolveOrder(order);
+		BindStrip();
+		Require(training.AllQueued().SequenceEqual(five) && five[0].RemainingTime == initialTime && money.Cash == 500,
+			"Replaying the cancellation refunds the sixth entry once and preserves the first five");
+		Require(CancelButton().Get<LabelWidget>("PROGRESS").GetText() == "" && stop.GetTooltipDesc() == "" && HoverText() == "",
+			"Cancel clears its overflow label when the target fits");
+	}
+
+	try
+	{
+		Require(HoverText() == "", "The hovered five-entry action starts with an empty description");
+		CheckSixth("worker", 400);
+		CheckSixth(PendingResearch, 0);
+	}
+	finally
+	{
+		stop.MouseExited();
+		containerField.SetValue(stop, oldTip);
+		Ui.MouseOverWidget = oldHover;
+		Ui.Root.RemoveChild(tips);
+	}
+
+	Console.WriteLine("QUEUE_TOOLTIP_CACHE PASS");
+	sanctuary.ResolveOrder(Order.StartProduction(sanctuary, "worker", 5));
+	CheckTarget(10, "worker");
+	for (var i = 0; i < 5; i++)
+		Cancel(sanctuary, "worker");
+	Require(training.AllQueued().SequenceEqual(five) && money.Cash == 500 && CancelButton() == stop,
+		"Restoring five entries after a two-digit queue preserves all original orders");
+	Console.WriteLine("QUEUE_SIXTH PASS");
+	stop.OnClick();
+	var remove = issued.Single();
+	issued.Clear();
+	Require(remove.Subject == sanctuary && remove.OrderString == "PwCancelProductionEntry", "Cancel targets the latest entry by identity");
+	sanctuary.ResolveOrder(remove);
+	sanctuary.ResolveOrder(remove);
+	Require(training.AllQueued().SequenceEqual(five.Take(4)) && money.Cash == 600, "Duplicate cancel removes one waiting entry and preserves training");
+	BindStrip();
+	Require(!icons[4].IsVisible(), "The fifth portrait disappears after cancellation");
+	var click = new MouseInput(MouseInputEvent.Down, MouseButton.Left, new int2(185, 560), default, default, 1);
+	var release = click with { Event = MouseInputEvent.Up };
+	Require(stripRoot.HandleMouseInputOuter(click), "Hold portrait three before a selection change");
+	world.Selection.Remove(sanctuary);
+	world.Selection.Add(worker);
+	Require(stripRoot.HandleMouseInputOuter(release) && !icons[2].HasMouseFocus && issued.Count == 0,
+		"Releasing before the next UI tick must not cancel a deselected producer's order");
+	Require(!icons[2].HandleMouseInputOuter(click) && !icons[2].HasMouseFocus, "A stale portrait cannot start a new press");
+	world.Selection.Remove(worker);
+	world.Selection.Add(sanctuary);
+	Require(stripRoot.HandleMouseInputOuter(click), "Hold portrait three across a selection round trip");
+	world.Selection.Remove(sanctuary);
+	world.Selection.Add(sanctuary);
+	Require(stripRoot.HandleMouseInputOuter(release) && !icons[2].HasMouseFocus && issued.Count == 0,
+		"Reselecting the same building must not revive its old press");
+	Require(stripRoot.HandleMouseInputOuter(click), "Hold portrait three before releasing on its right edge");
+	Require(icons[2].HandleMouseInputOuter(release with { Location = new int2(icons[2].RenderBounds.Right, 560) }) &&
+		!icons[2].HasMouseFocus && issued.Count == 0, "The right edge belongs outside the portrait");
+	Require(training.AllQueued().SequenceEqual(five.Take(4)) && money.Cash == 600, "Discarded gestures preserve orders and balance");
+	Console.WriteLine("QUEUE_PORTRAIT_GUARD PASS");
+	Require(stripRoot.HandleMouseInputOuter(click) && stripRoot.HandleMouseInputOuter(click with { Event = MouseInputEvent.Up }),
+		"The third portrait accepts both halves of a click");
+	var third = issued.Single();
+	issued.Clear();
+	sanctuary.ResolveOrder(third);
+	Require(training.AllQueued().SequenceEqual([five[0], five[1], five[3]]) && money.Cash == 700,
+		"Selecting portrait three cancels that entry and preserves its neighbors");
+	BindStrip();
+	Require(stripRoot.HandleMouseInputOuter(click), "Press the third portrait before a pending entry changes");
+	Cancel(sanctuary, "worker");
+	BindStrip();
+	icons[2].HandleMouseInput(click with { Event = MouseInputEvent.Up });
+	Require(issued.Count == 0 && icons.Count(i => i.IsVisible()) == 2, "Releasing a removed portrait cannot cancel its replacement");
+	while (training.CurrentItem() != null)
+		Cancel(sanctuary, "worker");
+	panel.Tick();
+	Require(!stop.Visible, "Cancel hides when training ends");
+	BindStrip();
+	Require(icons.All(i => !i.IsVisible()) && !stripRoot.Get("PROGRESS_BACK").IsVisible(), "Empty training clears the row");
+	var second = Spawn("primitive-sanctuary", local, 15, 11);
+	techTree.Update();
+	Start(sanctuary, "worker");
+	Start(second, "worker");
+	void HoldCancel()
+	{
+		Require(CancelButton() == stop && stop.HandleMouseInput(down) && stop.HasMouseFocus, "Press the active training Cancel");
+	}
+
+	void ReleaseWithoutOrder()
+	{
+		panel.Tick();
+		stop.HandleMouseInput(up);
+		Require(!stop.HasMouseFocus && issued.Count == 0, "A rebound or hidden Cancel must discard the held gesture");
+	}
+
+	HoldCancel();
+	world.Selection.Remove(sanctuary);
+	world.Selection.Add(second);
+	ReleaseWithoutOrder();
+	HoldCancel();
+	world.Selection.Remove(second);
+	ReleaseWithoutOrder();
+	Cancel(second, "worker");
+	second.Dispose();
+	world.Selection.Add(sanctuary);
+	HoldCancel();
+	Start(sanctuary, "worker");
+	ReleaseWithoutOrder();
+	HoldCancel();
+	Cancel(sanctuary, "worker");
+	ReleaseWithoutOrder();
+	HoldCancel();
+	world.Selection.Remove(sanctuary);
+	stop.HandleMouseInput(up);
+	Require(issued.Count == 0, "Recheck selection on release even without an intervening UI tick");
+	world.Selection.Add(sanctuary);
+	HoldCancel();
+	world.Selection.Remove(sanctuary);
+	world.Selection.Add(sanctuary);
+	stop.HandleMouseInput(up);
+	Require(!stop.HasMouseFocus && issued.Count == 0, "A selection round trip discards a held Cancel before the next tick");
+	HoldCancel();
+	Sync.RunUnsynced(world, () =>
+	{
+		world.OrderGenerator = new AbilityOrderGenerator(sanctuary, "SetRallyPoint", targetString: null);
+		stop.HandleMouseInput(up);
+		Require(!stop.HasMouseFocus && issued.Count == 0, "Entering rally mode invalidates a held queue action before the next tick");
+		world.CancelInputMode();
+	});
+	Start(sanctuary, PendingResearch);
+	Tick(1);
+	var firstWorker = training.CurrentItem();
+	var time = firstWorker.RemainingTime;
+	BindStrip();
+	panel.Tick();
+	Require(strip.Layout(selection, native, 1f) && icons[1].IsVisible() &&
+		widget.Children.OfType<SlotButtonWidget>().Any(s => s.Visible && s.Get<LabelWidget>("PROGRESS").GetText() == "#2"),
+		"Research behind a worker uses the same second position as its portrait");
+	Start(sanctuary, "worker");
+	void CancelTail(string expected)
+	{
+		HoldCancel();
+		panel.Tick();
+		Require(stop.HandleMouseInput(up), "A stable Cancel works across UI ticks");
+		var order = issued.Single();
+		issued.Clear();
+		Require(order.Subject == sanctuary && order.OrderString == "PwCancelProductionEntry" && order.TargetString == expected,
+			"Cancel identifies the final entry of a mixed training queue");
+		sanctuary.ResolveOrder(order);
+	}
+
+	foreach (var refresh in new[] { false, true })
+	{
+		HoldCancel();
+		Cancel(sanctuary, PendingResearch);
+		if (refresh)
+			panel.Tick();
+		stop.HandleMouseInput(up);
+		Require(!stop.HasMouseFocus && issued.Count == 0, "A shifted entry discards a held Cancel with or without a UI tick");
+		Cancel(sanctuary, "worker");
+		Start(sanctuary, PendingResearch);
+		Start(sanctuary, "worker");
+	}
+
+	Console.WriteLine("QUEUE_CANCEL_GUARD PASS");
+	CancelTail("worker");
+	CancelTail(PendingResearch);
+	Require(training.AllQueued().Single() == firstWorker && firstWorker.RemainingTime == time && money.Cash == 900,
+		"Removing a repeated unit then research preserves the first worker, progress and exact refunds");
+	CancelTail("worker");
+	BindStrip();
+	Require(!strip.Layout(selection, native, 1f) && money.Cash == 1000, "Last cancellation frees the selection rows on the first update");
+	Start(sanctuary, "worker");
+	HoldCancel();
+	Cancel(sanctuary, "worker");
+	Start(sanctuary, ActiveResearch);
+	ReleaseWithoutOrder();
+	Start(sanctuary, "worker");
+	BindStrip();
+	Require(!strip.Layout(selection, native, 1f) && icons[1].IsVisible(), "Research-first mixed queues retain the compact layout");
+	CancelButton().OnClick();
+	var researchCancel = issued.Single();
+	issued.Clear();
+	Require(researchCancel.TargetString == ActiveResearch, "The research action still targets the latest research");
+	sanctuary.ResolveOrder(researchCancel);
+	BindStrip();
+	Require(strip.Layout(selection, native, 1f), "Transition to a worker reserves the rows on the first update");
+	Cancel(sanctuary, "worker");
+	Require(money.Cash == 1000, "Mixed queue checks restore the full balance");
+	bool RefreshSelection() => strip.Refresh(world, selection, native, 1f, _ => token);
+	Start(sanctuary, "panel-worker");
+	Require(RefreshSelection() && icons[0].IsVisible(), "First selection pass reserves the stat rows for active training");
+	world.Selection.Remove(sanctuary);
+	world.Selection.Add(worker);
+	Require(!RefreshSelection() && !icons[0].IsVisible() && selection.Bounds.Width == native.Width,
+		"Switching to a unit immediately restores the full stat area");
+	world.Selection.Remove(worker);
+	world.Selection.Add(sanctuary);
+	Require(RefreshSelection(), "Reselecting the producer reserves its rows in the same pass");
+	Cancel(sanctuary, "panel-worker");
+	Require(!RefreshSelection() && !icons[0].IsVisible(), "Removing the last training entry restores the stat rows immediately");
+	Console.WriteLine("QUEUE_GESTURES_MIXED PASS");
+	world.Selection.Remove(sanctuary);
+	sanctuary.Dispose();
+
+	// The local PowerHouse needs two free supply slots per accepted Powerman.
+	var powerHouse = Spawn(PowerHouse, local, 12, 14);
+	var extraHouse = Spawn("house", local, 16, 14);
+	techTree.Update();
+	world.Selection.Add(powerHouse);
+	var powerQueue = powerHouse.Trait<PwProductionQueue>();
+	var powerCash = money.Cash;
+	var powerUsed = PwPopulation.Used(local);
+	var powerDisplayed = PwPopulation.Displayed(local);
+	Require(PwPopulation.Capacity(local) - powerUsed >= 12 && money.Resources == 0, "Supply and cash-only test for six Powermen");
+	money.Cash = 1200;
+	powerHouse.ResolveOrder(Order.StartProduction(powerHouse, PowerMan, 5));
+	Tick(1);
+	var powerFive = powerQueue.AllQueued().ToArray();
+	Require(powerFive.Length == 5 && powerFive[0].Started && money.Cash == 200, "Five prepaid Powermen leave 200");
+	var powerTime = powerFive[0].RemainingTime;
+	Start(powerHouse, PowerMan);
+	Require(powerQueue.AllQueued().Count() == 6 && money.Cash == 0 && PwPopulation.Used(local) == powerUsed + 12 &&
+		PwPopulation.Displayed(local) == powerDisplayed + 2, "Six Powermen reserve twelve places with only one active");
+	strip.Bind(powerQueue, _ => token);
+	Require(strip.Layout(selection, native, 1f) && icons.Count(i => i.IsVisible()) == 5, "The PowerHouse strip has five portraits for six entries");
+	var powerStop = CancelButton();
+	var powerLabel = powerStop.Get<LabelWidget>("PROGRESS").GetText();
+	var powerTitle = powerStop.GetTooltipText();
+	var powerTip = powerStop.GetTooltipDesc();
+	Console.WriteLine($"POWERHOUSE tail=6 label=[{powerLabel}] title=[{powerTitle}] tooltip=[{powerTip}] cash={money.Cash} remaining={powerTime}");
+	powerStop.OnClick();
+	var powerOrder = issued.Single();
+	issued.Clear();
+	Require(powerOrder.Subject == powerHouse && powerOrder.OrderString == "PwCancelProductionEntry" && powerOrder.TargetString == PowerMan,
+		"The PowerHouse cancel action identifies a Powerman entry");
+	powerHouse.ResolveOrder(powerOrder);
+	powerHouse.ResolveOrder(powerOrder);
+	Require(powerQueue.AllQueued().SequenceEqual(powerFive) && powerFive[0].RemainingTime == powerTime &&
+		money.Cash == 200 && money.Resources == 0 && PwPopulation.Used(local) == powerUsed + 10 &&
+		PwPopulation.Displayed(local) == powerDisplayed + 2, "Duplicate delivery removes only the sixth Powerman and refunds exactly once");
+	strip.Bind(powerQueue, _ => token);
+	var powerBack = CancelButton();
+	var powerBackLabel = powerBack.Get<LabelWidget>("PROGRESS").GetText();
+	var powerBackTip = powerBack.GetTooltipDesc();
+	Console.WriteLine($"POWERHOUSE tail=5 label=[{powerBackLabel}] title=[{powerBack.GetTooltipText()}] tooltip=[{powerBackTip}] cash={money.Cash} remaining={powerFive[0].RemainingTime}");
+	Require(powerBackLabel == "" && powerBackTip == "" && icons.All(i => i.IsVisible()), "The ordinary five-entry action returns immediately");
+	foreach (var entry in powerFive)
+		Cancel(powerHouse, entry.Item);
+	Require(!powerQueue.AllQueued().Any() && money.Cash == 1200 && PwPopulation.Used(local) == powerUsed, "All PowerHouse reservations returned");
+	money.Cash = powerCash;
+	world.Selection.Remove(powerHouse);
+	powerHouse.Dispose();
+	extraHouse.Dispose();
+	Tick(1);
+	Require(powerLabel == "#6" && powerTip.Contains("#6") && powerTip.Contains(PowerMan), "The PowerHouse Cancel label and tooltip must identify entry #6");
+	Console.WriteLine("QUEUE_POWERHOUSE_OVERFLOW PASS");
+	Console.WriteLine("QUEUE_PANEL PASS");
 }
 
 Actor Spawn(string type, Player owner, int x, int y) =>

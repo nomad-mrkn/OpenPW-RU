@@ -13,6 +13,7 @@
 -- 10. The KingDemon's fire sweeps on in a line to its full range: it burns the enemies standing in a row behind its
 --     target, and passes its friends.
 -- 11. The Insect builds but can't repair: it can't be ordered onto a damaged Tomb.
+-- 12. A wounded RiseZombie1 recovers one HP on each global 32-tick boundary.
 WorldLoaded = function()
     me = Player.GetPlayer("Multi0")
     enemy = Player.GetPlayer("Enemy")
@@ -32,7 +33,28 @@ WorldLoaded = function()
     -- After the Warlock's Suicide nearby (its blast would reach the row).
     Later(200, KingDemonFire)
     Later(5, NoRepair)
+    -- Wait until RiseDeath has counted its summons.
+    Later(120, ZombieRecovery)
     FinishWhenDone("DEMON", 4000)
+end
+
+ZombieRecovery = function()
+    local zombie = Actor.Create("demon-risezombie1", true, { Owner = me, Location = CPos.New(2, 12) })
+    zombie.Stance = "HoldFire"
+    Check(zombie.Health == 99, "a RiseZombie1 starts at 99 HP")
+    local gains = { }
+    Trigger.OnDamaged(zombie, function(_, _, amount)
+        if amount < 0 then gains[#gains + 1] = DateTime.GameTime end
+    end)
+    Later(1, function() zombie.Health = 9 end)
+    Later(8, function()
+        Check(zombie.Health == 10 and #gains == 1 and gains[1] == PwTime.Ticks(128),
+            "the RiseZombie1 recovers from 9 to 10 HP at tick 128")
+    end)
+    Later(40, function()
+        Check(zombie.Health == 11 and #gains == 2 and gains[2] == PwTime.Ticks(160),
+            "the RiseZombie1 gains its next HP at tick 160")
+    end)
 end
 
 Production = function()

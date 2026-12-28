@@ -33,24 +33,20 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwHuntingBotModule(init.Self, this); }
 	}
 
-	public class PwHuntingBotModule : ConditionalTrait<PwHuntingBotModuleInfo>, IBotTick
+	public class PwHuntingBotModule : PwTimedBotModule<PwHuntingBotModuleInfo>
 	{
 		readonly World world;
 		readonly Player player;
-		int ticks;
 
 		public PwHuntingBotModule(Actor self, PwHuntingBotModuleInfo info)
-			: base(info)
+			: base(info, info.ScanInterval)
 		{
 			world = self.World;
 			player = self.Owner;
 		}
 
-		void IBotTick.BotTick(IBot bot)
+		protected override void Scan(IBot bot)
 		{
-			if (++ticks % Info.ScanInterval != 0)
-				return;
-
 			var owned = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList();
 			var main = owned.FirstOrDefault(a => PwBotUtils.IsDropOff(a.Info)) ?? owned.FirstOrDefault(a => PwBotUtils.IsBuilding(a.Info));
 			if (main == null)

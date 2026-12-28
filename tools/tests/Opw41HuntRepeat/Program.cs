@@ -39,7 +39,7 @@ typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 		$"Engine.ModSearchPaths={Path.Combine(engine, "mods")}", $"Engine.LogDir={log}", $"Engine.ReplayDir={log}",
 	])]);
 
-foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "MISSION_01", "STARTGAME_BUTTON" })
+foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI", "STARTGAME_BUTTON" })
 	Ui.Root.Get<ButtonWidget>(id).OnClick();
 
 var map = Game.ModData.MapCache.Single(m => m.Path != null && Path.GetFileName(m.Path.TrimEnd('/', '\\')) == "primitive-01");

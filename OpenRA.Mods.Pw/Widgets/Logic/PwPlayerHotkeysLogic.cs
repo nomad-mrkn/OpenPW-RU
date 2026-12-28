@@ -84,7 +84,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (speed == null || !speed.CanChange || info == null || !info.GameSpeedDropdownVisible || info.GameSpeedDropdownLocked)
 					return false;
 
-				OpenSpeedPanel(world, modData, speed);
+				// A drag owns mouse events until release, even above a full-screen panel.
+				if (Ui.MouseFocusWidget == null)
+					OpenSpeedPanel(world, modData, speed);
+
 				return true;
 			});
 		}
@@ -93,13 +96,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		{
 			var choices = modData.GetOrCreate<GameSpeeds>().Speeds.Where(s => s.Key != "test")
 				.Select(s => s.Value).OrderByDescending(s => s.Timestep).ToArray();
-			var worldRoot = Ui.Root.Get("WORLD_ROOT");
 			var menuRoot = Ui.Root.Get("MENU_ROOT");
-			var wasVisible = worldRoot.IsVisible;
 			var paused = world.PredictedPaused;
 			world.SetPauseState(true);
-			worldRoot.IsVisible = () => false;
 			var panel = Game.LoadWidget(world, "PW_SPEED_PANEL", menuRoot, []);
+			// The full-screen panel already blocks clicks. Keep keyboard input here until removal.
+			panel.TakeKeyboardFocus();
 			var slider = panel.Get<SliderWidget>("GAME_SPEED");
 			slider.Ticks = choices.Length;
 			slider.MaximumValue = choices.Length - 1;
@@ -109,16 +111,33 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			panel.Get<ButtonWidget>("SLOWER").OnClick = () => slider.UpdateValue(slider.Value - 1);
 			panel.Get<ButtonWidget>("FASTER").OnClick = () => slider.UpdateValue(slider.Value + 1);
 
+			var scroll = panel.Get<SliderWidget>("SCROLL_SPEED");
+			scroll.Value = Game.Settings.Game.ViewportEdgeScrollStep;
+			var music = panel.Get<SliderWidget>("MUSIC_VOLUME");
+			music.Value = Game.Sound.MusicVolume;
+			var sound = panel.Get<SliderWidget>("SOUND_VOLUME");
+			sound.Value = Game.Sound.SoundVolume;
+			panel.Get<SliderWidget>("LATENCY").IsDisabled = () => true;
+			var pause = panel.Get<CheckboxWidget>("PAUSE_GAME");
+			var keepPaused = paused;
+			pause.IsChecked = () => keepPaused;
+			pause.OnClick = () => keepPaused = !keepPaused;
+
 			void Close()
 			{
 				menuRoot.RemoveChild(panel);
-				worldRoot.IsVisible = wasVisible;
 				world.SetPauseState(paused);
 			}
 
 			panel.Get<ButtonWidget>("CANCEL").OnClick = Close;
 			panel.Get<ButtonWidget>("ACCEPT").OnClick = () =>
 			{
+				// Commit only on OK so Cancel and Escape preserve all previous settings.
+				Game.Settings.Game.ViewportEdgeScrollStep = scroll.Value;
+				Game.Sound.MusicVolume = music.Value;
+				Game.Sound.SoundVolume = sound.Value;
+				Game.Settings.Save();
+				paused = keepPaused;
 				speed.Select(choices[(int)slider.Value]);
 				Close();
 			};

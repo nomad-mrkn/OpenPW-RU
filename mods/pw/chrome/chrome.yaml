@@ -429,6 +429,21 @@ editor:
 		left-panel: 16, 70, 294, 80
 		right-panel: 462, 70, 322, 80
 
+# Keep the options frame independent of the current player's HUD. Use its
+# outer rails and the plain section of the shelf, clear of command icons.
+pw-options-frame:
+	Image: chrome/bar-primitive.png
+	Regions:
+		background: 124, 89, 36, 30
+		border-l: 0, 76, 16, 65
+		border-r: 784, 76, 16, 65
+		border-t: 77, 56, 74, 20
+		border-b: 77, 141, 74, 20
+		corner-tl: 0, 56, 16, 20
+		corner-tr: 784, 56, 16, 20
+		corner-bl: 0, 141, 16, 20
+		corner-br: 784, 141, 16, 20
+
 bar-primitive:
 	Inherits: ^bar
 	Image: chrome/bar-primitive.png
@@ -456,9 +471,9 @@ bar-tyrano:
 		hud-radar: 310, 0, 152, 179
 		hud-right: 462, 68, 338, 111
 		center: 213, 0, 352, 179
-		menu: 468, 25, 81, 28
-		allies: 227, 25, 45, 28
-		msg: 277, 25, 30, 28
+		menu: 467, 28, 81, 28
+		allies: 227, 28, 45, 28
+		msg: 276, 28, 30, 28
 		left-fixed: 0, 0, 37, 179
 		left-tile: 37, 0, 108, 179
 		left-join: 145, 0, 68, 179

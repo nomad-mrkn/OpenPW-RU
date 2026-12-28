@@ -1,0 +1,344 @@
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -121,6 +121,20 @@
+ 
+ 		public static void JoinReplay(string replayFile)
+ 		{
++			// Keep the file open for reading while loading the authenticated input.
++			using var source = VerifySoloReplay ? File.OpenRead(replayFile) : null;
++			if (VerifySoloReplay)
++			{
++				var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(source));
++				if (!digest.Equals(replayDigest, StringComparison.OrdinalIgnoreCase))
++				{
++					EndTest(RunStatus.TestFailed, "Solo replay SHA-256 differs from Launch.ReplaySHA256.");
++					return;
++				}
++
++				Console.WriteLine($"Verified solo input: {digest}");
++			}
++
+ 			JoinInner(new OrderManager(new ReplayConnection(replayFile)));
+ 		}
+ 
+@@ -412,6 +426,8 @@
+ 					Console.WriteLine("Launch.Uncapped is ignored without Game.Platform=Null.");
+ 			}
+ 
++			VerifySoloReplay = IsHeadless && FieldLoader.GetValue<bool>("Launch.VerifySoloReplay", args.GetValue("Launch.VerifySoloReplay", "false"));
++			replayDigest = args.GetValue("Launch.ReplaySHA256", "");
+ 			maxTicks = FieldLoader.GetValue<int>("Launch.MaxTicks", args.GetValue("Launch.MaxTicks", "0"));
+ 
+ 			var seedArg = args.GetValue("Launch.Seed", null);
+@@ -698,6 +714,25 @@
+ 						return;
+ 					}
+ 
++					// Immediate lobby orders can replace the settings read from the recording.
++					if (orderManager.Connection is ReplayConnection solo && solo.FinishSolo &&
++						(orderManager.LobbyInfo.GlobalSettings.NetFrameInterval != solo.LobbyInfo.GlobalSettings.NetFrameInterval ||
++						!solo.SameClients(orderManager.LobbyInfo)))
++					{
++						EndTest(RunStatus.TestFailed, "Solo replay changed its network interval or client list.");
++						return;
++					}
++
++					// TickImmediate has drained the previous frame's local checksum. The counter names the next order.
++					var multiplayer = orderManager.Connection as ReplayConnection;
++					if (multiplayer?.CheckMultiplayerEnd == true && orderManager.GameStarted &&
++						orderManager.NetFrameNumber > multiplayer.TickCount)
++					{
++						EndTest(RunStatus.Success,
++							$"Multiplayer replay consumed {multiplayer.TickCount} order frames (world tick {world.WorldTick}).");
++						return;
++					}
++
+ 					if (orderManager.TryTick())
+ 					{
+ 						Sync.RunUnsynced(world, () => world.OrderGenerator.Tick(world));
+@@ -705,6 +740,13 @@
+ 						world.Tick();
+ 
+ 						PerfHistory.Tick(!world.Paused);
++					}
++					else if (multiplayer?.CheckMultiplayerEnd == true && orderManager.GameStarted)
++					{
++						// A replay has no live sender. A missing packet blocks this frame and all future chunks.
++						EndTest(RunStatus.TestFailed,
++							$"Incomplete multiplayer replay: blocked at order frame {orderManager.NetFrameNumber} of {multiplayer.TickCount}.");
++						return;
+ 					}
+ 
+ 					// Wait until we have done our first world Tick before TickRendering.
+@@ -727,6 +769,12 @@
+ 				ConnectionStateChanged(OrderManager, null, nc);
+ 			}
+ 
++			if (OrderManager.Connection is ReplayConnection input && input.ValidationError != null)
++			{
++				EndTest(RunStatus.TestFailed, input.ValidationError);
++				return;
++			}
++
+ 			InnerLogicTick(OrderManager);
+ 			if (worldRenderer != null && OrderManager.World != worldRenderer.World)
+ 				InnerLogicTick(worldRenderer.World.OrderManager);
+@@ -738,7 +786,15 @@
+ 
+ 			// A replay stops at its last recorded frame and then waits forever. Without a window there is nobody to close
+ 			// it, so end the run there (a desync would already have ended it with OutOfSync).
+-			if (IsHeadless && OrderManager.Connection is ReplayConnection replay && OrderManager.NetFrameNumber >= replay.TickCount)
++			// NetFrameNumber identifies the next order. A completed solo mission can need the remaining local ticks.
++			if (OrderManager.Connection is ReplayConnection verified && verified.FinishSolo)
++			{
++				if (OrderManager.NetFrameNumber > verified.TickCount &&
++					OrderManager.LocalFrameNumber % verified.LobbyInfo.GlobalSettings.NetFrameInterval == 0)
++					EndTest(RunStatus.TestFailed, "Solo replay ended without a test result.");
++			}
++			else if (IsHeadless && OrderManager.Connection is ReplayConnection replay && !replay.CheckMultiplayerEnd &&
++				OrderManager.NetFrameNumber >= replay.TickCount)
+ 				EndTest(RunStatus.Success,
+ 					$"Replay finished in sync at net frame {OrderManager.NetFrameNumber} (world tick {world?.WorldTick}).");
+ 		}
+@@ -1027,6 +1083,8 @@
+ 
+ 		static bool testEnded;
+ 		static int maxTicks;
++		internal static bool VerifySoloReplay { get; private set; }
++		static string replayDigest;
+ 
+ 		/// <summary>
+ 		/// Report the result of an automated test run (Test.Pass/Fail, Launch.MaxTicks, a fatal Lua error, a desync).
+@@ -1039,6 +1097,26 @@
+ 				return;
+ 
+ 			testEnded = true;
++			if (OrderManager?.Connection is ReplayConnection replay && replay.FinishSolo)
++			{
++				// A local result can precede one empty pacing packet. Never skip an order with a payload.
++				var consumed = Math.Max(0, OrderManager.NetFrameNumber - 1);
++				Console.WriteLine($"Solo replay: orders {consumed}/{replay.TickCount}, last payload {replay.LastPayload}, checksums {replay.Verified}/{replay.Recorded}.");
++				var won = status == RunStatus.Success;
++				var lost = status == RunStatus.TestFailed && message?.StartsWith("campaign: lost at tick ", StringComparison.Ordinal) == true;
++				if ((won || lost) && (consumed < replay.LastPayload || consumed > replay.TickCount ||
++					replay.TickCount - consumed > 1 || replay.Verified != replay.Recorded))
++				{
++					status = RunStatus.TestFailed;
++					message = won ? "Solo replay reported success with unverified input." : "Solo replay reported defeat with unverified input.";
++				}
++				else if ((won || lost) && replay.RecordedOutcome is WinState outcome && outcome != (won ? WinState.Won : WinState.Lost))
++				{
++					status = RunStatus.TestFailed;
++					message = "Solo replay result differs from the recorded outcome.";
++				}
++			}
++
+ 			if (!string.IsNullOrEmpty(message))
+ 				Console.WriteLine(message);
+ 
+diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/ReplayConnection.cs
+--- a/OpenRA.Game/Network/ReplayConnection.cs
++++ b/OpenRA.Game/Network/ReplayConnection.cs
+@@ -12,6 +12,7 @@
+ using System;
+ using System.Collections.Generic;
+ using System.IO;
++using System.Linq;
+ using OpenRA.FileFormats;
+ 
+ namespace OpenRA.Network
+@@ -27,6 +28,14 @@
+ 		readonly Queue<Chunk> chunks = [];
+ 		readonly Queue<(int Frame, int SyncHash, ulong DefeatState)> sync = [];
+ 		readonly int orderLatency;
++		readonly List<(int Hash, ulong Defeat)> recorded = [];
++		internal bool FinishSolo { get; }
++		internal bool CheckMultiplayerEnd { get; }
++		internal WinState? RecordedOutcome { get; }
++		internal int Recorded => recorded.Count;
++		internal int LastPayload { get; private set; }
++		internal int Verified { get; private set; }
++		internal string ValidationError { get; private set; }
+ 
+ 		public readonly int TickCount;
+ 		public readonly int FinalGameTick;
+@@ -38,6 +47,12 @@
+ 		{
+ 			Filename = replayFilename;
+ 			var metadata = ReplayMetadata.Read(replayFilename);
++			var info = metadata?.GameInfo;
++			// Automated mission recordings can close before FinalGameTick is populated.
++			// A completed mission needs the last local ticks. Only the simulation can report the result.
++			var soloResult = Game.IsHeadless && info is { Mod: "pw", FinalGameTick: 0, Players.Count: 1 } &&
++				info.Players[0] is { IsHuman: true, IsBot: false, Outcome: WinState.Won or WinState.Lost, DisconnectFrame: 0 };
++			var inspect = Game.VerifySoloReplay || soloResult;
+ 
+ 			// Parse replay data into a struct that can be fed to the game in chunks
+ 			// to avoid issues with all immediate orders being resolved on the first tick.
+@@ -45,18 +60,48 @@
+ 			{
+ 				var packets = new List<(int ClientId, byte[] Packet)>();
+ 				var chunk = new Chunk();
++				int? sender = null;
++				var footer = false;
++				var shortPacket = false;
+ 				while (rs.Position + 8 <= rs.Length)
+ 				{
+ 					var client = rs.ReadInt32();
+ 					if (client == ReplayMetadata.MetaStartMarker)
++					{
++						footer = metadata?.StartOffset == rs.Position - 4;
+ 						break;
++					}
+ 
+ 					var packetLen = rs.ReadInt32();
++					if (inspect && packetLen is >= 0 and < 4)
++					{
++						shortPacket = true;
++						break;
++					}
++
+ 					if (packetLen < 0 || rs.Position + packetLen > rs.Length)
+ 						break;
+ 
+ 					var packet = rs.ReadBytes(packetLen);
+ 					var frame = BitConverter.ToInt32(packet, 0);
++					if (inspect)
++					{
++						sender ??= client;
++						if (sender != client)
++							ValidationError = "Solo replay requires one sender.";
++						if (OrderIO.TryParseSync(packet, out var checksum))
++						{
++							if (checksum.Frame != Recorded + 1)
++								ValidationError = "Solo replay has a gap or duplicate in the checksum stream.";
++							recorded.Add((checksum.SyncHash, checksum.DefeatState));
++						}
++						else if ((packet.Length > 4 && packet[4] != (byte)OrderType.Handshake && packet[4] != (byte)OrderType.Fields) ||
++							(frame != 0 && frame != TickCount + 1))
++							ValidationError = "Solo replay has a missing, duplicate or unsupported order packet.";
++						else if (packet.Length > 4)
++							LastPayload = frame == 0 ? TickCount + 1 : frame;
++					}
++
+ 					packets.Add((client, packet));
+ 
+ 					if (packet.Length > 4 && (packet[4] == (byte)OrderType.Disconnect || packet[4] == (byte)OrderType.SyncHash))
+@@ -88,6 +133,41 @@
+ 						TickCount = Math.Max(TickCount, frame);
+ 					}
+ 				}
++
++				FinishSolo = Game.VerifySoloReplay || (soloResult && LobbyInfo?.Clients.Count == 1 &&
++					LobbyInfo.Clients[0] is { IsBot: false, IsObserver: false } clientInfo &&
++					clientInfo.Index == info.Players[0].ClientIndex && LobbyInfo.GlobalSettings.EnableSingleplayer &&
++					!LobbyInfo.GlobalSettings.Dedicated && !string.IsNullOrEmpty(info.MapUid) &&
++					info.MapUid == LobbyInfo.GlobalSettings.Map &&
++					Game.ModData.MapCache[info.MapUid].Visibility.HasFlag(MapVisibility.MissionSelector));
++				CheckMultiplayerEnd = Game.IsHeadless && !FinishSolo && Game.ModData.Manifest.Id == "pw" &&
++					LobbyInfo?.Clients.Count(c => !c.IsBot && !c.IsObserver) > 1;
++				if (CheckMultiplayerEnd && packets.Count > 0)
++				{
++					// A disconnect can supply the last order for a player. Keep it in sequence with trailing checksums.
++					var trailing = packets.Where(p => OrderIO.TryParseSync(p.Packet, out _) ||
++						(OrderIO.TryParseDisconnect(p, out var dc) && dc.Frame <= TickCount)).ToArray();
++					if (trailing.Length > 0)
++						chunks.Enqueue(new Chunk { Frame = TickCount, Packets = trailing });
++				}
++
++				if (FinishSolo)
++				{
++					if (soloResult)
++						RecordedOutcome = info.Players[0].Outcome;
++
++					var clients = LobbyInfo?.Clients.Where(c => !c.IsBot).ToArray();
++					if (!footer || metadata?.GameInfo == null || !IsValid || clients == null ||
++						clients.Length != 1 || clients[0].Index != sender || LobbyInfo.GlobalSettings.NetFrameInterval <= 0 ||
++						Recorded == 0 || Recorded > TickCount ||
++						(!Game.VerifySoloReplay && TickCount - Recorded > 2) ||
++						packets.Any(p => !OrderIO.TryParseSync(p.Packet, out _)))
++						ValidationError = "Solo replay requires a complete recording with a single active client.";
++				}
++				else if (CheckMultiplayerEnd && (!IsValid || TickCount == 0))
++					ValidationError = "Multiplayer replay requires a start and recorded orders.";
++				else
++					ValidationError = shortPacket ? "Replay packet lacks a frame number." : null;
+ 			}
+ 
+ 			// Use the metadata's FinalGameTick if available, otherwise fall back to TickCount: a game that was
+@@ -95,11 +175,30 @@
+ 			// From OpenRA-RL (yxc20089/OpenRA@9b271c1).
+ 			FinalGameTick = metadata?.GameInfo?.FinalGameTick ?? TickCount;
+ 
++			if (ValidationError != null)
++				return;
++
+ 			var gameSpeeds = Game.ModData.GetOrCreate<GameSpeeds>();
+ 			var gameSpeedName = LobbyInfo.GlobalSettings.OptionOrDefault("gamespeed", gameSpeeds.DefaultSpeed);
+ 			orderLatency = gameSpeeds.Speeds[gameSpeedName].OrderLatency;
+ 		}
+ 
++		internal bool SameClients(Session live)
++		{
++			if (live.Clients.Count != LobbyInfo.Clients.Count)
++				return false;
++
++			for (var i = 0; i < live.Clients.Count; i++)
++			{
++				var a = live.Clients[i];
++				var b = LobbyInfo.Clients[i];
++				if (a.Index != b.Index || a.IsBot != b.IsBot || a.IsObserver != b.IsObserver)
++					return false;
++			}
++
++			return true;
++		}
++
+ 		void IConnection.StartGame() { }
+ 
+ 		// Do nothing: ignore locally generated orders
+@@ -108,6 +207,15 @@
+ 
+ 		void IConnection.SendSync(int frame, int syncHash, ulong defeatState)
+ 		{
++			// A checksum can follow the final order chunk. Compare it before the world tick can end the test.
++			if (FinishSolo && frame <= Recorded)
++			{
++				if (frame != Verified + 1 || recorded[frame - 1] != (syncHash, defeatState))
++					Game.EndTest(RunStatus.OutOfSync, $"Out of sync in frame {frame}.");
++				else
++					Verified++;
++			}
++
+ 			sync.Enqueue((frame, syncHash, defeatState));
+ 		}
+ 
+diff --git a/OpenRA.Game/FileFormats/ReplayMetadata.cs b/OpenRA.Game/FileFormats/ReplayMetadata.cs
+--- a/OpenRA.Game/FileFormats/ReplayMetadata.cs
++++ b/OpenRA.Game/FileFormats/ReplayMetadata.cs
+@@ -23,6 +23,7 @@
+ 		public const int MetaVersion = 0x00000001;
+ 
+ 		public readonly GameInformation GameInfo;
++		internal long StartOffset { get; }
+ 		public string FilePath { get; private set; }
+ 
+ 		public ReplayMetadata(GameInformation info)
+@@ -35,6 +36,7 @@
+ 		ReplayMetadata(FileStream fs, string path)
+ 		{
+ 			FilePath = path;
++			StartOffset = fs.Position;
+ 
+ 			// Read start marker
+ 			if (fs.ReadInt32() != MetaStartMarker)
+@@ -80,7 +82,7 @@
+ 		{
+ 			try
+ 			{
+-				using (var fs = new FileStream(path, FileMode.Open))
++				using (var fs = File.OpenRead(path))
+ 				{
+ 					if (!fs.CanSeek)
+ 						return null;

@@ -15,7 +15,6 @@ using System.Linq;
 using System.Reflection;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
-using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Common.Widgets.Logic;
 using OpenRA.Mods.Pw.Traits;
@@ -25,7 +24,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets.Logic
 {
-	// Positions the selection and production cards, command grid, utility buttons and radar in the bottom HUD.
+	// Positions the command grid, utility buttons and radar in the bottom HUD.
 	public class InterfaceBarLogic : ChromeLogic
 	{
 		const int SlotSize = 40;
@@ -33,8 +32,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		// The camera zooms out this much past the default view (the engine stops there otherwise, as it does for
 		// players; spectators get 0.5).
 		const float ZoomOutScale = 0.75f;
-		const int TrainingWidth = 56;
-		const int PanelGap = 6;
 		const int ChatAboveWindowBottom = 56;
 		const int ChatGap = 4;
 		static readonly string[] ButtonImages = ["menu", "allies", "msg"];
@@ -42,16 +39,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly World world;
 		readonly InterfaceBarWidget bar;
 		readonly RadarWidget radar;
-		readonly (Widget Icon, Widget Label)[] counters;
+		readonly (Widget Icon, LabelWidget Label)[] counters;
+		readonly LabelWithTooltipWidget limit;
 		readonly PwExposure exposure;
 		readonly Widget noHQPanel, noHQBack;
 		readonly LabelWidget noHQTitle, noHQRowTemplate;
 		readonly List<LabelWidget> noHQRows = [];
-		readonly Widget selection, training, commands;
-		readonly PwTrainingIconWidget trainingIcon, nextIcon;
-		readonly LabelWidget nextNumber;
-		readonly ColorBlockWidget trainingProgressBack, trainingProgressFill;
-		float trainingProgress;
+		readonly Widget commands;
 		Rectangle radarArea;
 		readonly ButtonWidget[] slots;
 		readonly ButtonWidget[] buttons;
@@ -71,19 +65,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (ChromeProvider.Collections.ContainsKey(collection))
 				bar.Collection = collection;
 			radar = widget.Get<RadarWidget>("RADAR");
-			selection = widget.Get("SELECTION_PANEL");
-			training = widget.Get("TRAINING_PANEL");
-			trainingIcon = training.Get<PwTrainingIconWidget>("ICON");
-			nextIcon = training.Get<PwTrainingIconWidget>("NEXT_ICON");
-			nextNumber = training.Get<LabelWidget>("NEXT_NUMBER");
-			trainingProgressBack = training.Get<ColorBlockWidget>("PROGRESS_BACK");
-			trainingProgressFill = training.Get<ColorBlockWidget>("PROGRESS_FILL");
-			training.Visible = true;
-			trainingIcon.Visible = false;
-			trainingProgressBack.Visible = false;
-			trainingProgressFill.Visible = false;
-			trainingIcon.GetScale = nextIcon.GetScale = () => bar.Scale;
-			trainingIcon.GetSprite = () => null;
 			commands = widget.Get("COMMAND_PANEL");
 			slots = commands.Children.OfType<ButtonWidget>()
 				.Where(b => b.Id.StartsWith("SLOT_", System.StringComparison.Ordinal))
@@ -108,7 +89,21 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				var image = ButtonImages[i];
 				var art = button.Get<StretchedImageWidget>("ART");
 				art.ImageCollection = bar.Collection + "-buttons";
-				art.GetImageName = () => button.Depressed || button.IsHighlighted() ? image + "-pressed" : image;
+				// The engine highlights Menu for new mission objectives even when the button is idle.
+				art.GetImageName = () => button.Depressed || (button is not MenuButtonWidget && button.IsHighlighted()) ? image + "-pressed" : image;
+			}
+
+			// Only these two themes have English lettering on the menu image.
+			if (world.LocalPlayer?.Faction.InternalName is "primitive" or "tyrano"
+				&& Game.ModData.FileSystemLoader is PwFileSystemLoader { UiLocale: "ru" })
+			{
+				var menu = buttons[0];
+				var caption = FluentProvider.GetMessage("button-bar-menu").ToUpperInvariant();
+				menu.Get<StretchedImageWidget>("ART").IsVisible = () => false;
+				menu.Font = "Bold";
+				menu.Contrast = true;
+				menu.GetText = () => caption;
+				menu.GetColor = () => menu.Depressed ? Color.White : Color.FromArgb(255, 202, 126);
 			}
 
 			var cash = widget.Get<LabelWithTooltipWidget>("CASH");
@@ -122,16 +117,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			cashIcon.GetTooltipText = cash.GetTooltipText;
 
 			var population = widget.Get<LabelWithTooltipWidget>("POPULATION");
-			population.GetText = () =>
-			{
-				var player = world.LocalPlayer;
-				return player == null ? "" : FluentProvider.GetMessage("label-population",
-					"used", PwPopulation.Used(player), "limit", PwPopulation.Capacity(player));
-			};
+			population.GetText = () => world.LocalPlayer is { } p ? PwPopulation.Displayed(p).ToStringInvariant() : "";
+			population.GetColor = () => world.LocalPlayer is { } p && PwPopulation.Displayed(p) > PwPopulation.Capacity(p)
+				? Color.Red : population.TextColor;
+			limit = widget.Get<LabelWithTooltipWidget>("POPULATION_LIMIT");
+			limit.GetText = () => world.LocalPlayer is { } p ? "/" + PwPopulation.Capacity(p).ToStringInvariant() : "";
 			population.GetTooltipText = () => FluentProvider.GetMessage("tooltip-population");
 			var populationIcon = widget.Get<StretchedImageWidget>("POPULATION_ICON");
-			populationIcon.GetTooltipText = population.GetTooltipText;
-			counters = new (Widget, Widget)[] { (cashIcon, cash), (populationIcon, population) };
+			limit.GetTooltipText = populationIcon.GetTooltipText = population.GetTooltipText;
+			counters = new (Widget, LabelWidget)[] { (cashIcon, cash), (populationIcon, population) };
 
 			// The players without a main building and their time before being exposed (PwExposure), at the top left:
 			// one row each (name, race, time), the player's own red, allies' orange, enemies' green.
@@ -154,11 +148,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			Layout();
 		}
 
-		public override void Tick()
-		{
-			UpdateTraining();
-			Layout();
-		}
+		public override void Tick() => Layout();
 
 		static WidgetBounds Bounds(Rectangle r) => new(r.X, r.Y, r.Width, r.Height);
 
@@ -177,39 +167,26 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				RefreshRadar();
 			}
 
-			// The counters at the top right: icon (the original 14 px, scaled with the bar) then the number.
-			var iconSize = (int)(16 * bar.Scale);
-			var right = bar.Bounds.Width - 8;
-			for (var i = 0; i < counters.Length; i++)
+			// Lay out from the right so long totals expand toward the center without overlapping.
+			var iconSize = (int)(14 * bar.Scale);
+			var right = bar.Bounds.Width;
+			var y = (int)(5 * bar.Scale);
+			var textY = y + (iconSize - 20) / 2;
+			for (var i = counters.Length - 1; i >= 0; i--)
 			{
 				var (icon, label) = counters[i];
-				var y = 8 + i * (iconSize + 6);
-				icon.Bounds = new WidgetBounds(right - 110 - iconSize - 6, y, iconSize, iconSize);
-				label.Bounds = new WidgetBounds(right - 110, y + (iconSize - 20) / 2, 110, 20);
+				var width = Game.Renderer.Fonts[label.Font].Measure(label.GetText()).X;
+				var suffix = i == 1 ? Game.Renderer.Fonts[limit.Font].Measure(limit.GetText()).X : 0;
+				right -= Math.Max((int)(70 * bar.Scale), iconSize + 6 + width + suffix);
+				icon.Bounds = new WidgetBounds(right, y, iconSize, iconSize);
+				var textX = right + iconSize + 2;
+				label.Bounds = new WidgetBounds(textX, textY, width, 20);
+				if (i == 1)
+					limit.Bounds = new WidgetBounds(textX + width, textY, suffix, 20);
 			}
 
 			LayoutNoHQPanel();
 
-			// The selection panel takes the left panel, less the training column at its far right.
-			var left = bar.SelectionArea;
-			var panelGap = trainingIcon.Visible ? (int)(PanelGap * bar.Scale) : 0;
-			var itemWidth = trainingIcon.Visible ? Math.Min((int)(TrainingWidth * bar.Scale), left.Width) : 0;
-			var trainingWidth = Math.Min(left.Width, itemWidth + (nextIcon.Visible ? (int)(SlotSize * bar.Scale) : 0));
-			var selectionWidth = Math.Max(0, left.Width - trainingWidth - panelGap);
-			selection.Bounds = new WidgetBounds(left.X, left.Y, selectionWidth, left.Height);
-			training.Bounds = new WidgetBounds(left.Right - trainingWidth, left.Y, trainingWidth, left.Height);
-			var trainingIconSize = Math.Min((int)(38 * bar.Scale), Math.Max(0, trainingWidth - (int)(4 * bar.Scale)));
-			trainingIcon.Bounds = new WidgetBounds((itemWidth - trainingIconSize) / 2,
-				(left.Height - trainingIconSize) / 2 - (int)(3 * bar.Scale), trainingIconSize, trainingIconSize);
-			nextIcon.Bounds = new WidgetBounds(itemWidth, trainingIcon.Bounds.Y + (int)(8 * bar.Scale), trainingIconSize, trainingIconSize);
-			nextNumber.Bounds = new WidgetBounds(nextIcon.Bounds.Right - 12, nextIcon.Bounds.Bottom - 12, 12, 12);
-			var progressWidth = Math.Min((int)(42 * bar.Scale), trainingWidth);
-			var progressHeight = Math.Max(3, (int)(4 * bar.Scale));
-			var progressX = (itemWidth - progressWidth) / 2;
-			var progressY = trainingIcon.Bounds.Y + trainingIcon.Bounds.Height + (int)(2 * bar.Scale);
-			trainingProgressBack.Bounds = new WidgetBounds(progressX, progressY, progressWidth, progressHeight);
-			trainingProgressFill.Bounds = new WidgetBounds(progressX, progressY,
-				(int)(progressWidth * trainingProgress), progressHeight);
 			commands.Bounds = Bounds(bar.CommandArea);
 
 			for (var i = 0; i < buttons.Length; i++)
@@ -285,85 +262,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				noticePanel.Bounds = originalNoticeBounds;
 
 			base.Dispose(disposing);
-		}
-
-		void UpdateTraining()
-		{
-			var player = world.LocalPlayer;
-			if (player == null)
-			{
-				HideTraining();
-				trainingProgress = 0f;
-				return;
-			}
-
-			var selectedBuildings = world.Selection.Actors
-				.Where(a => a.IsInWorld && !a.IsDead && a.Owner == player && a.Info.HasTraitInfo<BuildingInfo>());
-			var queue = selectedBuildings
-				.SelectMany(a => a.TraitsImplementing<ProductionQueue>())
-				.Where(q => q.Enabled)
-				.FirstOrDefault(q =>
-				{
-					var i = q.CurrentItem();
-					if (i == null)
-						return false;
-
-					var info = world.Map.Rules.Actors[i.Item];
-					return info.HasTraitInfo<PwUpgradeInfo>()
-						|| (info.HasTraitInfo<IHealthInfo>()
-							&& !info.HasTraitInfo<BuildingInfo>()
-							&& !info.HasTraitInfo<PwItemInfo>());
-				});
-			var item = queue?.CurrentItem();
-			if (item == null)
-			{
-				HideTraining();
-				trainingProgress = 0f;
-				return;
-			}
-
-			var sprite = TrainingSprite(item.Item);
-			if (sprite == null)
-			{
-				HideTraining();
-				trainingProgress = 0f;
-				return;
-			}
-
-			trainingIcon.Visible = true;
-			trainingProgressBack.Visible = true;
-			trainingProgressFill.Visible = true;
-			trainingIcon.GetSprite = () => sprite;
-			trainingIcon.Item = item;
-			var next = queue.AllQueued().Skip(1).FirstOrDefault();
-			nextIcon.Item = next;
-			var pending = next == null ? null : TrainingSprite(next.Item);
-			nextIcon.GetSprite = () => pending;
-			nextIcon.Visible = nextNumber.Visible = pending != null;
-			trainingProgress = item.Done ? 1f : item.Started && item.TotalTime > 0
-				? (float)(item.TotalTime - item.RemainingTime) / item.TotalTime
-				: 0f;
-			trainingProgress = trainingProgress.Clamp(0f, 1f);
-		}
-
-		Sprite TrainingSprite(string name)
-		{
-			var actorInfo = world.Map.Rules.Actors[name];
-			var image = actorInfo.TraitInfoOrDefault<RenderSpritesInfo>()?.Image ?? actorInfo.Name;
-			var iconSequence = actorInfo.TraitInfo<BuildableInfo>().Icon;
-			var sequences = world.Map.Sequences;
-			return sequences.Images.Contains(image) && sequences.HasSequence(image, iconSequence)
-				? sequences.GetSequence(image, iconSequence).GetSprite(0)
-				: null;
-		}
-
-		void HideTraining()
-		{
-			trainingIcon.Item = nextIcon.Item = null;
-			nextIcon.Visible = nextNumber.Visible = false;
-			trainingIcon.Visible = false;
-			trainingProgressBack.Visible = false;
-			trainingProgressFill.Visible = false;
 		}
 
 		// The engine's radar works out where it draws (and takes clicks) when it starts, from where it was then; after

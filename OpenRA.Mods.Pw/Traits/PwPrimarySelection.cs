@@ -35,7 +35,7 @@ namespace OpenRA.Mods.Pw.Traits
 		internal Actor Clicked { get; set; }
 		internal IEnumerable<Actor> SameType { get; set; }
 		internal bool FromMouse { get; set; }
-		internal bool KeepBuilding { get; set; }
+		internal bool KeepSelection { get; set; }
 
 		void Set(Actor actor)
 		{
@@ -46,7 +46,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override void Combine(World world, IEnumerable<Actor> newSelection, bool isCombine, bool isClick)
 		{
 			// Let the controller finish the click without resetting the building's command panel.
-			if (KeepBuilding)
+			if (KeepSelection)
 				return;
 
 			var previous = Primary;

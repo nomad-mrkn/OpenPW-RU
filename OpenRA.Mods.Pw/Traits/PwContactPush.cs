@@ -53,8 +53,16 @@ namespace OpenRA.Mods.Pw.Traits
 			delta.X < (bounds.Right - other.Left) * Pixel && delta.X > (bounds.Left - other.Right) * Pixel &&
 			delta.Y < (bounds.Bottom - other.Top) * Pixel && delta.Y > (bounds.Top - other.Bottom) * Pixel;
 
-		void ITick.Tick(Actor self)
+		int lastPush = -1;
+
+		void ITick.Tick(Actor self) => Push(self);
+
+		internal void Push(Actor self)
 		{
+			if (lastPush == self.World.WorldTick)
+				return;
+
+			lastPush = self.World.WorldTick;
 			if ((self.World.WorldTick & 1) != 0 || self.IsIdle || self.IsDead || bounds.Width == 0 ||
 				PwHold.IsHolding(self))
 				return;

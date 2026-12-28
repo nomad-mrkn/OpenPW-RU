@@ -1,0 +1,34 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs
+@@ -188,16 +188,8 @@
+ 			var savegameInfoDuration = saveInfo.GetOrNull<LabelWidget>("SAVEGAME_INFO_DURATION");
+ 			if (savegameInfoDuration != null)
+ 			{
+-				savegameInfoDuration.GetText = () =>
+-				{
+-					if (selectedSave != null && selectedSave.GlobalSettings.GameTimestep > 0 && selectedSave.LastOrdersFrame >= 0)
+-					{
+-						var duration = TimeSpan.FromMilliseconds((long)selectedSave.LastOrdersFrame * selectedSave.GlobalSettings.GameTimestep);
+-						return GameSaveUtils.FormatPreviewDuration(duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
+-					}
+-
+-					return GameSaveUtils.FormatPreviewDuration("?");
+-				};
++				savegameInfoDuration.GetText = () => GameSaveUtils.FormatPreviewDuration(
++					GameSaveUtils.FormatGameDuration(GameSaveUtils.GetGameDuration(selectedSave)));
+ 				savegameInfoDuration.IsVisible = () => selectedSave != null;
+ 			}
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs b/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
+@@ -69,7 +69,7 @@
+ 			var lines = new[]
+ 			{
+ 				$"{FluentProvider.GetMessage(TooltipSavegameDateCreated)}: {creationDate}",
+-				$"{FluentProvider.GetMessage(TooltipSavegameMap)}: {mapTitle ?? "?"}",
++				$"{FluentProvider.GetMessage(TooltipSavegameMap)}: {(mapTitle == null ? "?" : MapDisplayNames.Title(mapTitle))}",
+ 				$"{FluentProvider.GetMessage(TooltipSavegameDuration)}: {durationText}",
+ 				$"{FluentProvider.GetMessage(TooltipSavegamePlayers)}: {save?.SlotClients.Count ?? 0}"
+ 			};

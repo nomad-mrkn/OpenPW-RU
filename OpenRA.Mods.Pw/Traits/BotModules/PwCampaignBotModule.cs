@@ -9,8 +9,10 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Warheads;
@@ -116,7 +118,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwCampaignBotModule(init.Self, this); }
 	}
 
-	public class PwCampaignBotModule : ConditionalTrait<PwCampaignBotModuleInfo>, IBotTick
+	public class PwCampaignBotModule : ConditionalTrait<PwCampaignBotModuleInfo>, IBotTick, IPostWorldLoaded, IResolveOrder
 	{
 		// The original's defaults (Pw.exe FUN_00419410). ATTACK_UNIT -1: every unit at home.
 		static readonly Dictionary<string, int> Defaults = new()
@@ -220,19 +222,50 @@ namespace OpenRA.Mods.Pw.Traits
 			return wants;
 		}
 
+		void EnsureRoster()
+		{
+			if (kept != null)
+				return;
+
+			techTree = player.PlayerActor.Trait<TechTree>();
+			var named = world.WorldActor.Trait<SpawnMapActors>().Actors;
+			kept = Info.Kept.TryGetValue(Name, out var names)
+				? names.Where(named.ContainsKey).Select(n => named[n]).ToHashSet() : [];
+		}
+
+		void IPostWorldLoaded.PostWorldLoaded(World w, WorldRenderer wr)
+		{
+			if (IsTraitDisabled || world.IsLoadingGameSave || !player.PlayerActor.TraitsImplementing<ModularBot>().Any(b => b.IsEnabled)
+				|| Setting("PASSIVE") != 0)
+				return;
+
+			// Only the host selects the placed party. Shroud isn't ready yet, so choose
+			// the visible herd when the recorded order resolves on all clients.
+			EnsureRoster();
+			var home = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info) && !kept.Contains(a));
+			var party = SelectHunters(home, world.IssueOrder);
+			if (party.Count != 0)
+				world.IssueOrder(new Order("PwHuntStart", player.PlayerActor, false, party.ToArray()));
+		}
+
+		void IResolveOrder.ResolveOrder(Actor self, Order order)
+		{
+			if (order.OrderString != "PwHuntStart" || IsTraitDisabled || !player.IsBot || order.ExtraActors == null)
+				return;
+
+			var party = order.ExtraActors.Where(a => a != null && a.IsInWorld && !a.IsDead && a.Owner == player && a.IsIdle
+				&& a.TraitOrDefault<PwHunter>() is { IsTraitDisabled: false, Hunting: false }).Distinct().ToList();
+			if (party.Count != 0)
+				SendHunters(o => o.Subject.ResolveOrder(o), party, PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList());
+		}
+
 		void IBotTick.BotTick(IBot bot)
 		{
-			if (kept == null)
-			{
-				// The placed army: what the player owns when the game starts.
-				techTree = player.PlayerActor.Trait<TechTree>();
-				var named = world.WorldActor.Trait<SpawnMapActors>().Actors;
-				kept = Info.Kept.TryGetValue(Name, out var names)
-					? names.Where(named.ContainsKey).Select(n => named[n]).ToHashSet() : [];
-			}
+			EnsureRoster();
 
 			// UNUSE_SCRIPT: the original runs no AI for the player; it keeps what the mission placed.
-			if (++ticks % Info.ScanInterval != 0 || Setting("PASSIVE") != 0)
+			var scan = ++ticks % Info.ScanInterval == 0;
+			if (!scan || Setting("PASSIVE") != 0)
 				return;
 
 			var owned = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList();
@@ -247,7 +280,9 @@ namespace OpenRA.Mods.Pw.Traits
 			AddWorkers(owned, wanted);
 			Train(bot, owned, wanted);
 			Build(bot, owned, wanted);
-			Hunt(bot, home);
+			var party = SelectHunters(home, bot.QueueOrder);
+			if (party.Count != 0)
+				SendHunters(bot.QueueOrder, party, owned);
 
 			// Attackers that have run out of orders go for the nearest enemy again.
 			var idle = attacking.Where(a => a.IsIdle).ToList();
@@ -452,24 +487,71 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		// HUNT percent of the units at home hunt; the others don't.
-		void Hunt(IBot bot, List<Actor> home)
+		List<Actor> SelectHunters(IEnumerable<Actor> home, Action<Order> issue)
 		{
 			var hunters = home.Where(a => a.TraitOrDefault<PwHunter>() is PwHunter h && !h.IsTraitDisabled).ToList();
 			var wanted = hunters.Count * Setting("HUNT") / 100;
-			var on = hunters.Count(a => a.Trait<PwHunter>().Hunting);
-			foreach (var unit in hunters)
+			var active = hunters.Where(a => a.Trait<PwHunter>().Hunting).ToList();
+			if (active.Count >= wanted)
 			{
-				var hunting = unit.Trait<PwHunter>().Hunting;
-				if (!hunting && on < wanted && unit.IsIdle)
+				foreach (var unit in active.Take(active.Count - wanted))
+					issue(PwHunter.Toggle(unit, false));
+				return [];
+			}
+
+			// Give each group a hunter before assigning a second one to the same search area.
+			var party = new List<Actor>();
+			var idle = hunters.Where(a => a.IsIdle && !a.Trait<PwHunter>().Hunting).ToList();
+			while (active.Count < wanted && idle.Count > 0)
+			{
+				var unit = idle.FirstOrDefault(a => active.All(b =>
+					(a.CenterPosition - b.CenterPosition).HorizontalLength > a.Trait<PwHunter>().Info.Radius.Length + b.Trait<PwHunter>().Info.Radius.Length))
+					?? idle[0];
+				idle.Remove(unit);
+				active.Add(unit);
+				party.Add(unit);
+			}
+
+			return party;
+		}
+
+		void SendHunters(Action<Order> issue, List<Actor> party, List<Actor> owned)
+		{
+			// Use the placement point, as for a worker's approach to the drop-off.
+			var dropOff = owned.FirstOrDefault(a => PwBotUtils.IsDropOff(a.Info)) ?? owned.FirstOrDefault(a => PwBotUtils.IsBuilding(a.Info));
+			var anchor = dropOff == null ? default : world.Map.CenterOfCell(dropOff.Location) - new WVec(512, 512, 0);
+			var prey = dropOff == null ? null : world.Actors.Where(a => PwHunter.IsPrey(party[0], a) && a.CanBeViewedByPlayer(player))
+				.MinByOrDefault(a => PwHunter.OriginalDistance(a.CenterPosition - anchor));
+
+			foreach (var unit in party)
+			{
+				if (prey == null || unit.TraitOrDefault<Mobile>() is not Mobile mobile)
 				{
-					bot.QueueOrder(PwHunter.Toggle(unit, true));
-					on++;
+					issue(PwHunter.Toggle(unit, true));
+					if (prey != null)
+						issue(new Order("AttackMove", unit, OpenRA.Traits.Target.FromCell(world, prey.Location), false));
+					continue;
 				}
-				else if (hunting && on > wanted)
+
+				if (Reachable(unit, mobile, prey.Location) is not CPos goal)
 				{
-					bot.QueueOrder(PwHunter.Toggle(unit, false));
-					on--;
+					issue(PwHunter.Toggle(unit, true));
+					continue;
 				}
+
+				issue(PwHunter.Dispatch(unit));
+				// Cross unexplored ground diagonally first. Keep AttackMove on both
+				// legs so the hunting order doesn't interrupt a fight near home.
+				var destination = goal == prey.Location ? prey.CenterPosition : world.Map.CenterOfCell(goal);
+				var delta = destination - unit.CenterPosition;
+				var length = Math.Min(Math.Abs(delta.X), Math.Abs(delta.Y));
+				var via = world.Map.CellContaining(unit.CenterPosition + new WVec(Math.Sign(delta.X) * length, Math.Sign(delta.Y) * length, 0));
+				var cross = via != unit.Location && via != goal && world.Map.Contains(via) && !player.Shroud.IsExplored(via)
+					&& Reachable(unit, mobile, via) == via;
+				if (cross)
+					issue(new Order("AttackMove", unit, OpenRA.Traits.Target.FromCell(world, via), false));
+
+				issue(new Order("AttackMove", unit, OpenRA.Traits.Target.FromCell(world, goal), cross));
 			}
 		}
 

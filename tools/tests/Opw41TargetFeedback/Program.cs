@@ -157,7 +157,61 @@ AssertMoveSlots([unit], [ground]);
 Spawn("unit", local, west);
 world.Tick();
 AssertMoveSlots([partner, unit], [ground, west]);
+Actor[] workers = [unit, partner, third, Spawn("unit", local, new CPos(13, 15)), Spawn("unit", local, new CPos(12, 15))];
+world.Tick();
+world.TickRender(renderer);
+foreach (var style in new[] { MouseControlStyle.Modern, MouseControlStyle.OtherRTS, MouseControlStyle.Classic })
+{
+	Game.Settings.Game.MouseControlStyle = style;
+	foreach (var cell in new[] { ground, new CPos(11, 18) })
+	{
+		Drag(new CPos(11, 14), new CPos(15, 17));
+		Check(world.Selection.Actors.ToHashSet().SetEquals(workers), $"{style}: drag selects five workers");
+		var point = Point(map.CenterOfCell(cell));
+		var hash = world.Selection.Hash;
+		Click(MouseButton.Left, point);
+		Check(world.Selection.Hash == hash && world.Selection.Actors.ToHashSet().SetEquals(workers),
+			$"{style}: empty click at {cell} leaves five workers selected, got {world.Selection.Actors.Count}");
+		if (style != MouseControlStyle.Classic)
+		{
+			Check(pending.Count == 0, $"{style}: selection click issues no order");
+			Click(MouseButton.Right, point);
+		}
+
+		var moves = pending.Where(o => o.OrderString == "Move").ToArray();
+		Check(moves.Length == 5 && moves.Select(o => o.Subject).ToHashSet().SetEquals(workers),
+			$"{style}: all five workers receive the contextual move");
+		pending.Clear();
+	}
+}
+
+Game.Settings.Game.MouseControlStyle = MouseControlStyle.Modern;
+Click(MouseButton.Left, Point(partner.CenterPosition));
+Check(world.Selection.Actors.Single() == partner, "Clicking a unit replaces the group");
+Drag(new CPos(19, 18), new CPos(21, 20));
+Check(world.Selection.Actors.Count == 0, "Dragging an empty rectangle still clears the selection");
+var house = Spawn("house", local, new CPos(20, 15));
+world.Tick();
+world.TickRender(renderer);
+Click(MouseButton.Left, Point(house.CenterPosition));
+Check(world.Selection.Actors.Single() == house, "The building can be selected");
+Click(MouseButton.Left, bushPoint);
+Check(world.Selection.Actors.Single() == house, "Clicking a berry bush keeps the building selected");
+Click(MouseButton.Left, groundPoint);
+Check(world.Selection.Actors.Count == 0, "An empty click still deselects a lone building");
+Console.WriteLine("EMPTY_CLICK PASS");
 world.Selection.Combine(world, selection, false, false);
+
+void Drag(CPos start, CPos end)
+{
+	void Send(MouseInputEvent evt, CPos cell) =>
+		Sync.RunUnsynced(world, () => viewport.HandleMouseInput(new MouseInput(evt, MouseButton.Left,
+			Point(map.CenterOfCell(cell)), int2.Zero, Modifiers.None, 1)));
+
+	Send(MouseInputEvent.Down, start);
+	Send(MouseInputEvent.Move, end);
+	Send(MouseInputEvent.Up, end);
+}
 
 void AssertMoveSlots(Actor[] subjects, CPos[] expected, Modifiers modifiers = Modifiers.None)
 {

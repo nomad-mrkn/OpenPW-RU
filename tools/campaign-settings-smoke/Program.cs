@@ -113,18 +113,17 @@ Equal(60, (int)saveType.GetField("AutoSaveInterval").GetValue(autosave), "saved 
 Console.WriteLine("Four Russian settings tabs applied and persisted autosave, status bars, audio and mouse controls");
 
 OpenFirstTribe();
-var first = Ui.Root.Get("MISSION_01");
-var next = Ui.Root.Get("MISSION_02");
-Equal(true, State(next, "IsDisabled"), "next campaign mission locked");
-Click(first);
 var browser = Ui.CurrentWindow();
-Equal("MISSIONBROWSER_PANEL", browser.Id, "opened mission options");
+Equal("MISSIONBROWSER_PANEL", browser?.Id, "fresh tribe opens mission options");
 var rows = browser.Get("MISSION_LIST").Children.Where(w => w.GetOrNull("TITLE") != null).ToArray();
 Equal(1, rows.Length, "only the selected mission is listed");
 Equal("Первобытные 1: Битва в Сельбаросе", ReadText(rows[0].Get("TITLE")), "selected mission");
 Equal<Action>(null, Read<Action>(rows[0], "OnDoubleClick"), "mission row double-click disabled");
 Click(Text(browser, "BACK_BUTTON", "Назад"));
+var first = Ui.Root.Get("MISSION_01");
+var next = Ui.Root.Get("MISSION_02");
 Equal(true, IsVisible(first), "back returns to the selected tribe");
+Equal(false, State(first, "IsDisabled"), "first campaign mission remains playable");
 Equal(true, State(next, "IsDisabled"), "back preserves progression");
 Click(first);
 browser = Ui.CurrentWindow();
@@ -168,7 +167,6 @@ Console.WriteLine($"Campaign {world.Map.Uid} started at 71 ms with 2500 berries,
 Game.Disconnect();
 Game.LoadShellMap();
 OpenFirstTribe();
-Click(Ui.Root.Get("MISSION_01"));
 world = Launch(Ui.CurrentWindow());
 Equal(36, world.Timestep, "default campaign timestep");
 Equal(1000, Berries(world.LocalPlayer), "scenario player berries");
@@ -204,7 +202,9 @@ static void OpenFirstTribe()
 {
 	Click(Ui.Root.Get("SINGLEPLAYER_BUTTON"));
 	Click(Ui.Root.Get("CAMPAIGN_BUTTON"));
+	var next = Ui.Root.Get("MISSION_02");
 	Click(Ui.Root.Get("TRIBE_PRI"));
+	Equal(true, State(next, "IsDisabled"), "next campaign mission locked");
 }
 
 static void Click(Widget widget)

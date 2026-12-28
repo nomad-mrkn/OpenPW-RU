@@ -97,6 +97,8 @@ primitive-powerhouse:
 		Produces: primitive-powerhouse
 	PwProductionQueue:
 		Type: primitive-powerhouse
+		PrepaidUnits: primitive-powerman
+		HidePendingPopulation: primitive-powerman
 	RenderSprites:
 		Image: primitive-powerhouse
 	Tooltip:

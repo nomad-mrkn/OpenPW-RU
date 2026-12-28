@@ -39,6 +39,14 @@ enemy:
 		Type: CenterPosition
 	Targetable:
 		TargetTypes: Ground
+house:
+	Building:
+		RequiresBaseProvider: false
+	BodyOrientation:
+		QuantizedFacings: 1
+	Selectable:
+		Bounds: 1024, 1024
+	HitShape:
 unit:
 	BodyOrientation:
 		QuantizedFacings: 8
@@ -46,6 +54,7 @@ unit:
 		Locomotor: foot
 		Speed: 60
 	Selectable:
+		Bounds: 1024, 1024
 	Health:
 		HP: 100
 	HitShape:

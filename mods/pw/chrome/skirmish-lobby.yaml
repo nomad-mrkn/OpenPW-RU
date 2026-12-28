@@ -10,7 +10,7 @@ Background@SERVER_LOBBY:
 			Feedback: TRANSIENT_LINE_TEMPLATE
 	X: (WINDOW_WIDTH - WIDTH) / 2
 	Y: (WINDOW_HEIGHT - HEIGHT) / 2
-	Width: 900
+	Width: 900 - (900 - WINDOW_WIDTH) * (WINDOW_WIDTH < 900)
 	Height: 600
 	Children:
 		Label@SERVER_NAME:
@@ -35,11 +35,12 @@ Background@SERVER_LOBBY:
 			Height: 25
 			Font: Bold
 			Visible: False
+		# At native width keep the player columns intact and place the map beside chat.
 		Container@MAP_PREVIEW_ROOT:
 			X: PARENT_WIDTH - 20 - WIDTH
-			Y: 67
+			Y: 67 + 254 * (WINDOW_WIDTH < 900)
 			Width: 174
-			Height: 250
+			Height: 250 - 21 * (WINDOW_WIDTH < 900)
 		DropDownButton@SLOTS_DROPDOWNBUTTON:
 			X: 20
 			Y: 291
@@ -55,66 +56,66 @@ Background@SERVER_LOBBY:
 			Font: Bold
 			Text: button-server-lobby-reset-options
 		Container@SKIRMISH_TABS:
-			X: 695 - WIDTH
-			Width: 486
+			X: 209
+			Width: 486 - 102 * (WINDOW_WIDTH < 900)
 			Visible: False
 			Children:
 				Button@PLAYERS_TAB:
 					Y: 285
-					Width: 162
+					Width: PARENT_WIDTH / 3
 					Height: 31
 					Font: Bold
 					Text: button-skirmish-tabs-players-tab
 				Button@OPTIONS_TAB:
-					X: 162
+					X: PARENT_WIDTH / 3
 					Y: 285
-					Width: 162
+					Width: PARENT_WIDTH / 3
 					Height: 31
 					Font: Bold
 					Text: button-skirmish-tabs-options-tab
 				Button@MUSIC_TAB:
-					X: 2 * 162
+					X: 2 * PARENT_WIDTH / 3
 					Y: 285
-					Width: 162
+					Width: PARENT_WIDTH / 3
 					Height: 31
 					Font: Bold
 					Text: label-music-title
 		Container@MULTIPLAYER_TABS:
-			X: 695 - WIDTH
-			Width: 486
+			X: 209
+			Width: 486 - 102 * (WINDOW_WIDTH < 900)
 			Visible: False
 			Children:
 				Button@PLAYERS_TAB:
 					Y: 285
-					Width: 121
+					Width: PARENT_WIDTH / 4
 					Height: 31
 					Font: Bold
 					Text: button-multiplayer-tabs-players-tab
 				Button@OPTIONS_TAB:
-					X: 121
+					X: PARENT_WIDTH / 4
 					Y: 285
-					Width: 122
+					Width: PARENT_WIDTH / 2 - PARENT_WIDTH / 4
 					Height: 31
 					Font: Bold
 					Text: button-multiplayer-tabs-options-tab
 				Button@MUSIC_TAB:
-					X: 243
+					X: PARENT_WIDTH / 2
 					Y: 285
-					Width: 121
+					Width: PARENT_WIDTH / 4
 					Height: 31
 					Font: Bold
 					Text: label-music-title
 				Button@SERVERS_TAB:
-					X: 364
+					X: PARENT_WIDTH / 2 + PARENT_WIDTH / 4
 					Y: 285
-					Width: 122
+					Width: PARENT_WIDTH / 2 - PARENT_WIDTH / 4
 					Height: 31
 					Font: Bold
 					Text: button-multiplayer-tabs-servers-tab
 		Container@TOP_PANELS_ROOT:
 			X: 20
 			Y: 67
-			Width: 675
+			Width: 675 + (PARENT_WIDTH - 715) * (WINDOW_WIDTH < 900)
 			Height: 219
 		Button@CHANGEMAP_BUTTON:
 			X: PARENT_WIDTH - WIDTH - 20
@@ -130,7 +131,7 @@ Background@SERVER_LOBBY:
 			Height: 259
 			Children:
 				ScrollPanel@CHAT_DISPLAY:
-					Width: PARENT_WIDTH
+					Width: PARENT_WIDTH - 185 * (WINDOW_WIDTH < 900)
 					Height: PARENT_HEIGHT - 30
 					TopBottomSpacing: 2
 					ItemSpacing: 2

@@ -363,6 +363,7 @@ tyrano-eggthrower:
 # Its bite reaches flyers too (the weapon's target mask), so it picks them as targets like a ranged unit.
 tyrano-tyranos:
 	Inherits: ^Dinosaur
+	PwRegenerates:
 	Inherits@reach: ^DinosaurReach
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano

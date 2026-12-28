@@ -36,6 +36,12 @@ namespace OpenRA.Mods.Pw.Traits
 		[FieldLoader.Require]
 		public readonly int IdleFrames = 0;
 
+		[Desc("First walk frame when approaching a direct ranged target.")]
+		public readonly int PursuitFrame = 0;
+
+		[Desc("Use this gait for ranged pursuit only.")]
+		public readonly bool PursuitOnly = false;
+
 		[FieldLoader.Require]
 		[Desc("East and southeast step components in original pixels. Symmetric gaits mirror these frames.")]
 		public readonly ImmutableArray<int2> East = [];
@@ -79,7 +85,7 @@ namespace OpenRA.Mods.Pw.Traits
 						throw new YamlException("PwGroundStride requires equal walk cycle lengths.");
 			}
 
-			if (info.IdleFrames <= 0 || info.East.IsEmpty || info.East.Length != info.Southeast.Length)
+			if (info.IdleFrames <= 0 || info.PursuitFrame < 0 || info.PursuitFrame >= info.East.Length || info.East.IsEmpty || info.East.Length != info.Southeast.Length)
 				throw new YamlException("PwGroundStride requires matching east and southeast frames.");
 		}
 
@@ -96,7 +102,7 @@ namespace OpenRA.Mods.Pw.Traits
 		// re-evaluates range after each step and replans when a cell is blocked.
 		public Activity Approach(WPos destination, Func<Actor, bool> inRange)
 		{
-			if (mobile.IsTraitDisabled || mobile.IsTraitPaused || mobile.IsImmovable || mobile.FromCell != mobile.ToCell ||
+			if (info.PursuitOnly || mobile.IsTraitDisabled || mobile.IsTraitPaused || mobile.IsImmovable || mobile.FromCell != mobile.ToCell ||
 				actor.Location.Layer != 0 || actor.CenterPosition.Z != 0 || !StandardSpeed(actor) || PwHold.IsHolding(actor))
 				return null;
 
@@ -106,9 +112,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
+			if (order.OrderString is "Attack" or "ForceAttack" && !order.Queued && order.Target.Type == TargetType.Actor &&
+				self.CurrentActivity is Activities.MeleeAttack { State: ActivityState.Queued } attack)
+				attack.ApproachPoint = Orders.PwUnitOrderGenerator.AttackPoint(order);
+
 			// Leave queued moves, worker formations, pursuit and custom locomotors
 			// to their own activities. Only replace Mobile's pending ground order.
-			if (order.OrderString != "Move" || order.Queued || order.ExtraActors != null || order.ExtraData != 0 ||
+			if (info.PursuitOnly || order.OrderString != "Move" || order.Queued || order.ExtraActors != null || order.ExtraData != 0 ||
 				order.Target.Type != TargetType.Terrain || self.CurrentActivity is not Move { State: ActivityState.Queued, NextActivity: null } ||
 				mobile.IsTraitDisabled || mobile.IsTraitPaused || mobile.IsImmovable || mobile.FromCell != mobile.ToCell ||
 				self.Location.Layer != 0 || self.CenterPosition.Z != 0 || !StandardSpeed(self) || PwHold.IsHolding(self))
@@ -221,10 +231,24 @@ namespace OpenRA.Mods.Pw.Traits
 						return false;
 
 					var sub = mobile.GetAvailableSubCell(cell, mobile.ToSubCell);
-					if (sub == SubCell.Invalid)
-						return false;
+					if (sub != SubCell.Invalid)
+						mobile.SetLocation(cell, sub, cell, sub);
+					else
+					{
+						// Stop on the last whole pixel of a straight or diagonal stride if the
+						// worker can strike without entering the target's occupied cell.
+						if (inRange == null || stride.steps != null || self.CurrentActivity is not Activities.MeleeAttack attack)
+							return false;
 
-					mobile.SetLocation(cell, sub, cell, sub);
+						var delta = next - self.CenterPosition;
+						var pixel = new WVec(Math.Sign(delta.X) * Pixel, Math.Sign(delta.Y) * Pixel, 0);
+						do
+							next -= pixel;
+						while (next != self.CenterPosition && self.World.Map.CellContaining(next) != self.Location);
+
+						if (next == self.CenterPosition || !attack.ReachesBlockedTarget(cell, next))
+							return false;
+					}
 				}
 
 				stride.Striding = true;
@@ -260,8 +284,9 @@ namespace OpenRA.Mods.Pw.Traits
 				frame = (frame + 1) % stride.info.East.Length;
 				if (PwWorkerSpacing.Distance(pos, waypoint) < PwWorkerSpacing.Distance(next, waypoint))
 				{
+					// End on the last useful pixel step, even across a cell boundary.
 					if (PwWorkerSpacing.Distance(pos, destination) < 32)
-						return Finish(self, self.Location != self.World.Map.CellContaining(destination));
+						return Finish(self, false);
 
 					if (start == pos || !Route(self, false))
 						return Finish(self, true);

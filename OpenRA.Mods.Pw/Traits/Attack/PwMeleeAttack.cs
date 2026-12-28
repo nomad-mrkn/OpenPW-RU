@@ -94,6 +94,25 @@ namespace OpenRA.Mods.Pw.Traits
 			if (range <= 0)
 				return selected;
 
+			// The campaign prefers defenders to buildings. A circular scan misses
+			// contacts near the diagonals of the original pixel distance test.
+			if (self.Info.HasTraitInfo<PwGroundStrideInfo>() && GetMaximumRangeVersusTarget(selected) >= WDist.FromCells(2))
+			{
+				var radius = WDist.FromCells(range).Length;
+				var box = new WVec(radius, radius, 0);
+				var pos = self.CenterPosition;
+				var defender = self.World.ActorMap.ActorsInBox(pos - box, pos + box)
+					.Where(a => a.Owner == selected.Actor.Owner && a.IsInWorld && !a.IsDead && a.Info.HasTraitInfo<MobileInfo>()
+						&& a.CanBeViewedByPlayer(self.Owner) && !a.TraitsImplementing<IDisableEnemyAutoTarget>().Any(t => t.DisableEnemyAutoTarget(a, self)))
+					.Select(a => (Actor: a, Distance: PwHunter.OriginalDistance(a.CenterPosition - pos)))
+					.Where(p => p.Distance <= radius / PwSplashGeometry.Pixel)
+					.OrderBy(p => p.Distance).ThenBy(p => p.Actor.ActorID)
+					.Select(p => Target.FromActor(p.Actor))
+					.FirstOrDefault(t => t.IsValidFor(self) && HasAnyValidWeapons(t));
+				if (defender.Type == TargetType.Actor)
+					return defender;
+			}
+
 			int Distance(Target t) => t.Positions.Min(p => PwHunter.OriginalDistance(p - self.CenterPosition));
 			var best = Distance(selected);
 			foreach (var unit in self.World.FindActorsInCircle(self.CenterPosition, WDist.FromCells(range)))

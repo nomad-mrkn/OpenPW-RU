@@ -41,10 +41,10 @@ apply_engine_ui_patches() {
 	engine_patch_dir="--directory=$1"
 	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch openra-ru-ui-polish.patch \
 		openra-high-resolution-world-rendering.patch openra-sprite-texture-scale.patch openra-language-settings.patch \
-		openra-local-campaign-ack-drain.patch; do
+		openra-local-campaign-ack-drain.patch openra-key-event-modifiers.patch openra-notification-bounds.patch openra-window-parent.patch openra-load-save-filters.patch openra-skirmish-lobby-locale.patch openra-save-preview-locale.patch openra-save-labels.patch openra-save-timing.patch openra-save-filter-combination.patch openra-replay-player-match.patch openra-convoy-wait.patch openra-campaign-menu.patch openra-verify-solo-replay.patch openra-record-solo-orders.patch; do
 		set -- "$engine_patch_dir"
-		# Existing Windows checkouts may still have a CRLF copy of the renderer patch.
-		if [ "$patch" = openra-high-resolution-world-rendering.patch ]; then
+		# Existing Windows checkouts may still have CRLF copies of these patches.
+		if [ "$patch" = openra-high-resolution-world-rendering.patch ] || [ "$patch" = openra-key-event-modifiers.patch ]; then
 			set -- "$@" --ignore-space-change
 		fi
 		patch_path="${TEMPLATE_ROOT}/tools/patches/${patch}"
@@ -52,6 +52,18 @@ apply_engine_ui_patches() {
 		# Check both patches in one input so Git can reverse the overlapping launcher edits in memory.
 		if [ "$patch" = openra-campaign-settings-ui.patch ] &&
 			cat "$patch_path" "${TEMPLATE_ROOT}/tools/patches/openra-language-settings.patch" |
+				git apply "$@" --ignore-space-change --reverse --check --quiet; then
+			continue
+		fi
+		# Check both patches in one input so Git can reverse the overlapping menu edits in memory.
+		if [ "$patch" = openra-ru-ui-polish.patch ] &&
+			cat "$patch_path" "${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu.patch" |
+				git apply "$@" --reverse --check --quiet; then
+			continue
+		fi
+		# Check both patches in one input so Git can reverse the overlapping save label edits in memory.
+		if [ "$patch" = openra-save-preview-locale.patch ] &&
+			cat "$patch_path" "${TEMPLATE_ROOT}/tools/patches/openra-save-labels.patch" |
 				git apply "$@" --reverse --check --quiet; then
 			continue
 		fi

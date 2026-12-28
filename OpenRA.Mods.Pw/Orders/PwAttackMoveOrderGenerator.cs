@@ -47,14 +47,26 @@ namespace OpenRA.Mods.Pw.Orders
 					&& base.GetCursor(world, cell, worldPixel, mi) is { } ground && !ground.EndsWith("-blocked", StringComparison.Ordinal))
 				{
 					var target = TargetForInput(world, cell, worldPixel, mi);
-					var direct = IsOwnedBuilding(world, target) ? new List<Order>() : null;
+					var unit = mi.Modifiers == Modifiers.None && target.Type == TargetType.Actor &&
+						target.Actor.OccupiesSpace is Mobile or Aircraft && target.Actor.CanBeViewedByPlayer(world.LocalPlayer) &&
+						world.LocalPlayer.RelationshipWith(target.Actor.Owner) == PlayerRelationship.Enemy;
+					var direct = unit || IsOwnedBuilding(world, target) ? new List<Order>() : null;
 					if (AttackCursor(world, target, mi, order.GroupedActors, direct) != null)
 						PwTargetFeedback.ConfirmAttack(world, target.Actor);
 
 					if (direct is { Count: > 0 })
 					{
 						foreach (var attack in direct)
-							yield return attack;
+							yield return unit ? PwUnitOrderGenerator.WithAttackPoint(attack, worldPixel) : attack;
+
+						// Keep the original ground order for units unable to attack
+						// this target (e.g. a ground-only weapon against a flyer).
+						if (unit && direct.Count < order.GroupedActors.Length)
+						{
+							var others = order.GroupedActors.Except(direct.Select(o => o.Subject)).ToArray();
+							if (others.Length != 0)
+								yield return new Order(order.OrderString, null, order.Target, order.Queued, groupedActors: others);
+						}
 
 						continue;
 					}

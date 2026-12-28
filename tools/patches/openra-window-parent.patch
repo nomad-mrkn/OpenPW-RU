@@ -1,0 +1,15 @@
+diff --git a/OpenRA.Game/Widgets/Widget.cs b/OpenRA.Game/Widgets/Widget.cs
+--- a/OpenRA.Game/Widgets/Widget.cs
++++ b/OpenRA.Game/Widgets/Widget.cs
+@@ -77,7 +77,10 @@
+ 
+ 			var window = Game.ModData.WidgetLoader.LoadWidget(args, parent ?? Root, id);
+ 			if (WindowList.Count > 0)
+-				Root.HideChild(WindowList.Peek());
++			{
++				var previous = WindowList.Peek();
++				previous.Parent.HideChild(previous);
++			}
+ 			WindowList.Push(window);
+ 			return window;
+ 		}

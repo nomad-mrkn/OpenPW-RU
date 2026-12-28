@@ -17,9 +17,7 @@ using OpenRA.Primitives;
 namespace OpenRA.Mods.Pw.Widgets
 {
 	// A command panel slot: a button that also takes the right mouse button, which ButtonWidget ignores. OnRightClick
-	// runs when the right button is released over the slot, also while the slot is disabled: a unit that can't be queued
-	// any more (no berries, no room) can still be taken out of the queue. With no OnRightClick, a right click passes
-	// through as before.
+	// runs on release over the slot even when disabled, so players can toggle auto-cast without mana.
 	public class SlotButtonWidget : ButtonWidget
 	{
 		public Action OnRightClick;
@@ -50,6 +48,12 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 
 			return base.HandleKeyPress(e);
+		}
+
+		internal void CancelMousePress()
+		{
+			rightPressed = false;
+			YieldMouseFocus(default);
 		}
 
 		public override bool HandleMouseInput(MouseInput mi)

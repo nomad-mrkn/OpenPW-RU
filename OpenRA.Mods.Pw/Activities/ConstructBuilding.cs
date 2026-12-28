@@ -95,7 +95,14 @@ namespace OpenRA.Mods.Pw.Activities
 				self.World.AddFrameEndTask(w =>
 				{
 					if (!IsCanceling && Reached(self))
+					{
 						site = place(w);
+						if (site != null && builder.Info.WorksFromRange)
+						{
+							lightning = new ElfLightningBeam(w, self, site, construction: true);
+							w.Add(lightning);
+						}
+					}
 
 					place = null;
 				});
@@ -147,8 +154,11 @@ namespace OpenRA.Mods.Pw.Activities
 			}
 
 			StartCasting(self, site.CenterPosition);
-			lightning = new ElfLightningBeam(self.World, self, site);
-			self.World.AddFrameEndTask(w => w.Add(lightning));
+			if (lightning == null)
+			{
+				var beam = lightning = new ElfLightningBeam(self.World, self, site, construction: true);
+				self.World.AddFrameEndTask(w => w.Add(beam));
+			}
 
 			return false;
 		}

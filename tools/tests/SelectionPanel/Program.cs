@@ -555,7 +555,7 @@ void StartMission(string mission, string tribe)
 		Game.LoadShellMap();
 	}
 
-	foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", $"TRIBE_{tribe}", "MISSION_01", "STARTGAME_BUTTON" })
+	foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", $"TRIBE_{tribe}", "STARTGAME_BUTTON" })
 	{
 		dynamic button = Ui.Root.Get(id);
 		Check(button.IsVisible() && !button.IsDisabled(), $"{id} is available");

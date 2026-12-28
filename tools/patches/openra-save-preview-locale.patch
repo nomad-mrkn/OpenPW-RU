@@ -1,0 +1,78 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs
+@@ -180,7 +180,7 @@
+ 			if (savegameInfoDate != null)
+ 			{
+ 				savegameInfoDate.GetText = () => selectedSave != null && selectedPath != null
+-					? "Date created: " + File.GetCreationTime(selectedPath).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
++					? GameSaveUtils.FormatPreviewDate(selectedPath)
+ 					: string.Empty;
+ 				savegameInfoDate.IsVisible = () => selectedSave != null;
+ 			}
+@@ -193,10 +193,10 @@
+ 					if (selectedSave != null && selectedSave.GlobalSettings.GameTimestep > 0 && selectedSave.LastOrdersFrame >= 0)
+ 					{
+ 						var duration = TimeSpan.FromMilliseconds((long)selectedSave.LastOrdersFrame * selectedSave.GlobalSettings.GameTimestep);
+-						return "Duration: " + duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
++						return GameSaveUtils.FormatPreviewDuration(duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
+ 					}
+ 
+-					return "Duration: ?";
++					return GameSaveUtils.FormatPreviewDuration("?");
+ 				};
+ 				savegameInfoDuration.IsVisible = () => selectedSave != null;
+ 			}
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+@@ -223,7 +223,7 @@
+ 			if (savegameInfoDate != null)
+ 			{
+ 				savegameInfoDate.GetText = () => selectedSave != null && selectedPath != null
+-					? "Date created: " + File.GetCreationTime(selectedPath).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
++					? GameSaveUtils.FormatPreviewDate(selectedPath)
+ 					: string.Empty;
+ 				savegameInfoDate.IsVisible = () => selectedSave != null;
+ 			}
+@@ -231,7 +231,8 @@
+ 			var savegameInfoDuration = saveInfo.GetOrNull<LabelWidget>("SAVEGAME_INFO_DURATION");
+ 			if (savegameInfoDuration != null)
+ 			{
+-				savegameInfoDuration.GetText = () => "Duration: " + GameSaveUtils.FormatGameDuration(GameSaveUtils.GetGameDuration(selectedSave));
++				savegameInfoDuration.GetText = () => GameSaveUtils.FormatPreviewDuration(
++					GameSaveUtils.FormatGameDuration(GameSaveUtils.GetGameDuration(selectedSave)));
+ 				savegameInfoDuration.IsVisible = () => selectedSave != null;
+ 			}
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs b/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/GameSaveUtils.cs
+@@ -18,6 +18,9 @@
+ {
+ 	public static class GameSaveUtils
+ 	{
++		[FluentReference]
++		const string PreviewDate = "label-filters-flt-date-desc";
++
+ 		[FluentReference]
+ 		const string TooltipSavegameDateCreated = "tooltip-savegame-date-created";
+ 
+@@ -45,6 +48,17 @@
+ 
+ 			var d = duration.Value;
+ 			return $"{(int)d.TotalHours:D2}:{d.Minutes:D2}:{d.Seconds:D2}";
++		}
++
++		internal static string FormatPreviewDate(string savePath)
++		{
++			var creationDate = File.GetCreationTime(savePath).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
++			return $"{FluentProvider.GetMessage(PreviewDate)} {creationDate}";
++		}
++
++		internal static string FormatPreviewDuration(string duration)
++		{
++			return $"{FluentProvider.GetMessage(TooltipSavegameDuration)}: {duration}";
+ 		}
+ 
+ 		public static string BuildSaveTooltipText(string savePath, GameSave save, ModData modData)

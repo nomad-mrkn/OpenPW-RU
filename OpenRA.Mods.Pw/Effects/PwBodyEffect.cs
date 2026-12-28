@@ -26,7 +26,7 @@ namespace OpenRA.Mods.Pw.Effects
 	// when Resurrect raises it (its grave is taken).
 	public class PwBodyEffect : IEffect, ISpatiallyPartitionable, IEffectAnnotation
 	{
-		// Below the units standing at the same place.
+		// Keep the unit in front of lower-depth impacts until it finishes falling.
 		const int ZOffset = -512;
 		static readonly WDist MarkerRadius = new(96);
 		static readonly Color MarkerColor = Color.FromArgb(200, 160, 160, 160);
@@ -95,7 +95,7 @@ namespace OpenRA.Mods.Pw.Effects
 			if (world.FogObscures(pos) || (marker && Fallen))
 				return SpriteRenderable.None;
 
-			var sprites = anim.Render(pos, WVec.Zero, ZOffset, wr.Palette(palette));
+			var sprites = anim.Render(pos, WVec.Zero, Fallen ? ZOffset : 0, wr.Palette(palette));
 			if (age <= fadeStart)
 				return sprites;
 

@@ -5,6 +5,9 @@
 Baseline = {
     ["cure heals 60 hp"] = 32,
     ["soldier walks 10 cells"] = 51,
+    -- Quarter of the 40-cell TECH-031 motion medians (197 east, 221 southeast).
+    ["Spear Knight east 10 cells"] = 49.25,
+    ["Spear Knight southeast 10 cells"] = 55.25,
     -- Pixel approach, four ticks to enter work and 48 work frames including the first active tick.
     ["buildman first berries"] = 56.5,
     ["pteras flies 8 cells"] = 37,
@@ -59,6 +62,8 @@ WorldLoaded = function()
     Later(180, BerryRoute)
     Later(5, Fly)
     Later(5, Repair)
+    Later(500, function() KnightRoute("east", CPos.New(6, 15), CPos.New(20, 15)) end)
+    Later(500, function() KnightRoute("southeast", CPos.New(6, 7), CPos.New(17, 18)) end)
     FinishWhenDone("TIMING", 3500)
 end
 
@@ -69,6 +74,20 @@ Walk = function()
     Later(2, function()
         soldier.Move(CPos.New(12, 2))
         Until("soldier walks 10 cells", 400, function() return soldier.Location == CPos.New(12, 2) end)
+    end)
+end
+
+-- A direct Move exercises the equipped Knight's speed even when the base Knight uses a custom stride.
+KnightRoute = function(heading, start, goal)
+    local knight = Actor.Create("primitive-knight-spear-of-justice", true, { Owner = me, Location = start })
+    knight.Stance = "HoldFire"
+    Later(2, function()
+        local origin = knight.CenterPosition
+        PwTest.MoveToPosition(knight, Map.CenterOfCell(goal))
+        Until("Spear Knight " .. heading .. " 10 cells", 100, function()
+            local delta = knight.CenterPosition - origin
+            return delta.X ^ 2 + delta.Y ^ 2 >= WDist.FromCells(10).Length ^ 2
+        end)
     end)
 end
 
@@ -85,9 +104,9 @@ Attack = function()
         soldier.Attack(target)
         WaitFor("the Soldier hits three times", 300, function() return #hits >= 3 end, function(ok)
             if not ok then return end
-            -- Strike at tick 13, then three 36 px batches from the muzzle to the Giant (96 px).
+            -- With the full launch delay, the three 36 px batches reach the Giant at tick 17.
             local first = hits[1] - start
-            Check(first == PwTime.Ticks(16), "Soldier first hit after order: " .. first .. " world ticks")
+            Check(first == PwTime.Ticks(17), "Soldier first hit after order: " .. first .. " world ticks")
             Check(hits[3] - hits[1] == PwTime.Ticks(58), "Soldier fires twice more in 58 original ticks")
             Measure("soldier attack cycle", hits[1] + (DateTime.GameTime - hits[2]))
             Measure("soldier attack cycle, again", hits[2] + (DateTime.GameTime - hits[3]))

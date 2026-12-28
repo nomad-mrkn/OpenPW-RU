@@ -12,22 +12,24 @@ Container@INGAME_MENU:
 			Width: WINDOW_WIDTH + 30
 			Height: WINDOW_HEIGHT + 30
 			Background: mainmenu-border
-		Label@VERSION_LABEL:
-			Logic: VersionLabelLogic
-			X: WINDOW_WIDTH - 296
-			Y: 296 - 19
-			Width: 296 - 20
-			Height: 25
-			Align: Center
-			Font: Regular
-			Contrast: True
 		Container@PANEL_ROOT:
+			# Shift the centered 580px game info panel right by up to 100px at 800px.
+			X: (1100 - WINDOW_WIDTH) / 3 * (WINDOW_WIDTH < 1100)
 		Background@MENU_BUTTONS:
-			X: 13 + (WINDOW_WIDTH - 522) / 4 - WIDTH / 2
+			# Keep the original quarter-width placement above its 8px left margin.
+			X: 8 + (WINDOW_WIDTH - 902) / 4 * (WINDOW_WIDTH > 902)
 			Y: (WINDOW_HEIGHT - HEIGHT) / 2
 			Width: 200
 			Height: 120
 			Children:
+				Label@VERSION_LABEL:
+					Logic: VersionLabelLogic
+					Y: 0 - 30
+					Width: PARENT_WIDTH
+					Height: 25
+					Align: Center
+					Font: Regular
+					Contrast: True
 				Label@LABEL_TITLE:
 					X: (PARENT_WIDTH - WIDTH) / 2
 					Y: 20
@@ -50,24 +52,34 @@ Container@PW_SPEED_PANEL:
 	Children:
 		Background@PW_SPEED_DIALOG:
 			X: (PARENT_WIDTH - WIDTH) / 2
-			Y: PARENT_HEIGHT / 4 - 83
-			Width: 340
-			Height: 172
-			Background: dialog3
+			Y: (PARENT_HEIGHT - HEIGHT) / 2
+			Width: 384
+			Height: 332
+			Background: pw-options-frame
 			Children:
 				Label@SPEED_TITLE:
-					Y: 12
+					Y: 19
 					Width: PARENT_WIDTH
 					Height: 24
 					Align: Center
 					Font: MediumBold
 					TextColor: FFDA86
-					Text: dropdown-game-speed.label
+					Text: label-menu-buttons-title
+					Contrast: True
 				Label@SPEED_NAME:
-					Y: 36
-					Width: PARENT_WIDTH
+					X: 196
+					Y: 43
+					Width: 152
 					Height: 24
-					Align: Center
+					Contrast: True
+				Label@GAME_SPEED_CAPTION:
+					X: 20
+					Y: 43
+					Width: 152
+					Height: 24
+					Text: dropdown-game-speed.label
+					TextColor: FFDA86
+					Contrast: True
 				Button@SLOWER:
 					X: 22
 					Y: 68
@@ -99,17 +111,78 @@ Container@PW_SPEED_PANEL:
 							Height: 16
 							ImageCollection: scrollpanel-decorations
 							ImageName: right
+				Label@SCROLL_SPEED_CAPTION:
+					X: 18
+					Y: 110
+					Width: 152
+					Height: 22
+					Text: pw-options-scroll-speed
+					TextColor: FFDA86
+					Contrast: True
+				Slider@SCROLL_SPEED:
+					X: 174
+					Y: 110
+					Width: PARENT_WIDTH - 196
+					Height: 20
+					MinimumValue: 10
+					MaximumValue: 50
+					Ticks: 7
+				Label@MUSIC_VOLUME_CAPTION:
+					X: 18
+					Y: 144
+					Width: 152
+					Height: 22
+					Text: pw-options-music-volume
+					TextColor: FFDA86
+					Contrast: True
+				Slider@MUSIC_VOLUME:
+					X: 174
+					Y: 144
+					Width: PARENT_WIDTH - 196
+					Height: 20
+				Label@SOUND_VOLUME_CAPTION:
+					X: 18
+					Y: 178
+					Width: 152
+					Height: 22
+					Text: pw-options-sound-volume
+					TextColor: FFDA86
+					Contrast: True
+				Slider@SOUND_VOLUME:
+					X: 174
+					Y: 178
+					Width: PARENT_WIDTH - 196
+					Height: 20
+				Label@LATENCY_CAPTION:
+					X: 18
+					Y: 212
+					Width: 152
+					Height: 22
+					Text: pw-options-latency
+					TextColor: C1B5A3
+					Contrast: True
+				Slider@LATENCY:
+					X: 174
+					Y: 212
+					Width: PARENT_WIDTH - 196
+					Height: 20
+				Checkbox@PAUSE_GAME:
+					X: 18
+					Y: 248
+					Width: PARENT_WIDTH - 36
+					Height: 22
+					Text: pw-options-pause
 				Button@ACCEPT:
 					X: 38
-					Y: 120
+					Y: 282
 					Width: 120
-					Height: 32
+					Height: 30
 					Text: pw-speed-ok
 					Key: return
 				Button@CANCEL:
 					X: PARENT_WIDTH - WIDTH - 38
-					Y: 120
+					Y: 282
 					Width: 120
-					Height: 32
+					Height: 30
 					Text: button-cancel
 					Key: escape

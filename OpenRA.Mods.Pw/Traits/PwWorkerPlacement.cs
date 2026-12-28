@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
@@ -39,9 +40,10 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) => new PwWorkerPlacement(init.GetOrDefault<PwWorkerPlacementInit>());
 	}
 
-	public class PwWorkerPlacement : INotifyCreated
+	public class PwWorkerPlacement : INotifyCreated, IOverrideAutoTarget
 	{
 		readonly PwWorkerPlacementInit placement;
+		int firstScan;
 
 		public int? InitialCounter => placement?.Counter;
 
@@ -50,10 +52,22 @@ namespace OpenRA.Mods.Pw.Traits
 			this.placement = placement;
 		}
 
+		bool IOverrideAutoTarget.TryGetAutoTargetOverride(Actor self, out Target target)
+		{
+			target = Target.Invalid;
+			return self.World.WorldTick < firstScan && self.IsIdle && self.GetDamageState() == DamageState.Undamaged;
+		}
+
 		void INotifyCreated.Created(Actor self)
 		{
 			if (placement == null)
 				return;
+
+			// Placed workers acquire on the original tick after their first stand wrap.
+			// Out-of-range counters wrap on the first tick, before the normal scan.
+			if (self.World.WorldTick == 0 && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>()
+				&& self.Info.TraitInfoOrDefault<PwGroundStrideInfo>() is { } gait && placement.Counter < gait.IdleFrames)
+				firstScan = PwTime.Ticks(gait.IdleFrames - placement.Counter + 1);
 
 			var pixel = placement.Pixel;
 			if (pixel.X is < 0 or >= 32 || pixel.Y is < 0 or >= 32)

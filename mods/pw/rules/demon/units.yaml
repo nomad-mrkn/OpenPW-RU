@@ -205,7 +205,7 @@ demon-kelpa:
 		Speed: 146
 	RevealsShroud:
 		Range: 8c0
-	Armament:
+	PwCenterArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: CelberosFire
@@ -262,7 +262,7 @@ demon-kingdemon:
 		Speed: 89
 	RevealsShroud:
 		Range: 11c0
-	Armament:
+	PwCenterArmament:
 		# Strikes on step 9 of its attack animation (.chr 0x247c).
 		FireDelay: 18
 		Weapon: KingDemonFire
@@ -356,6 +356,7 @@ demon-devil:
 
 demon-risezombie1:
 	Inherits: ^Zombie
+	PwRegenerates:
 	PwHunter:
 		Radius: 7c0
 	-PwAttackVoice:

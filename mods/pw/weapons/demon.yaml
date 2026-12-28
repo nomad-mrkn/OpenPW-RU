@@ -16,6 +16,7 @@ SkeletonArrow:
 		Image: weapon-skeleton-arrows
 		Sequences: flight
 		PixelSteps: true
+		LaunchDelay: 3
 		Speed: 576
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 22

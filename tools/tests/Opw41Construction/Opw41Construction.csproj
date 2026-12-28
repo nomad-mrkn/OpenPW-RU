@@ -4,6 +4,8 @@
 		<TargetFramework>net10.0</TargetFramework>
 	</PropertyGroup>
 	<ItemGroup>
+		<None Include="../../../mods/pw/rules/primitive/buildings.yaml;../../../mods/pw/rules/primitive/units.yaml"
+			Link="Primitive/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<Reference Include="Eluant" HintPath="$(EngineBin)/Eluant.dll" />
 		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" />
 		<Reference Include="OpenRA.Mods.Common" HintPath="$(EngineBin)/OpenRA.Mods.Common.dll" />

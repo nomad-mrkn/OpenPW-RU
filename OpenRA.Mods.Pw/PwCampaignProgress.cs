@@ -23,6 +23,23 @@ namespace OpenRA.Mods.Pw
 		static string FilePath => Path.Combine(Platform.SupportDir, "pw-campaign.yaml");
 
 		static HashSet<string> won;
+		static bool pendingSave;
+
+		static void MergeSavedWins()
+		{
+			try
+			{
+				var node = MiniYaml.FromFile(FilePath).Single();
+				if (node.Key != "Won" || string.IsNullOrWhiteSpace(node.Value.Value) || node.Value.Nodes.Length != 0)
+					throw new InvalidDataException("Expected a single Won list.");
+
+				won.UnionWith(FieldLoader.GetValue<string[]>("Won", node.Value.Value));
+			}
+			catch (FileNotFoundException)
+			{
+				// New profiles have no campaign file yet.
+			}
+		}
 
 		static HashSet<string> Won
 		{
@@ -34,12 +51,7 @@ namespace OpenRA.Mods.Pw
 				won = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				try
 				{
-					if (File.Exists(FilePath))
-					{
-						var node = MiniYaml.FromFile(FilePath).FirstOrDefault(n => n.Key == "Won");
-						if (node != null)
-							won.UnionWith(FieldLoader.GetValue<string[]>("Won", node.Value.Value));
-					}
+					MergeSavedWins();
 				}
 				catch (Exception e)
 				{
@@ -60,13 +72,26 @@ namespace OpenRA.Mods.Pw
 
 		public static void MarkWon(string folder)
 		{
-			if (!Won.Add(folder))
+			if (!Won.Add(folder) && !pendingSave)
 				return;
 
+			// Retain the in-session unlock and retry a failed save on the next victory.
+			pendingSave = true;
 			try
 			{
+				MergeSavedWins();
 				var yaml = new MiniYamlNode("Won", FieldSaver.FormatValue(Won.OrderBy(f => f, StringComparer.Ordinal).ToArray()));
-				File.WriteAllLines(FilePath, new[] { yaml }.ToLines());
+				var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+				try
+				{
+					File.WriteAllLines(temp, new[] { yaml }.ToLines());
+					File.Move(temp, FilePath, true);
+					pendingSave = false;
+				}
+				finally
+				{
+					File.Delete(temp);
+				}
 			}
 			catch (Exception e)
 			{

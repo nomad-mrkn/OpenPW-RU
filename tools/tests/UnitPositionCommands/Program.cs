@@ -29,7 +29,7 @@ typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 	])]);
 
 
-foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", selectionLifetime ? "TRIBE_DEMON" : "TRIBE_PRI", "MISSION_01", "STARTGAME_BUTTON" })
+foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", selectionLifetime ? "TRIBE_DEMON" : "TRIBE_PRI", "STARTGAME_BUTTON" })
 	Click(Ui.Root.Get(id));
 
 var mission = selectionLifetime ? "demon-01" : "primitive-01";
@@ -126,7 +126,7 @@ CheckWorkerSpacing();
 Game.Disconnect();
 Ui.ResetAll();
 Game.LoadShellMap();
-foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_DEMON", "MISSION_01", "STARTGAME_BUTTON" })
+foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_DEMON", "STARTGAME_BUTTON" })
 	Click(Ui.Root.Get(id));
 
 var demonMap = Game.ModData.MapCache.Single(m => m.Path != null && Path.GetFileName(m.Path.TrimEnd('/', '\\')) == "demon-01");

@@ -31,6 +31,12 @@ primitive-knight:
 		East: 6,0, 5,0, 5,0, 8,0, 7,0, 6,0, 6,0, 5,0, 5,0, 5,0, 5,0, 5,0
 		Southeast: 4,4, 3,3, 3,3, 5,5, 4,4, 4,4, 4,4, 3,3, 3,3, 3,3, 3,3, 3,3
 
+# The equipped Knight keeps the same idle phase but takes longer steps.
+primitive-knight-spear-of-justice:
+	PwGroundStride:
+		East: 8,0, 5,0, 5,0, 10,0, 9,0, 8,0, 8,0, 5,0, 5,0, 5,0, 5,0, 5,0
+		Southeast: 5,5, 3,3, 3,3, 7,7, 6,6, 5,5, 5,5, 3,3, 3,3, 3,3, 3,3, 3,3
+
 elf-wizard:
 	PwWorkerSpacing:
 		Origin: -6,-7
@@ -78,6 +84,56 @@ demon-insect:
 		IdleFrames: 32
 		East: 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0
 		Southeast: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
+
+primitive-soldier-venom-arrow:
+	PwGroundStride:
+		PursuitFrame: 2
+
+tyrano-rhamphos:
+	PwGroundStride:
+		PursuitOnly: true
+		IdleFrames: 16
+		East: 7,0
+		Southeast: 4,4
+
+elf-whiteelf:
+	PwGroundStride:
+		PursuitOnly: true
+		IdleFrames: 9
+		East: 9,0, 7,0, 5,0, 5,0, 5,0, 7,0, 9,0, 7,0, 5,0, 5,0, 5,0, 7,0
+		Southeast: 6,6, 4,4, 3,3, 3,3, 3,3, 4,4, 6,6, 4,4, 3,3, 3,3, 3,3, 4,4
+
+tyrano-dilophos:
+	PwGroundStride:
+		PursuitOnly: true
+		IdleFrames: 19
+		East: 7,0, 7,0, 5,0, 4,0, 5,0, 7,0, 7,0, 5,0, 4,0, 4,0, 4,0, 5,0
+		Southeast: 4,4, 4,4, 3,3, 2,2, 3,3, 4,4, 4,4, 3,3, 2,2, 2,2, 2,2, 3,3
+
+elf-phoenix:
+	PwAirStride:
+		PursuitOnly: true
+		Cardinal: 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7
+		Diagonal: 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+
+tyrano-pteras:
+	PwAirStride:
+		PursuitOnly: true
+		Cardinal: 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7
+		Diagonal: 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+
+elf-angelelf:
+	PwAirStride:
+		PursuitOnly: true
+		Cardinal: 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
+		Diagonal: 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
+
+elf-redelf:
+	PwGroundStride:
+		PursuitOnly: true
+		IdleFrames: 16
+		East: 5,0, 5,0, 5,0, 5,0, 6,0, 6,0, 5,0, 5,0, 5,0, 6,0, 6,0, 5,0
+		Southeast: 3,3, 3,3, 3,3, 3,3, 4,4, 4,4, 3,3, 3,3, 3,3, 4,4, 4,4, 3,3
 
 demon-gargoyle:
 	PwAirStride:

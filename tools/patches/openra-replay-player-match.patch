@@ -1,0 +1,28 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/ReplayBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/ReplayBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/ReplayBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/ReplayBrowserLogic.cs
+@@ -668,19 +668,11 @@
+ 			// Player
+ 			if (!string.IsNullOrEmpty(filter.PlayerName))
+ 			{
+-				var player = replay.GameInfo.Players.FirstOrDefault(
+-					p => string.Equals(filter.PlayerName, replay.GameInfo.ResolvedPlayerName(p), StringComparison.CurrentCultureIgnoreCase));
+-				if (player == null)
+-					return false;
+-
+-				// Outcome
+-				if (filter.Outcome != WinState.Undefined && filter.Outcome != player.Outcome)
+-					return false;
+-
+-				// Faction
+-				if (!string.IsNullOrEmpty(filter.Faction) &&
+-					!string.Equals(filter.Faction, player.FactionName, StringComparison.CurrentCultureIgnoreCase))
+-					return false;
++				// Names can repeat. All active player filters must match the same row.
++				return replay.GameInfo.Players.Any(player =>
++					string.Equals(filter.PlayerName, replay.GameInfo.ResolvedPlayerName(player), StringComparison.CurrentCultureIgnoreCase) &&
++					(filter.Outcome == WinState.Undefined || filter.Outcome == player.Outcome) &&
++					(string.IsNullOrEmpty(filter.Faction) || string.Equals(filter.Faction, player.FactionName, StringComparison.CurrentCultureIgnoreCase)));
+ 			}
+ 
+ 			return true;

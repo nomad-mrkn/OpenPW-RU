@@ -87,20 +87,26 @@ Step 'Checking the Windows engine patches'
 $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
 foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
         'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
-		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch')) {
+		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
-	& git.exe @patchArgs --reverse --check --quiet $patch
+	$applyOptions = $patchArgs
+	if ($patchName -eq 'openra-key-event-modifiers.patch') { $applyOptions += '--ignore-space-change' }
+	& git.exe -c core.autocrlf=input @applyOptions --reverse --check --quiet $patch
 	if ($LASTEXITCODE -eq 0) { continue }
 
-	if ($patchName -eq 'openra-campaign-settings-ui.patch') {
-		# Check both patches in one input so Git can reverse the overlapping launcher edits in memory.
-		$languagePatch = Join-Path $root 'tools\patches\openra-language-settings.patch'
-		((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $languagePatch)) |
-			& git.exe @patchArgs --reverse --check --quiet
+	$companion = @{
+		'openra-campaign-settings-ui.patch' = 'openra-language-settings.patch'
+		'openra-ru-ui-polish.patch' = 'openra-campaign-menu.patch'
+	}[$patchName]
+	if ($companion) {
+		# Check both patches together so Git can reverse overlapping edits in memory.
+		$pairedPatch = Join-Path $root "tools\patches\$companion"
+		((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $pairedPatch)) |
+			& git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
 		if ($LASTEXITCODE -eq 0) { continue }
 	}
 
-	Invoke-Checked git.exe ($patchArgs + @($patch))
+	Invoke-Checked git.exe ($applyOptions + @($patch))
 }
 
 Step 'Building the engine (self-contained)'

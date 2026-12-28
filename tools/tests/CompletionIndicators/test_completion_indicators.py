@@ -27,12 +27,20 @@ def check_radar_and_progress_wiring():
     assert "cue.NoticeText()" in completion
     assert "PwCompletionIndicators:" in (MOD / "rules/player.yaml").read_text(encoding="utf-8")
 
-    bar = (CODE / "Widgets/Logic/InterfaceBarLogic.cs").read_text(encoding="utf-8")
-    progress = bar.split("void UpdateTraining()", 1)[1]
+    selection = (CODE / "Widgets/Logic/SelectionPanelLogic.cs").read_text(encoding="utf-8")
+    assert "training = new PwTrainingStrip(root, worldRenderer);" in selection
+    assert "training?.Refresh(world, panel, bar.SelectionArea, bar.Scale, TrainingSprite)" in selection
+    strip = (CODE / "Widgets/PwTrainingStrip.cs").read_text(encoding="utf-8")
+    assert "Bind(SelectedQueue(world), spriteFor);" in strip
+    progress = strip.split("static ProductionQueue SelectedQueue(", 1)[1]
     assert "q.CurrentItem()" in progress
     assert "HasTraitInfo<PwUpgradeInfo>()" in progress
-    assert "trainingProgressFill.Visible = true" in progress
-    assert "HideTraining();" in progress
+    assert "icon.Visible = sprite != null;" in progress
+    assert "icon.Item = icon.Visible ? item : null;" in progress
+    assert "back.Visible = fill.Visible = icons[0].Visible;" in progress
+    assert "progress = active == null ? 0f : active.Done ? 1f" in progress
+    assert "active.TotalTime - active.RemainingTime" in progress
+    assert "fill.Bounds = new WidgetBounds(trackX, trackY, (int)(track * progress), height);" in progress
 
     chrome = (MOD / "fluent/chrome.ftl").read_text(encoding="utf-8")
     assert "notification-construction-completed = Construction complete: { $name }" in chrome
@@ -66,13 +74,13 @@ def test_production_completion_paths():
 
     # Keep the completion fixture's building and upgrade names while loading the training names.
     polish = (MOD / "fluent/ru/polish.ftl").read_text(encoding="utf-8")
-    training_names = re.findall(
-        r"^actor-primitive-(?:buildman|soldier) =\n    \.name = .+$",
+    names = re.findall(
+        r"^actor-(?:primitive-(?:buildman|soldier)|story-deca) =\n    \.name = .+$",
         polish,
         re.MULTILINE,
     )
-    assert len(training_names) == 2
-    (fixture / "polish.ftl").write_text("\n\n".join(training_names) + "\n", encoding="utf-8")
+    assert len(names) == 3
+    (fixture / "polish.ftl").write_text("\n\n".join(names) + "\n", encoding="utf-8")
 
     # Distinct PCM fixtures for the shipped audio bindings.
     for name, value in (

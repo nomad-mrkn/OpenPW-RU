@@ -59,6 +59,13 @@ if (PwBriefingCrawl.IllustrationDelayMs != 15000 || PwBriefingCrawl.Travel(PwBri
 
 Console.WriteLine("Briefing objective wrap, indent and illustration timing passed.");
 
+const string Translated = "Первобытные, миссия 1\nЦель: Остановите скелетов и зомби";
+var translated = PwBriefingCrawl.TranslatedHeaderLines(Translated, 25, text => text.Length).ToArray();
+if (!translated.SequenceEqual(new[] { ("Первобытные, миссия 1", 0), ("Цель: Остановите скелетов", 0), ("и зомби", 6) }))
+	throw new InvalidOperationException("The UI font must receive intact translated lines with measured indentation.");
+
+Console.WriteLine("Translated briefing lines, punctuation and indentation passed.");
+
 const int CellWidth = 3;
 const int CellHeight = 2;
 const int GlyphIndex = 0xc0;
@@ -74,6 +81,13 @@ syntheticPalette[9 * 4 + 2] = 16;
 syntheticPalette[255 * 4 + 2] = 255;
 
 var bitmap = PwBitmapFontData.Decode(syntheticFont, syntheticPalette, CellWidth, CellHeight, 1251);
+var english = PwBitmapFontData.Decode(syntheticFont, syntheticPalette, CellWidth, CellHeight, 1252);
+foreach (var c in Enumerable.Range('А', 'я' - 'А' + 1).Select(n => (char)n).Concat("Ёё"))
+	if (english.GlyphIndex(c) != null || PwBriefingCrawl.ReferenceAdvance(c) is not > 0)
+		throw new InvalidOperationException($"Expected the Cyrillic fallback for {c} with an English bitmap font.");
+
+Console.WriteLine("English briefing bitmap defers Russian letters to the fallback font.");
+
 if (bitmap.GlyphIndex('А') != GlyphIndex || bitmap.GlyphIndex('A') != 65
 	|| bitmap.GlyphIndex('я') != 255 || bitmap.GlyphIndex('界') != null || bitmap.Advance(GlyphIndex) != 2)
 	throw new InvalidOperationException("Incorrect bitmap code page or advance table.");
@@ -93,6 +107,49 @@ if (PwBitmapFontData.Decode(null, syntheticPalette, CellWidth, CellHeight, 1251)
 	throw new InvalidOperationException("A missing or truncated font or palette must leave the fallback available.");
 
 Console.WriteLine("Bitmap glyph indices, advance, palette, transparency and missing-font decoding passed.");
+
+var failures = 0;
+void Expect(string name, bool ok)
+{
+	Console.WriteLine($"{(ok ? "PASS" : "FAIL")}\t{name}");
+	if (!ok)
+		failures++;
+}
+
+int Advance(char c) => PwBriefingCrawl.ReferenceAdvance(c) ?? 1;
+var exact = new string('A', 46);
+var wide = new string('W', 50);
+Expect("exact", PwBriefingCrawl.Wrap(exact, 460, Advance).SequenceEqual(new[] { exact }));
+Expect("trailing-space", PwBriefingCrawl.Wrap(exact + " ", 460, Advance).SequenceEqual(new[] { exact }));
+Expect("explicit-breaks", PwBriefingCrawl.Wrap(exact + " \n\n", 460, Advance).SequenceEqual(new[] { exact, "", "" }));
+Expect("scissor", PwBriefingCrawl.Wrap(wide, 460, Advance).SequenceEqual(new[] { wide[..38], wide[38..] }));
+Expect("whole-words-first", PwBriefingCrawl.Wrap("aa bbbbb cc", 4, _ => 1).SequenceEqual(new[] { "aa", "bbbb", "b cc" }));
+Expect("combining", PwBriefingCrawl.Wrap("aи\u0306b", 2, _ => 1).SequenceEqual(new[] { "a", "и\u0306", "b" }));
+Expect("oversized-element", PwBriefingCrawl.Wrap("a👩‍💻b", 1, _ => 1).SequenceEqual(new[] { "a", "👩‍💻", "b" }));
+Expect("native-label", PwBriefingCrawl.HeaderLines("A: abcdef", 8, _ => 1)
+	.SequenceEqual(new[] { ("A : abcd", 0), ("ef", 4) }));
+Expect("translated-label", PwBriefingCrawl.TranslatedHeaderLines("Цель: abcdef", 10, s => s.Length)
+	.SequenceEqual(new[] { ("Цель: abcd", 0), ("ef", 6) }));
+Expect("translated-next", PwBriefingCrawl.TranslatedHeaderLines("Цель: a abcdef", 10, s => s.Length)
+	.SequenceEqual(new[] { ("Цель: a", 0), ("abcd", 6), ("ef", 6) }));
+Expect("translated-cluster", PwBriefingCrawl.TranslatedHeaderLines("aи\u0306b", 2, s => s.Length)
+	.SequenceEqual(new[] { ("a", 0), ("и\u0306", 0), ("b", 0) }));
+Expect("long-label", PwBriefingCrawl.TranslatedHeaderLines("Label: testing", 5, s => s.Length)
+	.SequenceEqual(new[] { ("Label", 0), (":", 0), ("testi", 0), ("ng", 0) }));
+Expect("native-long-label", PwBriefingCrawl.HeaderLines("Label: testing", 5, _ => 1)
+	.SequenceEqual(new[] { ("Label", 0), (":", 0), ("testi", 0), ("ng", 0) }));
+Expect("trailing-spaces", PwBriefingCrawl.Wrap(exact + "  ", 460, Advance).SequenceEqual(new[] { exact }));
+Expect("native-narrow-indent", PwBriefingCrawl.HeaderLines(new string('W', 24) + ": A", 320, Advance)
+	.All(row => row.Offset + row.Text.Sum(Advance) <= 320));
+int Measure(string text) => text.Length + text.Count(c => c == 'W');
+Expect("translated-narrow-indent", PwBriefingCrawl.TranslatedHeaderLines("A: W", 4, Measure)
+	.SequenceEqual(new[] { ("A:", 0), ("W", 0) }));
+Expect("translated-run", PwBriefingCrawl.TranslatedHeaderLines("A: x", 4, s => s.Length + (s == "A: x" ? 1 : 0))
+	.SequenceEqual(new[] { ("A:", 0), ("x", 0) }));
+Expect("zero-limit", PwBriefingCrawl.Wrap("ab", 0, _ => 1).SequenceEqual(new[] { "a", "b" }));
+Expect("spacing", PwBriefingCrawl.Wrap(" a  b\n \n", 5, _ => 1).SequenceEqual(new[] { " a  b", " ", "" }));
+if (failures > 0)
+	throw new InvalidOperationException($"{failures} briefing layout checks failed.");
 
 void Check(long elapsedMs, string expected)
 {

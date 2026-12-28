@@ -34,10 +34,13 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("The option's value until the lobby changes it: map (each bush its own stock) or one of the amounts.")]
 		public readonly string Default = MapDefault;
 
-		static readonly Dictionary<string, string> Choices = new()
+		static readonly Dictionary<string, string> MissionChoices = BuildChoices("0");
+		static readonly Dictionary<string, string> LobbyChoices = BuildChoices("1000");
+
+		static Dictionary<string, string> BuildChoices(string minimum) => new()
 		{
 			{ MapDefault, MapDefaultLabel },
-			{ "1000", "1000" },
+			{ minimum, minimum },
 			{ "4000", "4000" },
 			{ "8000", "8000" },
 			{ "12000", "12000" },
@@ -45,15 +48,22 @@ namespace OpenRA.Mods.Pw.Traits
 			{ "20000", "20000" },
 		};
 
+		static Dictionary<string, string> Choices(MapVisibility visibility) =>
+			visibility.HasFlag(MapVisibility.MissionSelector) ? MissionChoices : LobbyChoices;
+
 		IEnumerable<LobbyOption> ILobbyOptions.LobbyOptions(MapPreview map)
 		{
-			yield return new LobbyOption(map, OptionId, Label, Description, true, 0, Choices, Default, false);
+			yield return new LobbyOption(map, OptionId, Label, Description, true, 0, Choices(map.Visibility), Default, false);
 		}
 
 		public override object Create(ActorInitializer init)
 		{
-			var choice = init.Self.World.LobbyInfo.GlobalSettings.OptionOrDefault(OptionId, Default);
-			var amount = Choices.ContainsKey(choice) && int.TryParse(choice, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+			var world = init.Self.World;
+			var choice = world.LobbyInfo.GlobalSettings.OptionOrDefault(OptionId, Default);
+			// Older campaigns recorded the lobby minimum before missions offered zero.
+			var legacy = choice == "1000" && (world.IsLoadingGameSave || world.IsReplay);
+			var allowed = legacy || Choices(world.Map.Visibility).ContainsKey(choice);
+			var amount = allowed && int.TryParse(choice, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
 				? value : (int?)null;
 			return new PwBerryStock(amount);
 		}

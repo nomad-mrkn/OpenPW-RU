@@ -1,0 +1,102 @@
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -341,6 +341,7 @@
+ 			LobbyInfoChanged += LobbyReady;
+ 
+ 			om = JoinServer(CreateLocalServer(mapUID), "");
++			om.IsLocalMission = true;
+ 		}
+ 
+ 		public static bool IsHost
+diff --git a/OpenRA.Game/Network/Connection.cs b/OpenRA.Game/Network/Connection.cs
+--- a/OpenRA.Game/Network/Connection.cs
++++ b/OpenRA.Game/Network/Connection.cs
+@@ -341,8 +341,7 @@
+ 					else
+ 						packet = sentOrders.Dequeue().Orders;
+ 
+-					orderManager.ReceiveOrders(clientId, (ackFrame, packet));
+-					Recorder?.Receive(clientId, packet.Serialize(ackFrame));
++					orderManager.ReceiveAcknowledgedOrders(clientId, (ackFrame, packet), Recorder);
+ 				}
+ 				else if (OrderIO.TryParseOrderPacket(p.Data, out var orders))
+ 				{
+diff --git a/OpenRA.Game/Network/OrderManager.cs b/OpenRA.Game/Network/OrderManager.cs
+--- a/OpenRA.Game/Network/OrderManager.cs
++++ b/OpenRA.Game/Network/OrderManager.cs
+@@ -27,7 +27,7 @@
+ 		const string DesyncCompareLogs = "notification-desync-compare-logs";
+ 
+ 		readonly SyncReport syncReport;
+-		readonly Dictionary<int, Queue<(int Frame, OrderPacket Orders)>> pendingOrders = [];
++		readonly Dictionary<int, Queue<(int Frame, OrderPacket Orders, ReplayRecorder Recorder)>> pendingOrders = [];
+ 		readonly Dictionary<int, (int SyncHash, ulong DefeatState)> syncForFrame = [];
+ 
+ 		public Session LobbyInfo = new();
+@@ -51,6 +51,7 @@
+ 		public bool GameStarted => NetFrameNumber != 0;
+ 		public IConnection Connection { get; }
+ 
++		internal bool IsLocalMission;
+ 		internal int GameSaveLastFrame = -1;
+ 		internal int GameSaveLastSyncFrame = -1;
+ 
+@@ -106,7 +107,7 @@
+ 
+ 			foreach (var client in LobbyInfo.Clients)
+ 				if (!client.IsBot)
+-					pendingOrders.Add(client.Index, new Queue<(int, OrderPacket)>());
++					pendingOrders.Add(client.Index, new Queue<(int, OrderPacket, ReplayRecorder)>());
+ 
+ 			// Generating sync reports is expensive, so only do it if we have
+ 			// other players to compare against if a desync did occur
+@@ -190,10 +191,30 @@
+ 			}
+ 		}
+ 
++		internal void ReceiveAcknowledgedOrders(int clientId, (int Frame, OrderPacket Orders) orders, ReplayRecorder recorder)
++		{
++			// A local ACK can arrive for the next frame just before the mission ends.
++			// Write these frames only when the simulation actually dequeues them.
++			var defer = recorder != null && IsLocalMission && Game.IsHeadless && Game.ModData.Manifest.Id == "pw" &&
++				GameSaveLastFrame < 0 && World != null && World.Map.Visibility.HasFlag(MapVisibility.MissionSelector) &&
++				LobbyInfo.GlobalSettings.EnableSingleplayer && !LobbyInfo.GlobalSettings.Dedicated &&
++				LobbyInfo.Clients.Count == 1 && LobbyInfo.Clients[0] is { IsBot: false, IsObserver: false } client &&
++				client.Index == clientId;
++
++			EnqueueOrders(clientId, orders, defer ? recorder : null);
++			if (!defer)
++				recorder?.Receive(clientId, orders.Orders.Serialize(orders.Frame));
++		}
++
+ 		public void ReceiveOrders(int clientId, (int Frame, OrderPacket Orders) orders)
+ 		{
++			EnqueueOrders(clientId, orders, null);
++		}
++
++		void EnqueueOrders(int clientId, (int Frame, OrderPacket Orders) orders, ReplayRecorder recorder)
++		{
+ 			if (pendingOrders.TryGetValue(clientId, out var queue))
+-				queue.Enqueue((orders.Frame, orders.Orders));
++				queue.Enqueue((orders.Frame, orders.Orders, recorder));
+ 			else
+ 				throw new InvalidDataException($"Received packet from disconnected client '{clientId}'");
+ 		}
+@@ -240,7 +261,7 @@
+ 			foreach (var (clientId, frameOrders) in pendingOrders)
+ 			{
+ 				// The IsReadyForNextFrame check above guarantees that all clients have sent a packet
+-				var (frameNumber, orders) = frameOrders.Dequeue();
++				var (frameNumber, orders, recorder) = frameOrders.Dequeue();
+ 
+ 				// We expect every frame to have a queued order packet, even if it contains no orders, as this
+ 				// controls the pacing of the game simulation.
+@@ -256,6 +277,7 @@
+ 					continue;
+ 				}
+ 
++				recorder?.Receive(clientId, orders.Serialize(frameNumber));
+ 				foreach (var order in orders.GetOrders(World))
+ 				{
+ 					UnitOrders.ProcessOrder(this, World, clientId, order);

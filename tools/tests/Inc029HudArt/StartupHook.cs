@@ -49,7 +49,7 @@ public static class StartupHook
 					"demon" => "TRIBE_DEMON",
 					_ => throw new ArgumentException(Race)
 				};
-				foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", tribe, "MISSION_01", "STARTGAME_BUTTON" })
+				foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", tribe, "STARTGAME_BUTTON" })
 					Ui.Root.Get<ButtonWidget>(id).OnClick();
 				Wait(() => Ui.Root.Children.Any(c => c is PwBriefingWidget), () =>
 				{
@@ -149,6 +149,16 @@ public static class StartupHook
 		var controls = Controls.Select(Ui.Root.Get<ButtonWidget>).ToArray();
 		int[] Rect(Rectangle r) => [r.X, r.Y, r.Width, r.Height];
 		var middle = hud.Area("solid-middle");
+		var menu = controls[0];
+		var locale = ((OpenRA.Mods.Pw.PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale;
+		var caption = menu.GetText();
+		var image = menu.Get<StretchedImageWidget>("ART").IsVisible();
+		var tooltip = menu.GetTooltipText();
+		var size = Game.Renderer.Fonts[menu.Font].Measure(caption);
+		File.WriteAllText(Path.Combine(Output, "menu.json"), JsonSerializer.Serialize(new
+		{
+			locale, caption, tooltip, image, font = menu.Font, width = size.X, height = size.Y
+		}));
 		var bounds = new
 		{
 			view = Rect(hud.RenderBounds),

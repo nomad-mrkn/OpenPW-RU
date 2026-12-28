@@ -44,6 +44,12 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Worker approach target in original pixels relative to the top-left of the site.")]
 		public readonly int2? ApproachPixel;
 
+		[Desc("Ranged repair target in pixels from the north-west corner of the footprint.")]
+		public readonly int2? RepairTargetPixel;
+
+		[Desc("Maximum original pixel distance from the repair target to start casting.")]
+		public readonly int RepairRadius;
+
 		[Desc("World ticks spent casting at the approach point before the site appears.")]
 		public readonly int PlacementDelay;
 
@@ -213,14 +219,39 @@ namespace OpenRA.Mods.Pw.Traits
 
 				if (wasInside)
 				{
-					var cell = FreeCellBeside(self, worker);
-					w.Add(worker);
-					worker.Trait<IPositionable>().SetPosition(worker, cell);
+					if (!TrySouthExit(self, worker))
+					{
+						var cell = FreeCellBeside(self, worker);
+						w.Add(worker);
+						worker.Trait<IPositionable>().SetPosition(worker, cell);
+					}
 				}
 
 				if (completed)
 					PwEventAnnouncements.ConstructionCompleted(worker);
 			});
+		}
+
+		// House, Nest and Tomb release at the north-west pixel of the lower middle
+		// exit cell. Keep the original adjacent-cell fallback for occupied exits.
+		bool TrySouthExit(Actor building, Actor worker)
+		{
+			if (!Info.ApproachBeforePlacement || worker.TraitOrDefault<Mobile>() is not { } mobile)
+				return false;
+
+			var world = building.World;
+			var size = building.Info.TraitInfo<BuildingInfo>().Dimensions;
+			var cell = building.Location + new CVec((size.X - 1) / 2, size.Y);
+			if (!world.Map.Contains(cell) || !mobile.CanStayInCell(cell) || !mobile.CanEnterCell(cell) ||
+				world.ActorMap.GetActorsAt(cell).Any())
+				return false;
+
+			var center = world.Map.CenterOfCell(cell);
+			var corner = center - new WVec(512, 512, 0);
+			world.Add(worker);
+			mobile.SetPosition(worker, cell);
+			mobile.SetCenterPosition(worker, corner);
+			return true;
 		}
 
 		static CPos FreeCellBeside(Actor building, Actor worker)

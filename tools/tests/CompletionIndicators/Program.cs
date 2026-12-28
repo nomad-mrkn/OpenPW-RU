@@ -53,6 +53,7 @@ var mod = Game.ModData = new ModData(mods["fixture"], mods);
 ChromeMetrics.Initialize(mod);
 Game.Sound.Initialize(mod.SoundLoaders, mod.ModFiles);
 FluentProvider.Initialize(mod.Manifest, mod.ModFiles);
+Require(FluentProvider.GetMessage("actor-story-deca.name") == "Дэка", "Localized Deca label");
 using var renderer = Game.Renderer = new Renderer(new NullPlatform(), Game.Settings.Graphics, 256);
 renderer.InitializeFonts(mod);
 Ui.Initialize(mod);
@@ -167,11 +168,11 @@ var attack = local.PlayerActor.Trait<PwAttackAnnouncement>();
 var attackMarker = ((IEnumerable)attack.GetType().GetProperty("Markers", InstanceInternal).GetValue(attack)).Cast<object>().Single();
 Require(Field<WPos>(attackMarker, "Position") == house.CenterPosition && Cues(local).Length == 3, "Attack marker still admits independently");
 Require(sound.Played.Last() == (3, true, WPos.Zero), "Attack still plays the shipped speech notification");
-CheckNotice(1, "На нас напали!");
+CheckNotice(1, "---- Нас атакуют ----");
 house.InflictDamage(remoteBuilder, new Damage(1));
 prebuilt.InflictDamage(remoteBuilder, new Damage(1));
 Require(sound.Played.Count == 4 && Cues(local).Length == 3, "An immediate repeat hit still obeys the attack cooldown");
-CheckNotice(1, "На нас напали!");
+CheckNotice(1, "---- Нас атакуют ----");
 
 Require(Static<bool>("CanShow", local, local) && !Static<bool>("CanShow", local, remote)
 	&& !Static<bool>("CanShow", null, remote), "Local viewer only");
@@ -197,7 +198,7 @@ remote.PlayerActor.Trait<TechTree>().Update();
 var training = Start(trainer, "buildman");
 Tick(5);
 Require(training.CurrentItem()?.Done == true && Cues(local).Length == 0, "Training remains blocked without an exit and emits no pulse");
-CheckNotice(1, "На нас напали!");
+CheckNotice(1, "---- Нас атакуют ----");
 trainer.GrantCondition("open");
 Tick(1);
 Require(training.CurrentItem() == null && sound.Played.Last() == (4, true, WPos.Zero) && sound.Played.Count == 5,
@@ -237,6 +238,7 @@ CheckNotice(3, "Подготовка завершена: Солдат");
 
 var english = new FluentBundle(mod.Manifest.FluentCulture, ImmutableArray.Create("fixture|chrome.ftl", "fixture|rules.ftl"), mod.ModFiles);
 Require(english.GetMessage("notification-under-attack") == "We are under attack!" &&
+	english.GetMessage("actor-story-deca.name") == "Deca" &&
 	english.GetMessage("notification-training-completed", ["name", english.GetMessage("actor-primitive-buildman.name")]) == "BuildMan ready.",
 	"English catalogs supply the same notices and localized unit name");
 renderer.BeginUI();

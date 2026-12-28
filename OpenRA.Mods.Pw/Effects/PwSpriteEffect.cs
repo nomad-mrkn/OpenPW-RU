@@ -24,14 +24,17 @@ namespace OpenRA.Mods.Pw.Effects
 		readonly Actor follow;
 		readonly bool darken;
 		readonly bool maximum;
+		readonly int2 offset;
 		WPos position;
 
-		public PwSpriteEffect(World world, string image, string sequence, WPos position, Actor follow = null, bool darken = false, bool maximum = false, bool casting = false)
+		public PwSpriteEffect(World world, string image, string sequence, WPos position, Actor follow = null,
+			bool darken = false, bool maximum = false, bool casting = false, int2 offset = default)
 		{
 			this.position = position;
 			this.follow = follow;
 			this.darken = darken;
 			this.maximum = maximum;
+			this.offset = offset;
 			animation = new Animation(world, image);
 			animation.PlayThen(sequence, () => world.AddFrameEndTask(w =>
 			{
@@ -59,7 +62,7 @@ namespace OpenRA.Mods.Pw.Effects
 			if (wr.World.FogObscures(position))
 				yield break;
 
-			var effect = PwDamageRenderable.FromSprite(wr.World, animation.Image, position, darken: darken, zOffset: 1);
+			var effect = PwDamageRenderable.FromSprite(wr.World, animation.Image, position, offset: offset, darken: darken, zOffset: 1);
 			yield return maximum && effect is PwDamageRenderable sprite ? sprite with { Maximum = true } : effect;
 		}
 	}

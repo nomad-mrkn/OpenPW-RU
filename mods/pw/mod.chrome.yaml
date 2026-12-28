@@ -13,7 +13,7 @@ ChromeLayout:
 	common|chrome/credits.yaml
 	common|chrome/dropdowns.yaml
 	common|chrome/editor.yaml
-	common|chrome/gamesave-browser.yaml
+	pw-dialogs|gamesave-browser.yaml
 	common|chrome/gamesave-loading.yaml
 	common|chrome/ingame.yaml
 	common|chrome/ingame-chat.yaml
@@ -33,7 +33,7 @@ ChromeLayout:
 	pw|chrome/ingame-observer.yaml
 	pw|chrome/layouts/ingame-player.yaml
 	common|chrome/ingame-transients.yaml
-	common|chrome/load-game-browser.yaml
+	pw-dialogs|load-game-browser.yaml
 	pw|chrome/skirmish-lobby.yaml
 	common|chrome/lobby-kickdialogs.yaml
 	common|chrome/lobby-mappreview.yaml
@@ -43,7 +43,7 @@ ChromeLayout:
 	common|chrome/lobby-servers.yaml
 	pw|chrome/layouts/mainmenu.yaml
 	common|chrome/mainmenu-prompts.yaml
-	common|chrome/map-chooser.yaml
+	pw-dialogs|map-chooser.yaml
 	common|chrome/missionbrowser.yaml
 	common|chrome/multiplayer-browser.yaml
 	common|chrome/multiplayer-browserpanels.yaml

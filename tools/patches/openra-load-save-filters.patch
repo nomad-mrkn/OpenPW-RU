@@ -1,0 +1,27 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/LoadGameBrowserLogic.cs
+@@ -269,6 +269,7 @@
+ 		void LoadGames(ScrollItemWidget gameTemplate, ScrollItemWidget dateHeaderTemplate)
+ 		{
+ 			gameList.RemoveChildren();
++			saves.Clear();
+ 
+ 			var savePaths = Directory.GetFiles(baseSavePath, "*.orasav")
+ 				.OrderByDescending(File.GetLastWriteTime)
+@@ -663,14 +664,8 @@
+ 			foreach (var entry in saves)
+ 				entry.Visible = EvaluateSaveVisibility(entry);
+ 
+-			if (selectedPath == null)
++			if (selectedPath == null || !saves.Any(s => s.Visible && s.Path == selectedPath))
+ 				SelectFirstVisible();
+-			else if (saves.All(s => s.Path != selectedPath || !s.Visible))
+-			{
+-				var firstVisible = saves.FirstOrDefault(s => s.Visible);
+-				if (firstVisible != null)
+-					SelectSave(firstVisible.Path);
+-			}
+ 
+ 			gameList.Layout.AdjustChildren();
+ 			gameList.ScrollToSelectedItem();

@@ -1,5 +1,6 @@
 Cursors:
 	pw|cursors/default.yaml
+	pw|cursors/world.yaml
 
 Missions:
 	content|missions/pw.yaml

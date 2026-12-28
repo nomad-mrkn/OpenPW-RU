@@ -66,7 +66,8 @@ namespace OpenRA.Mods.Pw.Widgets
 			var b = RenderBounds;
 			Scale = Math.Min(Math.Max(1f, b.Height * HeightShare / ReferenceHeight), (float)b.Width / rightFixed.Bounds.Right);
 			artTop = b.Bottom - center.Size.Y * Scale;
-			centerLeft = b.X + (b.Width - center.Size.X * Scale) / 2;
+			// Split the extra width between the two shelves. The native radar is off center.
+			centerLeft = b.X + (b.Width - rightFixed.Bounds.Right * Scale) / 2 + center.Bounds.Left * Scale;
 
 			RaisedBounds = Rectangle.FromLTRB(Pixel(centerLeft), Pixel(artTop), Pixel(centerLeft + center.Size.X * Scale), b.Bottom);
 			ShelfBounds = Rectangle.FromLTRB(b.Left, FrameY(Region("solid-sides").Top), b.Right, b.Bottom);

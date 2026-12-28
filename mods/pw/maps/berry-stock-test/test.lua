@@ -1,4 +1,4 @@
--- Test: Berry stock option. The lobby's "Berries per Bush" (PwBerryStock; skirmish and multiplayer) set to 20,000, the
+-- Test: Berry stock option. This MissionSelector map sets "Berries per Bush" (PwBerryStock) to 20,000, the
 -- highest choice, gives every bush that starting stock, whatever the map gives it. The bushes are the berry
 -- count test's: three with their own stocks from P01 (1,500, 3,500, 5,000) and one without (the rule's 4,000). With
 -- the option at Map Default (the berry count test) they keep their own.
@@ -24,7 +24,7 @@ end
 WorldLoaded = function()
     expected = BerryText[UserInterface.GetFluentMessage("actor-berry-bush.name")]
     local choices = PwTest.LobbyOptionChoices("berrybushamount")
-    Check(expected ~= nil and choices == "map=" .. expected.mapDefault .. ",1000=1000,4000=4000,8000=8000,12000=12000,16000=16000,20000=20000",
+    Check(expected ~= nil and choices == "map=" .. expected.mapDefault .. ",0=0,4000=4000,8000=8000,12000=12000,16000=16000,20000=20000",
         "Berries per Bush offers Map Default and every amount in order (" .. choices .. ")")
     local choice = PwTest.LobbyOptionValue("berrybushamount")
     Check(choice == "20000", "the lobby has 20,000 selected (" .. choice .. ")")

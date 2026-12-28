@@ -60,6 +60,11 @@ namespace OpenRA.Mods.Pw.Tests
 		public void OrderOn(Actor actor, string order, Actor target) =>
 			Resolve(actor, new Order(order, actor, Target.FromActor(target), false));
 
+		[Desc("Force attack an actor at the clicked world position.")]
+		public void AttackAt(Actor actor, Actor target, WPos point) =>
+			Resolve(actor, Orders.PwUnitOrderGenerator.WithAttackPoint(new Order("ForceAttack", actor, Target.FromActor(target), false),
+				new int2(point.X / 32, point.Y / 32)));
+
 		[Desc("Give the unit the Move order to a cell, as a right click does (Lua's Move skips the order).")]
 		public void MoveOrder(Actor unit, CPos cell) => Resolve(unit, new Order("Move", unit, Target.FromCell(unit.World, cell), false));
 

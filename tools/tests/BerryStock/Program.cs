@@ -51,7 +51,7 @@ var campaignMap = FindMap("primitive-01");
 var skirmishMap = FindMap("4-dino-legend");
 
 var browser = OpenCampaign();
-CheckChoices(FindDropdown(browser.Get("MISSION_OPTIONS"), stockLabel), ["1000", "4000", "8000", "12000", "16000", "20000"], mapDefault);
+CheckChoices(FindDropdown(browser.Get("MISSION_OPTIONS"), stockLabel), ["0", "4000", "8000", "12000", "16000", "20000"], mapDefault);
 var world = Launch(browser, "STARTGAME_BUTTON", campaignMap);
 CheckStock(world, new CPos(61, 83), 1500);
 CheckStock(world, new CPos(78, 96), 3500);
@@ -63,24 +63,30 @@ Console.WriteLine("CHECK PASS campaign imported default stocks 1500, 3500, 5000"
 ReturnToMenu();
 browser = OpenCampaign();
 var options = browser.Get("MISSION_OPTIONS");
-Choose(FindDropdown(options, stockLabel), "1000");
+Choose(FindDropdown(options, stockLabel), "0");
 Choose(FindDropdown(options, labels[2]), labels[3]);
 Click(VisibleWidgets(options).Where(w => w.GetType().Name == "CheckboxWidget").Single(w => Text(w) == labels[4]));
 world = Launch(browser, "STARTGAME_BUTTON", campaignMap);
-Equal("1000", Selected(world, "berrybushamount"), "campaign berry setting");
+Equal("0", Selected(world, "berrybushamount"), "campaign berry setting");
 Equal("slowest", Selected(world, "gamespeed"), "campaign speed setting");
 Equal(71, world.Timestep, "campaign world tick duration");
 Equal(false, world.LocalPlayer.Shroud.FogEnabled, "campaign world fog");
-CheckStock(world, new CPos(61, 83), 1000);
-CheckStock(world, new CPos(78, 96), 1000);
-CheckStock(world, new CPos(26, 2), 1000);
-Console.WriteLine("CHECK PASS campaign 1000 override and independent speed/fog");
+CheckStock(world, new CPos(61, 83), 0);
+CheckStock(world, new CPos(78, 96), 0);
+CheckStock(world, new CPos(26, 2), 0);
+Equal(true, Bushes(world).All(a => Stock(Trait(a, "BerryBush")) == 0), "zero override on every campaign bush");
+Console.WriteLine("CHECK PASS campaign 0 override and independent speed/fog");
 
 ReturnToMenu();
 browser = OpenCampaign();
 Equal(mapDefault, Text(FindDropdown(browser.Get("MISSION_OPTIONS"), stockLabel)), "next campaign launch defaults");
 Click(browser.Get("BACK_BUTTON"));
-Equal(true, Ui.Root.Get("MISSION_01").IsVisible(), "back returns to the selected tribe");
+Equal(true, IsVisible(Ui.Root.Get("MISSION_01")), "back returns to the selected tribe");
+Equal(false, Disabled(Ui.Root.Get("MISSION_01")), "first campaign mission remains playable");
+Equal(true, Disabled(Ui.Root.Get("MISSION_02")), "next campaign mission remains locked after Back");
+Click(Ui.Root.Get("MISSION_01"));
+Equal("MISSIONBROWSER_PANEL", Ui.CurrentWindow().Id, "reopen options from the mission grid");
+Click(Ui.CurrentWindow().Get("BACK_BUTTON"));
 Click(Ui.Root.Get("TRIBE_EXIT"));
 
 var lobby = OpenSkirmish();
@@ -147,11 +153,11 @@ Widget OpenCampaign()
 {
 	Click(Ui.Root.Get("SINGLEPLAYER_BUTTON"));
 	Click(Ui.Root.Get("CAMPAIGN_BUTTON"));
+	var next = Ui.Root.Get("MISSION_02");
 	Click(Ui.Root.Get("TRIBE_PRI"));
-	Equal(true, Disabled(Ui.Root.Get("MISSION_02")), "next campaign mission is locked");
-	Click(Ui.Root.Get("MISSION_01"));
 	var window = Ui.CurrentWindow();
-	Equal("MISSIONBROWSER_PANEL", window.Id, "campaign options window");
+	Equal("MISSIONBROWSER_PANEL", window?.Id, "fresh tribe opens campaign options directly");
+	Equal(true, Disabled(next), "next campaign mission is locked");
 	var rows = window.Get("MISSION_LIST").Children.Where(w => w.GetType().Name == "ScrollItemWidget")
 		.Where(w => w.GetOrNull("TITLE") != null).ToArray();
 	Equal(1, rows.Length, "only selected campaign mission is listed");

@@ -50,10 +50,10 @@ namespace OpenRA.Mods.Pw.Orders
 			if (item != null)
 				return TargetOrders(world, cell, mi, Target.FromActor(item));
 
-			var orders = base.OrderInner(world, cell, worldPixel, mi);
+			var orders = base.OrderInner(world, cell, worldPixel, mi).Select(o => WithAttackPoint(o, worldPixel));
 			if (world.Selection.Actors.Count == 1 && world.Map.Contains(cell) &&
-				(world.Selection.Actors.First().Info.HasTraitInfo<PwGroundStrideInfo>() ||
-					world.Selection.Actors.First().Info.HasTraitInfo<PwAirStrideInfo>()) && mi.Modifiers == Modifiers.None)
+				(world.Selection.Actors.First().Info.TraitInfoOrDefault<PwGroundStrideInfo>() is { PursuitOnly: false } ||
+					world.Selection.Actors.First().Info.TraitInfoOrDefault<PwAirStrideInfo>() is { PursuitOnly: false }) && mi.Modifiers == Modifiers.None)
 			{
 				var position = new WPos(worldPixel.X * 32, worldPixel.Y * 32, 0);
 				if (world.Map.CellContaining(position) == cell)
@@ -65,6 +65,35 @@ namespace OpenRA.Mods.Pw.Orders
 				return orders;
 
 			return GroupMoveOrders(world, cell, worldPixel, mi, orders.ToArray());
+		}
+
+		// Keep direct unit orders on their actor. Pack the click as a bounded
+		// pixel offset because absolute pixels do not fit CPos on large maps.
+		internal static Order WithAttackPoint(Order order, int2 point)
+		{
+			if (order?.OrderString is not ("Attack" or "ForceAttack") || order.Queued ||
+				order.Target.Type != TargetType.Actor || order.ExtraLocation != CPos.Zero)
+				return order;
+
+			var center = order.Target.CenterPosition;
+			var x = point.X - center.X / 32;
+			var y = point.Y - center.Y / 32;
+			if (x is >= -64 and <= 64 && y is >= -64 and <= 64)
+				order.ExtraLocation = new CPos(x, y, 2);
+
+			return order;
+		}
+
+		internal static WPos AttackPoint(Order order)
+		{
+			var center = order.Target.CenterPosition;
+			var offset = order.ExtraLocation;
+			if (offset.Layer != 2 || offset.X is < -64 or > 64 || offset.Y is < -64 or > 64)
+				return center;
+
+			var point = center + new WVec(offset.X * 32, offset.Y * 32, 0);
+			var map = order.Subject.World.Map;
+			return map.Contains(map.CellContaining(point)) ? point : center;
 		}
 
 		static Order[] GroupMoveOrders(World world, CPos cell, int2 worldPixel, MouseInput mi, Order[] orders)
@@ -182,11 +211,15 @@ namespace OpenRA.Mods.Pw.Orders
 			}
 		}
 
+		// Freeze only the empty world hover. Keep selection and contextual cursors intact.
+		internal static string WorldCursor(string cursor, int selected) =>
+			selected == 0 && cursor == "default" ? "pw-idle" : cursor;
+
 		public override string GetCursor(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
 			var item = ItemAtMouse(world, worldPixel);
 			if (item == null)
-				return base.GetCursor(world, cell, worldPixel, mi);
+				return WorldCursor(base.GetCursor(world, cell, worldPixel, mi), world.Selection.Actors.Count);
 
 			var target = Target.FromActor(item);
 			return world.Selection.Actors

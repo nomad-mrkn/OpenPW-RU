@@ -14,6 +14,8 @@ elf-heaven:
 	AcceptsBerries:
 	UnderConstruction:
 		Duration: 2880
+		RepairTargetPixel: 98,61
+		RepairRadius: 112
 	Buildable:
 		Description: description-elf-heaven
 		BuildPaletteOrder: 10
@@ -47,6 +49,7 @@ elf-elftree:
 	Inherits@race: ^Elf
 	Inherits@conjured: ^ElfBuilding
 	PwConjured:
+		MinAlpha: 0
 		ConstructionSparksOffset: 1,-9
 	ProvidesPopulation:
 		Amount: 10

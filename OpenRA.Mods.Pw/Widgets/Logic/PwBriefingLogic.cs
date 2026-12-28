@@ -9,8 +9,11 @@
  */
 #endregion
 
+using System.IO;
 using System.Linq;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Primitives;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets.Logic
@@ -31,6 +34,98 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		public static bool WillShow(World world) =>
 			!Game.IsHeadless && world.LocalPlayer != null && !world.IsReplay && !world.IsLoadingGameSave
 			&& world.WorldActor.Info.TraitInfoOrDefault<PwBriefingInfo>()?.Pages.Count > 0;
+
+		// Keep a single timed line above ordinary notifications. The chat display still owns their wall-clock expiry.
+		sealed class Transmission(TextNotificationsDisplayWidget display) : ContainerWidget
+		{
+			public override int2 RenderOrigin
+			{
+				get
+				{
+					var offset = display.Children.Count == 0 ? 0 :
+						display.Bounds.Bottom - display.BottomSpacing - display.Children[0].Bounds.Y + display.ItemSpacing;
+					return display.RenderOrigin - new int2(0, offset);
+				}
+			}
+
+			public override void DrawOuter()
+			{
+				if (!IsVisible())
+					return;
+
+				Game.Renderer.EnableScissor(RenderBounds);
+				base.DrawOuter();
+				Game.Renderer.DisableScissor();
+			}
+		}
+
+		internal static (string Speaker, string Text) LocalizeTransmission(World world, string speaker, string text)
+		{
+			var map = world.Map;
+			if (map.RequiresMod != "pw" || map.Visibility != MapVisibility.MissionSelector ||
+				map.Categories.Length != 1 || map.Categories[0] != "Campaign" || map.Package == null)
+				return (speaker, text);
+
+			var mission = Path.GetFileName(map.Package.Name.TrimEnd('/', '\\'));
+			var key = $"pw-briefing-{mission}";
+			var mod = MapCache.UnknownMap;
+
+			// The UID excludes map.ftl. Preserve edits to either half of the dialogue.
+			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != map.Uid)
+				return (speaker, text);
+
+			for (var i = 1; ; i++)
+			{
+				var opening = $"{key}-opening-{i}";
+				if (!mod.TryGetMessage(opening + ".source-text", out var sourceText))
+					return (speaker, text);
+
+				if (sourceText != text)
+					continue;
+
+				var hasSpeaker = mod.TryGetMessage(opening + ".source-speaker", out var sourceSpeaker);
+				if (hasSpeaker ? sourceSpeaker != speaker : !string.IsNullOrEmpty(speaker))
+					continue;
+
+				if (!mod.TryGetMessage(opening, out var line) || string.IsNullOrWhiteSpace(line))
+					return (speaker, text);
+
+				// Some exchanges carry every speaker in one multi-line message.
+				var hasName = mod.TryGetMessage(opening + ".speaker", out var name);
+				if (hasName != hasSpeaker || (hasName && (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(speaker))))
+					return (speaker, text);
+
+				return (hasName ? name : speaker, line);
+			}
+		}
+
+		internal static void DisplayTransmission(World world, string speaker, string text, int duration)
+		{
+			var overlay = duration > 0 ? Ui.Root.GetOrNull("CHAT_OVERLAY") : null;
+			var display = overlay?.GetOrNull<TextNotificationsDisplayWidget>("CHAT_DISPLAY");
+			var previous = display?.Children.LastOrDefault();
+
+			if (!Game.IsHeadless)
+				(speaker, text) = LocalizeTransmission(world, speaker, text);
+
+			// IngameChatLogic synchronously formats the line and records its history. Respect suppressed notifications.
+			TextNotificationsManager.AddMissionLine(speaker, text, Color.White);
+			if (display?.Children.LastOrDefault() is not { } line || line == previous)
+				return;
+
+			var deadline = (long)world.WorldTick + duration;
+			var transmission = new Transmission(display)
+			{
+				Bounds = display.Bounds,
+				IgnoreChildMouseOver = true,
+				IsVisible = () => world.WorldTick < deadline,
+			};
+
+			transmission.AddChild(line.Clone());
+			display.RemoveMostRecentNotification();
+			overlay.RemoveChild(overlay.Children.OfType<Transmission>().FirstOrDefault());
+			overlay.AddChild(transmission);
+		}
 
 		public override void Tick()
 		{

@@ -20,6 +20,7 @@ namespace OpenRA.Mods.Pw.Widgets
 	{
 		internal ProductionItem Item;
 		ProductionItem pressed;
+		int pressedSelection;
 
 		[ObjectCreator.UseCtor]
 		public PwTrainingIconWidget(WorldRenderer worldRenderer)
@@ -30,15 +31,19 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (mi.Button != MouseButton.Left)
 				return false;
 
-			if (mi.Event == MouseInputEvent.Down && Item != null && TakeMouseFocus(mi))
+			// Selection can change between mouse events before the strip refreshes.
+			if (mi.Event == MouseInputEvent.Down && Item?.Queue is PwProductionQueue source &&
+				source.Actor.World.Selection.Contains(source.Actor) && TakeMouseFocus(mi))
 			{
 				pressed = Item;
+				pressedSelection = source.Actor.World.Selection.Hash;
 				return true;
 			}
 
 			if (mi.Event == MouseInputEvent.Up && HasMouseFocus)
 			{
-				if (pressed == Item && Item?.Queue is PwProductionQueue queue && RenderBounds.Contains(mi.Location))
+				if (pressed == Item && Item?.Queue is PwProductionQueue queue && queue.Enabled &&
+					queue.Actor.World.Selection.Hash == pressedSelection && RenderBounds.Contains(mi.Location))
 					queue.CancelEntry(Item);
 
 				pressed = null;

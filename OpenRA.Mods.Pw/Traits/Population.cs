@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Frozen;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
@@ -53,8 +54,11 @@ namespace OpenRA.Mods.Pw.Traits
 				.Sum(p => p.Trait.Amount);
 		}
 
+		public static int Displayed(Player player) => Count(player, forDisplay: true);
+		public static int Used(Player player) => Count(player, forDisplay: false);
+
 		// Count units in the world, builders inside sites and reservations in the player's training queues.
-		public static int Used(Player player)
+		static int Count(Player player, bool forDisplay)
 		{
 			var rules = player.World.Map.Rules;
 			var units = player.World.ActorsHavingTrait<UsesPopulation>()
@@ -69,10 +73,13 @@ namespace OpenRA.Mods.Pw.Traits
 			var queued = player.World.ActorsWithTrait<ProductionQueue>()
 				.Where(q => q.Actor.Owner == player)
 				.SelectMany(q => q.Trait.AllQueued())
-				.Where(i => i.Started || !rules.Actors[i.Item].HasTraitInfo<BuilderInfo>())
-				.Sum(i => Cost(rules.Actors[i.Item]));
+				.Where(i => i.Started || !rules.Actors[i.Item].HasTraitInfo<BuilderInfo>());
 
-			return units + builders + queued;
+			if (forDisplay)
+				queued = queued.Where(i => i.Started || i.Queue.Info is not PwProductionQueueInfo info ||
+					!info.HidePendingPopulation.Contains(i.Item));
+
+			return units + builders + queued.Sum(i => Cost(rules.Actors[i.Item]));
 		}
 
 		public static bool HasRoomFor(Player player, ActorInfo unit)
@@ -86,6 +93,14 @@ namespace OpenRA.Mods.Pw.Traits
 		"researches upgrades (PwUpgrade) and lays items (PwItem) beside the building.")]
 	public class PwProductionQueueInfo : ProductionQueueInfo
 	{
+		[ActorReference(typeof(BuildableInfo))]
+		[Desc("Additional units that reserve their full cost when accepted into this queue.")]
+		public readonly FrozenSet<string> PrepaidUnits = [];
+
+		[ActorReference(typeof(BuildableInfo))]
+		[Desc("Units whose reserved population appears on the HUD only after training starts.")]
+		public readonly FrozenSet<string> HidePendingPopulation = [];
+
 		[FluentReference(optional: true)]
 		[Desc("Shown when a unit would go past the population limit.")]
 		public readonly string PopulationLimitTextNotification = null;
@@ -98,10 +113,11 @@ namespace OpenRA.Mods.Pw.Traits
 		const string CancelEntryOrder = "PwCancelProductionEntry";
 
 		// Position and unit type alone cannot distinguish two BuildMen after the first finishes.
-		sealed class Entry(PwProductionQueue queue, ProductionItem item, uint id)
+		sealed class Entry(PwProductionQueue queue, ProductionItem item, uint id, bool prepaid)
 			: ProductionItem(queue, item.Item, item.TotalCost, queue.playerPower, item.OnComplete)
 		{
 			public readonly uint Id = id;
+			public readonly bool Prepaid = prepaid;
 			public int HandoffTick = -1;
 		}
 
@@ -157,11 +173,12 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
-			item = new Entry(this, item, ++nextEntryId);
+			var prepaid = !Info.PayUpFront && (isUpgrade || isWorker || ((PwProductionQueueInfo)Info).PrepaidUnits.Contains(item.Item));
+			item = new Entry(this, item, ++nextEntryId, prepaid);
 
 			// Research and worker orders reserve their full cost on entry, including when they join the tail.
 			// Store the payment on the item so the engine returns both balances on cancellation.
-			if (!Info.PayUpFront && (isUpgrade || isWorker))
+			if (prepaid)
 			{
 				var resourcesPaid = Math.Min(playerResources.Resources, item.TotalCost);
 				if (!playerResources.TakeCash(item.TotalCost, true))
@@ -187,7 +204,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (isWorker && !item.Started && (item.Paused || !PwPopulation.HasRoomFor(self.Owner, unit)))
 				return;
 
-			if (Info.PayUpFront || (!isWorker && !unit.HasTraitInfo<PwUpgradeInfo>()) || item.Paused || item.Done)
+			if (item is not Entry { Prepaid: true } entry || item.Paused || item.Done)
 			{
 				item.Tick(playerResources);
 				return;
@@ -195,7 +212,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			// At a continuous worker handoff the original counter is already 1
 			// on the previous birth tick. The engine resumes one world tick later.
-			var handoff = item is Entry entry && entry.HandoffTick == self.World.WorldTick;
+			var handoff = entry.HandoffTick == self.World.WorldTick;
 			var elapsed = handoff ? PwTime.TicksPerOriginal + 1 : 0;
 			for (var i = 0; i <= elapsed && !item.Done; i++)
 			{

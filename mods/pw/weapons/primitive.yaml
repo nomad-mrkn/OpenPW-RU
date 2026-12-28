@@ -28,6 +28,7 @@ ThrowBomb:
 		Image: weapon-throw-bomb
 		Sequences: flight
 		PixelSteps: true
+		LaunchDelay: 3
 		Speed: 480
 	Warhead@1Dam: SubtractArmorDamage
 		ValidTargets: Ground, Air
@@ -41,6 +42,7 @@ ThrowBomb:
 		Image: weapon-throw-bomb
 		Explosion: impact
 		Darken: true
+		RenderOffset: -1, 1
 		ImpactSounds: weapon-throw-bomb-1.wav
 
 SoldierArrow:
@@ -51,6 +53,7 @@ SoldierArrow:
 		Image: weapon-soldier-arrows
 		Sequences: flight
 		PixelSteps: true
+		LaunchDelay: 3
 		Speed: 576
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 20
@@ -96,11 +99,13 @@ ShootSword:
 	Inherits: ^Arrow
 	ValidTargets: Ground
 	ReloadDelay: 92
-	Range: 6c0
+	# Include the full 192nd pixel of radial reach, stopping short of 193 px.
+	Range: 6c31
 	Projectile: PwBullet
 		Image: weapon-shoot-sword-sprit
 		Sequences: flight
 		PixelSteps: true
+		LaunchDelay: 3
 		Speed: 576
 		Mode: 4
 	Warhead@1Dam: SubtractArmorDamage

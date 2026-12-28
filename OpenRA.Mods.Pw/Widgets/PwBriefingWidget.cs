@@ -11,8 +11,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.AssetInstaller;
@@ -31,6 +34,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		readonly World world;
 		readonly string header;
+		readonly string continueLabel;
 		readonly List<(Sprite Picture, string Text)> pages = [];
 		readonly Action onClose;
 		readonly Sprite button, buttonHover;
@@ -39,6 +43,11 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly Rectangle crawlArea = new(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
 		readonly List<Sheet> sheets = [];
 		readonly bool crawlStory;
+		readonly bool translatedHeader, translatedStory;
+		string[] translatedLines;
+		SpriteFont translatedFont;
+		int translatedWidth;
+		float translatedScale;
 		readonly PwBitmapFont bitmapFont;
 		((string Text, int X)[] Glyphs, int Width)[] storyLines, headerLines;
 		long? pageStartedAt;
@@ -49,11 +58,62 @@ namespace OpenRA.Mods.Pw.Widgets
 			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose, world.LocalPlayer?.Faction.InternalName)
 		{
 			crawlStory = true;
-			if (pages.Count == 1 && info.PageList.First().Picture == "briefing-0.png")
+			var mission = Path.GetFileName(world.Map.Package?.Name.TrimEnd('/', '\\'));
+			var map = world.Map;
+			var singlePage = pages.Count == 1 && info.PageList.First().Picture == "briefing-0.png";
+			var campaign = map.RequiresMod == "pw" && map.Visibility == MapVisibility.MissionSelector &&
+				map.Categories.Length == 1 && map.Categories[0] == "Campaign";
+			if (singlePage && campaign && header.Contains("Title:", StringComparison.Ordinal))
+			{
+				var (picture, text) = pages[0];
+				var story = LocalizeStory(mission, map.Uid, text);
+				translatedStory = story != text;
+				pages[0] = (picture, story);
+			}
+
+			var labels = LocalizeLabels(campaign ? mission : null, map.Uid, header);
+			if (labels.Header != null)
+			{
+				header = labels.Header;
+				translatedHeader = true;
+			}
+
+			continueLabel = labels.Continue;
+			if (singlePage)
 				illustration = LoadPicture("briefing-1.png");
 
 			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, info.EnglishBitmapFont) is { } data)
 				bitmapFont = new PwBitmapFont(data);
+		}
+
+		internal static (string Header, string Continue) LocalizeLabels(string mission, string mapUid, string header)
+		{
+			// A package name can be reused. Only the mod can associate a translation with a map.
+			var mod = MapCache.UnknownMap;
+			var key = $"pw-briefing-{mission}";
+			var title = !string.IsNullOrWhiteSpace(mission) && !string.IsNullOrWhiteSpace(mapUid) &&
+				header.Contains("Title:", StringComparison.Ordinal) &&
+				mod.TryGetMessage(key + ".map-id", out var uid) && uid == mapUid &&
+				mod.TryGetMessage(key, out var translated) && !string.IsNullOrWhiteSpace(translated) ? translated : null;
+			var action = mod.TryGetMessage("pw-briefing-continue", out var label) && !string.IsNullOrWhiteSpace(label) ? label : null;
+			return (title, action);
+		}
+
+		internal static string LocalizeStory(string mission, string mapUid, string text)
+		{
+			if (string.IsNullOrWhiteSpace(mission) || string.IsNullOrWhiteSpace(mapUid) || string.IsNullOrWhiteSpace(text))
+				return text;
+
+			// Only replace the exact page seen by the widget. A map can supply its own localized text.
+			var mod = MapCache.UnknownMap;
+			var key = $"pw-briefing-{mission}";
+			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != mapUid ||
+				!mod.TryGetMessage(key + ".story-sha256", out var digest) ||
+				digest != Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant() ||
+				!mod.TryGetMessage(key + ".story", out var story) || string.IsNullOrWhiteSpace(story))
+				return text;
+
+			return story;
 		}
 
 		internal PwBriefingWidget(World world, string header, string story, Action onClose)
@@ -192,6 +252,19 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 
 			var area = OnWindow(buttonArea);
+			if (continueLabel != null)
+			{
+				// The English caption is part of the button image. Keep the same hit box.
+				WidgetUtils.FillRectWithColor(area, hover ? Color.FromArgb(255, 210, 129) : Color.FromArgb(157, 116, 68));
+				WidgetUtils.FillRectWithColor(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2),
+					Color.FromArgb(51, 36, 22));
+				var font = titleFont.Measure(continueLabel).X <= area.Width - 6 ? titleFont : Game.Renderer.Fonts["Small"];
+				var labelSize = font.Measure(continueLabel);
+				var position = new Vector2(area.X + (area.Width - labelSize.X) / 2f, area.Y + (area.Height - labelSize.Y) / 2f);
+				font.DrawTextWithContrast(continueLabel, position, Color.White, Color.Black, 1);
+				return;
+			}
+
 			var image = hover ? buttonHover : button;
 			Game.Renderer.RgbaSpriteRenderer.DrawSprite(image, new Vector3(area.X, area.Y, 0),
 				new Vector3(area.Width, area.Height, 0) / new Vector3(image.Size.X, image.Size.Y, 1));
@@ -199,6 +272,21 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		void DrawTitle(SpriteFont font, Rectangle area, Color color)
 		{
+			if (translatedHeader)
+			{
+				var window = OnWindow(area);
+				var y = window.Y;
+				var pitch = Math.Max(font.Measure("A").Y + 2, (int)(20 * Screen().Scale));
+				foreach (var (line, offset) in PwBriefingCrawl.TranslatedHeaderLines(header, window.Width, s => font.Measure(s).X))
+				{
+					var x = raceBackground == null ? (window.Width - font.Measure(line).X) / 2 : offset;
+					font.DrawTextWithShadow(line, new Vector2(window.X + x, y), color, Color.Black, 1);
+					y += pitch;
+				}
+
+				return;
+			}
+
 			headerLines ??= Layout(font, header, area.Width, raceBackground != null);
 
 			var top = area.Y;
@@ -216,23 +304,42 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		void DrawCrawl(SpriteFont font, string text, Rectangle area, Color color, long elapsed)
 		{
-			storyLines ??= Layout(font, text, area.Width);
-			if (PwBriefingCrawl.Travel(elapsed, storyLines.Length) is not int travel)
+			var window = OnWindow(area);
+			if (translatedStory)
+			{
+				// Measure the same Unicode runs we draw, in window pixels. Leave room for the shadow.
+				// A DPI change updates the same SpriteFont in place, even at a fixed logical width.
+				var windowScale = Game.Renderer.WindowScale;
+				if (translatedLines == null || translatedWidth != window.Width || translatedFont != font || translatedScale != windowScale)
+				{
+					translatedLines = text.Split('\n').SelectMany(p =>
+						WidgetUtils.WrapText(p, Math.Max(1, window.Width - 2), font).Split('\n')).ToArray();
+					translatedWidth = window.Width;
+					translatedFont = font;
+					translatedScale = windowScale;
+				}
+			}
+			else
+				storyLines ??= Layout(font, text, area.Width);
+
+			var count = translatedLines?.Length ?? storyLines.Length;
+			if (PwBriefingCrawl.Travel(elapsed, count) is not int travel)
 				return;
 
+			var (scale, _, screenY) = Screen();
 			var top = area.Bottom - 3 - travel;
-			Game.Renderer.EnableScissor(OnWindow(area));
+			Game.Renderer.EnableScissor(window);
 			try
 			{
-				foreach (var (glyphs, _) in storyLines)
+				for (var i = 0; i < count && top < area.Bottom; i++, top += PwBriefingCrawl.LinePitch)
 				{
-					if (top >= area.Bottom)
-						break;
+					if (top + PwBriefingCrawl.LinePitch <= area.Top)
+						continue;
 
-					if (top + PwBriefingCrawl.LinePitch > area.Top)
-						DrawGlyphs(font, glyphs, area.X, top, color);
-
-					top += PwBriefingCrawl.LinePitch;
+					if (translatedStory)
+						font.DrawTextWithShadow(translatedLines[i], new Vector2(window.X + 1, screenY + top * scale), color, Color.Black, 1);
+					else
+						DrawGlyphs(font, storyLines[i].Glyphs, area.X, top, color);
 				}
 			}
 			finally

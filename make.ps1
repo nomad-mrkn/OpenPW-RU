@@ -181,13 +181,15 @@ function Apply-EngineUiPatches($directory)
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
 	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
 		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch', 'openra-language-settings.patch',
-		'openra-local-campaign-ack-drain.patch')
+		'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch', 'openra-notification-bounds.patch', 'openra-window-parent.patch', 'openra-load-save-filters.patch', 'openra-skirmish-lobby-locale.patch', 'openra-save-preview-locale.patch', 'openra-save-labels.patch', 'openra-save-timing.patch', 'openra-save-filter-combination.patch', 'openra-replay-player-match.patch', 'openra-convoy-wait.patch', 'openra-campaign-menu.patch', 'openra-verify-solo-replay.patch', 'openra-record-solo-orders.patch')
 	{
 		$patch = "tools/patches/$name"
 		$applyOptions = @($patchDirectory)
-		# Existing Windows checkouts may still have a CRLF copy of the renderer patch.
-		if ($name -eq 'openra-high-resolution-world-rendering.patch') { $applyOptions += '--ignore-space-change' }
-		git.exe apply @applyOptions --reverse --check --quiet $patch
+		# Existing Windows checkouts may still have CRLF copies of these patches.
+		if ($name -in 'openra-high-resolution-world-rendering.patch', 'openra-key-event-modifiers.patch') {
+			$applyOptions += '--ignore-space-change'
+		}
+		git.exe -c core.autocrlf=input apply @applyOptions --reverse --check --quiet $patch
 		if ($LASTEXITCODE -eq 0) { continue }
 
 		if ($name -eq 'openra-campaign-settings-ui.patch')
@@ -195,7 +197,25 @@ function Apply-EngineUiPatches($directory)
 			# Check both patches in one input so Git can reverse the overlapping launcher edits in memory.
 			$languagePatch = "tools/patches/openra-language-settings.patch"
 			((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $languagePatch)) |
-				git.exe apply @applyOptions --reverse --check --quiet
+				git.exe -c core.autocrlf=input apply @applyOptions --ignore-space-change --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+		}
+
+		if ($name -eq 'openra-ru-ui-polish.patch')
+		{
+			# Check both patches in one input so Git can reverse the overlapping menu edits in memory.
+			$menuPatch = "tools/patches/openra-campaign-menu.patch"
+			((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $menuPatch)) |
+				git.exe -c core.autocrlf=input apply @applyOptions --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+		}
+
+		if ($name -eq 'openra-save-preview-locale.patch')
+		{
+			# Check both patches in one input so Git can reverse the overlapping save label edits in memory.
+			$labelsPatch = "tools/patches/openra-save-labels.patch"
+			((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $labelsPatch)) |
+				git.exe -c core.autocrlf=input apply @applyOptions --reverse --check --quiet
 			if ($LASTEXITCODE -eq 0) { continue }
 		}
 

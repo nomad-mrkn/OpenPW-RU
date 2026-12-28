@@ -37,27 +37,23 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwGathererBotModule(init.Self, this); }
 	}
 
-	public class PwGathererBotModule : ConditionalTrait<PwGathererBotModuleInfo>, IBotTick
+	public class PwGathererBotModule : PwTimedBotModule<PwGathererBotModuleInfo>
 	{
 		readonly World world;
 		readonly Player player;
 
 		// The bush each worker was last sent to, to spread the next ones.
 		readonly Dictionary<Actor, Actor> sentTo = [];
-		int ticks;
 
 		public PwGathererBotModule(Actor self, PwGathererBotModuleInfo info)
-			: base(info)
+			: base(info, info.ScanInterval)
 		{
 			world = self.World;
 			player = self.Owner;
 		}
 
-		void IBotTick.BotTick(IBot bot)
+		protected override void Scan(IBot bot)
 		{
-			if (++ticks % Info.ScanInterval != 0)
-				return;
-
 			foreach (var gone in sentTo.Keys.Where(w => w.IsDead || w.Disposed).ToList())
 				sentTo.Remove(gone);
 

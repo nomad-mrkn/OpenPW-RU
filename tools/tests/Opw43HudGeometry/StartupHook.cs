@@ -39,7 +39,7 @@ public static class StartupHook
 				return;
 			}
 
-			foreach (var id in new[] { "TRIBE_PRI", "MISSION_01", "STARTGAME_BUTTON" })
+			foreach (var id in new[] { "TRIBE_PRI", "STARTGAME_BUTTON" })
 				Ui.Root.Get<ButtonWidget>(id).OnClick();
 
 			Wait(() => Ui.Root.Children.Any(c => c is PwBriefingWidget), () =>
