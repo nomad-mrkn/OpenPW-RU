@@ -260,6 +260,7 @@
 		MoveSequence: walk
 		DefaultAttackSequence: walk
 	-Mobile:
+	-PwMoveFinish:
 	-Targetable:
 	Targetable@AIR:
 		TargetTypes: Air, Wild
@@ -387,6 +388,8 @@
 		TargetTypes: Hover
 
 ^HoverMovement:
+	# Stopped short of its cell by others in the way, it goes the rest once they have moved.
+	PwMoveFinish:
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: hover
@@ -426,6 +429,8 @@
 
 # Movement mixins (§3.1.1): Mobile needs the world's PathFinder and the named Locomotor.
 ^FootMovement:
+	# Stopped short of its cell by others in the way, it goes the rest once they have moved.
+	PwMoveFinish:
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: foot
@@ -433,6 +438,8 @@
 		PauseOnCondition: petrified || stunned || bubbled
 
 ^HeavyMovement:
+	# Stopped short of its cell by others in the way, it goes the rest once they have moved.
+	PwMoveFinish:
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: heavy
@@ -440,6 +447,8 @@
 		PauseOnCondition: petrified || stunned || bubbled
 
 ^WheeledMovement:
+	# Stopped short of its cell by others in the way, it goes the rest once they have moved.
+	PwMoveFinish:
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: wheeled
@@ -480,6 +489,8 @@
 	PwMeleeAttack:
 		FacingTolerance: 128
 		PauseOnCondition: petrified || stunned || bubbled
+	# It stands still until its blow lands, also after a target on the run.
+	PwStandToStrike:
 	AutoTarget:
 		MinimumScanTimeInterval: 6
 		MaximumScanTimeInterval: 16
@@ -520,6 +531,8 @@
 ^Ranged:
 	PwAttackRecovery:
 	Inherits: ^Melee
+	# It shoots on the move: standing for each shot, it lost most of them after a target on the run.
+	-PwStandToStrike:
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: Ground, Air
 
@@ -2094,7 +2107,10 @@
 	MapEditorData:
 		Categories: Items
 
-# Primitive units also display the morale ring and receive the existing armour bonus.
+# The Chief's morale (docs/game/rules.md): friendly units of every race within 9 cells of an allied Chief attack
+# with half as much again, as in the original (Pw.exe FUN_00457480, 0x457d29). The ^Unit template carries that
+# condition and bonus for all races, so ^Morale adds only the ring shown on Primitive units under morale. It
+# gives no armour: the armour bonus next to it in the code is the shield effect (unit flags 0xc00).
 ^Morale:
 	ExternalCondition@MORALE_GLOW:
 		Condition: morale-glow
@@ -2102,9 +2118,6 @@
 		Image: spell-morale
 		Sequence: effect
 		RequiresCondition: morale-glow
-	PwArmorMultiplier@MORALE:
-		Modifier: 110
-		RequiresCondition: morale
 
 # Invisibility (Pw.exe: .chr 0x1f8 bit 0x2 makes a unit invisible from the start, unit flag 0x40; the check is
 # 0x4682e0): the Trap, Pixie, MudMan and DeathEye. Its owner and allies see it, see-through (as the original's shaded

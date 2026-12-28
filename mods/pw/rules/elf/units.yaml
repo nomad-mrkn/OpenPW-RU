@@ -272,6 +272,7 @@ elf-ranger:
 		Diagonal: 10737
 	Mobile:
 		TurnSpeed: 256
+		# 7.67 px per original tick (.chr 0x3cc), as it walks in every straight direction but east (5.33).
 		Speed: 123
 	RevealsShroud:
 		Range: 8c0

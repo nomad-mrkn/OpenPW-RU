@@ -155,7 +155,10 @@ OpenRA sequences need `Frames:` lists (or `Length` with repeats) built from thes
 
 Each facing has a list of (dx, dy) pixel steps, one per walk frame (`0x03cc + 0x200·(facing − 1)`). The walk speed
 is in the data: Soldier moves 70 px per 12-frame cycle north (8, 6, 5, 5, 6, 8, …: faster on the stride), and (44, 44)
-diagonally; Buildman moves 5 px per frame; Rhamphos 7.
+diagonally; Buildman moves 5 px per frame; Rhamphos 7. A diagonal step is the straight one divided by √2 with the
+fraction dropped (8 → 5, 7 → 4, 6 → 4, 5 → 3), so most units walk 5 to 21% slower on diagonals; OpenPW's walk evenly.
+Two units differ by direction: the Ranger walks 7.67 px per tick straight but 5.33 east, the Tyranos 8.25 east and
+west but about 4.5 north and south.
 
 ### Animation groups
 

@@ -412,7 +412,9 @@ tyrano-tyranos:
 		Diagonal: 11162
 	Mobile:
 		TurnSpeed: 256
-		Speed: 131
+		# 6.5 px per original tick, the mean of its eight directions (.chr 0x3cc): the original's walks 8.25 east and west,
+		# about 4.5 north and south.
+		Speed: 104
 	RevealsShroud:
 		Range: 12c0
 	PwRectangleArmament:

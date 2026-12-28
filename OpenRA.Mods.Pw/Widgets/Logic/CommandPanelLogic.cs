@@ -115,6 +115,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			}
 		}
 
+		static Actor[] Selected(World world) =>
+			world.Selection.Actors.Where(a => a.IsInWorld && !a.IsDead && a.Owner == world.LocalPlayer).ToArray();
+
+		// Whether the Orders group shows: something selected moves. Without it the actions take its place (InterfaceBarLogic).
+		public static bool HasOrders(World world) => Selected(world).Any(a => a.Info.HasTraitInfo<IMoveInfo>());
+
 		public override void Tick()
 		{
 			var previousTarget = actionCancelTarget;

@@ -7,6 +7,10 @@
 -- 4. Siege: 20 Powermen ordered at an enemy main building (a 6x4 Demon Den) all hit it by tick SiegeTicks: they take
 --    the cells all around it (MeleeAttack), not only the few within reach of its centre. Runs on 2026-11-29: the
 --    last first hit at tick 340-364; before the fix, never all 20 by tick 3000.
+-- 5. Group move: 12 Soldiers sent to one place together (PwGroupMove, PwMoveFinish) each stand in a cell of their own
+--    within 3 cells of it by tick GroupMoveTicks, and stay there. All sent to the same cell, they ended up to 9 cells off.
+-- 6. Chase: Twin Velocis after a Buildman on the run stand still for each bite and show it (PwStandToStrike): from its
+--    start until it lands they don't move and their attack animation plays; and they keep biting.
 -- 3. Head-on jam: 40 Powermen each way through one 2-cell gap; at least JamThrough of the 80 get through by tick
 --    3000 (a short blocked wait makes them re-route back and forth instead of waiting their turn).
 
@@ -18,6 +22,9 @@
 local BrawlDamage = 760
 local JamThrough = 50
 local SiegeTicks = 450
+
+-- All in place by tick 145-185 in the runs of 2026-12-24.
+local GroupMoveTicks = 260
 
 local me, foe
 
@@ -116,6 +123,75 @@ local function Jam(y)
     end)
 end
 
+local function GroupMove(y)
+    local units = { }
+    for i = 0, 11 do units[#units + 1] = Actor.Create("primitive-soldier", true, { Owner = me, Location = CPos.New(5 + i % 4, y + math.floor(i / 4)) }) end
+    local goal = CPos.New(32, y + 2)
+    local function InPlace()
+        local taken = { }
+        for _, u in ipairs(units) do
+            local d = u.Location - goal
+            local key = u.Location.X .. "," .. u.Location.Y
+            if taken[key] or d.X * d.X + d.Y * d.Y > 9 then return false end
+            taken[key] = true
+        end
+        return true
+    end
+    Later(3, function() PwTest.GroupMove(units, goal) end)
+    Later(GroupMoveTicks, function()
+        local off = { }
+        for _, u in ipairs(units) do off[#off + 1] = (u.Location.X - goal.X) .. "," .. (u.Location.Y - goal.Y) end
+        Check(InPlace(), "Group move: 12 Soldiers each in a cell of their own within 3 cells by tick " .. GroupMoveTicks .. " (" .. table.concat(off, " ") .. ")")
+    end)
+    Later(GroupMoveTicks + 10, function()
+        local at = { }
+        for i, u in ipairs(units) do at[i] = u.CenterPosition end
+        Later(100, function()
+            local still = true
+            for i, u in ipairs(units) do if u.CenterPosition ~= at[i] then still = false end end
+            Check(still, "Group move: they stay there")
+        end)
+    end)
+end
+
+local function Chase(y)
+    local kind = "tyrano-twinvelocis"
+    local windUp = PwTest.Rule(kind, "Armament", "FireDelay")
+    local prey = Actor.Create("primitive-buildman", true, { Owner = foe, Location = CPos.New(12, y) })
+    local hunters, seen = { }, { }
+    for i = 1, 2 do hunters[i] = Actor.Create(kind, true, { Owner = me, Location = CPos.New(4, y - 1 + i) }); seen[i] = { } end
+    local bites, moved, unseen, healing = 0, 0, 0, false
+    Trigger.OnDamaged(prey, function(_, by)
+        if healing then return end
+        healing = true; prey.Health = prey.MaxHealth; healing = false
+        for i, h in ipairs(hunters) do
+            if h == by then
+                bites = bites + 1
+                -- The wind-up but for its first and last two ticks, whose order within the tick isn't known here.
+                for t = #seen[i] - windUp + 3, #seen[i] - 2 do
+                    if seen[i][t].at ~= seen[i][t - 1].at then moved = moved + 1 end
+                    if seen[i][t].shows ~= "attack" then unseen = unseen + 1 end
+                end
+            end
+        end
+    end)
+    Later(3, function()
+        prey.Stance = "HoldFire"
+        prey.Move(CPos.New(80, y))
+        for _, h in ipairs(hunters) do h.Attack(prey) end
+        local function Watch()
+            for i, h in ipairs(hunters) do seen[i][#seen[i] + 1] = { at = h.CenterPosition, shows = PwTest.BodySequence(h) } end
+            if #seen[1] < 340 * PwTime.TicksPerOriginal then Trigger.AfterDelay(1, Watch) end
+        end
+        Watch()
+    end)
+    Later(345, function()
+        Check(bites >= 6, "Chase: two Twin Velocis keep biting a Buildman on the run (" .. bites .. " bites)")
+        Check(moved == 0, "Chase: they stand still for each bite (" .. moved .. " ticks moving)")
+        Check(unseen == 0, "Chase: each bite shows (" .. unseen .. " ticks without the attack animation)")
+    end)
+end
+
 WorldLoaded = function()
     me = Player.GetPlayer("Crowd")
     foe = Player.GetPlayer("CrowdFoe")
@@ -123,5 +199,7 @@ WorldLoaded = function()
     Jam(20)
     Bottleneck(100)
     Siege(75)
+    GroupMove(130)
+    Chase(60)
     FinishWhenDone("CROWD", 3100)
 end

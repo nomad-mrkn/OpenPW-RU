@@ -358,6 +358,31 @@ namespace OpenRA.Mods.Pw.Tests
 					: "-"));
 		}
 
+		[Desc("The sequence the unit's body shows now (WithInfantryBody): stand, walk, attack, ...")]
+		public string BodySequence(Actor actor)
+		{
+			var field = typeof(OpenRA.Mods.Common.Traits.Render.WithInfantryBody).GetField("DefaultAnimation",
+				System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+			var body = actor.TraitsImplementing<OpenRA.Mods.Common.Traits.Render.WithInfantryBody>().First(b => !b.IsTraitDisabled);
+			return ((OpenRA.Graphics.Animation)field.GetValue(body)).CurrentSequence.Name;
+		}
+
+		[Desc("Sends the units to a cell as a right click with all of them selected does: a spot around it for each (PwGroupMove).")]
+		public void GroupMove(Actor[] units, CPos cell)
+		{
+			var target = Target.FromCell(Context.World, cell);
+			foreach (var order in Orders.PwGroupMove.Spread(Context.World, units.Select(u => new Order("Move", u, target, false))))
+				Resolve(order.Subject, order);
+		}
+
+		[Desc("How far right of the Orders group's first slot the first of the unit's own actions is, after an interface update.")]
+		public int ActionsOffset()
+		{
+			OpenRA.Widgets.Ui.Tick();
+			var panel = OpenRA.Widgets.Ui.Root.Get("COMMAND_PANEL");
+			return panel.Get($"SLOT_{OpenRA.Mods.Pw.Widgets.Logic.CommandPanelLogic.OrderSlots}").Bounds.X - panel.Get("SLOT_0").Bounds.X;
+		}
+
 		[Desc("Whether exactly these actors are selected.")]
 		public bool SelectedExactly(Actor[] actors) =>
 			Context.World.Selection.Actors.Count == actors.Length && actors.All(a => Context.World.Selection.Contains(a));

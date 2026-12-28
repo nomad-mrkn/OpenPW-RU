@@ -193,9 +193,10 @@ do
     local function Check(ok, message) return BaseCheck(ok, "Chief: " .. message) end
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("Chief: " .. message, timeout, cond, andThen) end
     local function FinishWhenDone(_, deadline) Deadline = math.max(Deadline, deadline) end
-    local FallOut, FirstHit, MoraleArmour, MoraleAttack, WorldLoaded, enemy, me
+    local FallOut, FirstHit, MoraleArmour, MoraleAttack, MoraleRange, WorldLoaded, enemy, me
     -- The Chief (docs/game/rules.md): morale and Fall out.
-    -- 1. Morale: 50% attack within 5 cells of the Chief and the Primitive armour bonus.
+    -- 1. Morale: friendly units within 9 cells of their Chief attack 50% better (one beside him and one 8 cells away do,
+    --    one 15 cells away doesn't, and allies of other races gain it too); their armour stays the same.
     -- 2. Fall out needs its upgrade; then, for 80 of his 100 mana, it wears an enemy down to 1 HP without killing it.
     -- 3. Mana refills over time.
     WorldLoaded = function()
@@ -222,6 +223,7 @@ do
                     end)
             end
         end)
+        Later(5, MoraleRange)
         Later(5, FallOut)
         FinishWhenDone("CHIEF", 2500)
     end
@@ -255,11 +257,21 @@ do
         local defender = Actor.Create("primitive-powerman-shield-of-peace", true, { Owner = me, Location = At(6, 16) })
         local attacker = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(7, 16) })
         Later(1, function() defender.Stance = "HoldFire" end)
-        -- The Powerman's attack against the defender's armour with the morale bonus (rounded down).
-        local armour = math.floor(PwTest.Rule("primitive-powerman-shield-of-peace", "PwArmor", "Value")
-            * PwTest.Rule("primitive-powerman-shield-of-peace", "PwArmorMultiplier@MORALE", "Modifier") / 100)
-        FirstHit("an enemy hits a Powerman beside his Chief less", attacker, defender,
-            math.max(1, PwTest.Weapon("PowerManHit", "Damage") - armour))
+        FirstHit("an enemy hits a Powerman beside his Chief as hard as any", attacker, defender,
+            math.max(1, PwTest.Weapon("PowerManHit", "Damage") - PwTest.Rule("primitive-powerman-shield-of-peace", "PwArmor", "Value")))
+    end
+
+    -- The Chief of MoraleAttack, at (4, 4), is the nearest to both.
+    MoraleRange = function()
+        local plain = PwTest.Weapon("PowerManHit", "Damage")
+        local raised = math.floor(plain * PwTest.Rule("primitive-powerman", "FirepowerMultiplier@MORALE", "Modifier") / 100)
+        local armour = PwTest.Rule("primitive-buildman", "PwArmor", "Value")
+        local near = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(12, 4) })
+        local nearTarget = Actor.Create("primitive-buildman", true, { Owner = enemy, Location = At(13, 4) })
+        FirstHit("a Powerman 8 cells from his Chief hits harder", near, nearTarget, math.max(1, raised - armour))
+        local far = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(18, 10) })
+        local farTarget = Actor.Create("primitive-buildman", true, { Owner = enemy, Location = At(19, 10) })
+        FirstHit("a Powerman 15 cells from his Chief hits as usual", far, farTarget, math.max(1, plain - armour))
     end
 
     FallOut = function()

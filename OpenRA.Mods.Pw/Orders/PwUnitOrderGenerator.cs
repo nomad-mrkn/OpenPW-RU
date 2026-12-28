@@ -22,7 +22,9 @@ namespace OpenRA.Mods.Pw.Orders
 	// The default order generator (mod.yaml), with items first: under the mouse, the engine targets the actor with the
 	// highest selection priority, and an item isn't selectable, so a building or unit overlapping it always won and the
 	// item couldn't be picked up. Here an item that a selected unit can equip (PwItemUser.CanPickUp) is the target
-	// whatever else is under the mouse; the other selected units get the order they would for its cell.
+	// whatever else is under the mouse; the other selected units get the order they would for its cell. A group sent to a
+	// place gets a spot for each unit (PwGroupMove), except a small worker crew, which keeps the original two-in-a-cell
+	// packing (P01, PwWorkerTarget).
 	public class PwUnitOrderGenerator : UnitOrderGenerator
 	{
 		public PwUnitOrderGenerator(World world)
@@ -48,9 +50,9 @@ namespace OpenRA.Mods.Pw.Orders
 		{
 			var item = ItemAtMouse(world, worldPixel);
 			if (item != null)
-				return TargetOrders(world, cell, mi, Target.FromActor(item));
+				return ItemOrders(world, cell, mi, Target.FromActor(item));
 
-			var orders = base.OrderInner(world, cell, worldPixel, mi).Select(o => WithAttackPoint(o, worldPixel));
+			var orders = base.OrderInner(world, cell, worldPixel, mi).Select(o => WithAttackPoint(o, worldPixel)).ToArray();
 			if (world.Selection.Actors.Count == 1 && world.Map.Contains(cell) &&
 				(world.Selection.Actors.First().Info.TraitInfoOrDefault<PwGroundStrideInfo>() is { PursuitOnly: false } ||
 					world.Selection.Actors.First().Info.TraitInfoOrDefault<PwAirStrideInfo>() is { PursuitOnly: false }) && mi.Modifiers == Modifiers.None)
@@ -61,10 +63,11 @@ namespace OpenRA.Mods.Pw.Orders
 						world.Map.CellContaining(o.Target.CenterPosition) == cell ? new Order("Move", o.Subject, Target.FromPos(position), false) : o);
 			}
 
-			if (world.Selection.Actors.Count < 2 || !world.Map.Contains(cell))
-				return orders;
+			// P01: a small crew of the same workers keeps the two-in-a-cell packing and pixel targets.
+			if (WorkerCrew(cell, orders))
+				return GroupMoveOrders(world, cell, worldPixel, mi, orders);
 
-			return GroupMoveOrders(world, cell, worldPixel, mi, orders.ToArray());
+			return PwGroupMove.Spread(world, orders);
 		}
 
 		// Keep direct unit orders on their actor. Pack the click as a bounded
@@ -94,6 +97,21 @@ namespace OpenRA.Mods.Pw.Orders
 			var point = center + new WVec(offset.X * 32, offset.Y * 32, 0);
 			var map = order.Subject.World.Map;
 			return map.Contains(map.CellContaining(point)) ? point : center;
+		}
+
+		static bool WorkerCrew(CPos cell, Order[] orders)
+		{
+			if (orders.Length < 3 || orders.Length > 6 || orders[0]?.OrderString != "CreateGroup")
+				return false;
+
+			for (var i = 1; i < orders.Length; i++)
+				if (orders[i]?.OrderString != "Move" || orders[i].Target.Type != TargetType.Terrain ||
+					orders[i].Subject.TraitOrDefault<Mobile>() == null ||
+					!orders[i].Subject.Info.HasTraitInfo<PwWorkerSpacingInfo>() ||
+					orders[i].Subject.Info != orders[1].Subject.Info)
+					return false;
+
+			return true;
 		}
 
 		static Order[] GroupMoveOrders(World world, CPos cell, int2 worldPixel, MouseInput mi, Order[] orders)
@@ -180,7 +198,7 @@ namespace OpenRA.Mods.Pw.Orders
 		}
 
 		internal IEnumerable<Order> MinimapOrders(World world, CPos cell, MouseInput mi) =>
-			TargetOrders(world, cell, mi, Target.FromCell(world, cell));
+			ItemOrders(world, cell, mi, Target.FromCell(world, cell));
 
 		internal string MinimapCursor(World world, CPos cell, MouseInput mi)
 		{
@@ -189,7 +207,7 @@ namespace OpenRA.Mods.Pw.Orders
 				.Where(o => o?.Cursor != null).MaxByOrDefault(o => o.Order.OrderPriority)?.Cursor;
 		}
 
-		IEnumerable<Order> TargetOrders(World world, CPos cell, MouseInput mi, Target target)
+		IEnumerable<Order> ItemOrders(World world, CPos cell, MouseInput mi, Target target)
 		{
 			var orders = world.Selection.Actors
 				.Select(a => OrderForUnit(a, target, cell, mi))
@@ -211,15 +229,11 @@ namespace OpenRA.Mods.Pw.Orders
 			}
 		}
 
-		// Freeze only the empty world hover. Keep selection and contextual cursors intact.
-		internal static string WorldCursor(string cursor, int selected) =>
-			selected == 0 && cursor == "default" ? "pw-idle" : cursor;
-
 		public override string GetCursor(World world, CPos cell, int2 worldPixel, MouseInput mi)
 		{
 			var item = ItemAtMouse(world, worldPixel);
 			if (item == null)
-				return WorldCursor(base.GetCursor(world, cell, worldPixel, mi), world.Selection.Actors.Count);
+				return base.GetCursor(world, cell, worldPixel, mi);
 
 			var target = Target.FromActor(item);
 			return world.Selection.Actors
