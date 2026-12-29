@@ -4,9 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using OpenRA;
+using OpenRA.Effects;
 using OpenRA.FileFormats;
 using OpenRA.FileSystem;
 using OpenRA.Graphics;
+using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Orders;
@@ -42,7 +44,7 @@ var building = MiniYaml.FromFile(Path.Combine(primitive, "buildings.yaml")).Sing
 var fighter = MiniYaml.FromFile(Path.Combine(primitive, "units.yaml")).Single(n => n.Key == PowerMan);
 MiniYamlNode[] productionRules =
 [
-	new(PowerHouse, null, [new MiniYamlNode("Inherits", "factory"),
+	new(PowerHouse, null, [new MiniYamlNode("Inherits", "rally-factory"),
 		new MiniYamlNode("Production", null, [new MiniYamlNode("Produces", PowerHouse)]),
 		building.Value.Nodes.Single(n => n.Key == "PwProductionQueue")]),
 	new(PowerMan, null, fighter.Value.Nodes.Where(n => n.Key is "Valued" or "Buildable" or "UsesPopulation")
@@ -300,6 +302,17 @@ void CheckRally(Actor producer, Widget widget, CommandPanelLogic panel)
 	Require(rally.Path.SequenceEqual([waypoint]), "A new rally order replaces the previous route");
 	SetPoint(producer, destination, true);
 	Require(rally.Path.SequenceEqual([waypoint, destination]), "Shift appends the destination after the first rally point");
+	renderer.AddPalette(rally.PaletteName, new ImmutablePalette(Enumerable.Repeat(0xffffffffu, 256)));
+	Tick(1);
+	WPos[] Markers() => world.Effects.OfType<RallyPointIndicator>()
+		.SelectMany(effect => ((IEffectAboveShroud)effect).RenderAboveShroud(renderer)).Select(r => r.Pos).ToArray();
+	var markers = Markers();
+	Require(markers.Length > 0 && markers.All(pos => pos == map.CenterOfCell(destination)),
+		"Show the rally marker on the last waypoint of the selected producer");
+	world.Selection.Remove(producer);
+	Require(Markers().Length == 0, "Hide rally markers after deselection");
+	world.Selection.Add(producer);
+	Console.WriteLine($"RALLY_INDICATOR PASS target={destination} sprites={markers.Length} deselected=0");
 
 	var cash = money.Cash;
 	var prior = world.Actors.ToHashSet();
@@ -1676,6 +1689,26 @@ void CheckResearchPanel()
 	techTree.Update();
 	world.Selection.Add(powerHouse);
 	var powerQueue = powerHouse.Trait<PwProductionQueue>();
+	var powerGoal = new CPos(18, 14);
+	var rallyOrder = Sync.RunUnsynced(world, () =>
+	{
+		panel.Tick();
+		var train = widget.Get<SlotButtonWidget>($"SLOT_{CommandPanelLogic.OrderSlots}");
+		var rally = widget.Get<SlotButtonWidget>($"SLOT_{CommandPanelLogic.OrderSlots + 1}");
+		Require(train.IsVisible() && rally.IsVisible() && !rally.IsDisabled(),
+			"PowerHouse must expose explicit rally alongside training");
+		Require(rally.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = Keycode.R }),
+			"The PowerHouse rally button must handle R");
+		rally.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Up, Key = Keycode.R });
+		var pixel = renderer.ScreenPxPosition(map.CenterOfCell(powerGoal));
+		return world.OrderGenerator.Order(world, powerGoal, pixel, Mouse(MouseButton.Left, MouseInputEvent.Up)).Single();
+	});
+	Require(rallyOrder.Subject == powerHouse && rallyOrder.OrderString == "SetRallyPoint" && !rallyOrder.Queued &&
+		map.CellContaining(rallyOrder.Target.CenterPosition) == powerGoal && issued.Count == 0,
+		"The explicit action must target the selected PowerHouse without starting training");
+	powerHouse.ResolveOrder(rallyOrder);
+	Require(powerHouse.Trait<RallyPoint>().Path.SequenceEqual([powerGoal]), "PowerHouse stores the requested destination");
+	Console.WriteLine($"RALLY_POWERHOUSE PASS producer={rallyOrder.Subject.Info.Name} order={rallyOrder.OrderString} target={powerGoal} key=R");
 	var powerCash = money.Cash;
 	var powerUsed = PwPopulation.Used(local);
 	var powerDisplayed = PwPopulation.Displayed(local);
