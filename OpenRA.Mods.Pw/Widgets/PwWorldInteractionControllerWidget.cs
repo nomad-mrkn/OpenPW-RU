@@ -76,6 +76,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			var phase = (int)((now - cursorStarted) % CycleMilliseconds * 8 / CycleMilliseconds);
 			return cursor switch
 			{
+				"default" when World.OrderGenerator is PwUnitOrderGenerator && World.Selection.Actors.Count == 0 => "pw-idle",
 				"move" => MoveFrames[(phase + 4) % 8],
 				"attack" => AttackFrames[phase],
 				_ => cursor

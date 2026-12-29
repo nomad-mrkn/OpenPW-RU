@@ -212,7 +212,13 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override string GetCursor(int2 pos)
 		{
-			if (!(bool)OpenField.GetValue(radar) || world.OrderGenerator is not PwUnitOrderGenerator { ActionButton: MouseButton.Right } generator)
+			if (!(bool)OpenField.GetValue(radar) || world.OrderGenerator is not PwUnitOrderGenerator generator)
+				return null;
+
+			if (world.Selection.Actors.Count == 0)
+				return "pw-idle";
+
+			if (generator.ActionButton != MouseButton.Right)
 				return null;
 
 			var cell = TargetCell(pos);
