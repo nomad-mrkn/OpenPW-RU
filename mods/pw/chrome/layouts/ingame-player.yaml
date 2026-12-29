@@ -2,7 +2,7 @@
 # that fits the window; InterfaceBarLogic places everything below on it every tick, so the positions and sizes here
 # are only starting values.
 Container@PLAYER_WIDGETS:
-	Logic: MenuButtonsChromeLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwBriefingLogic
+	Logic: MenuButtonsChromeLogic, PwLocalSpeedLogic, PwCursorLogic, InterfaceBarLogic, PwEndScreenLogic, LoadIngameChatLogic, PwReleaseCheatChatLogic, PwBriefingLogic
 	Children:
 		# Control groups (Ctrl+number makes one, the number selects it; the original's manual lists the same), and the key
 		# that takes the selection out of its group: the hotkeys are common|hotkeys/control-groups.yaml.
@@ -1850,3 +1850,24 @@ Container@PLAYER_WIDGETS:
 					Height: 80
 					Color: B08A58
 					Visible: false
+
+Container@PW_SPEED_ROW:
+	X: (PARENT_WIDTH - WIDTH) / 2
+	Width: 160
+	Height: 56
+	Children:
+		Label@PW_SPEED_LABEL:
+			Y: 6
+			Width: 106
+			Height: 20
+			Text: dropdown-game-speed.label
+		Label@PW_SPEED_STEP:
+			X: 106
+			Y: 6
+			Width: 54
+			Height: 20
+			Align: Right
+		Slider@PW_GAME_SPEED:
+			Y: 28
+			Width: PARENT_WIDTH
+			Height: 20

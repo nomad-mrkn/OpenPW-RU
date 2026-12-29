@@ -1,3 +1,6 @@
+Cursors:
+	pw|chrome/world-cursors.yaml
+
 Chrome:
 	pw|chrome/chrome.yaml
 	pw|chrome/main-menu.yaml
