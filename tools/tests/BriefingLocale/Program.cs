@@ -197,6 +197,30 @@ static class BriefingLocale
 		Check("blank-header", null, Labels(Name, Id).Header);
 		Check("blank-caption", null, Labels(Name, Id).Continue);
 
+		var localize = widget.GetMethod("LocalizeStory", PrivateStatic);
+		string Story(string mission, string uid, string text) =>
+			(string)localize.Invoke(null, [mission, uid, text]);
+
+		const string Legacy = "2123456789abcdef0123456789abcdef01234567";
+		const string Wrapped = "3123456789abcdef0123456789abcdef01234567";
+		const string Page = "First\nline";
+		const string Flat = "First line";
+		static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+		Set("modFluentBundle", "ru", Fixture.Replace("\npw-briefing-continue",
+			$"\n    .legacy-map-id = {Legacy}\n    .flat-map-id = {Wrapped}\n    .flat-story-sha256 = {Digest(Flat)}" +
+			$"\n    .story-sha256 = {Digest(Page)}\n    .story = Первая строка\npw-briefing-continue"));
+		foreach (var (version, id, page) in new[] { ("current", Id, Page), ("legacy", Legacy, Page), ("flat", Wrapped, Flat) })
+		{
+			Check(version + "-header", "Mod title", Labels(Name, id).Header);
+			Check(version + "-crawl", "Первая строка", Story(Name, id, page));
+			Check(version + "-edited", page + "!", Story(Name, id, page + "!"));
+		}
+
+		Check("unknown-crawl", Page, Story(Name, Other, Page));
+		Check("flat-wrong-page", Page, Story(Name, Wrapped, Page));
+		Check("legacy-wrong-page", Flat, Story(Name, Legacy, Flat));
+		Check("current-wrong-page", Flat, Story(Name, Id, Flat));
+
 		foreach (var locale in new[] { "ru", "en" })
 		{
 			var path = Path.Combine(args[0], locale);
@@ -224,6 +248,19 @@ static class BriefingLocale
 							if (!FluentProvider.TryGetMessage(key + suffix, out var value) ||
 								!value.Any(c => c >= '\u0400' && c <= '\u04ff') || value.Any(char.IsAsciiLetter))
 								throw new InvalidDataException(key + suffix);
+
+						foreach (var suffix in new[] { ".legacy-map-id", ".flat-map-id" })
+						{
+							if (!FluentProvider.TryGetMessage(key + suffix, out var previous) || previous.Length != 40 ||
+								!previous.All(char.IsAsciiHexDigitLower) || !seen.Add(previous))
+								throw new InvalidDataException(key + suffix);
+
+							Check(mission + suffix, title, Labels(mission, previous).Header);
+						}
+
+						if (!FluentProvider.TryGetMessage(key + ".flat-story-sha256", out var flatHash) ||
+							flatHash.Length != 64 || !flatHash.All(char.IsAsciiHexDigitLower))
+							throw new InvalidDataException(key + ".flat-story-sha256");
 					}
 					else if (FluentProvider.TryGetMessage(key + ".map-id", out _) ||
 						FluentProvider.TryGetMessage(key + ".story", out _))
@@ -231,6 +268,23 @@ static class BriefingLocale
 
 					Check($"{locale}-{mission}", title, Labels(mission, uid).Header);
 					Check($"{locale}-{mission}-copy", null, Labels(mission, Other).Header);
+					foreach (var root in args.Skip(1))
+					{
+						var folder = Path.Combine(root, mission);
+						if (!Directory.Exists(folder))
+							throw new DirectoryNotFoundException(folder);
+
+						using var package = new OpenRA.FileSystem.Folder(folder);
+						var mapId = Map.ComputeUID(package);
+						var line = File.ReadLines(Path.Combine(folder, "map.yaml"))
+							.Single(l => l.TrimStart().StartsWith("0: briefing-0.png|", StringComparison.Ordinal));
+						var source = OpenRA.Mods.Pw.Traits.PwBriefingInfo.Unescape(line.Split('|', 2)[1]);
+						var expected = source;
+						if (locale == "ru" && !FluentProvider.TryGetMessage(key + ".story", out expected))
+							throw new InvalidDataException(key);
+
+						Check($"{locale}-{mission}-{mapId}", expected, Story(mission, mapId, source));
+					}
 					Check($"{locale}-{mission}-button", locale == "ru" ? "Продолжить" : null, Labels(mission, uid).Continue);
 				}
 			}

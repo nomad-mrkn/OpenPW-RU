@@ -93,10 +93,25 @@ namespace OpenRA.Mods.Pw.Widgets
 			var key = $"pw-briefing-{mission}";
 			var title = !string.IsNullOrWhiteSpace(mission) && !string.IsNullOrWhiteSpace(mapUid) &&
 				header.Contains("Title:", StringComparison.Ordinal) &&
-				mod.TryGetMessage(key + ".map-id", out var uid) && uid == mapUid &&
+				StoryDigestKey(key, mapUid) != null &&
 				mod.TryGetMessage(key, out var translated) && !string.IsNullOrWhiteSpace(translated) ? translated : null;
 			var action = mod.TryGetMessage("pw-briefing-continue", out var label) && !string.IsNullOrWhiteSpace(label) ? label : null;
 			return (title, action);
+		}
+
+		// Earlier converters wrote different map metadata. The oldest also joined the crawl lines.
+		// Bind each known package to its own page format, never to a digest from a different format.
+		static string StoryDigestKey(string key, string mapUid)
+		{
+			var mod = MapCache.UnknownMap;
+			if (!mod.TryGetMessage(key + ".map-id", out var current))
+				return null;
+
+			if (current == mapUid || (mod.TryGetMessage(key + ".legacy-map-id", out var legacy) && legacy == mapUid))
+				return key + ".story-sha256";
+
+			return mod.TryGetMessage(key + ".flat-map-id", out var flat) && flat == mapUid
+				? key + ".flat-story-sha256" : null;
 		}
 
 		internal static string LocalizeStory(string mission, string mapUid, string text)
@@ -107,8 +122,8 @@ namespace OpenRA.Mods.Pw.Widgets
 			// Only replace the exact page seen by the widget. A map can supply its own localized text.
 			var mod = MapCache.UnknownMap;
 			var key = $"pw-briefing-{mission}";
-			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != mapUid ||
-				!mod.TryGetMessage(key + ".story-sha256", out var digest) ||
+			var digestKey = StoryDigestKey(key, mapUid);
+			if (digestKey == null || !mod.TryGetMessage(digestKey, out var digest) ||
 				digest != Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant() ||
 				!mod.TryGetMessage(key + ".story", out var story) || string.IsNullOrWhiteSpace(story))
 				return text;
