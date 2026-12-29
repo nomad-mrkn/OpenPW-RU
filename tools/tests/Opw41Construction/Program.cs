@@ -734,20 +734,25 @@ void CheckMixedRally(Actor first, Actor witness)
 	witness.ResolveOrder(new Order("SetRallyPoint", witness, Target.FromCell(world, sentinel), false));
 	Require(other.Path.SequenceEqual([sentinel]), "Seed the unselected producer's own route");
 
-	void Send(CPos target, bool queued, params Actor[] producers)
+	void Send(CPos target, Modifiers modifiers, params Actor[] producers)
 	{
 		var pixel = renderer.ScreenPxPosition(map.CenterOfCell(target));
-		var input = Mouse(generator.ActionButton, MouseInputEvent.Up) with { Modifiers = queued ? Modifiers.Shift : Modifiers.None };
+		var queued = modifiers == Modifiers.Shift;
+		var input = Mouse(generator.ActionButton, MouseInputEvent.Up) with { Modifiers = modifiers };
 		var orders = Sync.RunUnsynced(world, () => generator.Order(world, target, pixel, input).ToArray());
 		var actions = orders.Where(o => o.OrderString != "CreateGroup").ToArray();
 		Console.WriteLine($"MIXED target={target} queued={queued} orders=" +
 			string.Join(";", actions.Select(o => $"{o.Subject.Info.Name}:{o.OrderString}:{o.Queued}")));
 		Require(world.Selection.Actors.Count == producers.Length + 1 && world.Selection.Contains(mobile) &&
 			producers.All(p => world.Selection.Contains(p)) && !world.Selection.Contains(witness), "Expected mixed selection");
-		Require(actions.Length == producers.Length + 1 && actions.Count(o => o.Subject == mobile && o.OrderString == "Move") == 1 &&
-			producers.All(p => actions.Count(o => o.Subject == p && o.OrderString == "SetRallyPoint" && !RallyPoint.IsForceSet(o)) == 1) &&
+		Actor[] recipients = modifiers == Modifiers.None ? [] : producers;
+		var group = orders.Single(o => o.OrderString == "CreateGroup");
+		Require(group.ExtraActors.Length == actions.Length && actions.All(o => group.ExtraActors.Contains(o.Subject)),
+			"The APM group must contain only actors that receive an order");
+		Require(actions.Length == recipients.Length + 1 && actions.Count(o => o.Subject == mobile && o.OrderString == "Move") == 1 &&
+			recipients.All(p => actions.Count(o => o.Subject == p && o.OrderString == "SetRallyPoint" && !RallyPoint.IsForceSet(o)) == 1) &&
 			actions.All(o => o.Queued == queued && o.Target.Type == TargetType.Terrain && map.CellContaining(o.Target.CenterPosition) == target),
-			"Only selected producers receive rally orders and the selected worker retains its move");
+			"Plain ground clicks move the worker only; modified orders retain their producer recipients");
 		foreach (var action in actions)
 			action.Subject.ResolveOrder(action);
 
@@ -756,14 +761,17 @@ void CheckMixedRally(Actor first, Actor witness)
 
 	world.Selection.Add(alternate);
 	world.Selection.Add(mobile);
-	Send(start, false, first, alternate);
+	var previous = a.Path.ToArray();
+	Send(start, Modifiers.None, first, alternate);
+	Require(a.Path.SequenceEqual(previous) && b.Path.Count == 0, "A plain right-click must preserve both producer routes");
+	Send(start, Modifiers.Ctrl, first, alternate);
 	Require(a.Path.SequenceEqual([start]) && b.Path.SequenceEqual([start]), "Replace both producer routes");
-	Send(corner, true, first, alternate);
+	Send(corner, Modifiers.Shift, first, alternate);
 	Require(a.Path.SequenceEqual([start, corner]) && b.Path.SequenceEqual([start, corner]), "Append both producer routes");
 	world.Selection.Remove(first);
-	Send(branch, true, alternate);
+	Send(branch, Modifiers.Shift, alternate);
 	world.Selection.Remove(alternate);
-	Send(end, true);
+	Send(end, Modifiers.Shift);
 	Require(a.Path.SequenceEqual([start, corner]) && b.Path.SequenceEqual([start, corner, branch]),
 		"Only the selected producer receives the branch and a worker alone cannot update either route");
 	world.Selection.Remove(mobile);
@@ -918,6 +926,15 @@ void CheckTwoProducers(Actor first, Action<Actor, CPos, bool> setPoint, Widget w
 		}
 
 		var orders = ContextOrders(modifiers);
+		// QA29-LIVE-AO: stock warriors stayed at the exit after an ordinary ground right-click.
+		// Keep the separate Ctrl, Shift, minimap and explicit-command contracts.
+		if (modifiers == Modifiers.None)
+		{
+			Require(orders.Length == 0, $"Plain right-click issued {string.Join(",", orders.Select(o => o.OrderString))}");
+			Paths([], [secondGoal], "plain right-click");
+			continue;
+		}
+
 		var points = orders.Where(o => o.OrderString == "SetRallyPoint").ToArray();
 		Require(orders.Length == 3 && orders.Count(o => o.OrderString == "CreateGroup") == 1 &&
 			points.Length == 2 && points.Any(o => o.Subject == first) && points.Any(o => o.Subject == second) &&
@@ -1714,7 +1731,7 @@ void CheckResearchPanel()
 		map.CellContaining(rallyOrder.Target.CenterPosition) == powerGoal && issued.Count == 0,
 		"The explicit action must target the selected PowerHouse without starting training");
 	powerHouse.ResolveOrder(rallyOrder);
-	CheckPowerHouseRouting(powerHouse, powerGoal, sanctuary, sanctuaryRoute);
+	CheckPowerHouseRouting(powerHouse, powerGoal, sanctuary, sanctuaryRoute, widget, panel, issued);
 	sanctuary.Dispose();
 	Console.WriteLine($"RALLY_POWERHOUSE PASS producer={rallyOrder.Subject.Info.Name} order={rallyOrder.OrderString} target={powerGoal} key=R");
 	var powerCash = money.Cash;
@@ -1766,9 +1783,59 @@ void CheckResearchPanel()
 	Console.WriteLine("QUEUE_PANEL PASS");
 }
 
-void CheckPowerHouseRouting(Actor selected, CPos goal, Actor sanctuary, CPos[] sanctuaryRoute)
+void CheckPowerHouseRouting(Actor selected, CPos goal, Actor sanctuary, CPos[] sanctuaryRoute,
+	Widget widget, CommandPanelLogic panel, List<Order> issued)
 {
 	var cash = money.Cash;
+	var controller = new PwWorldInteractionControllerWidget(world, renderer);
+	void ClickSlot(int index)
+	{
+		panel.Tick();
+		var slot = widget.Get<SlotButtonWidget>($"SLOT_{CommandPanelLogic.OrderSlots + index}");
+		var bounds = slot.Bounds;
+		slot.Bounds = new WidgetBounds(10, 10, 32, 32);
+		var point = new int2(slot.RenderBounds.Left + 16, slot.RenderBounds.Top + 16);
+		var press = Mouse(MouseButton.Left, MouseInputEvent.Down) with { Location = point };
+		Require(slot.IsVisible() && !slot.IsDisabled() && slot.HandleMouseInput(press) && slot.HasMouseFocus &&
+			issued.Count == 0, $"PowerHouse slot {index} must take the press without issuing a command");
+		slot.HandleMouseInput(press with { Event = MouseInputEvent.Up });
+		Require(!slot.HasMouseFocus, "The panel must release mouse capture");
+		slot.Bounds = bounds;
+	}
+
+	void Ground(Actor producer, MouseButton button, CPos cell)
+	{
+		var view = renderer.Viewport.WorldToViewPx(renderer.ScreenPxPosition(map.CenterOfCell(cell)));
+		Require(renderer.Viewport.ViewToWorld(view) == cell, $"Ground click did not round-trip to {cell}");
+		var input = Mouse(button, MouseInputEvent.Down) with { Location = view };
+		Sync.RunUnsynced(world, () =>
+		{
+			if (button == MouseButton.Left)
+				ClickSlot(1);
+			Require(controller.HandleMouseInput(input) && issued.Count == 0, "Ground press must not issue an order");
+			Require(controller.HandleMouseInput(input with { Event = MouseInputEvent.Up }) &&
+				world.Selection.Actors.SequenceEqual([producer]), "Target release must retain the producer");
+		});
+		if (button == MouseButton.Left)
+		{
+			var order = issued.Single();
+			Require(order.Subject == producer && order.OrderString == "SetRallyPoint" && !order.Queued &&
+				map.CellContaining(order.Target.CenterPosition) == cell, "The explicit slot must issue exactly one aligned rally order");
+			issued.Clear();
+			producer.ResolveOrder(order);
+			Require(producer.Trait<RallyPoint>().Path.SequenceEqual([cell]), "The producer must accept the clicked cell");
+		}
+		else
+			Require(issued.Count == 0, "An ordinary world right-click cannot issue a rally or APM order");
+		Console.WriteLine($"RALLY_ORDERS producer={producer.ActorID} button={button} cell={cell} " +
+			$"path=[{string.Join(";", producer.Trait<RallyPoint>().Path)}]");
+	}
+
+	var alternate = new CPos(18, 16);
+	Ground(selected, MouseButton.Right, alternate);
+	Require(selected.Trait<RallyPoint>().Path.SequenceEqual([goal]), "Right-click must keep the route set with R");
+	Ground(selected, MouseButton.Left, alternate);
+	Ground(selected, MouseButton.Left, goal);
 	var added = Spawn(PowerHouse, local, 12, 5);
 	techTree.Update();
 	// The engine registers the indicators at frame end, then updates their positions on the next tick.
@@ -1783,10 +1850,16 @@ void CheckPowerHouseRouting(Actor selected, CPos goal, Actor sanctuary, CPos[] s
 
 	void Train(Actor producer, CPos exit, CPos destination)
 	{
-		Start(producer, PowerMan);
+		Sync.RunUnsynced(world, () => ClickSlot(0));
+		var order = issued.Single();
+		Require(order.Subject == producer && order.OrderString == "StartProduction" && order.TargetString == PowerMan &&
+			order.ExtraData == 1, "The train slot must issue one PowerMan order to the selected building");
+		issued.Clear();
+		producer.ResolveOrder(order);
 		Tick(1);
 		var training = producer.Trait<PwProductionQueue>().CurrentItem();
 		Require(training is { Started: true } && training.Item == PowerMan, "PowerHouse must start fighter training");
+		Console.WriteLine($"RALLY_ACCEPTED producer={producer.ActorID} order={order.OrderString} unit={training.Item} started={training.Started}");
 		Tick(training.RemainingTime + 1);
 		var unit = world.Actors.Single(a => a.Owner == local && a.Info.Name == PowerMan);
 		Require(unit.Location == exit, $"Expected PowerMan at {exit}, got {unit.Location}");
@@ -1807,12 +1880,13 @@ void CheckPowerHouseRouting(Actor selected, CPos goal, Actor sanctuary, CPos[] s
 	CheckRoutes();
 	var target = map.CenterOfCell(goal);
 	Require(RallyMarkers().SequenceEqual([target, target]), "Show only the selected PowerHouse marker");
-	world.Selection.Combine(world, [added], false, false);
-	Require(RallyMarkers().Length == 0, "A new PowerHouse must have no rally marker");
-	world.Selection.Combine(world, [selected], false, false);
 	Train(selected, new CPos(13, 14), goal);
+	world.Selection.Combine(world, [added], false, false);
+	Ground(added, MouseButton.Right, goal);
+	Require(RallyMarkers().Length == 0, "A new PowerHouse must have no rally marker");
 	var newExit = new CPos(13, 5);
 	Train(added, newExit, newExit);
+	world.Selection.Combine(world, [selected], false, false);
 	CheckRoutes();
 	added.Dispose();
 	Tick(1);
