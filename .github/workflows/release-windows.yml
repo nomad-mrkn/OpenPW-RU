@@ -84,6 +84,32 @@ jobs:
           name: OpenPW-windows
           path: dist/*
 
+      - name: Verify the four HD parts and checksum the v0.7.4-RU packages
+        if: github.ref_type == 'tag' && github.ref_name == 'v0.7.4-RU'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pins = @{
+            'OpenPW-v0.5-RU-HD-pack.zip.part01' = '3cf49d283f757f15b1591137670dc8c4438bd8b4d943447e943bf1f545ee4114'
+            'OpenPW-v0.5-RU-HD-pack.zip.part02' = 'f9895b5e5ec06ef641bd72e42fc2c7d79ed8ef659c9d8f9a6fe891ac4ff15ac4'
+            'OpenPW-v0.5-RU-HD-pack.zip.part03' = '25e54fb5e0e9fc526903044422c7e7b9e16101e98da57a6625eae2864d429b36'
+            'OpenPW-v0.5-RU-HD-pack.zip.part04' = 'a1016f9ede6a967aba04bb9199c8cf3e17a65b1de6f54cc97c0592f0c4a6b65a'
+            'MP3Sharp-1.0.5-opw7.1-source.zip' = 'beafa314e9b9f89a9e00e0d9372f0cf0b1c0ad2b9cb0d421945454496a6b8e17'
+          }
+          foreach ($part in $pins.Keys | Where-Object { $_ -like '*.part*' }) {
+            gh release download v0.5-RU --pattern $part --dir dist
+            if ($LASTEXITCODE) { throw "Download failed for $part" }
+          }
+          $files = @($pins.Keys) + @("OpenPW-$env:GITHUB_REF_NAME-x64.exe", "OpenPW-$env:GITHUB_REF_NAME-x64-winportable.zip")
+          if (@(Get-ChildItem dist -File).Count -ne $files.Count) { throw 'Unexpected package count' }
+          $sums = foreach ($file in $files | Sort-Object) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path dist $file) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($pins.ContainsKey($file) -and $hash -ne $pins[$file]) { throw "SHA-256 mismatch for $file" }
+            "$hash  $file"
+          }
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path dist).Path 'SHA256SUMS'), ($sums -join "`n") + "`n")
+
       - name: Publish the release
         # Keep the locally verified v0.7.1-RU binaries and their published SHA256SUMS intact.
         if: github.ref_type == 'tag' && github.ref_name != 'v0.7.1-RU'

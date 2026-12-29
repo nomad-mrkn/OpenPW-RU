@@ -595,8 +595,9 @@
 	Inherits: ^Building
 	PwProduction:
 		RequiresCondition: !constructing
-	# Rally point (after OpenSYW): select the building and right-click the ground; trained units walk there. A
-	# worker sent to a berry bush starts gathering there (GatherAtRallyPoint).
+	# Select the building, choose the rally command and target a destination. Ordinary ground right-click
+	# leaves the route intact. Trained units walk there and workers sent to a berry bush start gathering
+	# there (GatherAtRallyPoint).
 	RallyPoint:
 		Cursor: move
 		LineWidth: 0
