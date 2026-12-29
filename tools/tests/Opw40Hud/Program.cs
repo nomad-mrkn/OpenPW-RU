@@ -101,6 +101,44 @@ foreach (var (action, first) in new[] { ("move", 64), ("attack", 40) })
 			cursor.Hotspot == idle.Hotspot, $"{action} frame {frame} keeps the idle hotspot");
 	}
 
+if (size == "800,600")
+{
+	// Null skips the render tick that populates the screen map for mouse hit testing.
+	Sync.RunUnsynced(world, () => world.TickRender(renderer));
+	foreach (var actor in new[] { builder, chief, fighter, house, producer, Find("primitive-powerhouse") })
+	{
+		Select(actor);
+		CheckSelectionLabels(actor);
+	}
+
+	Select();
+	// Open ground in the initial P01 view, clear of units and the raised HUD.
+	var ground = new int2(645, 226);
+	var radarPoint = Center(Ui.Root.Get<PwMinimapWidget>("PW_MINIMAP").EventBounds);
+	var idleCursor = Ui.Root.GetCursorOuter(ground);
+	var radarCursor = Ui.Root.GetCursorOuter(radarPoint);
+	foreach (var actor in new[] { chief, placements["Unit2"] })
+	{
+		var point = renderer.Viewport.WorldToViewPx(Center(actor.MouseBounds(renderer).BoundingRect));
+		var hover = Ui.Root.GetCursorOuter(point);
+		Check(hover == "select", $"{actor.Info.Name} at {point} should show select, got {hover}");
+	}
+
+	Select(fighter);
+	var moveCursor = Ui.Root.GetCursorOuter(ground);
+	Check(Ui.Root.GetCursorOuter(radarPoint) != "pw-idle", "Selected fighter retains minimap order feedback");
+	Press(orders[0]);
+	TickUi();
+	var attackCursor = Ui.Root.GetCursorOuter(ground);
+	Press(slots[0]);
+	Select();
+	Console.WriteLine($"P01 ground {idleCursor}, minimap {radarCursor}, move {moveCursor}, Attack {attackCursor}");
+	Check(idleCursor == "pw-idle", "Empty ground stays still without a selection");
+	Check(radarCursor == "pw-idle", "Idle minimap hover stays still");
+	Check(moveCursor == "pw-move-4", "Selected fighter starts halfway through the gold sequence");
+	Check(attackCursor == "pw-attack-0", "Attack starts on the first red highlight over open ground");
+}
+
 Check(hud.SelectionArea.Right < hud.RadarArea.Left && hud.RadarArea.Right < hud.CommandArea.Left,
 	"Selection, radar and orders occupy separate columns");
 Check(Ui.Root.Get("RADAR").Bounds.ToRectangle() == hud.RadarArea, "Radar uses the HUD aperture");
@@ -299,6 +337,8 @@ TickUi();
 Check(training.Get("NEXT_ICON").IsVisible() && training.Get<LabelWidget>("NEXT_NUMBER").GetText() == "2" &&
 	training.Get("NEXT_ICON").RenderBounds.Left >= training.Get("ICON").RenderBounds.Right,
 	"The second job gets a numbered portrait beside the first");
+if (size == "800,600")
+	CheckSelectionLabels(producer);
 var cancelJob = slots.Single(s => s.IsVisible() && s.GetTooltipText() == FluentProvider.GetMessage("button-cancel"));
 Check(!cancelJob.IsDisabled() && slots[0].OnRightClick == null, "Use the dedicated cancel action for trained units");
 Press(cancelJob);
@@ -551,6 +591,25 @@ static void Badge(Widget parent, int level)
 	var badge = parent.Get("LEVEL_BADGE");
 	Check(badge.IsVisible() && badge.Get<LabelWidget>("VALUE").GetText() == level.ToString(CultureInfo.InvariantCulture),
 		$"{parent.Id} shows portrait level {level}");
+}
+
+void CheckSelectionLabels(Actor actor)
+{
+	draw.Invoke(null, null);
+	Check(selection.Get("NAME").IsVisible() && selection.Get("HEALTH_VALUE").IsVisible(), $"{actor.Info.Name} shows title and health");
+	var labels = selection.Children.OfType<LabelWithTooltipWidget>().Where(label => label.IsVisible()).ToArray();
+	foreach (var label in labels)
+	{
+		var text = label.GetText();
+		var bounds = label.RenderBounds;
+		var measured = Game.Renderer.Fonts[label.Font].Measure(text);
+		Check(!string.IsNullOrWhiteSpace(text) && selection.RenderBounds.Contains(bounds) &&
+			measured.X <= bounds.Width && measured.Y <= bounds.Height &&
+			!text.EndsWith("…", StringComparison.Ordinal) && !text.EndsWith("...", StringComparison.Ordinal),
+			$"{actor.Info.Name} {label.Id} '{text}' ({measured}) must fit {bounds} inside {selection.RenderBounds}");
+	}
+
+	Console.WriteLine($"{size} {actor.Info.Name}: {labels.Length} labels inside {selection.RenderBounds}");
 }
 
 void Select(params Actor[] actors)
