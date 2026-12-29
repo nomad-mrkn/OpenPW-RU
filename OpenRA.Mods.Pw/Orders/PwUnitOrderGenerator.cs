@@ -50,9 +50,15 @@ namespace OpenRA.Mods.Pw.Orders
 		{
 			var item = ItemAtMouse(world, worldPixel);
 			if (item != null)
-				return ItemOrders(world, cell, mi, Target.FromActor(item));
+				return TargetOrders(world, cell, mi, Target.FromActor(item));
 
-			var orders = base.OrderInner(world, cell, worldPixel, mi).Select(o => WithAttackPoint(o, worldPixel)).ToArray();
+			// QA29-LIVE-AO: an ordinary world right-click leaves the producer's route alone.
+			// Filter before IssueOrder so the APM group and notifications include only actual recipients.
+			var contextual = mi.Button == MouseButton.Right && mi.Modifiers == Modifiers.None &&
+				world.Selection.Actors.Any(a => a.Info.HasTraitInfo<RallyPointInfo>())
+				? TargetOrders(world, cell, mi, TargetForInput(world, cell, worldPixel, mi), allowGroundRally: false)
+				: base.OrderInner(world, cell, worldPixel, mi);
+			var orders = contextual.Select(o => WithAttackPoint(o, worldPixel)).ToArray();
 			if (world.Selection.Actors.Count == 1 && world.Map.Contains(cell) &&
 				(world.Selection.Actors.First().Info.TraitInfoOrDefault<PwGroundStrideInfo>() is { PursuitOnly: false } ||
 					world.Selection.Actors.First().Info.TraitInfoOrDefault<PwAirStrideInfo>() is { PursuitOnly: false }) && mi.Modifiers == Modifiers.None)
@@ -198,7 +204,7 @@ namespace OpenRA.Mods.Pw.Orders
 		}
 
 		internal IEnumerable<Order> MinimapOrders(World world, CPos cell, MouseInput mi) =>
-			ItemOrders(world, cell, mi, Target.FromCell(world, cell));
+			TargetOrders(world, cell, mi, Target.FromCell(world, cell));
 
 		internal string MinimapCursor(World world, CPos cell, MouseInput mi)
 		{
@@ -207,11 +213,11 @@ namespace OpenRA.Mods.Pw.Orders
 				.Where(o => o?.Cursor != null).MaxByOrDefault(o => o.Order.OrderPriority)?.Cursor;
 		}
 
-		IEnumerable<Order> ItemOrders(World world, CPos cell, MouseInput mi, Target target)
+		IEnumerable<Order> TargetOrders(World world, CPos cell, MouseInput mi, Target target, bool allowGroundRally = true)
 		{
 			var orders = world.Selection.Actors
 				.Select(a => OrderForUnit(a, target, cell, mi))
-				.Where(o => o != null)
+				.Where(o => o != null && (allowGroundRally || target.Type != TargetType.Terrain || o.Order.OrderID != "SetRallyPoint"))
 				.ToList();
 
 			var actorsInvolved = orders.Select(o => o.Actor).Distinct().ToArray();

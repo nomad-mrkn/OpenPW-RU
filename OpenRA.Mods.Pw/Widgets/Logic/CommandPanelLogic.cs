@@ -51,7 +51,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly SlotButtonWidget[] slots;
 		readonly Func<bool> firstAbilitySlotIsVisible;
 		readonly HotkeyReference baseBuildingsKey, warBuildingsKey, techBuildingsKey;
-		readonly HotkeyReference trainWorkerKey, gatheringKey, escapeKey;
+		readonly HotkeyReference trainWorkerKey, gatheringKey, rallyKey, escapeKey;
 		Actor paletteBuilder;
 		int? openBuildingGroup;
 		int? trainingSelection;
@@ -92,6 +92,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			guardAlternateKey = modData.Hotkeys["GuardAlternate"];
 			trainWorkerKey = modData.Hotkeys["B"];
 			gatheringKey = modData.Hotkeys["G"];
+			rallyKey = modData.Hotkeys["R"];
 			escapeKey = modData.Hotkeys["escape"];
 			var template = widget.Get<SlotButtonWidget>("SLOT_0");
 			slots = new SlotButtonWidget[TotalSlots];
@@ -784,6 +785,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 					slot.OnRightClick = CancelMatching;
 			}
 
+			// Keep existing training slots. Research-only buildings also inherit RallyPoint but have no exit.
+			if (!sanctuary && producer.Info.HasTraitInfo<ExitInfo>() && producer.TraitOrDefault<RallyPoint>() != null &&
+				actions.FirstOrDefault(s => !s.Visible) is { } rallySlot)
+				ShowRally(rallySlot, producer, CanUseQueue);
+
 			var active = queue.CurrentItem();
 			if (active == null)
 				return;
@@ -840,6 +846,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		void ShowRally(SlotButtonWidget slot, Actor producer, Func<bool> canUseQueue)
 		{
 			var icon = CommandIcon("command-unload");
+			slot.Key = rallyKey;
 			slot.Visible = true;
 			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
