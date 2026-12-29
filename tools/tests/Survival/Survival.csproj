@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<UseAppHost>false</UseAppHost>
+		<GameRoot Condition="'$(GameRoot)' == ''">$(MSBuildThisFileDirectory)../../../engine/bin</GameRoot>
+	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="OpenRA.Game" HintPath="$(GameRoot)/OpenRA.Game.dll" Private="false" />
+		<Reference Include="OpenRA.Mods.Common" HintPath="$(GameRoot)/OpenRA.Mods.Common.dll" Private="false" />
+	</ItemGroup>
+</Project>
