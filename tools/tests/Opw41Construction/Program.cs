@@ -45,10 +45,12 @@ var fighter = MiniYaml.FromFile(Path.Combine(primitive, "units.yaml")).Single(n 
 MiniYamlNode[] productionRules =
 [
 	new(PowerHouse, null, [new MiniYamlNode("Inherits", "rally-factory"),
-		new MiniYamlNode("Production", null, [new MiniYamlNode("Produces", PowerHouse)]),
+		new MiniYamlNode("-Production", ""),
+		building.Value.Nodes.Single(n => n.Key == "PwProduction"),
 		building.Value.Nodes.Single(n => n.Key == "PwProductionQueue")]),
+	// Use the fixture's foot locomotor without granting construction orders to the fighter.
 	new(PowerMan, null, fighter.Value.Nodes.Where(n => n.Key is "Valued" or "Buildable" or "UsesPopulation")
-		.Prepend(new MiniYamlNode("Inherits", "trainee")))
+		.Prepend(new MiniYamlNode("Inherits", "worker")).Append(new MiniYamlNode("-Builder", "")))
 ];
 File.AppendAllText(Path.Combine(fixture, "rules.yaml"), "\n" + productionRules.WriteToString());
 // The real rally indicator ticks its animation on the Null platform.
@@ -267,6 +269,9 @@ CheckQueueCost();
 Console.WriteLine("OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS");
 Console.WriteLine("OPW41_CONSTRUCTION_PANEL_CANCEL PASS");
 
+WPos[] RallyMarkers() => world.Effects.OfType<RallyPointIndicator>()
+	.SelectMany(effect => ((IEffectAboveShroud)effect).RenderAboveShroud(renderer)).Select(r => r.Pos).ToArray();
+
 void CheckRally(Actor producer, Widget widget, CommandPanelLogic panel)
 {
 	var waypoint = new CPos(18, 11);
@@ -304,14 +309,13 @@ void CheckRally(Actor producer, Widget widget, CommandPanelLogic panel)
 	Require(rally.Path.SequenceEqual([waypoint, destination]), "Shift appends the destination after the first rally point");
 	renderer.AddPalette(rally.PaletteName, new ImmutablePalette(Enumerable.Repeat(0xffffffffu, 256)));
 	Tick(1);
-	WPos[] Markers() => world.Effects.OfType<RallyPointIndicator>()
-		.SelectMany(effect => ((IEffectAboveShroud)effect).RenderAboveShroud(renderer)).Select(r => r.Pos).ToArray();
-	var markers = Markers();
-	Require(markers.Length > 0 && markers.All(pos => pos == map.CenterOfCell(destination)),
+	var markers = RallyMarkers();
+	Require(markers.Length == 2 && markers.All(pos => pos == map.CenterOfCell(destination)),
 		"Show the rally marker on the last waypoint of the selected producer");
 	world.Selection.Remove(producer);
-	Require(Markers().Length == 0, "Hide rally markers after deselection");
+	Require(RallyMarkers().Length == 0, "Hide rally markers after deselection");
 	world.Selection.Add(producer);
+	Require(RallyMarkers().SequenceEqual(markers), "Reselecting the producer must restore both rally sprites");
 	Console.WriteLine($"RALLY_INDICATOR PASS target={destination} sprites={markers.Length} deselected=0");
 
 	var cash = money.Cash;
@@ -475,7 +479,7 @@ void CheckExplicitRally(Actor producer, Widget widget, CommandPanelLogic panel, 
 				var mode = world.OrderGenerator;
 				world.Selection.Combine(world, [producer, second], false, false);
 				panel.Tick();
-				Require(world.OrderGenerator == mode && world.Selection.Actors.Count() == 2, "Keep A armed while selecting A+B");
+				Require(world.OrderGenerator == mode && world.Selection.Actors.Count == 2, "Keep A armed while selecting A+B");
 				var button = change == "cancel" ? MouseButton.Right : MouseButton.Left;
 				Press(button);
 				var revision = world.Selection.Hash;
@@ -946,6 +950,8 @@ void CheckQueueCost()
 	var training = power.Trait<PwProductionQueue>();
 	var balance = remote.PlayerActor.Trait<PlayerResources>();
 	Require(balance.Cash == 1000 && PwPopulation.Capacity(remote) == 9, "Initial training budget and supply");
+	// Move the first mobile fighter clear of the single exit before the next production cycle.
+	power.ResolveOrder(new Order("SetRallyPoint", power, Target.FromCell(world, new CPos(6, 14)), false));
 	Start(power, PowerMan);
 	Start(power, PowerMan);
 	Require(training.AllQueued().Count() == 2 && balance.Cash == 600,
@@ -1681,7 +1687,8 @@ void CheckResearchPanel()
 	Console.WriteLine("QUEUE_GESTURES_MIXED PASS");
 	CheckRally(sanctuary, widget, panel);
 	world.Selection.Remove(sanctuary);
-	sanctuary.Dispose();
+	var sanctuaryRoute = sanctuary.Trait<RallyPoint>().Path.ToArray();
+	Require(sanctuaryRoute.Length == 2, "Keep the Sanctuary route as an independent control");
 
 	// The local PowerHouse needs two free supply slots per accepted Powerman.
 	var powerHouse = Spawn(PowerHouse, local, 12, 14);
@@ -1707,7 +1714,8 @@ void CheckResearchPanel()
 		map.CellContaining(rallyOrder.Target.CenterPosition) == powerGoal && issued.Count == 0,
 		"The explicit action must target the selected PowerHouse without starting training");
 	powerHouse.ResolveOrder(rallyOrder);
-	Require(powerHouse.Trait<RallyPoint>().Path.SequenceEqual([powerGoal]), "PowerHouse stores the requested destination");
+	CheckPowerHouseRouting(powerHouse, powerGoal, sanctuary, sanctuaryRoute);
+	sanctuary.Dispose();
 	Console.WriteLine($"RALLY_POWERHOUSE PASS producer={rallyOrder.Subject.Info.Name} order={rallyOrder.OrderString} target={powerGoal} key=R");
 	var powerCash = money.Cash;
 	var powerUsed = PwPopulation.Used(local);
@@ -1756,6 +1764,60 @@ void CheckResearchPanel()
 	Require(powerLabel == "#6" && powerTip.Contains("#6") && powerTip.Contains(PowerMan), "The PowerHouse Cancel label and tooltip must identify entry #6");
 	Console.WriteLine("QUEUE_POWERHOUSE_OVERFLOW PASS");
 	Console.WriteLine("QUEUE_PANEL PASS");
+}
+
+void CheckPowerHouseRouting(Actor selected, CPos goal, Actor sanctuary, CPos[] sanctuaryRoute)
+{
+	var cash = money.Cash;
+	var added = Spawn(PowerHouse, local, 12, 5);
+	techTree.Update();
+	// The engine registers the indicators at frame end, then updates their positions on the next tick.
+	Tick(2);
+
+	void CheckRoutes()
+	{
+		Require(selected.Trait<RallyPoint>().Path.SequenceEqual([goal]), "The selected PowerHouse must retain its destination");
+		Require(sanctuary.Trait<RallyPoint>().Path.SequenceEqual(sanctuaryRoute), "R must leave the existing Sanctuary route intact");
+		Require(added.Trait<RallyPoint>().Path.Count == 0, "A new PowerHouse must not inherit a global destination");
+	}
+
+	void Train(Actor producer, CPos exit, CPos destination)
+	{
+		Start(producer, PowerMan);
+		Tick(1);
+		var training = producer.Trait<PwProductionQueue>().CurrentItem();
+		Require(training is { Started: true } && training.Item == PowerMan, "PowerHouse must start fighter training");
+		Tick(training.RemainingTime + 1);
+		var unit = world.Actors.Single(a => a.Owner == local && a.Info.Name == PowerMan);
+		Require(unit.Location == exit, $"Expected PowerMan at {exit}, got {unit.Location}");
+		for (var tick = 0; tick < 400 && !unit.IsIdle; tick++)
+		{
+			Tick(1);
+			if (exit == destination)
+				Require(unit.Location == exit, "The new producer's unit followed another building's route");
+		}
+
+		Require(unit.IsIdle && unit.IsInWorld && unit.Location == destination,
+			$"PowerMan from {exit} must settle at {destination}, got {unit.Location}");
+		Console.WriteLine($"RALLY_POWERMAN producer={producer.ActorID} exit={exit} idle={unit.Location}");
+		unit.Dispose();
+		Tick(1);
+	}
+
+	CheckRoutes();
+	var target = map.CenterOfCell(goal);
+	Require(RallyMarkers().SequenceEqual([target, target]), "Show only the selected PowerHouse marker");
+	world.Selection.Combine(world, [added], false, false);
+	Require(RallyMarkers().Length == 0, "A new PowerHouse must have no rally marker");
+	world.Selection.Combine(world, [selected], false, false);
+	Train(selected, new CPos(13, 14), goal);
+	var newExit = new CPos(13, 5);
+	Train(added, newExit, newExit);
+	CheckRoutes();
+	added.Dispose();
+	Tick(1);
+	money.Cash = cash;
+	Console.WriteLine("RALLY_NO_GLOBAL_TRANSFER PASS existing=unchanged new=exit");
 }
 
 Actor Spawn(string type, Player owner, int x, int y) =>
