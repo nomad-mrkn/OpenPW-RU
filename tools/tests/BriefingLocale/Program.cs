@@ -202,14 +202,15 @@ static class BriefingLocale
 			(string)localize.Invoke(null, [mission, uid, text]);
 
 		const string Legacy = "2123456789abcdef0123456789abcdef01234567";
-		const string Wrapped = "3123456789abcdef0123456789abcdef01234567";
+		const string FlatId = "3123456789abcdef0123456789abcdef01234567";
 		const string Page = "First\nline";
 		const string Flat = "First line";
 		static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-		Set("modFluentBundle", "ru", Fixture.Replace("\npw-briefing-continue",
-			$"\n    .legacy-map-id = {Legacy}\n    .flat-map-id = {Wrapped}\n    .flat-story-sha256 = {Digest(Flat)}" +
-			$"\n    .story-sha256 = {Digest(Page)}\n    .story = Первая строка\npw-briefing-continue"));
-		foreach (var (version, id, page) in new[] { ("current", Id, Page), ("legacy", Legacy, Page), ("flat", Wrapped, Flat) })
+		var catalog = Fixture.Replace("\npw-briefing-continue",
+			$"\n    .legacy-map-id = {Legacy}\n    .flat-map-id = {FlatId}\n    .flat-story-sha256 = {Digest(Flat)}" +
+			$"\n    .story-sha256 = {Digest(Page)}\n    .story = Первая строка\npw-briefing-continue");
+		Set("modFluentBundle", "ru", catalog);
+		foreach (var (version, id, page) in new[] { ("current", Id, Page), ("legacy", Legacy, Page), ("flat", FlatId, Flat) })
 		{
 			Check(version + "-header", "Mod title", Labels(Name, id).Header);
 			Check(version + "-crawl", "Первая строка", Story(Name, id, page));
@@ -217,9 +218,25 @@ static class BriefingLocale
 		}
 
 		Check("unknown-crawl", Page, Story(Name, Other, Page));
-		Check("flat-wrong-page", Page, Story(Name, Wrapped, Page));
+		Check("flat-wrong-page", Page, Story(Name, FlatId, Page));
 		Check("legacy-wrong-page", Flat, Story(Name, Legacy, Flat));
 		Check("current-wrong-page", Flat, Story(Name, Id, Flat));
+
+		foreach (var id in new[] { Id, Legacy })
+		{
+			Set("modFluentBundle", "ru", catalog.Replace(FlatId, id));
+			Check($"ambiguous-header-{id}", null, Labels(Name, id).Header);
+			Check($"ambiguous-story-{id}", Page, Story(Name, id, Page));
+			Check($"ambiguous-flat-{id}", Flat, Story(Name, id, Flat));
+		}
+
+		Set("mapFluentBundle", "ru", catalog);
+		Set("modFluentBundle", "ru", catalog.Replace(".flat-story-sha256", ".unused"));
+		Check("map-cannot-supply-flat-digest", Flat, Story(Name, FlatId, Flat));
+		Set("modFluentBundle", "ru", catalog.Replace(".story-sha256", ".unused"));
+		Check("map-cannot-supply-legacy-digest", Page, Story(Name, Legacy, Page));
+		Set("modFluentBundle", "ru", catalog.Replace(".story =", ".unused ="));
+		Check("map-cannot-supply-story", Flat, Story(Name, FlatId, Flat));
 
 		foreach (var locale in new[] { "ru", "en" })
 		{
@@ -238,7 +255,7 @@ static class BriefingLocale
 					if (locale == "ru")
 					{
 						if (!FluentProvider.TryGetMessage(key + ".map-id", out uid) || uid.Length != 40 ||
-							!uid.All(Uri.IsHexDigit) || !seen.Add(uid) ||
+							!uid.All(char.IsAsciiHexDigitLower) || !seen.Add(uid) ||
 							!FluentProvider.TryGetMessage(key + ".story-sha256", out var hash) || hash.Length != 64 ||
 							!hash.All(char.IsAsciiHexDigitLower) ||
 							!FluentProvider.TryGetMessage(key, out title) || string.IsNullOrWhiteSpace(title))

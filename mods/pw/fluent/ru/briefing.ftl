@@ -1,3 +1,7 @@
+## .map-id and .legacy-map-id preserve line breaks and use .story-sha256.
+## .flat-map-id joins lines and uses .flat-story-sha256.
+## Hash the exact unescaped UTF-8 page before wrapping or translating it.
+
 pw-briefing-continue = { button-continue }
 
 pw-briefing-primitive-01-title = Оборона Сельбароса

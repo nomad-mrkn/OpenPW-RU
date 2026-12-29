@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using OpenRA;
+using OpenRA.Graphics;
+using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets;
+using OpenRA.Widgets;
+
+#pragma warning disable CA1050 // .NET looks up StartupHook in the global namespace.
+// The Null platform skips PwBriefingLogic. Mount the real widget for the opening frames only.
+public static class StartupHook
+{
+	public static void Initialize()
+	{
+		Game.AfterGameStart += () =>
+		{
+			var renderer = (WorldRenderer)typeof(Game).GetField("worldRenderer", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+			var world = renderer.World;
+			if (world.Type != WorldType.Regular)
+				return;
+
+			if (!Game.IsHeadless || Game.IsUncapped)
+				throw new InvalidOperationException("Use Game.Platform=Null with rendering enabled.");
+
+			Game.RunAfterTick(() => Ui.Root.AddChild(new Opening(world, world.WorldActor.Info.TraitInfo<PwBriefingInfo>())));
+		};
+	}
+
+	sealed class Opening(World world, PwBriefingInfo info) : PwBriefingWidget(world, info, () => { })
+	{
+		const int FirstLineMs = 1320 + 23 * 80;
+		readonly Map map = world.Map;
+		readonly string source = info.PageList.Single().Text;
+		readonly string sourceTitle = PwBriefingInfo.Unescape(info.Header);
+		long? firstFrame;
+
+		T Field<T>(string name) => (T)typeof(PwBriefingWidget).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(this);
+
+		public override void Draw()
+		{
+			base.Draw();
+			firstFrame ??= Game.RunTime;
+			if (Game.RunTime - firstFrame < FirstLineMs)
+				return;
+
+			var mission = Path.GetFileName(Path.TrimEndingDirectorySeparator(map.Package.Name));
+			var locale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE");
+			var russian = locale == "ru";
+			var key = "pw-briefing-" + mission;
+			var story = source;
+			var title = sourceTitle;
+			string caption = null;
+			if (russian && (!MapCache.UnknownMap.TryGetMessage(key + ".story", out story) ||
+				!MapCache.UnknownMap.TryGetMessage(key, out title) ||
+				!MapCache.UnknownMap.TryGetMessage("pw-briefing-continue", out caption)))
+				throw new InvalidDataException(key);
+
+			var page = Field<List<(Sprite Picture, string Text)>>("pages").Single();
+			var lines = Field<Array>(russian ? "translatedLines" : "storyLines");
+			if (locale is not ("ru" or "en") || page.Picture == null || page.Text != story ||
+				Field<string>("header") != title || Field<string>("continueLabel") != caption ||
+				Field<bool>("translatedStory") != russian || lines == null || lines.Length == 0)
+				throw new InvalidDataException($"Unexpected opening for {mission} ({locale}).");
+
+			Console.WriteLine($"PASS opening {mission} {locale} {map.Uid} lines={lines.Length}");
+			Game.Exit();
+		}
+	}
+}

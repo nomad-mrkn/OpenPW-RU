@@ -107,11 +107,13 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (!mod.TryGetMessage(key + ".map-id", out var current))
 				return null;
 
-			if (current == mapUid || (mod.TryGetMessage(key + ".legacy-map-id", out var legacy) && legacy == mapUid))
-				return key + ".story-sha256";
+			var preservesLines = current == mapUid ||
+				(mod.TryGetMessage(key + ".legacy-map-id", out var legacy) && legacy == mapUid);
+			var joinsLines = mod.TryGetMessage(key + ".flat-map-id", out var flat) && flat == mapUid;
+			if (preservesLines == joinsLines)
+				return null; // Unknown UID or conflicting package formats.
 
-			return mod.TryGetMessage(key + ".flat-map-id", out var flat) && flat == mapUid
-				? key + ".flat-story-sha256" : null;
+			return key + (joinsLines ? ".flat-story-sha256" : ".story-sha256");
 		}
 
 		internal static string LocalizeStory(string mission, string mapUid, string text)
