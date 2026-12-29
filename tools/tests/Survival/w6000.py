@@ -1,6 +1,6 @@
 """Run the Windows W6000 campaign gate with isolated, localized Content trees."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 import csv
 import hashlib
 import json
@@ -25,8 +25,21 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def final_states(log):
+    return re.findall(r"^Final state: world tick (\d+), sync hash (-?\d+)\.$", log, re.M)
+
+
+def hash_report(en_log, ru_log):
+    # A symmetric campaign loss fails survival even when the simulations agree.
+    en, ru = final_states(en_log), final_states(ru_log)
+    if len(en) != 1 or len(ru) != 1:
+        return "hashes=UNKNOWN"
+    a, b = int(en[0][1]), int(ru[0][1])
+    return f"hashes={'MATCH' if a == b else 'MISMATCH'} en={a} ru={b}"
+
+
 def check(log, code, mission, locale, policy):
-    final = re.findall(r"^Final state: world tick (\d+), sync hash (-?\d+)\.$", log, re.M)
+    final = final_states(log)
     if (code != 2 or len(final) != 1 or final[0][0] != "6000"
             or "TestTickLimit (exit code 2)" not in log or "Random seed: 45\n" not in log
             or re.search(r"campaign: (lost|won)|fatal lua|unhandled exception|out of sync", log, re.I)):
@@ -113,9 +126,15 @@ def main():
                 if (en != ru or orders != other or a["ftl"] == b["ftl"]
                         or a["yaml"] != b["yaml"] or a["lua"] != b["lua"]
                         or any((r["driver"], r["mod"]) != binaries for r in (a, b))):
-                    raise ValueError(f"Check inputs, orders or hashes: {en} vs {ru}")
+                    raise ValueError("Check inputs, orders and binary identity" if en == ru else "Sync hashes differ")
             except Exception as error:
-                print(mission, "ok=False", error, flush=True)
+                wait(pair)
+                try:
+                    report = hash_report(*((out / f"{mission}-{loc}" / "stdout.log").read_text(
+                        encoding="utf-8", errors="replace") for loc in ("en", "ru")))
+                except OSError:
+                    report = "hashes=UNKNOWN"
+                print(mission, "ok=False", report, error, flush=True)
                 continue
             writer.writerow([mission, 45, POLICIES.get(mission, "idle"), 6000, "TestTickLimit",
                              len(orders), en, ru, a["yaml"]])
