@@ -281,20 +281,29 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				description += "\n" + FluentProvider.GetMessage($"tooltip-tag-{tag}");
 
 			Label(name, 58, 9, width - Px(62), title, description);
+			void PortraitLabel(LabelWithTooltipWidget label, int row, string text, string tooltip)
+			{
+				// Center under the portrait, shifting long counters right only when they reach the panel edge.
+				var centeredWidth = 2 * portrait.Bounds.X + portrait.Bounds.Width;
+				var counterWidth = Math.Min(width, Math.Max(centeredWidth, Game.Renderer.Fonts[font].Measure(text).X));
+				Label(label, 0, 0, counterWidth, text, tooltip);
+				label.Bounds.Y = panel.Bounds.Height - (2 - row) * label.Bounds.Height;
+			}
+
 			if (health != null)
 			{
 				var key = actor.Info.HasTraitInfo<PwKillPointsInfo>() ? "kp" : "hp";
 				var limit = PwPlacedStats.HealthLimit(actor, health);
 				var caption = FluentProvider.GetMessage($"label-stat-{key}", "hp", health.HP, "max", limit);
 				hp.TextColor = HealthColor(actor, health);
-				Label(hp, -6, 61, Px(66), $"{health.HP}/{limit}", caption + "\n" + FluentProvider.GetMessage($"tooltip-stat-{key}"));
+				PortraitLabel(hp, 0, $"{health.HP}/{limit}", caption + "\n" + FluentProvider.GetMessage($"tooltip-stat-{key}"));
 			}
 
 			var mana = actor.TraitOrDefault<PwMana>();
 			if (mana?.Max > 0)
 			{
 				var caption = FluentProvider.GetMessage("label-stat-mana", "mana", mana.Mana, "max", mana.Max);
-				Label(mp, -6, 71, Px(66), $"{mana.Mana}/{mana.Max}", caption + "\n" + FluentProvider.GetMessage("tooltip-stat-mana"));
+				PortraitLabel(mp, 1, $"{mana.Mana}/{mana.Max}", caption + "\n" + FluentProvider.GetMessage("tooltip-stat-mana"));
 			}
 
 			if (actor.TraitOrDefault<UnderConstruction>() is { IsComplete: false } construction)
