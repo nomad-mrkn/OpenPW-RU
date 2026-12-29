@@ -1,3 +1,7 @@
+## .map-id and .legacy-map-id preserve line breaks and use .story-sha256.
+## .flat-map-id joins lines and uses .flat-story-sha256.
+## Hash the exact unescaped UTF-8 page before wrapping or translating it.
+
 pw-briefing-continue = { button-continue }
 
 pw-briefing-primitive-01-title = Оборона Сельбароса
@@ -7,6 +11,9 @@ pw-briefing-primitive-01 =
     Название: { pw-briefing-primitive-01-title }
     Цель: { pw-briefing-primitive-01-objective }
     .map-id = 5da10af5940d78ba18d06ea6c270c489773c8bd4
+    .legacy-map-id = 6f6e7a22e542434c9eae2fcf568e191a329e3156
+    .flat-map-id = c5eb7c0b3e7f8dfd7133b4ba0a0b3cb1d2264c80
+    .flat-story-sha256 = 7e4002197af5d84606e80f6acd4acce7361830f70713524eadf69f6e7e211eec
     .story-sha256 = 2afa7c80597455041436d5ef01247822e20e6d62b73814d316ecbcab4ba40dc0
     .story =
         Когда Ярмин стал вождём, на Юрском острове воцарился мир. Но вскоре мертвецы стали оживать. По всему острову бродили неведомо откуда взявшиеся скелеты. Первобытных охватил ужас.
@@ -22,6 +29,9 @@ pw-briefing-primitive-02 =
     Название: { pw-briefing-primitive-02-title }
     Цель: { pw-briefing-primitive-02-objective }
     .map-id = 87d66a98eaa605a185b8b5227e14de6504190ad1
+    .legacy-map-id = 255765e23c5d2305ec0e9d6c1ab3325405a822a9
+    .flat-map-id = 027479c69b2f8f5a085eb18a7a032b5734c4409c
+    .flat-story-sha256 = cec97de375efd318074df07dc817b174c9f343911b4eb3ad05bba36321e7a462
     .story-sha256 = f60796fdb01819e827e6f31f7a8958e8f85f8d924b9c3809f55d6aca2669cecd
     .story =
         1462 год по календарю первобытных.
@@ -41,6 +51,9 @@ pw-briefing-primitive-03 =
     Название: { pw-briefing-primitive-03-title }
     Цель: { pw-briefing-primitive-03-objective }
     .map-id = f37a94b7f49802c81fb1f5ef004d36b2674702e9
+    .legacy-map-id = 9c32fb58278593c55ed34265d36480cd7d408cdc
+    .flat-map-id = 51db2ade29d6fb9ee3edc0dd060627bf92712bd4
+    .flat-story-sha256 = 671d1ebc08d34f5dbfef2b2a9bda4196646eb64577d71eb37c4ee0a3045e50e0
     .story-sha256 = b8b012f49bbfad3dd1200d1d0e7c3365470f8971c7e33ee49b907e3b504f1ed7
     .story =
         1465 год по календарю первобытных.
@@ -58,6 +71,9 @@ pw-briefing-primitive-04 =
     Название: { pw-briefing-primitive-04-title }
     Цель: { pw-briefing-primitive-04-objective }
     .map-id = 4b197b2bda4433e71a558ca736a8b07297eee2e9
+    .legacy-map-id = 33245650b9c63ac2770da6b127ccab4829552476
+    .flat-map-id = dda6a8e7535372f7b7aa7049d681388aa69b2a6b
+    .flat-story-sha256 = b0ee6127dd256f7f9acdb07c5a7e68c04aa90f11e813b2e1daa462d9343de818
     .story-sha256 = 27dbc42a952faf48e4cbb9ba32b89d735faf3e4440dd81fb6cf8fda339a536e1
     .story =
         1467 год по календарю первобытных.
@@ -79,6 +95,9 @@ pw-briefing-primitive-05 =
     Название: { pw-briefing-primitive-05-title }
     Цель: { pw-briefing-primitive-05-objective }
     .map-id = c66f96d9d235d73cb62d8ffb6698a1f007f7868d
+    .legacy-map-id = ce6665957e94347a3455c5e23b9ec0a2108295a2
+    .flat-map-id = 791768cad520566dc41033a5411b7380b373f9b4
+    .flat-story-sha256 = 6cc21383fab6d332f2923d695fdbed4877d69acdf9a50ab23853359de1122964
     .story-sha256 = 3eefb106d71f38f3600910c73e81e1f11e7be5a3afa47778baca1beb70aca5e0
     .story =
         1470 год по календарю первобытных.
@@ -96,6 +115,9 @@ pw-briefing-primitive-06 =
     Название: { pw-briefing-primitive-06-title }
     Цель: { pw-briefing-primitive-06-objective }
     .map-id = 4ede8bff43d6a2a1834e8b0a94b71c7f6641fce6
+    .legacy-map-id = af1f0a3f55bacb140d434bcb8f4c5bdc51fb3567
+    .flat-map-id = 56f9771f4f3ff91aa306775860f8788939560068
+    .flat-story-sha256 = 2947d6232074d6d21cc6d260ed87472a3962d4495827018424556017a8c12b90
     .story-sha256 = d10cd6655c44279db63c1461591c2499b8607414eba4d56d25c431cd6360e539
     .story =
         1476 год по календарю первобытных.
@@ -118,6 +140,9 @@ pw-briefing-primitive-07 =
     Название: { pw-briefing-primitive-07-title }
     Цель: { pw-briefing-primitive-07-objective }
     .map-id = 2779725090cc355362b82303a986c0f1353c0a7b
+    .legacy-map-id = a992f0e268947e1d8bdd34bd8888535168480664
+    .flat-map-id = b7a519cf6a3ed863edd6525196f21d84926c9d6a
+    .flat-story-sha256 = 327bc58d70b6df66f269eacd6b6872839368c2d7bf3dc1b733ae5c3afa362b21
     .story-sha256 = fb6be169e5edec18213b6dd329f0d9745412ea2eadce98631b81e91ff2c0eca4
     .story =
         Земли первобытных простирались на юго-западе до Бимарса, на севере до Сельбароса, на востоке до озера Грёз, а на северо-востоке через ущелье Теллма до самой Карбиллы.
@@ -142,6 +167,9 @@ pw-briefing-primitive-08 =
     Название: { pw-briefing-primitive-08-title }
     Цель: { pw-briefing-primitive-08-objective }
     .map-id = 23308e8ada9f4944519cc6f9023c07aef669c998
+    .legacy-map-id = edeb4490757871e6b3cf5d14434547e045f0fda0
+    .flat-map-id = 32fb6a7090cdac71a0649424ccb8111b5d824d66
+    .flat-story-sha256 = 6940343a6c25e265eeaa2bb8a2af8c616849a20a1a669acad8fb596c6d9f50a6
     .story-sha256 = 82db55b4d9cc8ed15997f8fdd400294878c10487df1b723a535ba01bbf6c6db6
     .story =
         К тому времени, когда Аль-Фатр стал вождём, Бимарс уже почти двадцать лет был главным опорным пунктом этих земель.
@@ -159,6 +187,9 @@ pw-briefing-primitive-09 =
     Название: { pw-briefing-primitive-09-title }
     Цель: { pw-briefing-primitive-09-objective }
     .map-id = d769de3eae8e1a8f9327a8185bfc161d2b977199
+    .legacy-map-id = ede6b4d7acbc6f53d2052cfc202f363ead5aff0f
+    .flat-map-id = dd6b1c51a4b3d177129c0a997c6add43d6a17ccf
+    .flat-story-sha256 = d1ceb541387f53e25da6c19606dce47081930b833ad2645b83a201cf5fa37df5
     .story-sha256 = a29333382454240ff86a0b539a3da8edb44402df2e0bf3812c7a1c62662df894
     .story =
         1487 год по календарю первобытных.
@@ -178,6 +209,9 @@ pw-briefing-primitive-10 =
     Название: { pw-briefing-primitive-10-title }
     Цель: { pw-briefing-primitive-10-objective }
     .map-id = f60899c6920caa4fdc4bb8aff16884cc078f091d
+    .legacy-map-id = 77612c62570e69e14a9230280ef18f0ee51b2954
+    .flat-map-id = 0987d7786916c8a0e08934320b2c7673139e45b4
+    .flat-story-sha256 = 7d786e4d9ddd937c173af38fe00bfe423e104423b4438901522eab151c61d67f
     .story-sha256 = 9e20720ad9842e51ab9dd4b7588f9a6ca5a5b1f6624722597d40d289c03340a3
     .story =
         Ещё в те времена, когда неумелый вождь Ярмин правил несколькими областями Юрского острова, в Барсму жил мудрец Исайя, духовный наставник Аль-Фатра.
@@ -199,6 +233,9 @@ pw-briefing-primitive-11 =
     Название: { pw-briefing-primitive-11-title }
     Цель: { pw-briefing-primitive-11-objective }
     .map-id = 3a7fb7cda050f02160559e2a2791d1506bf67490
+    .legacy-map-id = a431c115bd40fc988b55799312920009295ff313
+    .flat-map-id = f31dd3fef1f1d686a8ee3884bdfa18b2a10b3e6e
+    .flat-story-sha256 = a123dff4e11a98248f104840a6275cf0b914ac09e2f3c4ddc391dbfaa6904bf8
     .story-sha256 = e1c006a046a6629a395318d8b64bb123accf70aa10e2416d6fbb983c38391908
     .story =
         Перед смертью Исайя открыл Аль-Фатру тайну Юрского меча, что хранится в Ломите, в Натамье. Тот, кто завладеет мечом, сможет править миром.
@@ -222,6 +259,9 @@ pw-briefing-primitive-12 =
     Название: { pw-briefing-primitive-12-title }
     Цель: { pw-briefing-primitive-12-objective }
     .map-id = 305df434b5e14a62fda635850d5d57c742a263d6
+    .legacy-map-id = d94f78892c48576a9b50b2024e8206232faa820e
+    .flat-map-id = 433f171cd745984e588d4e7259ca439cf3ee9964
+    .flat-story-sha256 = 2ec32e50ed3118cba0eb5908a5708c84845281b1f5a16ab4d596348b52b2cfec
     .story-sha256 = acdf5b4b61d2276ff06752ae2da46ed1ab7b1ec7d14668a71fcdb71d2df91d34
     .story =
         Гибель трёх вождей ввергла эльфов, тираносов и демонов в смятение. В каждом из трёх племён предводители разбились на враждующие группировки. Распри грозят погубить все три народа.
@@ -241,6 +281,9 @@ pw-briefing-elf-01 =
     Название: { pw-briefing-elf-01-title }
     Цель: { pw-briefing-elf-01-objective }
     .map-id = 7f584020ce0a1ba95dbbaedf07c664b4ed832c75
+    .legacy-map-id = dd0e0fdf4c4b054e656b95106c48d6023b0372e5
+    .flat-map-id = 99a3739761ef6e33483b33a262a2925906ef117a
+    .flat-story-sha256 = 20d8e51d3469279fd317749a14073cc5a2e49b7edf5b6f3e27414fa0268c1ba6
     .story-sha256 = 2422bdadacfbe541bb3f80d564b7b3841b0b225239f296e40dfc444dbe734540
     .story =
         1457 год по календарю первобытных.
@@ -258,6 +301,9 @@ pw-briefing-elf-02 =
     Название: { pw-briefing-elf-02-title }
     Цель: { pw-briefing-elf-02-objective }
     .map-id = 407b54abf4589495e43be41c3729fa71437342bc
+    .legacy-map-id = 6c7570ba764a7ea50b2ccc20a190c51ec387b6b0
+    .flat-map-id = 3609962bb6c64f90a4b3973c809a952240934807
+    .flat-story-sha256 = 20bc187ae7a8f38430ce8a4b6a5aee41d377aab94519d675002408f2af9af16f
     .story-sha256 = 2f5a0b2fcf308403dccc658ffdb70527e6cce36fbaf77f47ed0687e60dcb9b50
     .story =
         С острова Эльборуа демоны распространили свою власть на Барсму и Нусакаму к северо-западу от Юрского острова. Захватывая земли первобытных, вождь демонов Дэка приказал бесам из леса Прайд напасть на эльфов.
@@ -277,6 +323,9 @@ pw-briefing-elf-03 =
     Название: { pw-briefing-elf-03-title }
     Цель: { pw-briefing-elf-03-objective }
     .map-id = b696da83ba0eb0f3dd5117a9b35fd9bb5e60a2ca
+    .legacy-map-id = 79fd76bdbfbba41f41694235fb8710aa2cf03027
+    .flat-map-id = a3849c3f64a5f910c88522b83fd594f0870d37aa
+    .flat-story-sha256 = 79b7c233e55b6394fdd419fdb09f1cd3ec17e7de5b559cdd3775bb7eace9690f
     .story-sha256 = 15f812c09e41ba01f2648bd7c3a2fff5071fbde1d20fb95d5584b169afbb13a6
     .story =
         Из-за козней демонов в селении первобытных вспыхнула эпидемия. Новый вождь Аль-Фатр отправил Нетууку к эльфам за лекарством.
@@ -303,6 +352,9 @@ pw-briefing-elf-04 =
     Название: { pw-briefing-elf-04-title }
     Цель: { pw-briefing-elf-04-objective }
     .map-id = e8930f08b0cdb6aded84b25c8bf10c0794468a5c
+    .legacy-map-id = 409622eb92aaf5a2523221ecb44ee47e97cbb38d
+    .flat-map-id = 68b6bad02436f64bd757aca03ebded2f2c30d4ed
+    .flat-story-sha256 = 39c635991acf018e422671b26b28a99ae3f9cca827148982edf4434348f5191e
     .story-sha256 = d8ad38fb0b12abdda1765b0afc2164481abb69874d0850dcdf401c48b16b9635
     .story =
         1469 год по календарю первобытных.
@@ -320,6 +372,9 @@ pw-briefing-elf-05 =
     Название: { pw-briefing-elf-05-title }
     Цель: { pw-briefing-elf-05-objective }
     .map-id = f528275704db4d6bf9d0d7f33b4c344dfd449816
+    .legacy-map-id = a96ad3cfb951db3c39a9871606edcb8bd88c57ef
+    .flat-map-id = d73b772fdf611cb5489c0dda27a5ddd6bd832360
+    .flat-story-sha256 = 85e259f5726b8140f68159d7d287b900c3149f01ec90bac56d0f62535d662630
     .story-sha256 = e77600635b14965ed3e8b04cea1422c996194c67eb2717dc3083dc7efedff8de
     .story =
         Любимым развлечением тираносов были грабежи. На раны, полученные в битве или на охоте, они не обращали внимания. Лекарств и целебных чар не хватало, и однажды среди тираносов вспыхнула смертельно опасная болезнь.
@@ -347,6 +402,9 @@ pw-briefing-elf-06 =
     Название: { pw-briefing-elf-06-title }
     Цель: { pw-briefing-elf-06-objective }
     .map-id = d6ce89f4d76833979e9f57c884123f0d654cb746
+    .legacy-map-id = 4026404e565a6d075fa8e2cf19e4fc7ce6e2f0bc
+    .flat-map-id = 008ffe2a7bf9b2594d87abb98bba5e40514792f8
+    .flat-story-sha256 = 15f5cd3eb68a7eb922991e60c2ceb9b8aa491a0f6ebdf3f40d47b91d98abe45e
     .story-sha256 = 4dd4f7e41ed38a8eaa9d2a43a795a0dcfcb9891a1380340e5b93ffe6e65ca4f3
     .story =
         На охоте за динозаврами у тираносов есть преимущество. Они чувствуют настроение своих несчастных сородичей и легко подчиняют их своей воле.
@@ -366,6 +424,9 @@ pw-briefing-elf-07 =
     Название: { pw-briefing-elf-07-title }
     Цель: { pw-briefing-elf-07-objective }
     .map-id = 77bf76ab04e6acf5dc4150814d1f3a79751316b1
+    .legacy-map-id = a82bf2e6e5f622a322820aa74bac3f6dd21dce7c
+    .flat-map-id = fe82b16dc0fec3b97afec31beb1a83659c2d9b9e
+    .flat-story-sha256 = 5b847e2cdb61beb900d25e5bac10b6004950e969fc730346e0decba82521ce8f
     .story-sha256 = 6ff0f8ea7e207772127c58780acf9bd7480c0fd847b06cfe55af4c7e6537e71f
     .story =
         Ядовитое растение источает смертельно опасный аромат, вызывающий привыкание. Как только жертва теряет способность двигаться, растение заглатывает её целиком и переваривает целые сутки.
@@ -393,6 +454,9 @@ pw-briefing-elf-08 =
     Название: { pw-briefing-elf-08-title }
     Цель: { pw-briefing-elf-08-objective }
     .map-id = aa836688d249d00c1018b667778ffe92149d7183
+    .legacy-map-id = 82d7899be9be5210255cd07d46ec4db297dc2474
+    .flat-map-id = 8c3e7ccc21091fe44f7c8bad68227d398574a624
+    .flat-story-sha256 = 1181ce50d8c3cf3d023fd6e9290522001a41e147504775cb15522e346e875a86
     .story-sha256 = ff2ee639764d385908d38f66a74ca35b0e36cb8b0a500d0173356a8ea763ed90
     .story =
         1484 год по календарю первобытных.
@@ -414,6 +478,9 @@ pw-briefing-elf-09 =
     Название: { pw-briefing-elf-09-title }
     Цель: { pw-briefing-elf-09-objective }
     .map-id = 2064535a9b238fa7cb07553f0d7ac28ce531acb3
+    .legacy-map-id = b917980d65eb8924487ef8476a873ca3ed074f3d
+    .flat-map-id = 6e6bc60eaf2b2ded1c73e946520c0dcc6b2c2114
+    .flat-story-sha256 = 2c42f0dce3b88fdb127baea9c2f3a952b8e86c50c553565f78fe246506668ba0
     .story-sha256 = 6815cd906641cc5527eebba8cf28cf4b73780bebef23b03c3a3fe3e8e693feef
     .story =
         1490 год по календарю первобытных.
@@ -439,6 +506,9 @@ pw-briefing-elf-10 =
     Название: { pw-briefing-elf-10-title }
     Цель: { pw-briefing-elf-10-objective }
     .map-id = 52ba2d99ef07224fb77e3755d0823a46015cf874
+    .legacy-map-id = 46661185d23790914ce4dc64755195c6ac33767a
+    .flat-map-id = 40a5da32d4a7e4b8f717ed332ecbed062531459b
+    .flat-story-sha256 = 5ac83d279da3bc8ef7f0c112b140718b4991d11eead5e7619cc7dd2806dddffc
     .story-sha256 = e8e7821295512a755e1ebc60d5ebd370866d86ff082608b7fc45f7cecdf45e7a
     .story =
         1493 год по календарю первобытных.
@@ -462,6 +532,9 @@ pw-briefing-elf-11 =
     Название: { pw-briefing-elf-11-title }
     Цель: { pw-briefing-elf-11-objective }
     .map-id = 21399958cf0996af423a089748d3f35e4f5ac331
+    .legacy-map-id = f3bfbefaa420cb8a905d56e4486f67d6bfe6f2d6
+    .flat-map-id = 4b6f2daa04b261e6e13536d7864b779fe73c795a
+    .flat-story-sha256 = bf0c4213c00a35476cd9bd96ae3e251b89c0661971779500cf5c1bd7de4bfd07
     .story-sha256 = 317f597e171a6aa348189cf20cff8531f39f184ae17ea76e32023de6fbe5cd4d
     .story =
         1495 год по календарю первобытных.
@@ -479,6 +552,9 @@ pw-briefing-elf-12 =
     Название: { pw-briefing-elf-12-title }
     Цель: { pw-briefing-elf-12-objective }
     .map-id = 7fe82b82e7feccf1af469cb01b0030236926fff6
+    .legacy-map-id = 503ad08aa2fd3827ea49690cec2a6f01c2fe1900
+    .flat-map-id = a7ed5c3ffdc7b0155c3840aa6faa219e250980e3
+    .flat-story-sha256 = 89536b73a22159a3f3cc7e646af7ca631a60c2c5b28923b1c91b54f2052b6925
     .story-sha256 = 40493799f92b82838a3d3ea42c900a480a50ba7a4db8a5805d01a2708a287cc6
     .story =
         1499 год по календарю первобытных.
@@ -502,6 +578,9 @@ pw-briefing-tyrano-01 =
     Название: { pw-briefing-tyrano-01-title }
     Цель: { pw-briefing-tyrano-01-objective }
     .map-id = a9eec2915a7f205e9ce639d5006564a17dba9511
+    .legacy-map-id = 4f1c1df868c32fcddabe6c4f6c3b2feb112f7901
+    .flat-map-id = 5762566f68701c3490bcfff3ad09f848f2584389
+    .flat-story-sha256 = 9ad9c9fc8ad5216299718b93844be6425c4cc274715942864606e9dd594000e3
     .story-sha256 = 4341d4b98ada4ea45982674834be979e4fdb49f018ce6e8b00eac5200d994dc4
     .story =
         Среди динозавров-мутантов Эйсир с рождения выделялся острым умом и наблюдательностью. Он не мог смириться с тем, что демоны держат его народ в рабстве.
@@ -519,6 +598,9 @@ pw-briefing-tyrano-02 =
     Название: { pw-briefing-tyrano-02-title }
     Цель: { pw-briefing-tyrano-02-objective }
     .map-id = ec75cbdeb79711688ae4021aae0cc0e0db0befcb
+    .legacy-map-id = 6817f4e7d92438d308f7b821892f45e36020bb72
+    .flat-map-id = a0ce412e39654680bf113d14b97332276d2ad14e
+    .flat-story-sha256 = 546f77ce50d986178b36377cc6cb09a87766bfbfb3205a1d792a014614643be4
     .story-sha256 = f8c1b12b3074ccdcebfc9aca0d3b944ca87440bbbc5b6bccda8978fe52499c5b
     .story =
         После побега тираносам пришлось туго.
@@ -536,6 +618,9 @@ pw-briefing-tyrano-03 =
     Название: { pw-briefing-tyrano-03-title }
     Цель: { pw-briefing-tyrano-03-objective }
     .map-id = 5f94face3284f7544252fd423d87f62bf04986b8
+    .legacy-map-id = 380b90666db9d33e24f9169ec9887f888c6c1eec
+    .flat-map-id = 0964b18017e7f3c81c49959768b27b448bd55a16
+    .flat-story-sha256 = dbe76b517e851cac7d98af436136e7b6ece2b075938a37c90d2ac54056639a7b
     .story-sha256 = 7cd5feaa93d69cbf8d7f8a845c41c994d1bdf7cdcf396b9996ca43df0d958293
     .story =
         С каждым набегом демонов тираносов становилось всё меньше. Эйсир больше не мог смотреть на это сложа руки. Первым делом он приказал построить кузницу.
@@ -553,6 +638,9 @@ pw-briefing-tyrano-04 =
     Название: { pw-briefing-tyrano-04-title }
     Цель: { pw-briefing-tyrano-04-objective }
     .map-id = 36e32327891ec2da5ce761011f2757e4d931ce51
+    .legacy-map-id = e4d0f4137d08f4ba476d99a23000ef64af815315
+    .flat-map-id = e694294145ddfaef92b41fa86fb0bfeb2b46bc2a
+    .flat-story-sha256 = e9246a650e773a71c63097ec8b709a296afa42b9aedb59ed3b2ca22554540433
     .story-sha256 = e8b7951a3c2f020f55d9233a940c8a272314566fd52c01847dcaea4abaddbbb3
     .story =
         Тираносы боготворили Пика-тирана. Этого исполинского тираннозавра они почитали за безрассудную отвагу, ненасытность и невероятную силу.
@@ -573,6 +661,9 @@ pw-briefing-tyrano-05 =
     Название: { pw-briefing-tyrano-05-title }
     Цель: { pw-briefing-tyrano-05-objective }
     .map-id = 7e5b5a9a2161c12dbe99207b2b508af0ad8af0e8
+    .legacy-map-id = b59421645efd2353d3c4654258768995204926ac
+    .flat-map-id = 019e0da7b630909c7f6b2f062bcaae06fc46c47e
+    .flat-story-sha256 = 1e93925e9f9938610845a0bd073a48366606d662db299ed176c551a7499d1ea5
     .story-sha256 = f7591140aac744cf10b22bcc4118d8706639df9442cdf6dda070dbec8c2e29e0
     .story =
         После захвата леса Разниэлла боевой дух тираносов был высок как никогда. Эйсир помнил унижения, которые его народ терпел в рабстве у демонов. Теперь, когда воины рвались в бой, настала пора отомстить.
@@ -594,6 +685,9 @@ pw-briefing-tyrano-06 =
     Название: { pw-briefing-tyrano-06-title }
     Цель: { pw-briefing-tyrano-06-objective }
     .map-id = 14af41e9f248d0dd0f8632e6bfc21a053688f4c4
+    .legacy-map-id = f9ba656e6b8c4a7178d664b2a043c1cede74ebb1
+    .flat-map-id = 9927ff7c09dd37bfa5fad9032a4b3b6b097be85e
+    .flat-story-sha256 = 9f9f3a0b890d64e3595f5c1e98ecab5506fb925f1423e7c0d117279e4cbd8133
     .story-sha256 = a60693fa1cbf7e5dad7b90e225829764900203162d5ef5d9ecf92f7bf628e2dc
     .story =
         1480 год по календарю первобытных.
@@ -615,6 +709,9 @@ pw-briefing-tyrano-07 =
     Название: { pw-briefing-tyrano-07-title }
     Цель: { pw-briefing-tyrano-07-objective }
     .map-id = 3460fa472699db4ed46e97ee098ee0d37df8b565
+    .legacy-map-id = 6c1b7737066be3d495e3f55dd3f38ae1107af38c
+    .flat-map-id = 780d29e1a28463b11d3b9e93cf6a00cb2f29c4ca
+    .flat-story-sha256 = af1c68bd993a88ae7ca7b76cf17087dddaff39f81ad79370870d2a3487168ce3
     .story-sha256 = 2ed29a773af03e2bac803cca97fc8c649589b57be6f27a555d8ad59bee629966
     .story =
         Сородичи презирали велоциса Раттуса за слабость и неумение сражаться. Они то и дело поднимали его на смех. А по ночам за селением следил разведчик первобытных Танггарр. Его племя поручило ему захватить Эллеркаст.
@@ -652,6 +749,9 @@ pw-briefing-tyrano-08 =
     Название: { pw-briefing-tyrano-08-title }
     Цель: { pw-briefing-tyrano-08-objective }
     .map-id = 2f2210274bf553a28ba25accb64b9954ab18b045
+    .legacy-map-id = e527285e399529902868348664e62d23d015f79c
+    .flat-map-id = fae1911e3f5229cbf2705da290e2a37919dc6246
+    .flat-story-sha256 = 1da414274826260042c01a11727a2b307897f69ab8c22bc4ed5993636692cbea
     .story-sha256 = 6f608377848b1590359256b31dbba202d6a7a874a1f4420d87f6ead11535f63b
     .story =
         В битве за Эллеркаст Эйсиру спас жизнь Эстулра, воин тираносов, известный своей жестокостью. Вождь щедро наградил его и сделал своим любимцем.
@@ -676,6 +776,9 @@ pw-briefing-tyrano-09 =
     Название: { pw-briefing-tyrano-09-title }
     Цель: { pw-briefing-tyrano-09-objective }
     .map-id = dac83ad1da82903e77defc0f979e0e30680bf936
+    .legacy-map-id = ac104e3dde6ffcc470fc392649f4eaaefd55d405
+    .flat-map-id = e98b4c2e40e91a2a4cd5762aeb3600e052990020
+    .flat-story-sha256 = e5d7a7f58075515448e587d0b03d4f021536b88266d00cd7423bc933a9c55709
     .story-sha256 = 4df5909ea15faf14df76cb3879ae873798543f9fb1bce2c06f9312c0a092c942
     .story =
         В рядах тираносов было много опытных воинов. Теперь с этим племенем считался весь остров.
@@ -695,6 +798,9 @@ pw-briefing-tyrano-10 =
     Название: { pw-briefing-tyrano-10-title }
     Цель: { pw-briefing-tyrano-10-objective }
     .map-id = f146f29a7ba0bbf6ce83a9bde775ac045382d253
+    .legacy-map-id = 04d55d1ca41c5a2ca052c0c159318bd6ff34d334
+    .flat-map-id = 319cf6a24210c1dbe17e9056fc012fbff548a650
+    .flat-story-sha256 = ec8e86343f3d64c305ad88bb447791ec3e75e29d8638f0d63c9272cb2423d2b8
     .story-sha256 = 5d12f3fcc9461cd7ba3657c83774357e7fb64b2449969d6f666499a68fcf8dc7
     .story =
         Чтобы противостоять растущей мощи тираносов, герои всех племён разошлись по острову. На охоте они набирались сил и оттачивали своё мастерство.
@@ -710,6 +816,9 @@ pw-briefing-tyrano-11 =
     Название: { pw-briefing-tyrano-11-title }
     Цель: { pw-briefing-tyrano-11-objective }
     .map-id = ea6f43d5df80d8059cc68037df68f24c335ce02e
+    .legacy-map-id = 36bb5f3df46a7a7c12b9b22a8572d4a80e431e04
+    .flat-map-id = 6ea012dccb5b7120ca386ebbd2483f7a6504e006
+    .flat-story-sha256 = d6f6f13a5687c6bc6d01505d7e2da7f6fe32fb8c5d250f57e149bcdf9f607209
     .story-sha256 = 4464ee277baf891a8bc18d5b73d0c507f78e4c8a6cfc31d1a2cf053c3545f882
     .story =
         1496 год по календарю первобытных.
@@ -730,6 +839,9 @@ pw-briefing-tyrano-12 =
     Название: { pw-briefing-tyrano-12-title }
     Цель: { pw-briefing-tyrano-12-objective }
     .map-id = 85ad461c31207dc08bbda1d365154693bc0c0747
+    .legacy-map-id = cefaf7c94ac4d794ee809f116c9471ca9eaa17a4
+    .flat-map-id = 087e42ff7b160d4290b137ac2f851a4f915da0c5
+    .flat-story-sha256 = bdcfe98aa6400d40bc9e96487649254620d64a1cb9a3b4fc867db4dfcde6d825
     .story-sha256 = c9285bccee37b5be5085a2633729c3d13810c95f8166afb8751a537b106c3db0
     .story =
         После победы на острове Эльборуа тираносы зажили в достатке. Земля была плодородной, а в лесах водилось вдоволь дичи.
@@ -749,6 +861,9 @@ pw-briefing-demon-01 =
     Название: { pw-briefing-demon-01-title }
     Цель: { pw-briefing-demon-01-objective }
     .map-id = 99a09b9c19c6bf0c8430a9664d2af84690d6f574
+    .legacy-map-id = 5033e2765f77ebf82d53a7adfa244beae3483b2f
+    .flat-map-id = 0091c59ce3b28355bba413eab76fb08aed7541ca
+    .flat-story-sha256 = 210e5c7ba25752c6785b9521783a956e65a1bf219b7c2ec39fd4ce09856d9b89
     .story-sha256 = 39d98d8dac6aeb2723e30effe2326674f53c629370e412292a867f27c070d254
     .story =
         Легенда континента
@@ -772,6 +887,9 @@ pw-briefing-demon-02 =
     Название: { pw-briefing-demon-02-title }
     Цель: { pw-briefing-demon-02-objective }
     .map-id = 19c2c127fc72a007d7bc8f03c5c251591cd2c2f7
+    .legacy-map-id = 7f1b308c546d91f9fa8f5bc38650538e171936e5
+    .flat-map-id = 99d528561df37deb05f9162d62de3fd560ec52e7
+    .flat-story-sha256 = 794281caf6e0a8d23554b7e0f5820e30b63a981574623fa35e11f963affd87a7
     .story-sha256 = 636d6e31d5b265fbb5d5b46202b802f54dec747f46c706a23e64fdf949515b63
     .story =
         932 год по календарю первобытных.
@@ -796,6 +914,9 @@ pw-briefing-demon-03 =
     Название: { pw-briefing-demon-03-title }
     Цель: { pw-briefing-demon-03-objective }
     .map-id = 2da4c02064ed65d3e609fb7eba3871dce064b6e7
+    .legacy-map-id = fee81756d3e118162264021920aa6c588f304cef
+    .flat-map-id = 35702e9692094a47e7013019fb325d85029d22f5
+    .flat-story-sha256 = a501ea0ebf51687a82f0d72b0c20575ea022f18ed10f2ff2c037157f660ae0b3
     .story-sha256 = 438f4dd31ae62f322eff1e7aba009c3cd8e123c5d7f1958471291aeee87e4d01
     .story =
         1460 год по календарю первобытных.
@@ -813,6 +934,9 @@ pw-briefing-demon-04 =
     Название: { pw-briefing-demon-04-title }
     Цель: { pw-briefing-demon-04-objective }
     .map-id = 7f2cf642e6d1818ce59743d2eaf80bd3d976cf06
+    .legacy-map-id = f48cf2c694152f781e00db322234602d6cdf2c00
+    .flat-map-id = cbc64e473403a6f449940f9a454b318b72cbc3f3
+    .flat-story-sha256 = 9ebc400e9d9a435263137fe051219da59e929e2ef847d714298b4e91d9575a35
     .story-sha256 = 286d0780b7159f17971e64013044b715403e7a1c542d274277db4caae674dde6
     .story =
         1464 год по календарю первобытных.
@@ -835,6 +959,9 @@ pw-briefing-demon-05 =
     Название: { pw-briefing-demon-05-title }
     Цель: { pw-briefing-demon-05-objective }
     .map-id = 8c83716189f8835cb2067b5af7f478a22bffdaee
+    .legacy-map-id = 145c520288fb428aa7c4eaef4fabca15f689c318
+    .flat-map-id = 271c78368d1faaddf87030ea203b152ae42629f2
+    .flat-story-sha256 = 8d16e614e6c23e33dc71510a445f19cc362675f23209d77c8e5e75c0dbdbd572
     .story-sha256 = fbeda7b857f710ea571e9ff9c61fd9e446af0037451a8bfa95a1276429e63fef
     .story =
         1462 год по календарю первобытных.
@@ -855,6 +982,9 @@ pw-briefing-demon-06 =
     Название: { pw-briefing-demon-06-title }
     Цель: { pw-briefing-demon-06-objective }
     .map-id = 0462f6051099d96a608f275bf1acec38c5a8380c
+    .legacy-map-id = 68764c68901ebea7875f4be3a56d7939aee917c2
+    .flat-map-id = d347df6e1cab15ecec4ed9a709ba4acb677c98d1
+    .flat-story-sha256 = 7e4146d4f1c5f34d541fc8639bd108b2be2df051d59c31096d21dd1055d695be
     .story-sha256 = edcd3abe40b1ccacb9b2a265efeeb10db036dc5e39083a24defe2be1162a744e
     .story =
         1467 год по календарю первобытных.
@@ -876,6 +1006,9 @@ pw-briefing-demon-07 =
     Название: { pw-briefing-demon-07-title }
     Цель: { pw-briefing-demon-07-objective }
     .map-id = e1ebd10fd8243cdf1fc7d779297f950d8a2bb7c4
+    .legacy-map-id = 1b33704b64fbcd429bd654e4308eec43127b61a7
+    .flat-map-id = 61596ff84b8322a85f52bc024f0608af1d273844
+    .flat-story-sha256 = 1e07e6277cd7cd5fb195cab327561374cbff108f76f313fe257c6b1f5c825c7a
     .story-sha256 = e9714490af8bde3594c50afb5dc2eb92a5d62e5480691e7f652a80a9d01b12ff
     .story =
         1468 год по календарю первобытных.
@@ -898,6 +1031,9 @@ pw-briefing-demon-08 =
     Название: { pw-briefing-demon-08-title }
     Цель: { pw-briefing-demon-08-objective }
     .map-id = 1d6e37ca35c3a3750426d72d6dcc3cd654b83417
+    .legacy-map-id = 369af3713dfe3536fd996ae6056354705410c8ac
+    .flat-map-id = 1d9f8530574f405ec4ba06803525f0c5fa5310c9
+    .flat-story-sha256 = 533f519d533db8ca97b240c32278e994d96d88b50e31bd1f84822fb2b7079997
     .story-sha256 = f92717d6ab01a885b960aca31a0a96fdd1fc85b12d7836867171cb48ce501ebe
     .story =
         1469 год по календарю первобытных.
@@ -919,6 +1055,9 @@ pw-briefing-demon-09 =
     Название: { pw-briefing-demon-09-title }
     Цель: { pw-briefing-demon-09-objective }
     .map-id = 736831b5b815e8814633a58a2c6ab9c43204d3fd
+    .legacy-map-id = 2a0007519c7eb2aae10ff9d8705e2247e3ceedbb
+    .flat-map-id = 60ef151ffdbdf2aa0c0cc090a7f042fcd94e32dc
+    .flat-story-sha256 = a4cce2fb82103a4a96b2c54658c4c9ed7e552b41ed7fc2038046d58481974a7d
     .story-sha256 = c340096329895e4d5e836084a2019f83a22c333a805daeabc67aa7a92cdc92ee
     .story =
         1476 год по календарю первобытных.
@@ -936,6 +1075,9 @@ pw-briefing-demon-10 =
     Название: { pw-briefing-demon-10-title }
     Цель: { pw-briefing-demon-10-objective }
     .map-id = 8674ae50da15e7af683c3e0a54e02471d980d757
+    .legacy-map-id = a1584841ac01b56222b1f45e3aeff5e70786ccad
+    .flat-map-id = f69169b4ef1958d07117cb3ea86083ce15565989
+    .flat-story-sha256 = b5f1840eafb49f259840f547ebea0b6f79c9e49c8c5d6d6ea92fa79278ad335e
     .story-sha256 = 4bebaa41c7dd10e082b3a16e182b5b2085aaef4c7d97920007acfa97a273ded7
     .story =
         1480 год по календарю первобытных.
@@ -957,6 +1099,9 @@ pw-briefing-demon-11 =
     Название: { pw-briefing-demon-11-title }
     Цель: { pw-briefing-demon-11-objective }
     .map-id = 3f07a75e38e845229394be92e8a79a16ea858a3f
+    .legacy-map-id = 1de15d73aef9972d898a1b0a2a7e3894eccae443
+    .flat-map-id = 369b1269e99828d9ddf0f1f46f63ca3a0f6d6376
+    .flat-story-sha256 = 6975cae06234aac2416aedec357c35614354647fd423b8b5fd4bd8b5495003b3
     .story-sha256 = b875b9c2162ec7f507928c2c63f2840ec3d9d723e19f436625a2bea635e832cb
     .story =
         До великого вождя Аль-Фатра дошла весть о гибели тираносов и эльфов.
@@ -973,6 +1118,9 @@ pw-briefing-demon-12 =
     Название: { pw-briefing-demon-12-title }
     Цель: { pw-briefing-demon-12-objective }
     .map-id = 0c5d2fb65abcfdee68120b7f9a951fe280d31333
+    .legacy-map-id = 81142bfa5ace3a65ad3ec9c680bae714b216f103
+    .flat-map-id = f94060c2bd77f8eb9065defdd24626c61ae952aa
+    .flat-story-sha256 = 8528e255afbb8f38e3728e493e7a403735fec09ee4093f2f4fab79929257eec9
     .story-sha256 = 167f081d89da889f162ae299381b01ec52c2406ac639ac800e4651fd800990c0
     .story =
         Победив три племени, Дэка стал новым повелителем Юрского острова. Наконец-то он отомстил потомкам прославленного воина Плаки.
