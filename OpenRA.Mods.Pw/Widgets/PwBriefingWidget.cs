@@ -43,6 +43,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly Rectangle crawlArea = new(180, PwBriefingCrawl.ClipTop, 400, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
 		readonly List<Sheet> sheets = [];
 		readonly bool crawlStory;
+		readonly bool englishBitmapFont;
 		readonly bool translatedHeader, translatedStory;
 		string[] translatedLines;
 		SpriteFont translatedFont;
@@ -79,6 +80,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 
 			continueLabel = labels.Continue;
+			englishBitmapFont = info.EnglishBitmapFont;
 			if (singlePage)
 				illustration = LoadPicture("briefing-1.png");
 
@@ -273,9 +275,10 @@ namespace OpenRA.Mods.Pw.Widgets
 			}
 
 			var area = OnWindow(buttonArea);
-			if (continueLabel != null)
+			if (continueLabel != null && englishBitmapFont)
 			{
-				// The English caption is part of the button image. Keep the same hit box.
+				// The English caption is part of the English edition's button image. The Russian
+				// edition's button sprite already carries the localized caption. Keep the same hit box.
 				WidgetUtils.FillRectWithColor(area, hover ? Color.FromArgb(255, 210, 129) : Color.FromArgb(157, 116, 68));
 				WidgetUtils.FillRectWithColor(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2),
 					Color.FromArgb(51, 36, 22));
