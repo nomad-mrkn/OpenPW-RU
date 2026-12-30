@@ -91,11 +91,12 @@ namespace OpenRA.Mods.Pw.Traits
 	public sealed class PwAttackAnnouncement : INotifyDamage
 	{
 		[FluentReference]
-		const string AttackNotice = "notification-under-attack";
+		internal const string AttackNotice = "notification-under-attack";
 
 		internal readonly record struct Marker(WPos Position, int StartTick);
 
 		const int CooldownMs = 10000;
+		internal const int PresentationDurationMs = 5683;
 
 		// The stock marker starts at a 12-pixel radius and runs for ten eight-frame cycles.
 		const int Frames = 8;

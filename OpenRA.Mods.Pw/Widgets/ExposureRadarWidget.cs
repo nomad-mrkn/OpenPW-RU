@@ -197,7 +197,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			const int Frames = 8;
 			const int Phases = 10 * Frames;
-			const long Duration = 5683 * TimeSpan.TicksPerMillisecond;
+			const long Duration = PwAttackAnnouncement.PresentationDurationMs * TimeSpan.TicksPerMillisecond;
 			long? start;
 			bool retired;
 

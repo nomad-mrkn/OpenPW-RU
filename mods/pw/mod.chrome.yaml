@@ -32,7 +32,7 @@ ChromeLayout:
 	common|chrome/ingame-perf.yaml
 	pw|chrome/ingame-observer.yaml
 	pw|chrome/layouts/ingame-player.yaml
-	common|chrome/ingame-transients.yaml
+	pw|chrome/layouts/ingame-transients.yaml
 	pw-dialogs|load-game-browser.yaml
 	pw|chrome/skirmish-lobby.yaml
 	common|chrome/lobby-kickdialogs.yaml

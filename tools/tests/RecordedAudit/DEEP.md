@@ -18,7 +18,14 @@ measurements distinguish opacity, registration and blending.
 ## DEEP-026 · partial
 
 The four long D01 EN/RU captures each show one radar episode and one caption.
-The recorded V10 caption ends sooner. That is a separate duration issue.
+The recorded V10 caption ends sooner. In
+`audit4-full-20261226/lanes/audio/episodes.csv`, the original D01 text intervals
+span 5376 to 5976 ms in EN and 5109 to 5691 ms in RU. Both include the 5683 ms
+normal-speed radar duration. OpenPW uses that wall-clock duration for attack
+feedback and keeps the 4000 ms default for other notices. A full log still
+evicts the oldest row. CompletionIndicators checks the damage and training
+paths. NotificationBounds checks independent expiry and row layout.
+Post-change paired capture and synchronized audio checks remain open.
 In the older paced_A overlay admissions occur at 2046 and 13545 ms. Paced_B
 records one. MinimapAttackIndicator exercises those times on PwAttackAnnouncement
 at a controlled position, including the instant before the cooldown expires.

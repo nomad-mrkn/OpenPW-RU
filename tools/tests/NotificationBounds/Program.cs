@@ -3,10 +3,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.Widgets;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
 
-// Compile the engine widget directly. Only its UI dependencies are test doubles.
+[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1515", Scope = "type",
+	Target = "~T:OpenRA.Mods.Common.Widgets.TextNotificationsDisplayWidget", Justification = "The probe links the public engine widget unchanged.")]
+
+// Compile the engine and OpenPW widgets directly. Only their UI dependencies are test doubles.
 static class Program
 {
 	static int failures;
@@ -80,8 +84,52 @@ static class Program
 		}
 	}
 
+	static void ExerciseDeadlines()
+	{
+		var display = new PwTransientNotificationsWidget { Bounds = new(0, 0, 200, 100) };
+		typeof(TextNotificationsDisplayWidget).GetField(nameof(display.DisplayDurationMs)).SetValue(display, 4000);
+		typeof(TextNotificationsDisplayWidget).GetField(nameof(display.LogLength)).SetValue(display, 3);
+		display.Initialize(new WidgetArgs());
+		Game.RunTime = 0;
+		// DEEP-026 D01 text (audio/episodes.csv): EN 5376-5976 ms, RU 5109-5691 ms.
+		display.AddLine(new TextNotification(), 5683);
+		var alert = display.Children.Single();
+		Game.RunTime = 100;
+		display.AddLine(new TextNotification());
+		Game.RunTime = 200;
+		display.AddLine(new TextNotification());
+		var newest = display.Children[^1];
+		Game.RunTime = 4099;
+		display.Tick();
+		Check(display.Children.Count == 3, "training removed early");
+		Game.RunTime = 4100;
+		display.Tick();
+		Check(display.Children.SequenceEqual([alert, newest]) && alert.Bounds.Bottom + display.ItemSpacing == newest.Bounds.Y
+			&& newest.Bounds.Bottom == 100, "expired middle row left a gap or removed the wrong message");
+		Game.RunTime = 4200;
+		display.Tick();
+		Check(display.Children.SequenceEqual([alert]) && alert.Bounds.Bottom == 100, "shorter row outlived its deadline");
+		Game.RunTime = 5682;
+		display.Tick();
+		Check(display.Children.SequenceEqual([alert]), "attack caption expired before 5683 ms");
+		Game.RunTime = 5683;
+		display.Tick();
+		Check(display.Children.Count == 0, "attack caption outlived its deadline");
+		display.AddLine(new TextNotification(), 5683);
+		var oldest = display.Children.Single();
+		for (var i = 0; i < 3; i++)
+			display.AddLine(new TextNotification());
+		Check(display.Children.Count == 3 && !display.Children.Contains(oldest), "log limit should evict the oldest row");
+		display.AddLine(new TextNotification(), replace: true);
+		Check(display.Children.Count == 3 && display.Children[^1].Bounds.Bottom == 100, "duplicate replacement left a gap");
+		Game.RunTime += 4000;
+		display.Tick();
+		Check(display.Children.Count == 0, "simultaneous expirations left stale rows");
+	}
+
 	static int Main()
 	{
+		ExerciseDeadlines();
 		Exercise("campaign 800x600", new(100, 171, 600, 164), 3, 14, 15);
 		Exercise("same width, origin moved", new(70, 111, 526, 164), 0, 14, 15);
 		Exercise("narrow and taller", new(0, 210, 480, 207), 5, 16, 18);
@@ -114,7 +162,7 @@ sealed class Row(string sample) : Widget
 
 static class Game
 {
-	public static int RunTime => 0;
+	public static long RunTime { get; set; }
 	public static readonly TestRenderer Renderer = new();
 }
 
@@ -176,6 +224,6 @@ namespace OpenRA.Mods.Common.Widgets
 	public sealed class LabelWidget { public string Font => "Regular"; }
 	public static class WidgetUtils
 	{
-		public static void SetupTextNotification(Widget w, TextNotification n, int width, bool time) => throw new NotSupportedException();
+		public static void SetupTextNotification(Widget w, TextNotification n, int width, bool time) => w.Bounds = new(0, 0, width, 14);
 	}
 }
