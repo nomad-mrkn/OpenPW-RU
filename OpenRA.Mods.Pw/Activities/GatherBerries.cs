@@ -52,6 +52,9 @@ namespace OpenRA.Mods.Pw.Activities
 		public bool Striding => approach?.Striding == true;
 		public bool IsBerryFlightActive => berryFlight != null && !berryFlight.IsComplete;
 		public bool IsLightningActive => lightning?.IsActive ?? false;
+		public string BerryFlightSequence => berryFlight?.Sequence;
+		public int BerryFlightFrame => berryFlight?.Frame ?? -1;
+		public int BerryFlightFrameCount => berryFlight?.FrameCount ?? -1;
 
 		public GatherBerries(Actor self, Actor bush)
 		{
@@ -208,10 +211,13 @@ namespace OpenRA.Mods.Pw.Activities
 			return false;
 		}
 
-		// The nearest bush with berries and room for this worker within OtherBushCells of it.
+		// The nearest bush with berries and room for this worker in the original's 11 x 11 cell block around it.
 		Actor OtherBush(Actor self)
 		{
-			return self.World.FindActorsInCircle(self.CenterPosition, WDist.FromCells(OtherBushCells))
+			var center = self.World.Map.CenterOfCell(self.Location);
+			var reach = WDist.FromCells(OtherBushCells).Length;
+			var box = new WVec(reach, reach, 0);
+			return self.World.ActorMap.ActorsInBox(center - box, center + box)
 				.Where(a => a != bush && !a.IsDead && a.IsInWorld && a.TraitOrDefault<BerryBush>() is BerryBush b && !b.IsEmpty
 					&& b.HasRoom(self))
 				.OrderBy(a => (a.CenterPosition - self.CenterPosition).LengthSquared)

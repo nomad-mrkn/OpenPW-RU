@@ -49,6 +49,7 @@ typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 
 var campaignMap = FindMap("primitive-01");
 var skirmishMap = FindMap("4-dino-legend");
+var jurassicMap = FindMap("4-jurassic-war");
 
 var browser = OpenCampaign();
 CheckChoices(FindDropdown(browser.Get("MISSION_OPTIONS"), stockLabel), ["0", "4000", "8000", "12000", "16000", "20000"], mapDefault);
@@ -89,7 +90,7 @@ Equal("MISSIONBROWSER_PANEL", Ui.CurrentWindow().Id, "reopen options from the mi
 Click(Ui.CurrentWindow().Get("BACK_BUTTON"));
 Click(Ui.Root.Get("TRIBE_EXIT"));
 
-var lobby = OpenSkirmish();
+var lobby = OpenSkirmish(skirmishMap);
 var lobbyOptions = lobby.Get("LOBBY_OPTIONS");
 CheckChoices(FindDropdown(lobbyOptions, stockLabel), ["1000", "4000", "8000", "12000", "16000", "20000"], mapDefault);
 world = Launch(lobby, "START_GAME_BUTTON", skirmishMap);
@@ -101,7 +102,13 @@ Equal(400, Cash(world.LocalPlayer), "skirmish default player cash");
 Console.WriteLine("CHECK PASS skirmish imported default stocks and default starting berries");
 
 ReturnToMenu();
-lobby = OpenSkirmish();
+lobby = OpenSkirmish(jurassicMap);
+world = Launch(lobby, "START_GAME_BUTTON", jurassicMap);
+Equal(1000, Cash(world.LocalPlayer), "Jurassic War map default starting berries");
+Console.WriteLine("CHECK PASS skirmish (4) Jurassic War starts with its map's 1000 berries");
+
+ReturnToMenu();
+lobby = OpenSkirmish(skirmishMap);
 lobbyOptions = lobby.Get("LOBBY_OPTIONS");
 Choose(FindDropdown(lobbyOptions, stockLabel), "8000");
 WaitFor(() => SelectedLobby("berrybushamount") == "8000", "server received bush option");
@@ -166,16 +173,16 @@ Widget OpenCampaign()
 	return window;
 }
 
-Widget OpenSkirmish()
+Widget OpenSkirmish(MapPreview map)
 {
-	Game.Settings.Server.Map = skirmishMap.Uid;
+	Game.Settings.Server.Map = map.Uid;
 	var singlePlayer = Ui.Root.Get("SINGLEPLAYER_BUTTON");
 	if (IsVisible(singlePlayer))
 		Click(singlePlayer);
 	var skirmish = Ui.Root.Get("SKIRMISH_BUTTON");
 	if (IsVisible(skirmish))
 		Click(skirmish);
-	WaitFor(() => Ui.CurrentWindow()?.Id == "SERVER_LOBBY" && Manager().LobbyInfo.GlobalSettings.Map == skirmishMap.Uid, "skirmish lobby");
+	WaitFor(() => Ui.CurrentWindow()?.Id == "SERVER_LOBBY" && Manager().LobbyInfo.GlobalSettings.Map == map.Uid, "skirmish lobby");
 	var window = Ui.CurrentWindow();
 	Click(window.Get("SKIRMISH_TABS").Get("OPTIONS_TAB"));
 	WaitFor(() => VisibleWidgets(window.Get("LOBBY_OPTIONS")).Any(w => w.Id.EndsWith("_DESC", StringComparison.Ordinal)),

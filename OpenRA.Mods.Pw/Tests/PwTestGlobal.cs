@@ -109,6 +109,26 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Berries a worker is carrying, or -1 for anything else.")]
 		public int Carried(Actor worker) => worker.TraitOrDefault<BerryGatherer>()?.Carried ?? -1;
 
+		[Desc("The berries a worker takes per trip now (base 12 plus gathering upgrades), or -1 for anything else.")]
+		public int TripAmount(Actor worker) => worker.TraitOrDefault<BerryGatherer>()?.TripAmount(worker) ?? -1;
+
+		[Desc("A berry bush's idle art as sequence:frame; frame 0 is full and 3 almost empty.")]
+		public string BerryArt(Actor bush)
+		{
+			var animation = bush.Trait<OpenRA.Mods.Common.Traits.Render.WithSpriteBody>().DefaultAnimation;
+			animation.Tick(0);
+			return $"{animation.CurrentSequence.Name}:{animation.CurrentFrame}";
+		}
+
+		[Desc("The Elf Wizard's flying-berry art as sequence:frame/length, or - when no berries are flying.")]
+		public string BerryFlightArt(Actor worker)
+		{
+			if (worker.CurrentActivity is not GatherBerries gathering || !gathering.IsBerryFlightActive)
+				return "-";
+
+			return $"{gathering.BerryFlightSequence}:{gathering.BerryFlightFrame}/{gathering.BerryFlightFrameCount}";
+		}
+
 		[Desc("Berries left in a bush, or -1 for anything else.")]
 		public int Berries(Actor bush) => bush.TraitOrDefault<BerryBush>()?.Remaining ?? -1;
 

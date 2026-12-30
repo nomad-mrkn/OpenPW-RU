@@ -33,7 +33,7 @@ Loaded to `0x5631fc`, so the resource array the cost code uses (`0x563340`) is a
 |---|---|
 | 0x000 | Local player (0 in files) |
 | 0x0a8 | `i32[8]` 1, 2, 3, 0, 1, 2, 3, … (unknown, maybe colours or teams) |
-| 0x144 | `i32[8]` Starting **berries** per player: 400 |
+| 0x144 | `i32[8]` Starting **berries** per player: 400 in sixteen skirmish maps, 1000 in `(4) Jurassic War.jw2`; campaign scenarios vary per player (P01: human 1000, AI 500) |
 | 0x194 | `i32[8]` Second resource per player: 1000 (to confirm: water?) |
 | 0x1e4 | `i32[20]` 1000 (unknown) |
 | 0x234, 0x284 | `i32[20]` 1, 2, 4, … 2^19: per-slot bit masks (alliances) |

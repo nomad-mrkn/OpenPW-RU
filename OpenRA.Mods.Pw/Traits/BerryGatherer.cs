@@ -60,8 +60,8 @@ namespace OpenRA.Mods.Pw.Traits
 		[PaletteReference]
 		public readonly string FlightPalette = "effect";
 
-		[Desc("Speed of the flying berries: the record's 4 px per tick, x 710/576 as every missile (weapons/defaults.yaml).")]
-		public readonly int FlightSpeed = PwTime.PerTick(158);
+		[Desc("Speed of the flying berries: the documented 4 px per tick (docs/game/rules.md), x 32 WDist per pixel.")]
+		public readonly int FlightSpeed = PwTime.PerTick(128);
 
 		[VoiceReference]
 		public readonly string Voice = "Action";

@@ -30,6 +30,9 @@ namespace OpenRA.Mods.Pw.Effects
 		readonly Animation anim;
 		public WPos Position { get; private set; }
 		public bool IsComplete { get; private set; }
+		public string Sequence => anim.CurrentSequence.Name;
+		public int Frame => anim.CurrentFrame;
+		public int FrameCount => anim.CurrentSequence.Length;
 
 		public BerryFlight(World world, WPos from, Actor dropOff, Player owner, int amount, string image, string sequence, string palette, int speed)
 		{

@@ -1,0 +1,72 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Worker economy
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 34,34
+
+Bounds: 1,1,32,32
+
+Visibility: MissionSelector
+
+Categories: Test
+
+# The berry economy fixture: four race bases, a contention pair and an Elf berry-flight corridor.
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		NonCombatant: True
+		Faction: primitive
+	PlayerReference@Primitive:
+		Name: Primitive
+		Faction: primitive
+	PlayerReference@Tyrano:
+		Name: Tyrano
+		Faction: tyrano
+	PlayerReference@Elf:
+		Name: Elf
+		Faction: elf
+	PlayerReference@Demon:
+		Name: Demon
+		Faction: demon
+	PlayerReference@Crew:
+		Name: Crew
+		Faction: primitive
+	PlayerReference@Flight:
+		Name: Flight
+		Faction: elf
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 1,1
+
+Rules:
+	player:
+		# Fog off and the map explored: the test checks the economy, not visibility.
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: testlib.lua, test.lua
+		# 5x speed: the test runs in a few seconds.
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
