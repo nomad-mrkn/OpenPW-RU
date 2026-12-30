@@ -21,9 +21,9 @@ def stage(ru, en):
     shutil.copytree(ru / "pw", ru_copy / "pw")
     for mission in MISSIONS:
         path = ru_copy / "pw/maps" / mission / "map.yaml"
-        # main's PwBriefing has no bitmap renderer. Preserve the other bytes, including line endings.
-        lines = path.read_bytes().splitlines(keepends=True)
-        path.write_bytes(b"".join(line for line in lines if line.strip() != b"UseBitmapFont: True"))
+        # Keep the converter's UseBitmapFont flag: PwBriefing now renders the 12x18 bitmap face.
+        if b"UseBitmapFont: True" not in path.read_bytes():
+            raise ValueError(f"Staged {mission}/map.yaml lost UseBitmapFont: True")
 
     # Keep actors, map geometry and event timing identical. Only the Fluent catalogs change.
     shutil.copytree(ru_copy, en_copy)
