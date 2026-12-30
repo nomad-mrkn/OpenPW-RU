@@ -1,0 +1,61 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Campaign Draw/Defeat 5
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 34,34
+
+Bounds: 1,1,32,32
+
+Visibility: MissionSelector
+
+Categories: Test
+
+FluentMessages: map.ftl
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: Random
+		Enemies: Primitive
+	PlayerReference@Primitive:
+		Name: Primitive
+		Playable: True
+		AllowBots: False
+		Required: True
+		LockFaction: True
+		Faction: primitive
+		Enemies: Creeps
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 30,2
+	Unit1: primitive-soldier
+		Owner: Primitive
+		Location: 5,5
+
+Rules: pw|rules/campaign.yaml
+	player:
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: pw|scripts/campaign.lua, mission.lua, test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False

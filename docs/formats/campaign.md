@@ -22,8 +22,10 @@ Each scenario's entries, in order (C):
 ## Players
 
 - `P_PLAYE` +0: the local (human) player, 0 in every scenario. +0xa4: each player's race (0 Primitive, 1 Elf,
-  2 Tyrano, 3 Demon). +0xf4: 1 for a computer player (its AI runs). +0x144: starting berries per player (P01: 1000 for
-  the human, 500 for the others). +0x234: an alliance bit mask per player.
+  2 Tyrano, 3 Demon). This array is authoritative; the converter takes each included player's faction from it. A
+  player addressed by a trigger (for example E02's action 19 hand-over to player 2) is included even when it starts
+  without placed units. +0xf4: 1 for a computer player (its AI runs). +0x144: starting berries per player (P01: 1000
+  for the human, 500 for the others). +0x234: an alliance bit mask per player.
 - `OBC`: the placed units, bases and armies included, with their owner (0-7, 8 wild): the live list only
   ([map.md](map.md); P01: 91 of the 181 filled slots, all 48: 10,720 of 14,661; the rest were deleted in the
   editor).
@@ -81,22 +83,23 @@ Arguments a1…a4 in order. Used by the campaign: 1, 14, 16, 17, 18, 19, 20, 21,
 
 | # | Does | Used |
 |---|---|---:|
-| 0 | camera to the centre of location a1 | 48 |
-| 1 | **transmission**: shows the text ("Speaker - message", names in brackets) for length / 2 + 80 ticks; the trigger is done when it has shown | 381 |
+| 0 | camera to the centre of location a1; the following camera cut clears a scripted reveal | 48 |
+| 1 | **transmission**: shows the text ("Speaker - message", names in brackets) for length / 2 + 80 ticks. One message runs at a time: a new message marks the previous message record done and starts a fresh age; the current record stays repeating while age < duration | 381 |
 | 2 | puts a ground object (the `OBI` pool, `FUN_00462b10`) of `Item.itm` type a2 − 1000 at location a3's centre: the story items, 18 the Sword of Jurrasic (P11, D12), 22 the Sorcerous of the Neuully (E05) | 3 |
-| 3 | victory; if a trigger waits for the win (condition 19), the first victory only lets it run | 65 |
-| 4, 5 | defeat, draw | 32 |
+| 3 | victory; if a trigger waits for the win (condition 19), the first victory only sets the latch, and the following action 3 completes the win | 65 |
+| 4 | defeat (result 1); action 5 is unused in the campaign scripts and its original outcome is not established | 32 |
 | 6, 7, 9 | give the units in location a4 to player a5; destroy them; move them to location a5 | 0 |
-| 10, 16, 29 | order team a2 to location a3; move team a1 to location a2; order the units in location a2 to a3 | 29 |
+| 10, 16, 29 | order team a2 to location a3 (parameter selects an internal order); move team a1 to location a2 and keep the record repeating until the group centroid is inside the rectangle; order the units in location a2 to a3 | 29 |
 | 11, 13 | copy the mission title strings; set the objectives text | 0 |
 | 14, 15 | set a player's score, resources | 0 |
 | 17, 18 | trigger a1 not done (runs again), done (never runs) | 1 |
 | 19 | change the units of type a1 in team a3 owned by a4 into type a2 owned by a5, with the new type's full stats (a1 = a2: only the owner changes; E02 turns Elves into Demons, P04 and P09 hand units over) | 9 |
-| 20, 25 | camera to team a1 (follow), centre of team a1 | 54 |
+| 20 | reveal terrain visibility around the first member of team a1 (sight scan, exploration and visibility bits); it does not move the camera | 17 |
 | 21 | kill team a1 | 0 |
-| 22, 23 | set, clear unit flags of team a1 (+0xa0 bits 0 and 7, +0x58 bit 5) around scripted scenes; meaning unknown | 62 |
+| 22, 23 | write unit flags for team a1: 22 clears +0xa0 bit 0x80, sets bit 1 at +0xa0 and bit 0x20 at +0x58; 23 restores them. Gameplay names remain unknown | 62 |
 | 24 | move team a1 to location a2 | 3 |
-| 26 | counter + 1 | 9 |
+| 25 | centre the camera on team a1; the cut clears a scripted reveal | 37 |
+| 26 | counter + 1 (32-bit wrap) | 9 |
 | 27, 28 | clear, set a global flag (`0x92a950`) | 0 |
 
 The stale text in the other actions is leftover editor text, not shown.

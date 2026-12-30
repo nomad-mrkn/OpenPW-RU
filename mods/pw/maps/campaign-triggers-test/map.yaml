@@ -1,0 +1,113 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Campaign Triggers
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 88,88
+
+Bounds: 1,1,86,86
+
+Visibility: MissionSelector
+
+Categories: Test
+
+FluentMessages: map.ftl
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: Random
+		Enemies: Primitive, Elf, Tyrano, Demon
+	PlayerReference@Primitive:
+		Name: Primitive
+		Playable: True
+		AllowBots: False
+		Required: True
+		LockFaction: True
+		Faction: primitive
+		Enemies: Elf, Tyrano, Demon, Creeps
+	PlayerReference@Elf:
+		Name: Elf
+		Faction: elf
+		LockFaction: True
+		Enemies: Primitive, Tyrano, Demon, Creeps
+	PlayerReference@Tyrano:
+		Name: Tyrano
+		Faction: tyrano
+		LockFaction: True
+		Enemies: Primitive, Elf, Demon, Creeps
+	PlayerReference@Demon:
+		Name: Demon
+		Faction: demon
+		LockFaction: True
+		Enemies: Primitive, Elf, Tyrano, Creeps
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 30,2
+	Unit1: primitive-soldier
+		Owner: Primitive
+		Location: 5,5
+	Unit2: primitive-soldier
+		Owner: Primitive
+		Location: 41,40
+	Unit15: primitive-buildman
+		Owner: Primitive
+		Location: 4,8
+	Unit9: primitive-buildman
+		Owner: Primitive
+		Location: 10,10
+	Unit10: primitive-soldier
+		Owner: Primitive
+		Location: 12,10
+	Unit11: primitive-soldier
+		Owner: Primitive
+		Location: 14,12
+	Unit12: primitive-soldier
+		Owner: Primitive
+		Location: 6,20
+	Unit14: primitive-soldier
+		Owner: Primitive
+		Location: 6,26
+	Unit3: elf-redelf
+		Owner: Elf
+		Location: 40,40
+	Unit4: elf-whiteelf
+		Owner: Elf
+		Location: 30,30
+	Unit5: tyrano-dinos
+		Owner: Tyrano
+		Location: 25,20
+	Unit6: tyrano-dinos
+		Owner: Tyrano
+		Location: 26,20
+	Unit8: demon-kelpa
+		Owner: Demon
+		Location: 29,25
+
+Rules: pw|rules/campaign.yaml
+	player:
+		-ConquestVictoryConditions:
+		PwCampaignOutro:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: pw|scripts/campaign.lua, mission.lua, test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
