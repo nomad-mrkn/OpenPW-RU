@@ -84,6 +84,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		public static void Export(InstallContext c)
 		{
+			if (!CounterFont.Export(c))
+				c.Warnings.Add("chrome: JW2_01.TRC lacks a valid Fe1011rd.fnt/Font.pnt; HUD resource digits fall back to FreeSans");
+
 			var mcs = c.Game.Archive("Jw2_01.trc").Read("Mouse100.mcs");
 			if (BitConverter.ToInt32(mcs, 4) != CursorCount)
 				throw new InvalidOperationException("Mouse100.mcs: unexpected cursor count");

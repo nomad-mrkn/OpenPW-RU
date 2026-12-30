@@ -12,30 +12,32 @@ using System;
 using System.Numerics;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw.AssetInstaller;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets
 {
-	// The original counters use proportional spacing. FreeSans has tabular digits.
+	// The original resource counters use the stock Fe1011rd.fnt digit cells: crisp 2 x 8 / 5 x 8 glyphs, an opaque
+	// English (+1, +1) shadow, no Russian shadow, and the edition's own advances.
 	public sealed class ResourceCounterWidget : LabelWithTooltipWidget
 	{
+		const int TextInset = 2;
+
 		readonly bool compact;
-		static readonly string[] Digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+		readonly HudDigitsFont digits;
 
 		[ObjectCreator.UseCtor]
 		public ResourceCounterWidget(ModData modData)
 			: base(modData)
 		{
 			compact = modData.FileSystemLoader is PwFileSystemLoader { UiLocale: "ru" };
+			if (CounterFont.Load(modData.DefaultFileSystem) is { } face)
+			{
+				digits = new HudDigitsFont(face, compact);
+				TextColor = digits.InkColor;
+			}
 		}
-
-		// Keep a pixel between narrow strokes. The measured zero pitches are 7 (EN) and 6 (RU).
-		int Advance(char c, int digitWidth) => c == '/' ? (compact ? 3 : 4)
-			: digitWidth - (compact ? 1 : 0) - (c == '1' ? 2 : 0);
-
-		// The compact leading one already occupies the gap before the next digit.
-		int Leading(string text) => text.Length == 0 || (compact && text[0] == '1') ? 0 : 1;
 
 		static bool IsCounter(string text) => text.AsSpan().IndexOfAnyExcept("0123456789/") < 0;
 
@@ -43,36 +45,24 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			var text = GetText();
 			var font = Game.Renderer.Fonts[Font];
-			if (!IsCounter(text))
+			if (digits == null || !IsCounter(text))
 				return font.Measure(text).X;
 
-			var digitWidth = font.Measure("0").X;
-			var width = Leading(text);
-			foreach (var c in text)
-				width += Advance(c, digitWidth);
-
-			return width;
+			return HudDigitsFont.Measure(text, compact);
 		}
 
 		public override void Draw()
 		{
 			var text = GetText();
-			if (!IsCounter(text))
+			if (digits == null || !IsCounter(text))
 			{
 				base.Draw();
 				return;
 			}
 
-			var font = Game.Renderer.Fonts[Font];
-			var size = font.Measure("0");
 			var bounds = RenderBounds;
-			var position = new Vector2(bounds.Left + Leading(text), bounds.Top + (bounds.Height - size.Y - font.TopOffset) / 2);
-			var color = GetColor();
-			foreach (var c in text)
-			{
-				font.DrawTextWithShadow(c == '/' ? "/" : Digits[c - '0'], position, color, Color.Black, 1);
-				position.X += Advance(c, size.X);
-			}
+			var origin = new int2(bounds.Left + TextInset, bounds.Top + (bounds.Height - HudDigitsFont.CellHeight + 1) / 2);
+			digits.DrawText(text, origin, GetColor(), !compact);
 		}
 	}
 

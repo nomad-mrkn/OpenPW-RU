@@ -56,6 +56,38 @@ namespace OpenRA.Mods.Pw
 		public int? GlyphIndex(char c) => glyphIndices.TryGetValue(c, out var index) ? index : null;
 		public int Advance(int index) => font[index];
 
+		public byte CellValue(int index, int x, int y) => font[GlyphCount + index * Width * Height + y * Width + x];
+
+		public bool IsInk(int index, int x, int y)
+		{
+			var cell = CellValue(index, x, y);
+			if (cell == 0)
+				return false;
+
+			var color = cell * 4;
+			return palette[color] != 0 || palette[color + 1] != 0 || palette[color + 2] != 0;
+		}
+
+		public bool IsShadow(int index, int x, int y)
+		{
+			var cell = CellValue(index, x, y);
+			if (cell == 0)
+				return false;
+
+			var color = cell * 4;
+			return palette[color] == 0 && palette[color + 1] == 0 && palette[color + 2] == 0;
+		}
+
+		public (byte R, byte G, byte B) CellRgb(int index, int x, int y)
+		{
+			var cell = CellValue(index, x, y);
+			if (cell == 0)
+				return (0, 0, 0);
+
+			var color = cell * 4;
+			return (Expand5(palette[color]), Expand6(palette[color + 1]), Expand5(palette[color + 2]));
+		}
+
 		public void CopyGlyph(int index, Span<byte> bgra, int stride)
 		{
 			var cell = font.AsSpan(GlyphCount + index * Width * Height, Width * Height);
