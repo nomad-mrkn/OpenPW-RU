@@ -85,8 +85,10 @@ Container@PW_SPEED_PANEL:
 					Width: 152
 					Height: 24
 					Text: dropdown-game-speed.label
-					TextColor: FFDA86
-					Contrast: True
+					# OPW-46m: stock option captions are the muted tan of D_option_men
+					# frame 0 (source AA825E, RGB565 display AD825A) with no outline.
+					TextColor: AD825A
+					Contrast: false
 				Button@SLOWER:
 					X: 22
 					Y: 68
@@ -140,8 +142,8 @@ Container@PW_SPEED_PANEL:
 					Width: 152
 					Height: 22
 					Text: pw-options-music-volume
-					TextColor: FFDA86
-					Contrast: True
+					TextColor: AD825A
+					Contrast: false
 				Slider@MUSIC_VOLUME:
 					X: 174
 					Y: 144
@@ -153,8 +155,8 @@ Container@PW_SPEED_PANEL:
 					Width: 152
 					Height: 22
 					Text: pw-options-sound-volume
-					TextColor: FFDA86
-					Contrast: True
+					TextColor: AD825A
+					Contrast: false
 				Slider@SOUND_VOLUME:
 					X: 174
 					Y: 178
