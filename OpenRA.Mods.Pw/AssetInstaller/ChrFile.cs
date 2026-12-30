@@ -125,23 +125,35 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			};
 
 			var size = BitConverter.ToInt32(data, at + 24);
-			frame.Pixels = Decode(data, at + 32, frame.Width, frame.Height);
+			var bodyEnd = Math.Min(at + 32 + size, data.Length);
+			frame.Pixels = Decode(data, at + 32, frame.Width, frame.Height, bodyEnd);
 			at += 32 + size;
 			return frame;
 		}
 
-		static byte[] Decode(byte[] data, int at, int width, int height)
+		static byte[] Decode(byte[] data, int at, int width, int height, int bodyEnd)
 		{
 			var pixels = new byte[width * height];
 			for (var y = 0; y < height; y++)
 			{
-				var end = at + 2 + BitConverter.ToUInt16(data, at);
+				if (at + 2 > bodyEnd)
+				{
+					at = bodyEnd;
+					continue;
+				}
+
+				// RU Wizard.chr group 1 frame 2 has row 36 length 261 instead of 5, overrunning its 702-byte
+				// body. Clamp to the frame body so a malformed row cannot read the next frame or past the file.
+				var end = Math.Min(at + 2 + BitConverter.ToUInt16(data, at), bodyEnd);
 				at += 2;
 				var x = 0;
 				while (at < end)
 				{
 					if (data[at] == 0)
 					{
+						if (at + 1 >= end)
+							break;
+
 						x += data[at + 1];
 						at += 2;
 					}
