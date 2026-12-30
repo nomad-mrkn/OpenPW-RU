@@ -33,11 +33,15 @@ namespace OpenRA.Mods.Pw.Widgets
 	{
 		// Eight highlights per cycle. The stock ground hover starts halfway through
 		// the gold sequence and the A command starts at the first red highlight.
-		const int CycleMilliseconds = 1140;
+		// Stock P01 samples the highlight on original ticks. The 100 ms threshold
+		// gives one tick at 125 ms, two at 71 ms, and three at 45 ms.
+		const int HighlightMilliseconds = 100;
 		static readonly string[] MoveFrames = Enumerable.Range(0, 8).Select(i => $"pw-move-{i}").ToArray();
 		static readonly string[] AttackFrames = Enumerable.Range(0, 8).Select(i => $"pw-attack-{i}").ToArray();
 		string previousCursor;
-		long cursorStarted;
+		int cursorTick;
+		long highlightStarted;
+		int phase;
 
 		readonly WorldRenderer worldRenderer;
 		int2 down;
@@ -66,14 +70,25 @@ namespace OpenRA.Mods.Pw.Widgets
 		public override string GetCursor(int2 screenPos)
 		{
 			var cursor = base.GetCursor(screenPos);
-			var now = Game.RunTime;
+			var tick = World.WorldTick / PwTime.TicksPerOriginal;
 			if (cursor != previousCursor)
 			{
 				previousCursor = cursor;
-				cursorStarted = now;
+				cursorTick = tick;
+				highlightStarted = Game.RunTime;
+				phase = 0;
+			}
+			else if (tick != cursorTick)
+			{
+				cursorTick = tick;
+				var now = Game.RunTime;
+				if (now - highlightStarted >= HighlightMilliseconds)
+				{
+					highlightStarted = now;
+					phase = (phase + 1) % 8;
+				}
 			}
 
-			var phase = (int)((now - cursorStarted) % CycleMilliseconds * 8 / CycleMilliseconds);
 			return cursor switch
 			{
 				"default" when World.OrderGenerator is PwUnitOrderGenerator && World.Selection.Actors.Count == 0 => "pw-idle",

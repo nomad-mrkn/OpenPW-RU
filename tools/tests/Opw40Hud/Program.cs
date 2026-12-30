@@ -130,6 +130,16 @@ if (size == "800,600")
 	Press(orders[0]);
 	TickUi();
 	var attackCursor = Ui.Root.GetCursorOuter(ground);
+	// P01 at 125 ms per original tick advances one highlight per tick, even with extra renders.
+	for (var frame = 0; frame < 8; frame++)
+	{
+		Thread.Sleep(125);
+		Check(Ui.Root.GetCursorOuter(ground) == $"pw-attack-{frame}", "Rendering between original ticks must hold the highlight");
+		for (var i = 0; i < OpenRA.Mods.Pw.PwTime.TicksPerOriginal; i++)
+			world.Tick();
+		Check(Ui.Root.GetCursorOuter(ground) == $"pw-attack-{(frame + 1) % 8}", "Attack advances once per 125 ms tick and wraps");
+	}
+
 	Press(slots[0]);
 	Select();
 	Console.WriteLine($"P01 ground {idleCursor}, minimap {radarCursor}, move {moveCursor}, Attack {attackCursor}");
