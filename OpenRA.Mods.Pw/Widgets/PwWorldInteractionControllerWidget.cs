@@ -16,6 +16,7 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
@@ -25,6 +26,16 @@ namespace OpenRA.Mods.Pw.Widgets
 	// engine's viewport controller can zoom the match underneath them.
 	public sealed class PwPlayerContainerWidget : ContainerWidget
 	{
+		PwLocalSpeedLogic localSpeed;
+
+		public override void PrepareRenderables()
+		{
+			// Game.InnerLogicTick receives server corrections after Ui.Tick. Recheck
+			// the private interval before the engine schedules the next frame.
+			localSpeed ??= LogicObjects.OfType<PwLocalSpeedLogic>().FirstOrDefault();
+			localSpeed?.Tick();
+		}
+
 		public override bool HandleMouseInput(MouseInput mi) =>
 			mi.Event == MouseInputEvent.Scroll && mi.Modifiers == Modifiers.None;
 	}

@@ -55,12 +55,12 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		public override void Tick()
 		{
-			if (SelectedStep is not int step || !CanChange)
+			if (SelectedStep is not int step)
 				return;
 
 			var interval = PwTime.PerTick(Intervals[step]);
 			// SuggestedTimestep truncates the scaled interval to whole milliseconds.
-			if (orders.SuggestedTimestep != interval)
+			if (orders.SuggestedTimestep != interval && CanChange)
 				orders.ReceiveTickScale((interval + 0.5f) / world.Timestep);
 		}
 	}

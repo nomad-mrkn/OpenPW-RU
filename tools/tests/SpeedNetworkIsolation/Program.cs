@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using OpenRA;
 using OpenRA.Mods.Pw.ServerTraits;
+using OpenRA.Mods.Pw.Widgets;
 using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Network;
 using OpenRA.Server;
+using OpenRA.Widgets;
 using Server = OpenRA.Server.Server;
 
 // The listener supplies an endpoint to the real server trait. Never start it or connect.
@@ -43,8 +46,17 @@ Check(local.SuggestedTimestep == 23, "Private HUD lost its selection on a timing
 CheckTiming(local);
 Console.WriteLine("PASS private game with bot and timing correction");
 
+// The engine receives server packets after the UI tick and before rendering.
+var hud = new PwPlayerContainerWidget();
+typeof(Widget).GetProperty(nameof(Widget.LogicObjects)).SetValue(hud, ImmutableArray.Create<ChromeLogic>(previous));
+local.ReceiveTickScale(1f);
+hud.PrepareRenderables();
+Check(local.SuggestedTimestep == 23, "A late correction leaked into the next private tick");
+
 local.LobbyInfo.Clients.Add(new Session.Client { Index = 3, Slot = "C" });
 local.ReceiveTickScale(0.75f);
+hud.PrepareRenderables();
+Check(local.SuggestedTimestep == 30, "HUD rendering overrode the second human's clock");
 previous.Tick();
 Check(!previous.CanChange && local.SuggestedTimestep == 30, "Private HUD overrode a correction after a second human joined");
 local.LobbyInfo.Clients.RemoveAt(2);
