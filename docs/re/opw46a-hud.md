@@ -5,7 +5,9 @@ On 2026-12-30 we compared the original Primitive 1 mission with v0.7.4-RU
 both locales at 800×600, UI scale 1. We used isolated copies of the owner's
 EN and RU games with the windowed DirectDraw wrapper. We kept the original
 executables unchanged. The measurements cover all 16 private speeds in EN.
-Timing differences remain.
+“Rebuilt” in both tables refers to the code at `22d00b5`, before review.
+We tested the revised scheduling in `a47a4f4` headlessly. We have no new live timing
+measurements for that revision.
 
 ## Minimap placement
 
@@ -78,8 +80,8 @@ v0.7.4 and 1152.2/1152.0 after rebuilding. RU gave 1136.0/1135.8,
 
 A separate attack sweep showed one original tick per highlight at 125 ms,
 two at 71 ms and usually three at 45 ms. At 100 and 50 ms we saw mixed
-counts. We inferred a 100 ms threshold and sample elapsed time once per
-observed original tick. The threshold is an estimate. Across the 16 rows
+counts. We inferred a 100 ms threshold. At `22d00b5` we sampled elapsed
+wall time once per observed original tick. Across the 16 rows
 below the mean absolute difference from the stock fitted period was 30.0 ms
 for the rebuilt mod versus 135.7 ms for the former fixed 1140 ms setting.
 We measured the release at normal and fastest speed, and used its nominal
@@ -124,8 +126,8 @@ against frame number. We matched those captures by speed only.
 
 In v0.7.4 we saw 62 returns to the default 36 ms world interval while a
 different step remained selected. The engine processes server corrections
-after the UI tick. The player HUD now checks the private interval again
-before rendering. We saw zero unexpected returns in the rebuilt run.
+after the UI tick. At `22d00b5` the player HUD checked the private interval
+again before rendering. We saw zero unexpected returns in that run.
 We kept the existing private-session guard. `SpeedNetworkIsolation` checks
 a late correction, a second human, replay, multiplayer and dedicated
 sessions without opening a live multiplayer match. We did not measure a
@@ -136,10 +138,51 @@ odd stock interval up to a whole millisecond. This adds 1 ms per original
 tick at steps 2, 3, 6, 8, 12, 15 and 16. We preserved that contract.
 The other nine measured mean differences stayed within 0.145 ms.
 
+## Review follow-up
+
+In the headless P01 test at `22d00b5`, we advanced three original ticks
+at 125 ms without reading the cursor. We then read `pw-move-4` where we
+expected `pw-move-7`. In the private speed test we delivered a timing
+correction and advanced logic without rendering. The clock reverted to
+the server interval while the fast step remained selected.
+
+We now count complete pairs of world ticks from the world tick of the
+cursor change. An odd starting tick gets the same full first hold as an
+even starting tick. For each elapsed pair we add the current original
+interval, advance one highlight at 100 ms or more, and reset the counter.
+On speed changes we process completed pairs at the old speed first. The
+next pair to complete uses the new speed. A pause adds no world ticks.
+
+For a selected private speed we check the interval at the end of
+`World.Tick`, after `TickImmediate`. We rearm the check on the next
+logic tick because the world drains its entire frame-end queue. We check
+session eligibility again before applying a correction and stop on HUD
+disposal. We removed the player widget's render callback and its cached
+logic lookup. If orders stall and `TryTick` returns false, the engine
+skips `World.Tick`. We did not measure scheduling during a network stall.
+
+With the revised code we ran `Opw40Hud` in EN and RU using the P01
+player widget. We checked one, two and three original ticks per highlight
+at 125, 71 and 45 ms, respectively. We also checked an odd-tick switch,
+all eight attack highlights, repeated reads, skipped observations,
+pause/resume and speed changes within a hold. We injected a late 36 ms
+correction and checked that logic restored 63 ms without a render.
+Both default-size runs passed. Both explicit-size runs passed these checks
+and then failed at the same minimap assertion.
+
+`SpeedNetworkIsolation` exercises three consecutive corrections without
+UI ticks or renders, an uninitialized player widget, HUD disposal and
+replacement, and loss of private-session eligibility. We ran these checks
+offline. We have no live capture of a suspended window or a paired stock
+pause, and the mixed holds at 100 and 50 ms remain unexplained.
+
 ## Local evidence
 
 The lane receipt at `.runtime/OPW-46a/receipt.json` identifies the builds,
 commands, capture directories and hashes. Use `speed.csv` for paired means,
 `attack.csv` for the separate sweep, `cursors.csv` for periods and
 `frames.csv` for counts and hold distributions. Each capture directory
-contains timestamped samples. All images and converted art stay local.
+contains timestamped samples. See `review-red2` and `review-green3` for
+the same focused tests against the reviewed and revised builds. We kept
+the original receipt and manifest under `rework/`. All images and
+converted art stay local.
