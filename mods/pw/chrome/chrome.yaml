@@ -267,6 +267,59 @@ slider-thumb-pressed:
 slider-thumb-disabled:
 	Inherits: button-disabled
 
+# The text-free controls of the stock options dialog (JW2_02 P_option_men frames 15-20), exported by the installer
+# (AssetInstaller/OptionControls.cs) as power-of-two chrome/options-controls.png: left/right arrows, slider track
+# and knob, placed into the speed panel at their stock art size.
+pw-option-left:
+	Image: chrome/options-controls.png
+	Regions:
+		background: 0, 0, 30, 30
+
+pw-option-left-hover:
+	Inherits: pw-option-left
+
+pw-option-left-pressed:
+	Image: chrome/options-controls.png
+	Regions:
+		background: 32, 0, 30, 30
+
+pw-option-left-disabled:
+	Inherits: pw-option-left
+
+pw-option-right:
+	Image: chrome/options-controls.png
+	Regions:
+		background: 64, 0, 30, 30
+
+pw-option-right-hover:
+	Inherits: pw-option-right
+
+pw-option-right-pressed:
+	Image: chrome/options-controls.png
+	Regions:
+		background: 96, 0, 30, 30
+
+pw-option-right-disabled:
+	Inherits: pw-option-right
+
+pw-slider-track:
+	Image: chrome/options-controls.png
+	PanelRegion: 128, 0, 4, 4, 89, 9, 4, 4
+
+pw-slider-thumb:
+	Image: chrome/options-controls.png
+	Regions:
+		background: 226, 0, 20, 20
+
+pw-slider-thumb-hover:
+	Inherits: pw-slider-thumb
+
+pw-slider-thumb-pressed:
+	Inherits: pw-slider-thumb
+
+pw-slider-thumb-disabled:
+	Inherits: pw-slider-thumb
+
 checkbox:
 	Inherits: button-pressed
 

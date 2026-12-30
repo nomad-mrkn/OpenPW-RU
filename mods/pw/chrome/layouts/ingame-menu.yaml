@@ -94,32 +94,21 @@ Container@PW_SPEED_PANEL:
 					Y: 68
 					Width: 30
 					Height: 30
-					Children:
-						Image:
-							X: 7
-							Y: 7
-							Width: 16
-							Height: 16
-							ImageCollection: scrollpanel-decorations
-							ImageName: left
+					Background: pw-option-left
 				Slider@GAME_SPEED:
 					X: 62
 					Y: 73
 					Width: PARENT_WIDTH - 124
 					Height: 20
+					Track: pw-slider-track
+					Thumb: pw-slider-thumb
+					TrackHeight: 17
 				Button@FASTER:
 					X: PARENT_WIDTH - WIDTH - 22
 					Y: 68
 					Width: 30
 					Height: 30
-					Children:
-						Image:
-							X: 7
-							Y: 7
-							Width: 16
-							Height: 16
-							ImageCollection: scrollpanel-decorations
-							ImageName: right
+					Background: pw-option-right
 				Label@SCROLL_SPEED_CAPTION:
 					X: 18
 					Y: 110
@@ -133,6 +122,9 @@ Container@PW_SPEED_PANEL:
 					Y: 110
 					Width: PARENT_WIDTH - 196
 					Height: 20
+					Track: pw-slider-track
+					Thumb: pw-slider-thumb
+					TrackHeight: 17
 					MinimumValue: 10
 					MaximumValue: 50
 					Ticks: 7
@@ -149,6 +141,9 @@ Container@PW_SPEED_PANEL:
 					Y: 144
 					Width: PARENT_WIDTH - 196
 					Height: 20
+					Track: pw-slider-track
+					Thumb: pw-slider-thumb
+					TrackHeight: 17
 				Label@SOUND_VOLUME_CAPTION:
 					X: 18
 					Y: 178
@@ -162,6 +157,9 @@ Container@PW_SPEED_PANEL:
 					Y: 178
 					Width: PARENT_WIDTH - 196
 					Height: 20
+					Track: pw-slider-track
+					Thumb: pw-slider-thumb
+					TrackHeight: 17
 				Label@LATENCY_CAPTION:
 					X: 18
 					Y: 212
@@ -175,6 +173,9 @@ Container@PW_SPEED_PANEL:
 					Y: 212
 					Width: PARENT_WIDTH - 196
 					Height: 20
+					Track: pw-slider-track
+					Thumb: pw-slider-thumb
+					TrackHeight: 17
 				Checkbox@PAUSE_GAME:
 					X: 18
 					Y: 248
