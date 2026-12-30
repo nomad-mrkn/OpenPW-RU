@@ -9,6 +9,7 @@
 	<ItemGroup>
 		<InternalsVisibleTo Include="HdPackSmoke" />
 		<InternalsVisibleTo Include="HdPackToggles" />
+		<InternalsVisibleTo Include="HudDigits" />
 		<InternalsVisibleTo Include="MinimapAttackIndicator" />
 		<InternalsVisibleTo Include="Opw41TeamColorsOffline" />
 		<InternalsVisibleTo Include="Inc028ReleaseRepair" />
