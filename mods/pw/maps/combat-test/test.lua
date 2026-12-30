@@ -32,8 +32,8 @@ do
     -- 9. Exposure (PwExposure, its delay 100 ticks here): a player without a main building is exposed after the
     --    delay; its enemy then sees a marker on its invisible MudMan, not on the Soldier it already sees; a finished
     --    main building hides the player again.
-    -- 10. Only the four side Powermen can hit a Giant until they make room for the four diagonal ones.
-    --    A Buildman must also reach a side of a House. A defending Powerman cannot hit from two cells away.
+    -- 10. All eight Powermen around a Giant can hit it. Buildmen can hit a House from a side or a corner.
+    --    A defending Powerman cannot hit from two cells away.
     -- 11. A group sent with Attack at one of an enemy group spreads over it: six Powermen 12 cells away all hit within
     --    135 ticks. Right-clicked onto one, they stay on it: none of its neighbours is hit before it dies; then each hits
     --    one of them within 50 ticks (automatic targeting).

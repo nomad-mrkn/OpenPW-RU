@@ -123,12 +123,18 @@ Damage per hit (C, `0x457cc4`):
   (mask 8). Hovering units move as ground units that can also cross water ([map.md](../formats/map.md)).
 - For weapons with a nonzero `JW2_12` 0x14c, attack range is `.chr` 0x1b0 (0x1b4 against air), plus the level bonus.
   At zero, the original doubles the attacker's rectangle at `.chr` 0x370 and tests it against the target's
-  unscaled rectangle. Touching edges count (`Pw.exe` 0x457b43–0x457bf6). OpenPW uses these rectangles for direct
-  attacks by Tyranos, Triceratops and Picatyrano on units listed in `rules/reach.yaml`. The attacker can strike
-  from its current position or move to a reachable cell in range. For instance, a Triceratops can hit a Galimimus
-  32 px east and 64 px north, but must approach one 32 px east and 64 px south.
-  Other ordinary melee attacks keep the `^Melee` approximation of `Range: 1c256`. From cell centres, attackers
-  can hit from the four side cells of a one-cell target. Diagonal attackers must move closer.
+  unscaled rectangle. Touching edges count (C, `Pw.exe` 0x457b43–0x457bf6). Reach depends on both actors and
+  the direction. At 32 px per cell a Powerman can hit a Giant in all eight neighbouring cells. A Buildman can
+  hit another Buildman one cell east, but must move closer if the target stands one cell west or on a diagonal.
+- **Mod change.** OpenPW's `^Melee` template uses `Range: 1c512` and `InstantHit`. From cell centres this covers
+  all eight neighbours of a one-cell target. The earlier `1c256` approximation covered the four sides.
+  Neither radius reproduces the original rectangles for every pair.
+  On direct orders, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
+  `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
+  32 px east and 64 px south. Buildman, Powerman (including Shield of Peace) and Ranger use those rectangles
+  only during approach. Against buildings, attackers use the footprint and some can start a swing during
+  approach at their own `StructureReach`. The Trap overrides the template with `2c0`. Kelpa's fire uses a
+  separate `2c0` weapon and measures between hit rectangle centres on direct orders against mobile units.
 - The time between attacks is the attack delay at 0x13cc, reduced by the level bonus.
 
 **Poison.** The poison weapons (`JW2_12` "Poison arrows", record 20: the Dilophos and the wild Dilophosaurus;
