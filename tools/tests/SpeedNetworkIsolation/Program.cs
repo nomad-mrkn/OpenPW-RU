@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using OpenRA;
 using OpenRA.Mods.Pw.ServerTraits;
+using OpenRA.Mods.Pw.Widgets;
 using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Network;
 using OpenRA.Server;
@@ -43,19 +44,50 @@ Check(local.SuggestedTimestep == 23, "Private HUD lost its selection on a timing
 CheckTiming(local);
 Console.WriteLine("PASS private game with bot and timing correction");
 
+// Match LogicTick ordering with no UI or render calls. Paused World.Tick still drains frame-end tasks.
+void LateCorrection(float scale)
+{
+	Game.PerformDelayedActions();
+	local.ReceiveTickScale(scale);
+	local.World.Tick();
+}
+
+for (var i = 0; i < 3; i++)
+{
+	LateCorrection(1f);
+	Check(local.SuggestedTimestep == 23, "A late correction leaked into the next private tick without rendering");
+}
+
+new PwPlayerContainerWidget().PrepareRenderables();
+Console.WriteLine("PASS repeated late corrections without rendering and uninitialized player widget");
+
+// Change eligibility after scheduling the recheck, as a lobby packet can do in TickImmediate.
+Game.PerformDelayedActions();
 local.LobbyInfo.Clients.Add(new Session.Client { Index = 3, Slot = "C" });
-local.ReceiveTickScale(0.75f);
+LateCorrection(0.75f);
+Check(local.SuggestedTimestep == 30, "Frame-end callback overrode the second human's clock");
 previous.Tick();
 Check(!previous.CanChange && local.SuggestedTimestep == 30, "Private HUD overrode a correction after a second human joined");
 local.LobbyInfo.Clients.RemoveAt(2);
+previous.Tick();
 using (var next = NewWorld(new EchoConnection()))
 {
+	LateCorrection(0.75f);
 	previous.Tick();
 	Check(!previous.CanChange && local.SuggestedTimestep == 30, "Inactive HUD changed the old clock");
 }
 
 typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, local);
 Check(previous.CanChange, "Active private world is locked");
+previous.Select(fast);
+previous.Dispose();
+LateCorrection(0.75f);
+Check(local.SuggestedTimestep == 30, "Disposed HUD reasserted its private clock");
+previous = new PwLocalSpeedLogic(local.World, local);
+previous.Select(fast);
+LateCorrection(1f);
+Check(local.SuggestedTimestep == 23, "Replacement HUD did not restore the private clock");
+Console.WriteLine("PASS disposed and replaced private HUD");
 
 // Isolate each guard: keep the registered target even for an extra human and a replay.
 using (var pair = NewWorld(new EchoConnection()))
@@ -135,6 +167,8 @@ static OrderManager NewWorld(IConnection connection)
 	orders.LobbyInfo.Clients.Add(new Session.Client { Index = 1, Slot = "A" });
 	orders.LobbyInfo.GlobalSettings.NetFrameInterval = 3;
 	Set(orders.World, "OrderManager", orders);
+	Set(orders.World, "frameEndActions", new Queue<Action<World>>());
+	orders.World.SetLocalPauseState(true);
 	Set(orders.World, nameof(World.GameSpeed), Speed(40, 3));
 	Set(orders.World, nameof(World.Timestep), 40);
 	// Force a player even in the replay fixture so the replay guard is tested independently.

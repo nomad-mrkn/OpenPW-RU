@@ -33,11 +33,16 @@ namespace OpenRA.Mods.Pw.Widgets
 	{
 		// Eight highlights per cycle. The stock ground hover starts halfway through
 		// the gold sequence and the A command starts at the first red highlight.
-		const int CycleMilliseconds = 1140;
+		// Stock P01 samples the highlight on original ticks. The 100 ms threshold
+		// gives one tick at 125 ms, two at 71 ms, and three at 45 ms.
+		const int HighlightMilliseconds = 100;
 		static readonly string[] MoveFrames = Enumerable.Range(0, 8).Select(i => $"pw-move-{i}").ToArray();
 		static readonly string[] AttackFrames = Enumerable.Range(0, 8).Select(i => $"pw-attack-{i}").ToArray();
 		string previousCursor;
-		long cursorStarted;
+		int cursorTick;
+		int originalInterval;
+		int highlightElapsed;
+		int phase;
 
 		readonly WorldRenderer worldRenderer;
 		int2 down;
@@ -46,6 +51,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		public PwWorldInteractionControllerWidget(World world, WorldRenderer worldRenderer) : base(world, worldRenderer)
 		{
 			this.worldRenderer = worldRenderer;
+			originalInterval = world.Timestep * PwTime.TicksPerOriginal;
 		}
 
 		public override void Initialize(WidgetArgs args)
@@ -63,17 +69,44 @@ namespace OpenRA.Mods.Pw.Widgets
 			Bounds = stock.Bounds;
 		}
 
+		internal void SetCursorInterval(World world, int milliseconds)
+		{
+			if (World != world)
+				return;
+
+			// Account for unobserved ticks at the old speed before changing the interval.
+			AdvanceCursor();
+			originalInterval = milliseconds;
+		}
+
+		void AdvanceCursor()
+		{
+			while (World.WorldTick - cursorTick >= PwTime.TicksPerOriginal)
+			{
+				cursorTick += PwTime.TicksPerOriginal;
+				highlightElapsed += originalInterval;
+				if (highlightElapsed >= HighlightMilliseconds)
+				{
+					highlightElapsed = 0;
+					phase = (phase + 1) % MoveFrames.Length;
+				}
+			}
+		}
+
 		public override string GetCursor(int2 screenPos)
 		{
 			var cursor = base.GetCursor(screenPos);
-			var now = Game.RunTime;
 			if (cursor != previousCursor)
 			{
+				// Anchor to the exact world tick, including switches halfway through a pair.
 				previousCursor = cursor;
-				cursorStarted = now;
+				cursorTick = World.WorldTick;
+				highlightElapsed = 0;
+				phase = 0;
 			}
+			else
+				AdvanceCursor();
 
-			var phase = (int)((now - cursorStarted) % CycleMilliseconds * 8 / CycleMilliseconds);
 			return cursor switch
 			{
 				"default" when World.OrderGenerator is PwUnitOrderGenerator && World.Selection.Actors.Count == 0 => "pw-idle",

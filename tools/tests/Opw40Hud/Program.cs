@@ -12,9 +12,11 @@ using OpenRA.Graphics;
 using OpenRA.Mods.Common.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Mods.Pw.Traits.Render;
 using OpenRA.Mods.Pw.Widgets;
+using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Network;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -130,6 +132,7 @@ if (size == "800,600")
 	Press(orders[0]);
 	TickUi();
 	var attackCursor = Ui.Root.GetCursorOuter(ground);
+	CheckCursorTiming(ground);
 	Press(slots[0]);
 	Select();
 	Console.WriteLine($"P01 ground {idleCursor}, minimap {radarCursor}, move {moveCursor}, Attack {attackCursor}");
@@ -616,6 +619,77 @@ void Select(params Actor[] actors)
 {
 	world.Selection.Combine(world, actors, false, false);
 	TickUi();
+}
+
+void CheckCursorTiming(int2 ground)
+{
+	var player = Ui.Root.Get<PwPlayerContainerWidget>("PLAYER_WIDGETS");
+	var speed = player.LogicObjects.OfType<PwLocalSpeedLogic>().Single();
+	var manager = (OrderManager)orderManager.GetValue(null);
+	Check(speed.CanChange && manager.SuggestedTimestep == 36, "P01 starts with the private normal clock");
+	var initialStep = speed.CurrentStep;
+
+	void Advance(int ticks)
+	{
+		for (var i = 0; i < ticks; i++)
+			world.Tick();
+	}
+
+	void Expect(string expected, string context)
+	{
+		var actual = Ui.Root.GetCursorOuter(ground);
+		Check(actual == expected, $"{context} at world tick {world.WorldTick}: expected {expected}, got {actual}");
+	}
+
+	foreach (var (step, ms, hold) in new[] { (1, 125, 1), (7, 71, 2), (15, 45, 3) })
+	{
+		speed.Select(step);
+		Check(speed.SelectedStep == step, $"Select {ms} ms");
+		var ticks = PwTime.Ticks(hold);
+		Press(slots[0]);
+		Select(fighter);
+		Expect("pw-move-4", "Move resets to gold");
+		Advance(3 * ticks);
+		Expect("pw-move-7", $"{ms} ms move catches up after three highlights");
+
+		// Switch halfway through an engine pair. The first hold must still be complete.
+		if (world.WorldTick % PwTime.TicksPerOriginal == 0)
+			world.Tick();
+		Press(orders[0]);
+		TickUi();
+		for (var i = 0; i < 8 * ticks; i++)
+		{
+			Expect($"pw-attack-{i / ticks}", $"{ms} ms attack hold");
+			Expect($"pw-attack-{i / ticks}", "Repeated observation");
+			world.Tick();
+		}
+
+		Expect("pw-attack-0", $"{ms} ms wrap");
+		Advance(6 * ticks - 1);
+		Expect("pw-attack-5", $"{ms} ms sparse observation");
+		world.SetLocalPauseState(true);
+		Advance(3 * ticks);
+		Expect("pw-attack-5", "Paused cursor holds");
+		world.SetLocalPauseState(false);
+		world.Tick();
+		Expect("pw-attack-6", "Resume keeps the partial hold");
+		Console.WriteLine($"PASS {ms} ms hold ({hold} original ticks), odd switch, wrap, sparse render, pause/resume");
+	}
+
+	// A complete highlight and 90 ms of the next one elapse at 45 ms.
+	Advance(PwTime.Ticks(5));
+	speed.Select(7);
+	Advance(PwTime.Ticks(1));
+	Expect("pw-attack-0", "Changing speed preserves the partial hold and all unobserved ticks");
+	speed.Select(1);
+	Advance(PwTime.Ticks(2));
+	Expect("pw-attack-2", "Changing speed keeps the current phase");
+	Game.PerformDelayedActions();
+	manager.ReceiveTickScale(1f);
+	world.Tick();
+	Check(manager.SuggestedTimestep == 63, "P01 repairs a late 36 ms correction without rendering");
+	speed.Select(initialStep);
+	Console.WriteLine("PASS private speed change without cursor sampling or rendering");
 }
 
 void TickUi() => Sync.RunUnsynced(world, Ui.Tick);
