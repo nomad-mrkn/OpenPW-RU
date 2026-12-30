@@ -1,0 +1,195 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: AI skirmish parity
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 88,142
+
+Bounds: 1,1,86,140
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		NonCombatant: True
+		Faction: primitive
+	PlayerReference@BotDemonEasy:
+		Name: BotDemonEasy
+		Bot: easy
+		Faction: demon
+		LockFaction: True
+		Enemies: DemonEasyTarget
+	PlayerReference@DemonEasyTarget:
+		Name: DemonEasyTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: BotDemonEasy
+	PlayerReference@BotDemonMedium:
+		Name: BotDemonMedium
+		Bot: medium
+		Faction: demon
+		LockFaction: True
+		Enemies: DemonMediumTarget
+	PlayerReference@DemonMediumTarget:
+		Name: DemonMediumTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: BotDemonMedium
+	PlayerReference@BotTyranoMedium:
+		Name: BotTyranoMedium
+		Bot: medium
+		Faction: tyrano
+		LockFaction: True
+		Enemies: TyranoMediumTarget
+	PlayerReference@TyranoMediumTarget:
+		Name: TyranoMediumTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: BotTyranoMedium
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 2,2
+	# Easy Demon: gathering, training and the script's SET_DEFENSE_TOWER 0.
+	DemonEasyDen: demon-demonden
+		Owner: BotDemonEasy
+		Location: 2,2
+	DemonEasyDeathDen: demon-deathden
+		Owner: BotDemonEasy
+		Location: 10,2
+	DemonEasyInsect0: demon-insect
+		Owner: BotDemonEasy
+		Location: 2,8
+	DemonEasyInsect1: demon-insect
+		Owner: BotDemonEasy
+		Location: 3,9
+	DemonEasyInsect2: demon-insect
+		Owner: BotDemonEasy
+		Location: 4,8
+	DemonEasyInsect3: demon-insect
+		Owner: BotDemonEasy
+		Location: 5,9
+	DemonEasyBush0: berry-bush-0
+		Owner: Neutral
+		Location: 10,10
+	DemonEasyBush1: berry-bush-0
+		Owner: Neutral
+		Location: 10,13
+	DemonEasyTargetHouse: primitive-house
+		Owner: DemonEasyTarget
+		Location: 40,40
+	# Medium Demon: detectors (DeathEye) and the script's SET_DEFENSE_TOWER 0.
+	DemonMediumDen: demon-demonden
+		Owner: BotDemonMedium
+		Location: 2,56
+	DemonMediumFlyDen: demon-flyden
+		Owner: BotDemonMedium
+		Location: 10,56
+	DemonMediumTomb0: demon-tomb
+		Owner: BotDemonMedium
+		Location: 2,64
+	DemonMediumTomb1: demon-tomb
+		Owner: BotDemonMedium
+		Location: 10,64
+	DemonMediumInsect0: demon-insect
+		Owner: BotDemonMedium
+		Location: 2,62
+	DemonMediumInsect1: demon-insect
+		Owner: BotDemonMedium
+		Location: 3,62
+	DemonMediumInsect2: demon-insect
+		Owner: BotDemonMedium
+		Location: 4,62
+	DemonMediumInsect3: demon-insect
+		Owner: BotDemonMedium
+		Location: 5,62
+	DemonMediumInsect4: demon-insect
+		Owner: BotDemonMedium
+		Location: 6,62
+	DemonMediumBush0: berry-bush-0
+		Owner: Neutral
+		Location: 15,60
+	DemonMediumBush1: berry-bush-0
+		Owner: Neutral
+		Location: 15,63
+	DemonMediumTargetHouse: primitive-house
+		Owner: DemonMediumTarget
+		Location: 40,92
+	# Medium Tyrano: Rhamphos merge into TwinRhamphos and no tower.
+	TyranoNest: tyrano-tyranonest
+		Owner: BotTyranoMedium
+		Location: 56,2
+	TyranoEggNest: tyrano-eggnest
+		Owner: BotTyranoMedium
+		Location: 64,2
+	TyranoSkyNest: tyrano-skynest
+		Owner: BotTyranoMedium
+		Location: 56,8
+	TyranoLandNest: tyrano-landnest
+		Owner: BotTyranoMedium
+		Location: 64,8
+	TyranoRhamphos0: tyrano-rhamphos
+		Owner: BotTyranoMedium
+		Location: 60,12
+	TyranoRhamphos1: tyrano-rhamphos
+		Owner: BotTyranoMedium
+		Location: 62,12
+	TyranoDinos0: tyrano-dinos
+		Owner: BotTyranoMedium
+		Location: 56,14
+	TyranoDinos1: tyrano-dinos
+		Owner: BotTyranoMedium
+		Location: 57,14
+	TyranoDinos2: tyrano-dinos
+		Owner: BotTyranoMedium
+		Location: 58,14
+	TyranoDinos3: tyrano-dinos
+		Owner: BotTyranoMedium
+		Location: 59,14
+	TyranoDinos4: tyrano-dinos
+		Owner: BotTyranoMedium
+		Location: 60,14
+	TyranoBush0: berry-bush-0
+		Owner: Neutral
+		Location: 70,14
+	TyranoBush1: berry-bush-0
+		Owner: Neutral
+		Location: 70,17
+	TyranoTargetHouse: primitive-house
+		Owner: TyranoMediumTarget
+		Location: 80,50
+
+Rules:
+	player:
+		# Fog off and the map explored: the tests check rules, not visibility.
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		# Scripted actors appear after the first victory check.
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: testlib.lua, test.lua
+		# 5x speed: the test runs in a few seconds.
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true

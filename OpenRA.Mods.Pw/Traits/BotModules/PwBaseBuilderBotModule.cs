@@ -45,6 +45,11 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("A house is built when the free population is this or less (and no house is being built).")]
 		public readonly int PopulationMargin = 3;
 
+		[Desc("When above 0, houses are built until the population limit reaches this percent of the population in use,",
+			"capped at 160 (the original's NO_SUPPLY_BY_UNIT, Pw.exe FUN_0041e670; Ai_00.txt sets 130). 0 uses",
+			"PopulationMargin.")]
+		public readonly int SupplyPercent = 0;
+
 		[Desc("Share of a building type in the base (relative weights; 0 never builds it). Types not listed use",
 			"DefaultShare, defences DefenseShare.")]
 		public readonly Dictionary<string, int> BuildingShares = [];
@@ -211,7 +216,10 @@ namespace OpenRA.Mods.Pw.Traits
 			// More population: the cheapest house, unless one is going up already.
 			var room = PwPopulation.Capacity(player) - PwPopulation.Used(player);
 			var houseGoingUp = owned.Any(a => PwBotUtils.IsHouse(a.Info) && !PwBotUtils.IsComplete(a));
-			if (room <= Info.PopulationMargin && !houseGoingUp)
+			var needHouse = Info.SupplyPercent > 0
+				? PwPopulation.Capacity(player) < System.Math.Min(160, PwPopulation.Used(player) * Info.SupplyPercent / 100)
+				: room <= Info.PopulationMargin;
+			if (needHouse && !houseGoingUp)
 			{
 				var house = buildable.Where(PwBotUtils.IsHouse).MinByOrDefault(PwBotUtils.Cost);
 				if (house != null)
