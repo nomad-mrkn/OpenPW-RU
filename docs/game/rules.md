@@ -466,5 +466,5 @@ others are hidden. Observers hear the plain playlist.
 None of these affect the races' play:
 
 - where petrification (Stone curse) ends, and Jump portal's landing place;
-- `.chr` 0x13d0 and 0x2410;
+- `.chr` 0x2410;
 - the two unused upgrade stat blocks.
