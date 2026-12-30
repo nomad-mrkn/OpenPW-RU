@@ -10,11 +10,42 @@ do
     local function Check(ok, message) return BaseCheck(ok, "Items: " .. message) end
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("Items: " .. message, timeout, cond, andThen) end
     local function FinishWhenDone(_, deadline) Deadline = math.max(Deadline, deadline) end
-    local Hunters, Make, PickUp, Shield, WorldLoaded, blacksmith, enemy, me, percent
-    -- Items (Item.itm, rules/primitive/items.yaml). The Blacksmith makes an item, which appears on the ground beside it,
-    -- even when every cell there is taken. A unit of the type it equips walks over, picks it up and becomes the equipped
-    -- type for good, keeping its level, experience and health.
-    Shield = "primitive-item-shield-of-peace"
+    local CurrentSpec, Hunters, NextPurchase, Specs, StartPurchases, TestPickup, WorldLoaded, blacksmith, enemy, me
+    -- Items (Item.itm rows 5,6,7,9; rules/primitive/items.yaml; .chr 10,11,12,13; docs/game/primitive.md).
+    -- The Blacksmith offers its two units then sells the four items in Item.itm order. Each purchase debits its cost,
+    -- takes twice the original ticks (PwTime two world ticks per original tick), and lays the item beside the building,
+    -- even when every exit cell is taken. Only the owner's unit of the Equips type can pick it up; it becomes the
+    -- Becomes type, keeping level, experience, health share and selection. Wrong type and other owner are refused.
+    Specs = {
+        {
+            row = 9, item = "primitive-item-shield-of-peace", itemName = "Powerman's Shield of Peace",
+            cost = 100, buildTicks = 160, hotkey = 83, equips = "primitive-powerman", becomes = "primitive-powerman-shield-of-peace",
+            equippedName = "PowerMan (Shield of Peace)", wrong = "primitive-soldier", typeCost = 200,
+            hp = 150, armor = 10, armorGain = 18, attackGain = 36, xp = 14, delay = 20,
+            fireTrait = "PwRectangleArmament", fireDelay = 8, weapon = "PowerManShieldHit", damage = 25, reload = 56,
+        },
+        {
+            row = 5, item = "primitive-item-fire-arrow", itemName = "Soldier's Fire Arrow",
+            cost = 150, buildTicks = 160, hotkey = 70, equips = "primitive-soldier", becomes = "primitive-soldier-fire-arrow",
+            equippedName = "Soldier (Fire Arrow)", wrong = "primitive-powerman", typeCost = 300,
+            hp = 150, armor = 2, armorGain = 27, attackGain = 36, xp = 14, delay = 22, diagonal = 8297,
+            fireTrait = "Armament", fireDelay = 26, weapon = "FireArrow", damage = 35, reload = 80,
+        },
+        {
+            row = 6, item = "primitive-item-venom-arrow", itemName = "Soldier's Venom Arrow",
+            cost = 150, buildTicks = 160, hotkey = 86, equips = "primitive-soldier", becomes = "primitive-soldier-venom-arrow",
+            equippedName = "Soldier (Venom Arrow)", wrong = "primitive-powerman", typeCost = 300,
+            hp = 150, armor = 2, armorGain = 27, attackGain = 36, xp = 14, delay = 22, diagonal = 8297,
+            fireTrait = "Armament", fireDelay = 26, weapon = "VenomArrow", damage = 35, reload = 80,
+        },
+        {
+            row = 7, item = "primitive-item-spear-of-justice", itemName = "Knight'spear of Justice",
+            cost = 300, buildTicks = 240, hotkey = 75, equips = "primitive-knight", becomes = "primitive-knight-spear-of-justice",
+            equippedName = "Knight (Spear of Justice)", wrong = "primitive-soldier", typeCost = 600,
+            hp = 300, armor = 5, armorGain = 18, attackGain = 41, xp = 18, delay = 36, diagonal = 9240,
+            fireTrait = "Armament", fireDelay = 12, weapon = "SpearOfJustice", damage = 60, reload = 96,
+        },
+    }
 
     WorldLoaded = function()
         me = Player.GetPlayer("Items")
@@ -24,58 +55,114 @@ do
         blacksmith = Actor.Create("primitive-blacksmith", true, { Owner = me, Location = At(10, 10) })
         for x = 9, 15 do Actor.Create("primitive-buildman", true, { Owner = me, Location = At(x, 13) }) end
 
-        Later(5, Make)
-        Later(5, Hunters)
-        FinishWhenDone("ITEMS", 2500)
+        Later(5, StartPurchases)
+        FinishWhenDone("ITEMS", 4500)
     end
 
-    Make = function()
-        PwTest.Train(blacksmith, Shield)
-        WaitFor("the Blacksmith makes a Shield of Peace, even with the cells beside it full", 600, function()
-            return #me.GetActorsByType(Shield) == 1
+    StartPurchases = function()
+        local offers = PwTest.TrainableOrdered(blacksmith)
+        Check(offers ==
+            "primitive-revolver,primitive-bowmachine,primitive-item-shield-of-peace,primitive-item-fire-arrow,primitive-item-venom-arrow,primitive-item-spear-of-justice",
+            "the Blacksmith offers its units then sells the four items in Item.itm order (" .. offers .. ")")
+        for _, spec in ipairs(Specs) do
+            Check(PwTest.Rule(spec.item, "Valued", "Cost") == spec.cost, "Item.itm row " .. spec.row .. " cost is " .. spec.cost)
+            Check(PwTest.Rule(spec.item, "Buildable", "BuildDuration") == spec.buildTicks * 2,
+                "Item.itm row " .. spec.row .. " takes " .. (spec.buildTicks * 2) .. " world ticks")
+        end
+        CurrentSpec = 1
+        NextPurchase()
+    end
+
+    NextPurchase = function()
+        local spec = Specs[CurrentSpec]
+        if not spec then
+            Later(1, Hunters)
+            return
+        end
+        local beforeCash = me.Cash
+        local beforeSpent = PwTest.Spent(me)
+        PwTest.Train(blacksmith, spec.item)
+        WaitFor("the Blacksmith makes " .. spec.itemName, spec.buildTicks + 60, function()
+            return #me.GetActorsByType(spec.item) == 1
         end, function(ok)
             if not ok then return end
-            local item = me.GetActorsByType(Shield)[1]
+            local item = me.GetActorsByType(spec.item)[1]
+            Check(me.Cash == beforeCash - spec.cost and PwTest.Spent(me) - beforeSpent == spec.cost,
+                spec.itemName .. " debits " .. spec.cost .. " berries (cash -" .. (beforeCash - me.Cash) .. ", spent +" .. (PwTest.Spent(me) - beforeSpent) .. ")")
             local l = item.Location
             Check(l.X >= 9 and l.X <= 15 and l.Y >= 9 and l.Y <= 13 and not (l.Y <= 12 and l.X >= 10 and l.X <= 14),
-                "the item lies beside the Blacksmith (" .. l.X .. "," .. l.Y .. ")")
-            PickUp(item)
+                spec.itemName .. " lies beside the Blacksmith (" .. l.X .. "," .. l.Y .. ")")
+            Check(PwTest.Tooltip(item) == spec.itemName,
+                "Item.itm row " .. spec.row .. " tooltip is '" .. PwTest.Tooltip(item) .. "'")
+            TestPickup(spec, item)
         end)
     end
 
-    PickUp = function(item)
-        local soldier = Actor.Create("primitive-soldier", true, { Owner = me, Location = At(20, 20) })
-        local stranger = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(21, 20) })
-        local powerman = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(22, 22) })
-        Later(1, function()
-            stranger.Stance = "HoldFire"
-            PwTest.PickUp(soldier, item)
-            PwTest.PickUp(stranger, item)
-            Check(soldier.IsIdle and stranger.IsIdle, "only the owner's units of the item's type can pick it up")
-            PwTest.GiveLevels(powerman, 3)
-            PwTest.GiveExperience(powerman, 5)
-            powerman.Health = math.floor(powerman.MaxHealth / 2)
-            percent = math.floor(powerman.Health * 100 / powerman.MaxHealth)
-            PwTest.PickUp(powerman, item)
-        end)
-        WaitFor("a Powerman picks up the Shield of Peace", 600, function()
-            return #me.GetActorsByType("primitive-powerman-shield-of-peace") == 1
-        end, function(ok)
-            if not ok then return end
-            local equipped = me.GetActorsByType("primitive-powerman-shield-of-peace")[1]
-            Check(item.IsDead or not item.IsInWorld, "the item is gone")
-            Check(powerman.IsDead or not powerman.IsInWorld, "the plain Powerman is replaced")
-            Check(PwTest.Level(equipped) == 3 and PwTest.Experience(equipped) == 5,
-                "the equipped Powerman keeps level 3 and 5 experience (" .. PwTest.Level(equipped) .. ", " .. PwTest.Experience(equipped) .. ")")
-            -- Half health stays half: the same percentage (rounded down) of the equipped Powerman's health.
-            local expected = math.floor(equipped.MaxHealth * percent / 100)
-            Check(equipped.Health == expected, "the equipped Powerman keeps its share of health (" .. equipped.Health .. ", expected " .. expected .. ")")
+    TestPickup = function(spec, item)
+        local lane = (CurrentSpec - 1) * 4
+        local eligible = Actor.Create(spec.equips, true, { Owner = me, Location = At(22, 18 + lane) })
+        local wrong = Actor.Create(spec.wrong, true, { Owner = me, Location = At(23, 18 + lane) })
+        local stranger = Actor.Create(spec.equips, true, { Owner = enemy, Location = At(24, 18 + lane) })
+        stranger.Stance = "HoldFire"
+        PwTest.Select(eligible)
+        Check(PwTest.CanOrder(eligible, "PwPickUp", item), spec.itemName .. " can be targeted by its owner's Equips type")
+        Check(not PwTest.CanOrder(wrong, "PwPickUp", item), spec.itemName .. " refuses a wrong unit type")
+        Check(not PwTest.CanOrder(stranger, "PwPickUp", item), spec.itemName .. " refuses another owner's same type")
+        PwTest.PickUp(wrong, item)
+        PwTest.PickUp(stranger, item)
+        Later(2, function()
+            Check(item.IsInWorld and not item.IsDead, "refused units leave " .. spec.itemName .. " on the ground")
+            Check(wrong.Type == spec.wrong and stranger.Type == spec.equips, "refused units do not transform")
+            PwTest.GiveLevels(eligible, 3)
+            PwTest.GiveExperience(eligible, 5)
+            eligible.Health = math.floor(eligible.MaxHealth / 2)
+            local percent = math.floor(eligible.Health * 100 / eligible.MaxHealth)
+            PwTest.PickUp(eligible, item)
+            WaitFor("a " .. spec.equips .. " picks up " .. spec.itemName, 600, function()
+                return #me.GetActorsByType(spec.becomes) == 1
+            end, function(ok)
+                if not ok then return end
+                local equipped = me.GetActorsByType(spec.becomes)[1]
+                Check(item.IsDead or not item.IsInWorld, spec.itemName .. " is gone")
+                Check(eligible.IsDead or not eligible.IsInWorld, "the plain unit is replaced")
+                Check(PwTest.Level(equipped) == 3 and PwTest.Experience(equipped) == 5,
+                    spec.equippedName .. " keeps level 3 and 5 experience (" .. PwTest.Level(equipped) .. ", " .. PwTest.Experience(equipped) .. ")")
+                local expectedHealth = math.floor(equipped.MaxHealth * percent / 100)
+                Check(equipped.Health == expectedHealth,
+                    spec.equippedName .. " keeps its share of health (" .. equipped.Health .. ", expected " .. expectedHealth .. ")")
+                Check(PwTest.SelectedExactly({ equipped }), spec.equippedName .. " stays selected after the transform")
+                Check(PwTest.Tooltip(equipped) == spec.equippedName,
+                    spec.equippedName .. " tooltip is '" .. PwTest.Tooltip(equipped) .. "'")
+                Check(PwTest.Rule(spec.becomes, "Health", "HP") == spec.hp, spec.equippedName .. " HP is " .. spec.hp)
+                Check(PwTest.Rule(spec.becomes, "PwArmor", "Value") == spec.armor, spec.equippedName .. " armour is " .. spec.armor)
+                Check(PwTest.Rule(spec.becomes, "PwLevels", "ArmorGain") == spec.armorGain,
+                    spec.equippedName .. " armour gain is " .. spec.armorGain)
+                Check(PwTest.Rule(spec.becomes, "PwLevels", "AttackGain") == spec.attackGain,
+                    spec.equippedName .. " attack gain is " .. spec.attackGain)
+                Check(PwTest.Rule(spec.becomes, "PwLevels", "AttackDelay") == spec.delay * 2,
+                    spec.equippedName .. " attack delay is " .. (spec.delay * 2) .. " world ticks")
+                Check(PwTest.Rule(spec.becomes, "PwLevels", "XpPerLevel") == spec.xp, spec.equippedName .. " XP per level is " .. spec.xp)
+                Check(PwTest.Rule(spec.becomes, "Valued", "Cost") == spec.typeCost, spec.equippedName .. " cost is " .. spec.typeCost)
+                Check(PwTest.Rule(spec.becomes, spec.fireTrait, "FireDelay") == spec.fireDelay,
+                    spec.equippedName .. " fires on step delay " .. spec.fireDelay)
+                Check(PwTest.Weapon(spec.weapon, "Damage") == spec.damage, spec.weapon .. " damage is " .. spec.damage)
+                Check(PwTest.Weapon(spec.weapon, "ReloadDelay") == spec.reload, spec.weapon .. " reload is " .. spec.reload)
+                if spec.diagonal then
+                    Check(PwTest.Rule(spec.becomes, "PwDiagonalSpeed", "Diagonal") == spec.diagonal,
+                        spec.equippedName .. " diagonal speed is " .. spec.diagonal)
+                end
+                wrong.Destroy()
+                stranger.Destroy()
+                equipped.Destroy()
+                CurrentSpec = CurrentSpec + 1
+                Later(2, NextPurchase)
+            end)
         end)
     end
 
     -- Hunting units fetch an item they can use on their own, like meat: only one of the type it equips (two hunting
     -- Soldiers for a Fire Arrow: one goes, the other stays), not a hunting Powerman beside it or a Soldier not hunting.
-    -- The equipped Soldier is still hunting.
+    -- The equipped Soldier stays selected and hunting, and normal orders still apply after the transform.
     Hunters = function()
         local arrow = "primitive-item-fire-arrow"
         local item = Actor.Create(arrow, true, { Owner = me, Location = At(20, 40) })
@@ -85,6 +172,7 @@ do
             Actor.Create("primitive-soldier", true, { Owner = me, Location = At(19, 46) }),
             Actor.Create("primitive-soldier", true, { Owner = me, Location = At(21, 46) }),
         }
+        PwTest.SelectAll({ hunters[1], hunters[2] })
         Later(1, function()
             PwTest.Hunt(powerman, true)
             for _, h in ipairs(hunters) do PwTest.Hunt(h, true) end
@@ -96,6 +184,18 @@ do
             local equipped = me.GetActorsByType("primitive-soldier-fire-arrow")[1]
             Check(item.IsDead or not item.IsInWorld, "the Fire Arrow is gone")
             Check(PwTest.Hunting(equipped), "the equipped Soldier is still hunting")
+            local other
+            for _, h in ipairs(hunters) do
+                if not h.IsDead and h.IsInWorld then other = h end
+            end
+            Check(other ~= nil and PwTest.SelectedExactly({ equipped, other }),
+                "the equipped Soldier stays selected with the other hunter")
+            Later(10, function()
+                PwTest.MoveOrder(equipped, At(26, 42))
+                Check(PwTest.Hunting(equipped), "an ordinary move keeps the equipped Soldier hunting")
+                PwTest.AttackMove(equipped, At(27, 42))
+                Check(not PwTest.Hunting(equipped), "attack move clears hunt on the equipped Soldier")
+            end)
             Later(60, function()
                 local plain = 0
                 for _, h in ipairs(hunters) do if not h.IsDead and h.IsInWorld then plain = plain + 1 end end

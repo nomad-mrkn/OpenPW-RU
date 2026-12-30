@@ -424,7 +424,7 @@ primitive-soldier-fire-arrow:
 		Value: 2
 	PwDiagonalSpeed:
 		Cardinal: 9320
-		Diagonal: 8266
+		Diagonal: 8297
 	Mobile:
 		TurnSpeed: 256
 		Speed: 93
@@ -457,7 +457,7 @@ primitive-soldier-venom-arrow:
 		Value: 2
 	PwDiagonalSpeed:
 		Cardinal: 9320
-		Diagonal: 8266
+		Diagonal: 8297
 	Mobile:
 		TurnSpeed: 256
 		Speed: 93
@@ -489,7 +489,7 @@ primitive-knight-spear-of-justice:
 		Value: 5
 	PwDiagonalSpeed:
 		Cardinal: 10400
-		Diagonal: 9277
+		Diagonal: 9240
 	Mobile:
 		TurnSpeed: 256
 		Speed: 104
