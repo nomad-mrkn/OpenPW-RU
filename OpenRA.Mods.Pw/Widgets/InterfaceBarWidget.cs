@@ -68,6 +68,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 	public class InterfaceBarWidget : Widget
 	{
+		readonly WorldRenderer worldRenderer;
 		const int ReferenceHeight = 161;
 		const float HeightShare = 0.21f;
 
@@ -88,11 +89,15 @@ namespace OpenRA.Mods.Pw.Widgets
 		public Rectangle RadarArea { get; private set; }
 
 		[ObjectCreator.UseCtor]
-		public InterfaceBarWidget() { }
+		public InterfaceBarWidget(WorldRenderer worldRenderer)
+		{
+			this.worldRenderer = worldRenderer;
+		}
 
 		protected InterfaceBarWidget(InterfaceBarWidget other)
 			: base(other)
 		{
+			worldRenderer = other.worldRenderer;
 			Collection = other.Collection;
 		}
 
@@ -209,6 +214,29 @@ namespace OpenRA.Mods.Pw.Widgets
 		void DrawArt(Sprite sprite, float x, bool mirrored = false)
 		{
 			Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite, new Vector3(x, artTop, 0), new Vector3(mirrored ? -Scale : Scale, Scale, 1));
+		}
+
+		// The viewport still scrolls behind the HUD. Keep its arrows visible without passing HUD clicks through.
+		public override string GetCursor(int2 pos)
+		{
+			if (!Game.Settings.Game.ViewportEdgeScroll || !Game.Renderer.WindowHasInputFocus)
+				return base.GetCursor(pos);
+
+			var margin = Game.Settings.Game.ViewportEdgeScrollMargin;
+			var left = pos.X < margin;
+			var right = pos.X >= Game.Renderer.Resolution.Width - margin;
+			var bottom = pos.Y >= Game.Renderer.Resolution.Height - margin;
+			var direction = left ? ScrollDirection.Left : right ? ScrollDirection.Right : ScrollDirection.None;
+			if (bottom)
+				direction |= ScrollDirection.Down;
+
+			if ((direction & ~worldRenderer.Viewport.GetBlockedDirections()) == ScrollDirection.None)
+				return base.GetCursor(pos);
+
+			if (bottom)
+				return left ? "scroll-bl" : right ? "scroll-br" : "scroll-b";
+
+			return left ? "scroll-l" : "scroll-r";
 		}
 
 		public override bool HandleMouseInput(MouseInput mi) => EventBoundsContains(mi.Location);
