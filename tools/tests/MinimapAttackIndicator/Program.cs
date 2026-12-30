@@ -22,6 +22,14 @@ Equal(true, queue.TryAdd(30500, 170, target), "same location can reappear when o
 Equal(2, queue.Markers.Count, "expired marker removed and independent marker retained");
 Equal(new PwAttackAnnouncement.Marker(target, 170), queue.Markers[1], "repeated event starts its own animation");
 
+// DEEP-026: marker lifetime is in world ticks, while cooldown uses wall time.
+// Reuse the two D01 damage times from the archived paced_A trace.
+var d01 = new PwAttackAnnouncement();
+Equal(true, d01.TryAdd(2046, 50, target), "D01 opening hit");
+Equal(false, d01.TryAdd(12045, 315, target), "expired marker cannot bypass the real-time gate");
+Equal(true, d01.TryAdd(13545, 316, target), "D01 late hit after both gates");
+Equal(new PwAttackAnnouncement.Marker(target, 316), d01.Markers.Single(), "only the new episode remains");
+
 var full = new PwAttackAnnouncement();
 for (var i = 0; i < 16; i++)
 	Equal(true, full.TryAdd(i * 10000, 0, new WPos(i * 15 * 1024, 0, 0)), "available slot");

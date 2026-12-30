@@ -151,3 +151,27 @@ minimap-fighter:
 	AutoTargetPriority:
 		ValidTargets: Ground
 		ValidRelationships: Enemy
+audit-builder:
+	Inherits: worker
+	-Buildable:
+	Builder:
+		Types: approach-house
+approach-house:
+	Inherits: house
+	UnderConstruction:
+		ApproachBeforePlacement: true
+audit-wizard:
+	Inherits: worker
+	-Buildable:
+	Builder:
+		WorksFromRange: true
+		RepairStartDelay: 20
+audit-heaven:
+	Inherits: house
+	Building:
+		Footprint: xxxxxx xxxxxx xxxxxx xxxxxx
+		Dimensions: 6,4
+	HitShape:
+		UseTargetableCellsOffsets: true
+	Health:
+		HP: 4000

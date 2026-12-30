@@ -1,0 +1,12 @@
+map,slot,field,stock,17,45
+demon,33,loss,142,324,301
+demon,97,loss,154,308,287
+demon,33,hp255,105,105,105
+demon,63,hp255,150,150,150
+demon,89,hp255,450,450,450
+demon,97,hp255,183,183,183
+demon,97,hp300,155,155,125
+demon,57,hp300,150,121,150
+demon,58,hp300,121,150,121
+primitive,22,hp300,150,150,128
+primitive,39,hp300,150,128,150

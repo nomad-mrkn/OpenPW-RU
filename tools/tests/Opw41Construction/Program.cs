@@ -266,11 +266,73 @@ Tick(8);
 Require(Health(hostile) < 100 && Health(distant) == 100, "Tower retargets an enemy in reach and ignores distant targets");
 Console.WriteLine("Defense: targeting controls, friendly fire, enemy retargeting, range and incomplete defenses");
 CheckQueueCost();
+CheckApproachPayment();
+CheckWizardRepair();
 Console.WriteLine("OPW41_CONSTRUCTION_ORDERS_FOCUSED PASS");
 Console.WriteLine("OPW41_CONSTRUCTION_PANEL_CANCEL PASS");
 
 WPos[] RallyMarkers() => world.Effects.OfType<RallyPointIndicator>()
 	.SelectMany(effect => ((IEffectAboveShroud)effect).RenderAboveShroud(renderer)).Select(r => r.Pos).ToArray();
+
+void CheckApproachPayment()
+{
+	money.Cash = 400;
+	var builder = Spawn("audit-builder", local, 2, 2);
+	var destination = Target.FromCell(world, new CPos(9, 2));
+	builder.ResolveOrder(new Order(Builder.OrderID, builder, destination, false) { TargetString = "approach-house" });
+	var start = builder.CenterPosition;
+	var walked = false;
+	for (var tick = 0; tick < 200; tick++)
+	{
+		Require(money.Cash == 400, "House charged before placement");
+		Tick(1);
+		if (world.Actors.Any(a => a.Info.Name == "approach-house"))
+		{
+			Require(walked && money.Cash == 200, "House must cost 200 on the first site tick after walking");
+			Tick(2);
+			Require(money.Cash == 200, "Entering the site incurred a second charge");
+			Console.WriteLine("TECH-001 PASS");
+			return;
+		}
+
+		walked |= builder.CenterPosition != start;
+	}
+
+	throw new InvalidOperationException("Builder never placed the house");
+}
+
+void CheckWizardRepair()
+{
+	// E1-22. Isolate the repair clock from pathfinding by staggering arrivals at the HQ edge.
+	var hq = Spawn("audit-heaven", local, 15, 2);
+	hq.Trait<IHealth>().InflictDamage(hq, hq, new Damage(270), true);
+	money.Cash = 400;
+	Require(Health(hq) == 3730, "E1 starting damage");
+	while (world.WorldTick % 8 != 0)
+		Tick(1);
+
+	int[] arrival = [0, 8, 16, 16, 88];
+	int[] expected = [3735, 3745, 3765, 3785, 3805, 3825, 3845, 3865, 3885, 3905, 3925, 3950, 3975, 4000];
+	var pulse = 0;
+	for (var t = 0; t < 144; t++)
+	{
+		for (var i = 0; i < arrival.Length; i++)
+			if (t == arrival[i])
+			{
+				var wizard = Spawn("audit-wizard", local, 15 + i, 1);
+				wizard.ResolveOrder(new Order(Builder.RepairOrderID, wizard, Target.FromActor(hq), false));
+			}
+
+		Tick(1);
+		if (t >= 23 && (t - 23) % 8 == 0 && pulse < expected.Length)
+			pulse++;
+		var hp = pulse == 0 ? 3730 : expected[pulse - 1];
+		Require(Health(hq) == hp && money.Cash == 400 - (hp - 3730) / 5 * 2,
+			$"Wizard repair at +{t + 1}: HP {Health(hq)}, cash {money.Cash}, expected HP {hp}");
+	}
+
+	Console.WriteLine("TECH-005 PASS");
+}
 
 void CheckRally(Actor producer, Widget widget, CommandPanelLogic panel)
 {
