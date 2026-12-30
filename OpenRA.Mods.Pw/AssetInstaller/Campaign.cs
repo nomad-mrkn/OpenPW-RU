@@ -379,12 +379,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var story = Pages(introText);
 			s.Append(CultureInfo.InvariantCulture,
 				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine(briefingHeader)}\n");
-			if (useBitmapFont)
-			{
-				s.Append("\t\t\tUseBitmapFont: True\n");
-				if (textEncoding.CodePage != 1251)
-					s.Append("\t\t\tEnglishBitmapFont: True\n");
-			}
+			s.Append("\t\t\tUseBitmapFont: True\n");
+			if (useBitmapFont && textEncoding.CodePage != 1251)
+				s.Append("\t\t\tEnglishBitmapFont: True\n");
 
 			s.Append("\t\t\tPages:\n");
 			if (story.Count > 0)
