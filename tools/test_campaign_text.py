@@ -72,12 +72,14 @@ def make_campaign(
     objective=None,
     objective_field=None,
     story=(),
+    player_races=None,
+    action15_player=None,
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
         write_trc(source / f"Jw2_{archive:02d}.trc", {})
     # The preview samples the first pixel of the jungle tileset.
-    write_trc(source / "Jw2_03.trc", {"terrain": bytes(2)})
+    write_trc(source / "Jw2_03.trc", {"terrain": bytes(0x800)})
 
     p_map = bytearray(0x16C)
     struct.pack_into("<III", p_map, 0x160, 0, 1, 1)
@@ -101,6 +103,15 @@ def make_campaign(
     text = action + 0x58
     script[text : text + len(opening)] = opening
     script[text + len(opening) + 1] = ord("x")
+    if action15_player is not None:
+        second = 4 + 0x1C4A
+        script[second + 0x1BCE] = 1
+        second_action = second + 0x8A6
+        struct.pack_into("<I", script, second_action, 15)
+        struct.pack_into("<I", script, second_action + 8, action15_player)
+    playe = bytearray(0x254)
+    for player, race in (player_races or {}).items():
+        struct.pack_into("<I", playe, 0xA4 + 4 * player, race)
     if story:
         paragraphs = "\r\n\r\n".join("\r\n".join(p.split("\n")) for p in story)
         raw = f"#1\r\n{paragraphs}\r\n".encode(encoding)
@@ -112,7 +123,7 @@ def make_campaign(
             "P_MAP": p_map,
             "P_SCENA": scenario,
             "P01_1.JPG": b"",
-            "P_PLAYE": bytes(0x254),
+            "P_PLAYE": playe,
             "P_UB": bytes(8 * 170),
             "P_SCRIP": script,
             "OBC": b"",
@@ -187,6 +198,40 @@ def test_campaign_text_uses_source_edition(
     assert message not in script
     assert f"    {speaker}\n\n    {message}\n" in ftl.split("objective =", 1)[0]
     assert f"0: briefing-1.png|{speaker}\\n\\n{message}" in yaml
+
+
+def test_campaign_uses_player_race_array_and_trigger_references(tmp_path):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    make_campaign(
+        source,
+        "cp949",
+        "Title",
+        "Scout",
+        "Sample",
+        player_races={0: 1, 2: 3},
+        action15_player=2,
+    )
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    mission = output / "maps/primitive-01"
+    script = (mission / "mission.lua").read_text(encoding="utf-8")
+    yaml = (mission / "map.yaml").read_text(encoding="utf-8")
+    assert 'Human = "Elf",' in script
+    assert '[0] = "Elf", [2] = "Demon", [8] = "Creeps"' in script
+    assert "Demon = 0" in script
+    assert "PlayerReference@Demon:" in yaml
+    assert "\t\tFaction: demon\n" in yaml
+    assert "\t\tFaction: elf\n" in yaml
+
+
+def test_campaign_rejects_invalid_player_race(tmp_path):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    make_campaign(source, "cp949", "Title", "Scout", "Sample", player_races={0: 9})
+    result = convert_campaign(source, output)
+    assert result.returncode != 0
+    assert "campaign P01: invalid race 9 for player 0" in result.stderr
 
 
 def test_campaign_mp3_strips_only_the_reserved_prefix(tmp_path):
