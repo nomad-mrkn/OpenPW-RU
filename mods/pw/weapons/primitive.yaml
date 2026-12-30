@@ -181,13 +181,14 @@ Stone:
 		Explosions: impact
 
 # Trap: snaps at what stands beside it (32 px from its edge; the range is measured from its centre). Its target mask
-# is ground units only (1): hoverers pass over it.
+# is ground units only (1): hoverers pass over it and it does not strike buildings.
 TrapSnap:
 	Inherits: ^Melee
 	ReloadDelay: 16
 	Range: 2c0
-	InvalidTargets: Hover
+	InvalidTargets: Structure, Hover
 	Warhead@1Dam: SubtractArmorDamage
+		InvalidTargets: Structure, Hover
 		Damage: 80
 	Report: weapon-trap-0.wav
 	Warhead@2Eff: CreateEffect

@@ -34,6 +34,7 @@ demon-upgrade-volcano-detection-1:
 		Image: demon-upgrade-volcano-detection
 	PwUpgrade:
 		Level: 1
+		Units: demon-volcano
 		Detection: 1
 
 demon-upgrade-level-up-exp-1:

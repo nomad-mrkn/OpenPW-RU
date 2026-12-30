@@ -65,7 +65,7 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		WDist? orderedRange;
 
-		public override WDist MaxRange() => orderedRange ?? base.MaxRange();
+		public override WDist MaxRange() => orderedRange ?? PwArmament.BonusRange(self, Weapon) ?? base.MaxRange();
 
 		internal abstract bool UsesOrderedRange(in Target target);
 		internal abstract bool IsInOrderedRange(WPos origin, in Target target, WDist range);

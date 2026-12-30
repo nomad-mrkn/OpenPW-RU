@@ -626,7 +626,7 @@ elf-phoenix:
 		Speed: 112
 	RevealsShroud:
 		Range: 10c0
-	Armament:
+	PwArmament:
 		# Strikes on step 11 of its attack animation (.chr 0x247c).
 		FireDelay: 22
 		Weapon: PhoenixFire
@@ -676,7 +676,7 @@ elf-dragon:
 		Diagonal: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
 	RevealsShroud:
 		Range: 12c0
-	Armament:
+	PwArmament:
 		# Strikes on step 12 of its attack animation (.chr 0x247c).
 		FireDelay: 24
 		Weapon: DragonFire
@@ -720,7 +720,7 @@ elf-angelelf:
 		Speed: 80
 	RevealsShroud:
 		Range: 12c0
-	Armament:
+	PwArmament:
 		# Strikes on step 8 of its attack animation (.chr 0x247c).
 		FireDelay: 16
 		Weapon: AngelRing

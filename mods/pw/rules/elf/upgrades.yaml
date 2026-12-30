@@ -34,6 +34,7 @@ elf-upgrade-bubble-detection-secret-1:
 		Image: elf-upgrade-bubble-detection-secret
 	PwUpgrade:
 		Level: 1
+		Units: elf-bubble
 		Detection: 1
 
 elf-upgrade-level-up-exp-1:

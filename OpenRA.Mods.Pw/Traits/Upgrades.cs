@@ -126,7 +126,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwUpgradeBonus(init.Self); }
 	}
 
-	public class PwUpgradeBonus : IPwStatBonus, ISpeedModifier, IRangeModifier, IRevealsShroudModifier
+	public class PwUpgradeBonus : IPwStatBonus, IPwRangeBonus, ISpeedModifier, IRangeModifier, IRevealsShroudModifier
 	{
 		readonly Actor self;
 		Armament[] armaments;
@@ -138,6 +138,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public int AttackBonus => PwUpgrades.Bonus(self, u => u.Attack);
 		public int ArmorBonus => PwUpgrades.Bonus(self, u => u.Armor);
+		int IPwRangeBonus.RangeBonusPixels => PwUpgrades.Bonus(self, u => u.Range);
 
 		// Bonuses in original pixels, as a share of the base value (WDist: 32 per pixel).
 		static int Percent(int bonus, int value) => bonus == 0 || value <= 0 ? 100 : (value + bonus * 32) * 100 / value;

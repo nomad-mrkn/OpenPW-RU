@@ -104,7 +104,7 @@ demon-skeleton:
 		Speed: 80
 	RevealsShroud:
 		Range: 8c0
-	Armament:
+	PwArmament:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
 		FireDelay: 14
 		Weapon: SkeletonArrow
@@ -372,8 +372,8 @@ demon-risezombie1:
 demon-risezombie2:
 	Inherits: ^Zombie
 	Armament:
-		# The second animation lands one world tick later and repeats every 31 original ticks.
-		FireDelay: 9
+		# Strikes on step 4 of its attack animation (.chr 0x247c), as RiseZombie1.
+		FireDelay: 8
 		Weapon: Zombie2Hit
 	-PwAttackVoice:
 	RenderSprites:
@@ -554,7 +554,7 @@ demon-darkbat:
 		Speed: 120
 	RevealsShroud:
 		Range: 12c0
-	Armament:
+	PwArmament:
 		# Strikes on step 8 of its attack animation (.chr 0x247c).
 		FireDelay: 16
 		Weapon: NoiseWave
@@ -598,7 +598,7 @@ demon-gargoyle:
 		Speed: 72
 	RevealsShroud:
 		Range: 12c0
-	Armament:
+	PwArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: RedEye

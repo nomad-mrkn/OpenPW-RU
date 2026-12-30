@@ -149,8 +149,10 @@ BubbleShot:
 	Projectile: PwBullet
 		Image: weapon-bubble
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		Speed: 640
 	Warhead@1Dam: PwBubble
 		Condition: bubbled
+		InvalidTargets: Structure, Bubbled
 		Damage: 25
 	Report: weapon-bubble-0.wav

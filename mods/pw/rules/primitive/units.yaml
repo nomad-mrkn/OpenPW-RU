@@ -169,7 +169,7 @@ primitive-giant:
 		Speed: 84
 	RevealsShroud:
 		Range: 10c0
-	Armament:
+	PwArmament:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
 		FireDelay: 14
 		Weapon: ThrowBomb
@@ -213,7 +213,7 @@ primitive-soldier:
 		Speed: 93
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwArmament:
 		# Strikes on step 13 of its attack animation (.chr 0x247c).
 		FireDelay: 26
 		Weapon: SoldierArrow
@@ -261,7 +261,7 @@ primitive-knight:
 		Speed: 91
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: ShootSword
@@ -430,7 +430,7 @@ primitive-soldier-fire-arrow:
 		Speed: 93
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwArmament:
 		# Strikes on step 13 of its attack animation (.chr 0x247c).
 		FireDelay: 26
 		Weapon: FireArrow
@@ -463,7 +463,7 @@ primitive-soldier-venom-arrow:
 		Speed: 93
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwArmament:
 		# Strikes on step 13 of its attack animation (.chr 0x247c).
 		FireDelay: 26
 		Weapon: VenomArrow
@@ -495,7 +495,7 @@ primitive-knight-spear-of-justice:
 		Speed: 104
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: SpearOfJustice
