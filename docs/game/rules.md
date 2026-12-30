@@ -139,7 +139,7 @@ Damage per hit (C, `0x457cc4`):
 
 **Poison.** The poison weapons (`JW2_12` "Poison arrows", record 20: the Dilophos and the wild Dilophosaurus;
 "poison-arrow", record 44: the Soldier's Venom arrow) stun the unit they hit for a moment, as in the original. The mod
-stuns for 12 ticks: the unit can't move or attack, tinted green (`^Poison` in weapons/defaults.yaml). How the original
+stuns for 10 original ticks (`^Poison`, `Duration: 20` world ticks): the unit can't move or attack, tinted green. How the original
 does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage kind, is the effect's draw style (C,
 `FUN_0047a8e0` picks the draw routine by it).
 
@@ -388,7 +388,7 @@ tick, `0x478b6e`), throwing enemies that walk in every 4 ticks (`0x478a40`) 12 c
 place 7 to 54 ticks after the cast, the ManaSpread lost; Resurrect (below). The ManaSpread's passive (.chr 0x1f8 bit 0x4, and its name) gives nearby casters mana (the amounts
 are the mod's). Magic.trt holds 16 icons (records 0-15): Cure, record 18, takes Vanishing's.
 
-**Resurrect** (record 10, the AngelElf; target type 4, a fallen unit; 80 mana, the mod's 84) raises one body (C, `Pw.exe`,
+**Resurrect** (record 10, the AngelElf; target type 4, a fallen unit; 80 mana) raises one body (C, `Pw.exe`,
 2026-11-22). The target is the dead unit under the cursor (C, `FUN_00475104`): any unit type (not a building) that
 is dead, still in the dead list and seen by the player, whoever owned it. The cast (C, `0x479397`) gives the unit to
 the caster's player and stands it up with 0x1e8 (50) percent of its most health and 0x1ec (50) percent of its most

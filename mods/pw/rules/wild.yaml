@@ -5,6 +5,7 @@
 wild-tyranosaurus:
 	Inherits: ^Wild
 	Inherits@attack: ^WildPredator
+	-PwLiving:
 	# Its attack voice 1 in 3, as the original (.chr 0x2420); every other unit 1 in 2.
 	PwAttackVoice:
 		OneIn: 3
@@ -192,6 +193,7 @@ wild-brachiosaurus:
 
 wild-stegosaurus:
 	Inherits: ^Wild
+	-PwLiving:
 	# Back 6094 ticks after it dies (about 7 min 13 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 5760 (.chr 0x18c).
 	PwRespawns:
@@ -428,6 +430,7 @@ wild-picatyrano:
 	Inherits: ^Wild
 	Inherits@reach: ^DinosaurReach
 	Inherits@attack: ^WildPredator
+	-PwLiving:
 	# Its attack voice 1 in 3, as the original (.chr 0x2420); every other unit 1 in 2.
 	PwAttackVoice:
 		OneIn: 3
@@ -463,6 +466,7 @@ wild-alien1:
 	Inherits@move: ^HoverMovement
 	Inherits@hover: ^Hovering
 	Inherits@attack: ^WildPredator
+	-PwLiving:
 	# Hostile: no meat, no coming back, no running off.
 	-PwDropsMeat:
 	-PwRespawns:
@@ -488,6 +492,7 @@ wild-alien2:
 	Inherits@move: ^HoverMovement
 	Inherits@hover: ^Hovering
 	Inherits@attack: ^WildPredator
+	-PwLiving:
 	# Hostile: no meat, no coming back, no running off.
 	-PwDropsMeat:
 	-PwRespawns:
@@ -513,6 +518,7 @@ wild-alien2:
 wild-alien3:
 	Inherits: ^WildFlyer
 	Inherits@attack: ^WildAirPredator
+	-PwLiving:
 	PwHuntPrey:
 		Priority: 50
 	# Hostile: no meat, no coming back, no running off.

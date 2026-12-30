@@ -212,6 +212,9 @@ demon-kelpa:
 	# Turns an enemy unit to stone: it can't move or attack. Record 11: 85 kill points; its 66 is the unit's stone
 	# counter, counted down in the unit's update (0x461b37; every tick, D).
 	PwSpell@STONE-CURSE:
+		TargetMask: 29
+		Delay: 8
+		CastSequence: cast
 		Name: stone-curse
 		Target: Unit
 		Cost: 85
@@ -317,6 +320,8 @@ demon-devil:
 		Weapon: Apocalypse
 	# Raises three zombies around it (record 15: 100 kill points, 0x1ec 3).
 	PwSpell@RISE-DEATH:
+		TargetMask: 0
+		CastSequence: cast
 		Name: rise-death
 		Target: Self
 		Cost: 100
@@ -392,6 +397,7 @@ demon-imp:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	-PwKillPoints:
 	-Buildable:
 	Passenger:
 		Weight: 1
@@ -428,6 +434,7 @@ demon-deatheye:
 	Inherits: ^FlyingFiend
 	Inherits@race: ^Demon
 	Inherits@stealth: ^Invisible
+	-PwKillPoints:
 	DetectCloaked:
 		Range: 10c0
 		DetectionTypes: Invisible
@@ -641,6 +648,8 @@ demon-warlock:
 	# Record 13: a poisonous cloud, 3 damage to every living thing within 112 px every tick (all its frames hit,
 	# one per tick) for 144 ticks (0x1f4, 0x47937e), the cloud looping meanwhile; 120 kill points.
 	PwSpell@NOXIOUS-GAS:
+		TargetMask: 29
+		CastSequence: cast
 		Name: noxious-gas
 		Target: Ground
 		Cost: 120
@@ -655,6 +664,8 @@ demon-warlock:
 		Sound: spell-noxious-gas-0.wav
 	# Record 12: 150 damage to the enemies within 160 px, and the Warlock dies.
 	PwSpell@SUICIDE:
+		TargetMask: 7
+		Cost: 1
 		Name: suicide
 		Target: Self
 		Damage: 150
@@ -666,6 +677,7 @@ demon-warlock:
 	# Record 14: the ground shakes, 12 damage to the enemies within 144 px (buildings too) on its frames 0-24 (0x8bc),
 	# one per tick; 150 kill points.
 	PwSpell@QUAKE:
+		TargetMask: 19
 		Name: quake
 		Target: Ground
 		Cost: 150

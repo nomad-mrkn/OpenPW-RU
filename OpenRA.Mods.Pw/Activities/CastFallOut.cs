@@ -11,6 +11,7 @@
 
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.Effects;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
 
@@ -52,6 +53,9 @@ namespace OpenRA.Mods.Pw.Activities
 
 			if (self.Trait<PwMana>().Spend(fallOut.Info.Cost))
 			{
+				var world = self.World;
+				world.AddFrameEndTask(w => w.Add(new PwSpriteEffect(w, fallOut.Info.CastImage, fallOut.Info.CastSequence,
+					self.CenterPosition, self, maximum: true, casting: true)));
 				target.Trait<PwFallOutVictim>().Strike(target);
 				Game.Sound.Play(SoundType.World, fallOut.Info.Sound, target.CenterPosition);
 			}

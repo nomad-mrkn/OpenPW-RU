@@ -149,6 +149,7 @@ elf-redelf:
 		Max: 100
 	# Record 1: lightning on one enemy unit, 80 damage (on frame 4: 4 ticks, one frame per tick), 40 mana.
 	PwSpell@THUNDER-BOLT:
+		TargetMask: 31
 		Name: thunder-bolt
 		Target: Unit
 		ManaCost: 40
@@ -207,6 +208,8 @@ elf-whiteelf:
 		Max: 100
 	# Record 2: a friendly unit's shield soaks up 480 damage (its 0x1e8; the shield pool of Pw.exe 0x478db8); 60 mana.
 	PwSpell@SHIELD:
+		TargetMask: 29
+		CastSequence: cast
 		Name: shield
 		Target: Unit
 		TargetRelationships: Ally
@@ -217,6 +220,8 @@ elf-whiteelf:
 		Icon: ability-shield
 	# Record 3: the friendly units within 56 px of the place get a 160 shield for 300 ticks; 50 mana.
 	PwSpell@MASS-TEMPER:
+		TargetMask: 29
+		CastSequence: cast
 		Name: mass-temper
 		Target: Ground
 		AffectsRelationships: Ally
@@ -284,6 +289,8 @@ elf-ranger:
 		Max: 100
 	# Record 4: to any explored place on the map; 65 mana.
 	PwSpell@TELEPORT:
+		TargetMask: 0
+		CastSequence: cast
 		Name: teleport
 		Target: Ground
 		ManaCost: 65
@@ -295,6 +302,8 @@ elf-ranger:
 	# Record 5: a portal of 48 px that throws the enemies walking into it away every 4 ticks, open 54 ticks (0x1e8,
 	# counted every tick: 0x478b6e); 65 mana. Where they land is the mod's: 12 cells off.
 	PwSpell@JUMP-PORTAL:
+		TargetMask: 29
+		CastSequence: cast
 		Name: jump-portal
 		Target: Ground
 		ManaCost: 65
@@ -359,6 +368,8 @@ elf-blueelf:
 		Max: 100
 	# Record 6: a stone falls on the place, 200 damage within 64 px (on frame 3: 3 ticks); 65 mana.
 	PwSpell@DROP-STONE:
+		TargetMask: 23
+		CastSequence: cast
 		Name: drop-stone
 		Target: Ground
 		ManaCost: 65
@@ -413,6 +424,7 @@ elf-unicorn:
 	# unit, it heals that one first. Mod change: its sound at half volume, and not restarted while it plays; a right
 	# click on its button turns the casting on its own off and on. Not while turned to stone (nor stunned, bubbled).
 	PwSpell@CURE:
+		TargetMask: 29
 		Name: cure
 		PauseOnCondition: petrified || stunned || bubbled
 		Target: Unit
@@ -433,6 +445,8 @@ elf-unicorn:
 		SoundOnce: true
 	# Record 8: a harmless copy of a unit appears, the Unicorn's own, for 960 ticks; 80 mana, after Study Fake.
 	PwSpell@FAKE:
+		TargetMask: 29
+		CastSequence: cast
 		Name: fake
 		Target: Unit
 		TargetRelationships: Ally, Enemy, Neutral
@@ -526,6 +540,8 @@ elf-manaspread:
 	# Record 9: 60 meteors over the place, each 30 damage within 64 px, falling within 80 px of it, each after a
 	# random 1-48 ticks (0x1f0) and its 6 frames to the hit (0x478eea); the ManaSpread is gone. After Study Meteor.
 	PwSpell@METEOR:
+		TargetMask: 31
+		CastSequence: cast
 		Name: meteor
 		Target: Ground
 		Prerequisites: elf-upgrade-meteor-manaspread-1
@@ -730,10 +746,12 @@ elf-angelelf:
 	# whoever owned it, at half health and half mana (its 0x1e8 and 0x1ec, 50 each; Pw.exe 0x479397). "This
 	# spell can be cast on both friendly and hostile units."
 	PwSpell@RESURRECT:
+		TargetMask: 29
+		CastSequence: cast
 		Name: resurrect
 		Target: Ground
-		# Mod change: 84, the original's 80 and 5%.
-		ManaCost: 84
+		# Record 0x1e4.
+		ManaCost: 80
 		Resurrect: true
 		ResurrectHealth: 50
 		ResurrectMana: 50

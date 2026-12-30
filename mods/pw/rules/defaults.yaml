@@ -140,7 +140,7 @@
 		Modifier: 0
 		RequiresCondition: illusion
 	KillsSelf@ILLUSION:
-		Delay: 1920
+		Delay: 1919
 		RequiresCondition: illusion
 	MapEditorData:
 		Categories: Units

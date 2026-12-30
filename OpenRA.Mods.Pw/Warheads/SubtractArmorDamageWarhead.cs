@@ -77,6 +77,11 @@ namespace OpenRA.Mods.Pw.Warheads
 			// Levels and upgrades add flat attack and armour (IPwStatBonus).
 			var bonus = firedBy != null && !firedBy.Disposed ? firedBy.TraitsImplementing<IPwStatBonus>().Sum(b => b.AttackBonus) : 0;
 			var attack = Util.ApplyPercentageModifiers(Damage + bonus, args.DamageModifiers);
+			// A zero firepower modifier (the Fake illusion, ^Unit FirepowerMultiplier@ILLUSION Modifier 0) is harmless:
+			// the usual minimum of 1 applies only to a positive attack value.
+			if (attack <= 0)
+				return 0;
+
 			var armor = victim.TraitsImplementing<PwArmor>().Sum(a => a.Value) + victim.TraitsImplementing<IPwStatBonus>().Sum(b => b.ArmorBonus);
 			armor = Util.ApplyPercentageModifiers(armor, victim.TraitsImplementing<PwArmorMultiplier>().Select(m => m.Modifier));
 			return Math.Max(1, attack - armor);
@@ -85,9 +90,15 @@ namespace OpenRA.Mods.Pw.Warheads
 		void ApplyDamage(Actor victim, Actor firedBy, HitShape shape, WarheadArgs args, int distance, int radius)
 		{
 			var damage = AttackAfterArmor(victim, firedBy, args);
+			if (damage <= 0)
+				return;
+
 			if (distance > 0)
 				damage -= (int)((long)damage * distance / radius);
 			damage = Util.ApplyPercentageModifiers(damage, new[] { DamageVersus(victim, shape, args) });
+			if (damage <= 0)
+				return;
+
 			victim.InflictDamage(firedBy, new Damage(damage, DamageTypes));
 		}
 	}

@@ -189,24 +189,44 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		// A spell record's frames are, in order: the caster's (the Wizard's glow while it works its magic, the
 		// ManaSpread's swirl), 0x208 flight frames, and 0x20c effect frames at the target, which are three variants of
-		// 0x210 frames each when 0x22c is 1 (docs/formats/effect.md). Each part plays one frame per tick; the glowing
-		// ones with Screen blending.
+		// 0x210 frames each when 0x22c is 1 (docs/formats/effect.md). The animation step -> raw frame tables at
+		// 0x230/0x430/0x630 (lengths 0x220/0x224/0x228) select and order the frames, including held frames (Morale)
+		// and skipped raw frames (Teleport, Drop Stone, Suicide, Mana Fill) (47n effect-frames.md §2.2). Each part plays
+		// one frame per tick; the glowing ones with Screen blending.
 		static string SpellSequences(string image, byte[] data, int count)
 		{
 			var flight = Math.Max(0, BitConverter.ToInt32(data, 0x208));
 			var impact = Math.Max(0, BitConverter.ToInt32(data, 0x20c));
-			var cast = Math.Max(0, count - flight - impact);
 			var variant = BitConverter.ToInt32(data, 0x22c) == 1 ? BitConverter.ToInt32(data, 0x210) : 0;
 			var variants = variant > 0 && impact == 3 * variant ? 3 : 1;
 			var part = variants == 3 ? variant : impact;
 
+			var castTable = SequenceTable(data, 0x230, BitConverter.ToInt32(data, 0x220));
+			var flightTable = SequenceTable(data, 0x430, BitConverter.ToInt32(data, 0x224));
+			var effectTable = SequenceTable(data, 0x630, BitConverter.ToInt32(data, 0x228));
+
 			var yaml = new StringBuilder($"{image}:\n\tDefaults:\n\t\tFilename: effects/{image}.png\n");
-			void Part(string name, int start, int length, string solidKey)
+			void Part(string name, int[] frames, string solidKey, bool directional = false)
 			{
-				if (length <= 0)
+				if (frames.Length == 0)
 					return;
 
-				yaml.Append(CultureInfo.InvariantCulture, $"\t{name}:\n\t\tStart: {start}\n\t\tLength: {length}\n\t\tTick: {FrameTick}\n");
+				yaml.Append(CultureInfo.InvariantCulture, $"\t{name}:\n");
+				if (directional && frames.Length % 8 == 0)
+				{
+					var n = frames.Length / 8;
+					var order = Enumerable.Range(0, 8)
+						.SelectMany(d => Enumerable.Range(((d + 7) % 8) * n, n))
+						.Select(i => frames[i]);
+					yaml.Append(CultureInfo.InvariantCulture,
+						$"\t\tFacings: -8\n\t\tLength: {n}\n\t\tFrames: {string.Join(", ", order)}\n");
+				}
+				else if (frames.Select((f, i) => f == frames[0] + i).All(x => x))
+					yaml.Append(CultureInfo.InvariantCulture, $"\t\tStart: {frames[0]}\n\t\tLength: {frames.Length}\n");
+				else
+					yaml.Append(CultureInfo.InvariantCulture, $"\t\tLength: {frames.Length}\n\t\tFrames: {string.Join(", ", frames)}\n");
+
+				yaml.Append(CultureInfo.InvariantCulture, $"\t\tTick: {FrameTick}\n");
 				// The Cure sphere sits one pixel below its caster's sprite anchor.
 				if (image == "spell-cure" && name == "cast")
 					yaml.Append("\t\tOffset: 0, 1\n");
@@ -219,24 +239,28 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			// The Wizard's glow (Berry fly, Elf Build): 8 directions of cast / 8 frames, ordered as the weapons' flights.
-			if (DirectionalCasts.Contains(image) && cast % 8 == 0)
-			{
-				var n = cast / 8;
-				var order = Enumerable.Range(0, 8).SelectMany(d => Enumerable.Range((d + 7) % 8 * n, n));
-				yaml.Append(CultureInfo.InvariantCulture, $"\tcast:\n\t\tFacings: -8\n\t\tLength: {n}\n\t\tFrames: {string.Join(", ", order)}\n" +
-					$"\t\tTick: {FrameTick}\n{Glow}");
-			}
+			if (DirectionalCasts.Contains(image) && castTable.Length > 0 && castTable.Length % 8 == 0)
+				Part("cast", castTable, "cast", directional: true);
 			else
-				Part("cast", 0, cast, "cast");
-			Part("flight", cast, flight, "flight");
+				Part("cast", castTable, "cast");
+			Part("flight", flightTable, "flight");
 			for (var v = 0; v < variants; v++)
-				Part(v == 0 ? "effect" : $"effect-{v + 1}", cast + flight + v * part, part, "effect");
+			{
+				var frames = v == 0 ? effectTable : effectTable.Select(i => i + v * part).ToArray();
+				Part(v == 0 ? "effect" : $"effect-{v + 1}", frames, "effect");
+			}
 
 			// Art that is all caster frames (Level up): its whole as the effect.
-			if (impact == 0 && flight == 0)
-				Part("effect", 0, cast, "effect");
+			if (effectTable.Length == 0 && flightTable.Length == 0)
+				Part("effect", castTable, "effect");
 
 			return yaml.Append('\n').ToString();
+		}
+
+		static int[] SequenceTable(byte[] data, int offset, int length)
+		{
+			length = Math.Clamp(length, 0, 128);
+			return Enumerable.Range(0, length).Select(i => BitConverter.ToInt32(data, offset + 4 * i)).ToArray();
 		}
 
 		static IEnumerable<byte[]> Records(TrcArchive archive) =>
