@@ -26,6 +26,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		static readonly int[] Intervals = [142, 125, 111, 100, 90, 83, 76, 71, 66, 62, 58, 55, 52, 50, 47, 45];
 		readonly OrderManager orders;
 		readonly World world;
+		bool recheckPending;
+		bool disposed;
 
 		public static int StepCount => Intervals.Length;
 		public int? SelectedStep { get; private set; }
@@ -41,7 +43,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				orders = orderManager;
 		}
 
-		public bool CanChange => orders != null && orders.World == world && !world.IsLoadingGameSave && !world.IsGameOver
+		public bool CanChange => !disposed && orders != null && orders.World == world && !world.IsLoadingGameSave && !world.IsGameOver
 			&& world.LobbyInfo.NonBotClients.Count() == 1 && PwPrivateCheatSession.IsPrivateGame(world);
 
 		public void Select(int step)
@@ -49,19 +51,51 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (!CanChange || step < 0 || step >= StepCount)
 				return;
 
+			if (Ui.Root.GetOrNull("INTERACTION_CONTROLLER") is PwWorldInteractionControllerWidget controller)
+				controller.SetCursorInterval(world, Intervals[step]);
+
 			SelectedStep = step;
 			Tick();
 		}
 
 		public override void Tick()
 		{
-			if (SelectedStep is not int step)
+			if (SelectedStep is not int step || !CanChange)
 				return;
 
+			ApplyInterval(step);
+			if (!recheckPending)
+			{
+				recheckPending = true;
+				world.AddFrameEndTask(AfterOrders);
+			}
+		}
+
+		void AfterOrders(World w)
+		{
+			recheckPending = false;
+			if (SelectedStep is not int step || !CanChange)
+				return;
+
+			// TickImmediate receives corrections after Ui.Tick. Repair them before the
+			// next scheduling decision, even when suspended. World.Tick drains the
+			// entire frame-end queue, so rearm only at the next logic tick.
+			ApplyInterval(step);
+			Game.RunAfterTick(Tick);
+		}
+
+		void ApplyInterval(int step)
+		{
 			var interval = PwTime.PerTick(Intervals[step]);
 			// SuggestedTimestep truncates the scaled interval to whole milliseconds.
-			if (orders.SuggestedTimestep != interval && CanChange)
+			if (orders.SuggestedTimestep != interval)
 				orders.ReceiveTickScale((interval + 0.5f) / world.Timestep);
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			disposed = true;
+			base.Dispose(disposing);
 		}
 	}
 }

@@ -16,7 +16,6 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.Orders;
 using OpenRA.Mods.Pw.Traits;
-using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
@@ -26,16 +25,6 @@ namespace OpenRA.Mods.Pw.Widgets
 	// engine's viewport controller can zoom the match underneath them.
 	public sealed class PwPlayerContainerWidget : ContainerWidget
 	{
-		PwLocalSpeedLogic localSpeed;
-
-		public override void PrepareRenderables()
-		{
-			// Game.InnerLogicTick receives server corrections after Ui.Tick. Recheck
-			// the private interval before the engine schedules the next frame.
-			localSpeed ??= LogicObjects.OfType<PwLocalSpeedLogic>().FirstOrDefault();
-			localSpeed?.Tick();
-		}
-
 		public override bool HandleMouseInput(MouseInput mi) =>
 			mi.Event == MouseInputEvent.Scroll && mi.Modifiers == Modifiers.None;
 	}
@@ -51,7 +40,8 @@ namespace OpenRA.Mods.Pw.Widgets
 		static readonly string[] AttackFrames = Enumerable.Range(0, 8).Select(i => $"pw-attack-{i}").ToArray();
 		string previousCursor;
 		int cursorTick;
-		long highlightStarted;
+		int originalInterval;
+		int highlightElapsed;
 		int phase;
 
 		readonly WorldRenderer worldRenderer;
@@ -61,6 +51,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		public PwWorldInteractionControllerWidget(World world, WorldRenderer worldRenderer) : base(world, worldRenderer)
 		{
 			this.worldRenderer = worldRenderer;
+			originalInterval = world.Timestep * PwTime.TicksPerOriginal;
 		}
 
 		public override void Initialize(WidgetArgs args)
@@ -78,27 +69,43 @@ namespace OpenRA.Mods.Pw.Widgets
 			Bounds = stock.Bounds;
 		}
 
+		internal void SetCursorInterval(World world, int milliseconds)
+		{
+			if (World != world)
+				return;
+
+			// Account for unobserved ticks at the old speed before changing the interval.
+			AdvanceCursor();
+			originalInterval = milliseconds;
+		}
+
+		void AdvanceCursor()
+		{
+			while (World.WorldTick - cursorTick >= PwTime.TicksPerOriginal)
+			{
+				cursorTick += PwTime.TicksPerOriginal;
+				highlightElapsed += originalInterval;
+				if (highlightElapsed >= HighlightMilliseconds)
+				{
+					highlightElapsed = 0;
+					phase = (phase + 1) % MoveFrames.Length;
+				}
+			}
+		}
+
 		public override string GetCursor(int2 screenPos)
 		{
 			var cursor = base.GetCursor(screenPos);
-			var tick = World.WorldTick / PwTime.TicksPerOriginal;
 			if (cursor != previousCursor)
 			{
+				// Anchor to the exact world tick, including switches halfway through a pair.
 				previousCursor = cursor;
-				cursorTick = tick;
-				highlightStarted = Game.RunTime;
+				cursorTick = World.WorldTick;
+				highlightElapsed = 0;
 				phase = 0;
 			}
-			else if (tick != cursorTick)
-			{
-				cursorTick = tick;
-				var now = Game.RunTime;
-				if (now - highlightStarted >= HighlightMilliseconds)
-				{
-					highlightStarted = now;
-					phase = (phase + 1) % 8;
-				}
-			}
+			else
+				AdvanceCursor();
 
 			return cursor switch
 			{
