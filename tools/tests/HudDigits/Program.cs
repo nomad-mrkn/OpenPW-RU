@@ -33,11 +33,12 @@ syntheticPalette[1 * 4 + 2] = 0xf8;
 var data = PwBitmapFontData.Decode(syntheticFont, syntheticPalette, CellWidth, CellHeight, 1252);
 if (data == null || data.GlyphIndex('0') != GlyphIndex || !data.IsInk(GlyphIndex, 0, 0)
 	|| data.IsInk(GlyphIndex, 1, 0) || data.IsInk(GlyphIndex, 2, 0)
+	|| data.IsShadow(GlyphIndex, 0, 0) || !data.IsShadow(GlyphIndex, 1, 0) || data.IsShadow(GlyphIndex, 2, 0)
 	|| data.CellRgb(GlyphIndex, 0, 0) != ((byte)255, (byte)255, (byte)255))
-	throw new InvalidOperationException("The HUD digit ink mask must include only the bright glyph pixels, not the black cell shadow.");
+	throw new InvalidOperationException("The HUD digit ink and shadow masks must separate bright glyph pixels from the black cell shadow.");
 
 using var font = new HudDigitsFont(data, compact: false);
 if (font.InkColor != OpenRA.Primitives.Color.FromArgb(255, 255, 255, 255))
 	throw new InvalidOperationException("The HUD digit text color must come from the bright ink palette entry.");
 
-Console.WriteLine("HUD digit advances, ink masks and palette color passed.");
+Console.WriteLine("HUD digit advances, ink masks, shadow masks and palette color passed.");

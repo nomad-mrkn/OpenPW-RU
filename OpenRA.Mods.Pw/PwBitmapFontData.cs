@@ -68,6 +68,16 @@ namespace OpenRA.Mods.Pw
 			return palette[color] != 0 || palette[color + 1] != 0 || palette[color + 2] != 0;
 		}
 
+		public bool IsShadow(int index, int x, int y)
+		{
+			var cell = CellValue(index, x, y);
+			if (cell == 0)
+				return false;
+
+			var color = cell * 4;
+			return palette[color] == 0 && palette[color + 1] == 0 && palette[color + 2] == 0;
+		}
+
 		public (byte R, byte G, byte B) CellRgb(int index, int x, int y)
 		{
 			var cell = CellValue(index, x, y);
