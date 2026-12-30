@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -77,6 +78,8 @@ var local = new Player(world, null, new PlayerReference { Name = "Local", Factio
 var remote = new Player(world, null, new PlayerReference { Name = "Remote", Faction = "primitive" }, world.SharedRandom);
 world.SetPlayers([local, remote], local);
 var transients = Game.LoadWidget(world, "TRANSIENTS_PANEL", Ui.Root, []).Get<TextNotificationsDisplayWidget>("TRANSIENTS_DISPLAY");
+Require(transients.DisplayDurationMs == 4000 && transients.LogLength == 5 && !transients.HideOverflow,
+	"Action notices retain their default lifetime, stack size and overflow behavior");
 
 var prebuilt = Spawn("house", local, 2, 2);
 var house = Spawn("house", local, 8, 8, unfinished: true);
@@ -163,7 +166,16 @@ house.InflictDamage(builder, new Damage(1));
 house.InflictDamage(remoteBuilder, new Damage(0));
 Require(TextNotificationsManager.Notifications.Count == 0 && sound.Played.Count == 3,
 	"Remote victims, same-owner attacks, and zero damage produce no alert");
+// DEEP-026, audio/episodes.csv, D01 text: EN 5376-5976 ms, RU 5109-5691 ms. Both include the 5683 ms radar interval.
+var clock = (Stopwatch)typeof(Game).GetField("Stopwatch", StaticInternal).GetValue(null);
+clock.Stop();
+var attackTime = Game.RunTime;
 house.InflictDamage(remoteBuilder, new Damage(1));
+var deadlines = (List<long>)transients.GetType().GetField("expirations", InstanceInternal).GetValue(transients);
+var attackEnd = deadlines.Single();
+Require(attackEnd == attackTime + 5683,
+	$"Attack caption should match the 5683 ms radar interval, got {attackEnd - attackTime} ms");
+clock.Start();
 var attack = local.PlayerActor.Trait<PwAttackAnnouncement>();
 var attackMarker = ((IEnumerable)attack.GetType().GetProperty("Markers", InstanceInternal).GetValue(attack)).Cast<object>().Single();
 Require(Field<WPos>(attackMarker, "Position") == house.CenterPosition && Cues(local).Length == 3, "Attack marker still admits independently");
@@ -200,7 +212,12 @@ Tick(5);
 Require(training.CurrentItem()?.Done == true && Cues(local).Length == 0, "Training remains blocked without an exit and emits no pulse");
 CheckNotice(1, "---- Нас атакуют ----");
 trainer.GrantCondition("open");
+clock.Stop();
+var trainingTime = Game.RunTime;
 Tick(1);
+Require(deadlines.Count == 2 && deadlines[0] == attackEnd && deadlines[1] == trainingTime + 4000,
+	"Training should retain its 4000 ms deadline without changing the attack caption");
+clock.Start();
 Require(training.CurrentItem() == null && sound.Played.Last() == (4, true, WPos.Zero) && sound.Played.Count == 5,
 	"Successful training retried and played the same head-relative Trained cue");
 var buildman = world.Actors.Single(a => a.Owner == local && a.Info.Name == "buildman");
@@ -227,6 +244,15 @@ Require(Cues(local).SequenceEqual([trainingPulse, silentPulse]) && Field<object>
 	"Training without a voice adds one training pulse at the spawned unit");
 CheckNotice(3, "Подготовка завершена: Солдат");
 
+// Repeating an expired line must not replace the surviving training row.
+var previous = transients.Children[1];
+deadlines[^1] = Game.RunTime;
+transients.Tick();
+Require(transients.Children.Count == 2, "Newest training row should expire independently");
+Ui.Send(TextNotificationsManager.Notifications[^1]);
+Require(transients.Children[1] == previous && deadlines[0] == attackEnd, "Unrelated rows should survive the repeat");
+CheckNotice(3, "Подготовка завершена: Солдат");
+
 local.WinState = WinState.Lost;
 Require(local.Spectating && !Static<bool>("CanShow", local, local), "Spectating former owner does not see completions");
 house.InflictDamage(remoteBuilder, new Damage(1));
@@ -235,6 +261,19 @@ Tick(5);
 Require(training.CurrentItem() == null && Cues(local).SequenceEqual([trainingPulse, silentPulse]),
 	"Training completed for the spectating former owner without adding a pulse");
 CheckNotice(3, "Подготовка завершена: Солдат");
+
+clock.Stop();
+var alert = TextNotificationsManager.Notifications[0];
+Ui.Send(alert);
+Ui.Send(alert);
+Require(transients.Children.Count == 4 && deadlines[^1] == Game.RunTime + 5683 &&
+	transients.Children[^1].Get<LabelWidget>("TEXT").GetText() == $"{alert.Text} (2)",
+	"Repeated attack feedback keeps the attack deadline");
+TextNotificationsManager.AddTransientLine(local, "notification-under-attack");
+Require(transients.Children.Count == 5 && deadlines[^1] == Game.RunTime + 4000,
+	"Transient text with the same translation keeps the default duration");
+clock.Start();
+Console.WriteLine("OPW47F_ATTACK_CAPTION_5683_MS PASS");
 
 var english = new FluentBundle(mod.Manifest.FluentCulture, ImmutableArray.Create("fixture|chrome.ftl", "fixture|rules.ftl"), mod.ModFiles);
 Require(english.GetMessage("notification-under-attack") == "We are under attack!" &&

@@ -47,7 +47,8 @@ def check_radar_and_progress_wiring():
     assert "notification-research-completed = Research complete: { $name }" in chrome
     manifest = (MOD / "mod.chrome.yaml").read_text(encoding="utf-8")
     assert "common|chrome/ingame.yaml" in manifest
-    assert "common|chrome/ingame-transients.yaml" in manifest
+    # DEEP-026: the PW layout keeps the 4000 ms default and gives attack feedback 5683 ms.
+    assert "pw|chrome/layouts/ingame-transients.yaml" in manifest
     assert "common|chrome/text-notifications.yaml" in manifest
 
 
@@ -105,5 +106,7 @@ def test_production_completion_paths():
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Production completion path checks passed" in result.stdout.splitlines()
     assert "Action notices reached the in-game display" in result.stdout.splitlines()
+    assert "OPW47F_ATTACK_CAPTION_5683_MS PASS" in result.stdout.splitlines()
     print("OPW37_COMPLETION_CUES_FOCUSED PASS")
     print("OPW40_ACTION_NOTICES_FOCUSED PASS")
+    print("OPW47F_ATTACK_CAPTION_5683_MS PASS")

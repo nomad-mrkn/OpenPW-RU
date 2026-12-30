@@ -18,7 +18,7 @@
 		<None Update="Fixture/**" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="$(EngineBin)/glsl/combined.vert;$(EngineBin)/glsl/combined.frag"
 			Link="glsl/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-		<None Include="../TrainingCue/Fixture/terrain.yaml;$(EngineCommon)/chrome/ingame-transients.yaml;$(EngineCommon)/chrome/text-notifications.yaml;$(EngineCommon)/metrics.yaml;$(EngineCommon)/FreeSans.ttf"
+		<None Include="../TrainingCue/Fixture/terrain.yaml;../../../mods/pw/chrome/layouts/ingame-transients.yaml;$(EngineCommon)/chrome/text-notifications.yaml;$(EngineCommon)/metrics.yaml;$(EngineCommon)/FreeSans.ttf"
 			Link="Fixture/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 </Project>

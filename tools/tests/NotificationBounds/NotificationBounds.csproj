@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../engine/OpenRA.Mods.Common/Widgets/TextNotificationsDisplayWidget.cs" Link="TextNotificationsDisplayWidget.cs" />
+    <Compile Include="../../../OpenRA.Mods.Pw/Widgets/PwTransientNotificationsWidget.cs" Link="PwTransientNotificationsWidget.cs" />
   </ItemGroup>
 </Project>

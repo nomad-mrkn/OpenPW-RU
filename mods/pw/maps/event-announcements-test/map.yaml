@@ -81,6 +81,11 @@ Rules:
 		Buildable:
 			# Four original ticks keep training well separated from the order.
 			BuildDuration: 8
+		PwRectangleArmament:
+			Bounds:
+				# The two training fixtures share the Buildman's reach (rules/reach.yaml).
+				announcement-silent: -7,-2,20,16
+				announcement-other: -7,-2,20,16
 	announcement-silent:
 		Inherits: primitive-buildman
 		PwVoiced:
