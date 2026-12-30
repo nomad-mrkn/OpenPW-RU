@@ -19,31 +19,27 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
-	// Meat (docs/game/rules.md, Meat): a wild creature's kill leaves meat worth about its cost (Pw.exe FUN_00462ea6). It
-	// rots, losing 1 every 32 ticks (FUN_00462a30, item types 1-4: period 1). A living unit picks it up, carries it and
-	// eats it while hurt: 1 meat heals 1 HP each 8 ticks (FUN_0046089a).
+	// Meat (docs/game/rules.md, Meat): a wild creature's kill leaves its cost plus a random part up to a quarter
+	// (Pw.exe 0x462ea6; 0x4694d0 returns the remainder in 0..cost/4-1). It rots on the global 32-tick pulses
+	// (0x462a30, item types 1-4: period 1). A unit with 0x1c8 can carry it and, hurt, eats one portion on the
+	// global 8-tick health pulse for 1 HP (0x46089a; called every 8 ticks from 0x45d293).
 	public class PwMeatAmountInit : ValueActorInit<int>, ISingleInstanceInit
 	{
 		public PwMeatAmountInit(int value)
 			: base(value) { }
 	}
 
-	[Desc("Meat on the ground. Rots: loses 1 every RotInterval ticks, gone at 0. Gone at once where no unit could walk to ",
-		"it: a cell whose terrain isn't one of Terrain (water, cliffs), or under a building (placed there later too).")]
+	[Desc("Meat on the ground. Rots on the global 32-original-tick pulses: loses 1, gone at 0 (Pw.exe 0x462a30).")]
 	public class PwMeatInfo : TraitInfo
 	{
 		public readonly int RotInterval = PwTime.Ticks(32);
 
-		[Desc("Terrain types meat can lie on: those ground units walk (the foot Locomotor's TerrainSpeeds).")]
-		public readonly HashSet<string> Terrain = ["Clear", "Ramp"];
-
 		public override object Create(ActorInitializer init) { return new PwMeat(init, this); }
 	}
 
-	public class PwMeat : ITick, INotifyAddedToWorld
+	public class PwMeat : ITick
 	{
 		readonly PwMeatInfo info;
-		int ticks;
 
 		public int Amount { get; private set; }
 		public bool Taken { get; private set; }
@@ -66,38 +62,22 @@ namespace OpenRA.Mods.Pw.Traits
 			return Amount;
 		}
 
-		// Where no unit could reach it: off the walkable terrain, or under a building.
-		bool Unreachable(Actor self)
-		{
-			var map = self.World.Map;
-			var cell = self.Location;
-			return !map.Contains(cell) || !info.Terrain.Contains(map.GetTerrainInfo(cell).Type)
-				|| self.World.ActorMap.GetActorsAt(cell).Any(a => a != self && a.Info.HasTraitInfo<BuildingInfo>());
-		}
-
-		void INotifyAddedToWorld.AddedToWorld(Actor self)
-		{
-			if (Unreachable(self))
-				Take(self);
-		}
-
 		void ITick.Tick(Actor self)
 		{
-			if (Taken || ++ticks < info.RotInterval)
+			if (Taken || self.World.WorldTick % Math.Max(1, info.RotInterval) != 0)
 				return;
 
-			ticks = 0;
-			if (--Amount <= 0 || Unreachable(self))
+			if (--Amount <= 0)
 				Take(self);
 		}
 	}
 
-	[Desc("Leaves meat when killed: Amount (its cost, .chr 0x190), three quarters plus a random quarter.")]
+	[Desc("Leaves meat when killed: Amount (its cost, .chr 0x190) plus a random remainder in 0..Amount/4-1.")]
 	public class PwDropsMeatInfo : TraitInfo
 	{
 		public readonly int Amount = 0;
 
-		[Desc("Meat actor by amount: below 500, 1000, 2500 and above (the four Food sprites).")]
+		[Desc("Meat actor by amount: at most 500, 1000, 2500 and above (the four Food sprites, 0x462eef).")]
 		public readonly string[] Actors = DefaultActors;
 
 		public static readonly string[] DefaultActors = { "meat-small", "meat-middle", "meat-large", "meat-big" };
@@ -107,6 +87,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public class PwDropsMeat : INotifyKilled
 	{
+		// Ground cells 0x462d69 accepts: Clear and Ramp, outside buildings (the foot Locomotor's TerrainSpeeds).
+		static readonly HashSet<string> Terrain = ["Clear", "Ramp"];
+
 		readonly PwDropsMeatInfo info;
 
 		public PwDropsMeat(PwDropsMeatInfo info)
@@ -116,24 +99,52 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
-			if (info.Amount <= 0)
+			// Pw.exe 0x462ea6 drops only for wild owners (owner 8, the Creeps here) and type kind 1.
+			if (info.Amount <= 0 || self.Owner.InternalName != "Creeps")
 				return;
 
-			var amount = info.Amount * 3 / 4 + self.World.SharedRandom.Next(info.Amount / 4 + 1);
+			// 0x462f45: amount += rng remainder of amount / 4 (0 when the quarter is 0).
+			var quarter = info.Amount / 4;
+			var amount = info.Amount + (quarter > 0 ? self.World.SharedRandom.Next(quarter) : 0);
 			Spawn(self.World, self.Location, amount, info.Actors);
+		}
+
+		// 0x462b64: scan expanding squares (1x1, 3x3 ... 29x29, radius 14) for the first walkable, free cell;
+		// keep the original cell if none is found (the original never deletes the drop).
+		static CPos DropCell(World world, CPos origin)
+		{
+			for (var radius = 0; radius <= 14; radius++)
+			{
+				for (var dy = -radius; dy <= radius; dy++)
+				{
+					for (var dx = -radius; dx <= radius; dx++)
+					{
+						var cell = origin + new CVec(dx, dy);
+						if (!world.Map.Contains(cell) || !Terrain.Contains(world.Map.GetTerrainInfo(cell).Type))
+							continue;
+
+						if (world.ActorMap.GetActorsAt(cell).Any(a => a.Info.HasTraitInfo<BuildingInfo>()))
+							continue;
+
+						return cell;
+					}
+				}
+			}
+
+			return origin;
 		}
 
 		// A piece of meat on the ground at a cell: the Food sprite for its amount. The created actor goes to created, at the
 		// end of the frame.
 		public static void Spawn(World world, CPos cell, int amount, string[] actors, Action<Actor> created = null)
 		{
-			var actor = actors[amount < 500 ? 0 : amount < 1000 ? 1 : amount < 2500 ? 2 : 3];
+			var actor = actors[amount <= 500 ? 0 : amount <= 1000 ? 1 : amount <= 2500 ? 2 : 3];
 			var owner = world.WorldActor.Owner;
 			world.AddFrameEndTask(w =>
 			{
 				var meat = w.CreateActor(actor,
 				[
-					new LocationInit(cell),
+					new LocationInit(DropCell(w, cell)),
 					new OwnerInit(owner),
 					new PwMeatAmountInit(amount),
 				]);
@@ -142,22 +153,17 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 	}
 
-	[Desc("A living unit that picks up meat and eats it while hurt (1 meat heals 1 HP every 8 ticks). Idle, it fetches meat ",
-		"lying within SearchRange on its own.")]
+	[Desc("A unit with .chr 0x1c8 carries meat and, hurt, eats one portion for 1 HP on each global 8-tick pulse ",
+		"(Pw.exe 0x46089a, called from 0x45d293 every 8 ticks).")]
 	public class PwMeatEaterInfo : TraitInfo, Requires<IHealthInfo>
 	{
-		public readonly WDist SearchRange = WDist.FromCells(6);
-
-		[Desc("Ticks between looks for meat while idle.")]
-		public readonly int SearchInterval = PwTime.Ticks(32);
-
 		[VoiceReference]
 		public readonly string Voice = "Action";
 
 		public override object Create(ActorInitializer init) { return new PwMeatEater(init, this); }
 	}
 
-	public class PwMeatEater : ITick, IIssueOrder, IResolveOrder, IOrderVoice, INotifyIdle
+	public class PwMeatEater : ITick, IIssueOrder, IResolveOrder, IOrderVoice
 	{
 		public const string OrderID = "PwPickUpMeat";
 
@@ -170,13 +176,8 @@ namespace OpenRA.Mods.Pw.Traits
 		// Ticks the members have to meet before the meat is shared among those who made it.
 		const int ShareTimeout = 400 * PwTime.TicksPerOriginal;
 
-		// Ticks per meat eaten (1 HP healed each).
-		const int HealingInterval = 8 * PwTime.TicksPerOriginal;
-
 		readonly PwMeatEaterInfo info;
 		readonly IHealth health;
-		int searchTicks;
-		int healingTicks;
 
 		// The meat it last dropped, which it doesn't fetch again on its own.
 		Actor dropped;
@@ -206,37 +207,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			if (Meat <= 0 || health.HP >= health.MaxHP)
-			{
-				healingTicks = 0;
-				return;
-			}
-
-			if (++healingTicks < HealingInterval)
+			// 0x45d293 calls 0x46089a only on (global tick & 7) == 0; the meat branch then eats one portion.
+			if (self.World.WorldTick % PwTime.Ticks(8) != 0 || Meat <= 0 || health.HP >= health.MaxHP)
 				return;
 
-			healingTicks = 0;
 			Meat--;
 			LastMealTick = self.World.WorldTick;
 			self.InflictDamage(self, new Damage(-1));
-		}
-
-		void INotifyIdle.TickIdle(Actor self)
-		{
-			if (self.TraitOrDefault<PwHunter>() is { Hunting: true, IsTraitDisabled: false })
-				return;
-
-			if (++searchTicks < info.SearchInterval)
-				return;
-
-			searchTicks = 0;
-			var meat = self.World.FindActorsInCircle(self.CenterPosition, info.SearchRange)
-				.Where(CanFindMeat)
-				.OrderBy(a => (a.CenterPosition - self.CenterPosition).LengthSquared)
-				.FirstOrDefault();
-
-			if (meat != null)
-				self.QueueActivity(new PickUpMeat(self, meat));
 		}
 
 		IEnumerable<IOrderTargeter> IIssueOrder.Orders

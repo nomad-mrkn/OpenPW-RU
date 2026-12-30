@@ -19,9 +19,8 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	[Desc("A unit that leaves a body (Pw.exe 0x460ac0, the dead units' update): it plays its die animation facing the ",
 		"way it fell, then lies on the last frame for Ticks (the original's .chr 0x13d0: 320 for most ground units, 480 ",
-		"for the big Tyranosaurs, 0 for flyers and machines, which vanish once they have fallen; the mod doubles it, ",
-		"about 45 seconds at the default speed). While it falls or lies, ",
-		"Resurrect (PwSpell) can raise it (PwGraveyard).")]
+		"for the big Tyranosaurs, 0 for flyers and machines, which vanish once they have fallen). While it falls or lies, ",
+		"Resurrect (PwSpell) can raise it (PwGraveyard). The body fades over the whole 0x13d0 time (0x45a2da).")]
 	public class PwBodyInfo : ConditionalTraitInfo, Requires<RenderSpritesInfo>
 	{
 		[SequenceReference]
@@ -32,19 +31,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public readonly bool IsPlayerPalette = true;
 
-		[Desc("Grave ticks after the die animation. Ground art fades over the first half.")]
-		public readonly int Ticks = PwTime.Ticks(640);
+		[Desc("Body ticks after the die animation (.chr 0x13d0; 0 for the art that leaves no body).")]
+		public readonly int Ticks = PwTime.Ticks(320);
 
-		[Desc("Visible ticks from death, independent of the grave. Zero uses the original ground fade.")]
-		public readonly int VisibleTicks;
-
-		[Desc("Age in world ticks when the last frame starts to fade.")]
-		public readonly int FadeStart;
-
-		[Desc("Its art ends with nothing to leave lying (flyers, the Wizard): once fallen, an unseen mark that Resurrect ",
-			"can raise, shown as a grey dot only to a player who owns a Resurrect caster (a mod addition: in the original ",
-			"these leave no body, so Resurrect can't reach them).")]
-		public readonly bool Marker = false;
+		[Desc("The type's collision rectangle from .chr 0x360..0x36c (left, top, width, height, pixels), used by ",
+			"Resurrect's click hit test (0x475104).")]
+		public readonly int[] Collision = [0, 0, 0, 0];
 
 		[Desc("Resurrect can raise it. The original lets it raise any unit (0x475104 checks only that it is a unit, ",
 			"dead and seen).")]
@@ -76,8 +68,8 @@ namespace OpenRA.Mods.Pw.Traits
 			var facing = self.TraitOrDefault<IFacing>()?.Facing ?? WAngle.Zero;
 			var palette = Info.IsPlayerPalette ? Info.Palette + self.Owner.InternalName : Info.Palette;
 
-			var grave = Info.Raisable ? world.WorldActor.TraitOrDefault<PwGraveyard>()?.Bury(self, lifetime) : null;
-			world.AddFrameEndTask(w => w.Add(new PwBodyEffect(w, pos, facing, image, Info.Sequence, palette, lifetime, grave, Info.Marker, Info.VisibleTicks, Info.FadeStart)));
+			var grave = Info.Raisable ? world.WorldActor.TraitOrDefault<PwGraveyard>()?.Bury(self, lifetime, Info.Collision) : null;
+			world.AddFrameEndTask(w => w.Add(new PwBodyEffect(w, pos, facing, image, Info.Sequence, palette, lifetime, grave)));
 		}
 	}
 }

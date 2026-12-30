@@ -82,6 +82,8 @@ demon-tomb:
 
 demon-deathden:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	Inherits@exits: ^Exits5x2
 	ProvidesPopulation:
@@ -120,6 +122,8 @@ demon-deathden:
 
 demon-flyden:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	Inherits@exits: ^Exits5x4
 	ProvidesPopulation:
@@ -158,6 +162,8 @@ demon-flyden:
 
 demon-magicden:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	Inherits@exits: ^Exits5x2
 	ProvidesPopulation:
@@ -196,6 +202,8 @@ demon-magicden:
 
 demon-hell:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	Inherits@exits: ^Exits5x3
 	ProvidesPopulation:
@@ -234,6 +242,8 @@ demon-hell:
 
 demon-dirtyportal:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	UnderConstruction:
 		Duration: 2560
@@ -268,6 +278,8 @@ demon-dirtyportal:
 
 demon-highportal:
 	Inherits: ^ProductionBuilding
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	UnderConstruction:
 		Duration: 2880
@@ -304,6 +316,8 @@ demon-highportal:
 # stats). Learn Volcano Detection (the DemonDen's research) lets it see invisible units.
 demon-volcano:
 	Inherits: ^Defense
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Demon
 	UnderConstruction:
 		Duration: 1120

@@ -8,10 +8,10 @@
 --    each cast 2 HP a tick for 15 ticks (so 62 to 90 HP in 48 ticks, not the 96 of 2 HP every tick). Fake (after
 --    Study Fake): a harmless copy.
 -- 7. Meteor (ManaSpread, after Study Meteor): it dies, meteors hurt the enemies there.
--- 8. Resurrect (AngelElf, 84 mana): the enemy RedElf whose body lies there comes back, the caster's own, at half
---    health and half mana; the Soldier lying beside it stays dead (one body a cast). Where no body lies, or once a
---    body is gone (its die animation and 640 ticks), it isn't cast and costs nothing. A flyer, whose art leaves no
---    body, leaves a mark that it can be raised from.
+-- 8. Resurrect (AngelElf, 80 mana): the enemy RedElf whose body lies there comes back, the caster's own, keeping
+--    its level, at half health and half mana; the Soldier lying beside it stays dead (one body a cast). Where no
+--    body lies, or once a body is gone (its die animation and 320 ticks), it isn't cast and costs nothing. A flyer
+--    can be raised while falling, then vanishes (.chr 0x13d0 = 0) and can't be raised.
 -- 9. Study Mana Potion Secret raises an Elf's mana by 50.
 -- 10. Mass temper (WhiteElf, level 3): the friendly units around the place get a 160 shield.
 -- 11. Jump portal (Ranger, level 3): an enemy standing in the portal is thrown away.
@@ -324,15 +324,21 @@ Resurrect = function()
     local old = Actor.Create("primitive-soldier", true, { Owner = enemy, Location = CPos.New(20, 22) })
     local third = Actor.Create("elf-angelelf", true, { Owner = me, Location = CPos.New(16, 18) })
     local flyer = Actor.Create("tyrano-pteras", true, { Owner = enemy, Location = CPos.New(20, 18) })
+    local fourth = Actor.Create("elf-angelelf", true, { Owner = me, Location = CPos.New(16, 14) })
+    local lateFlyer = Actor.Create("tyrano-pteras", true, { Owner = enemy, Location = CPos.New(20, 20) })
     angel.Stance = "HoldFire"
     late.Stance = "HoldFire"
     third.Stance = "HoldFire"
+    fourth.Stance = "HoldFire"
     flyer.Stance = "HoldFire"
+    lateFlyer.Stance = "HoldFire"
     Later(2, function()
+        PwTest.GiveLevels(fallen, 3)
         fallen.Kill()
         beside.Kill()
         old.Kill()
         flyer.Kill()
+        lateFlyer.Kill()
         Later(5, function()
             local before = PwTest.Mana(angel)
             PwTest.CastAt(angel, "resurrect", CPos.New(25, 27))
@@ -347,27 +353,35 @@ Resurrect = function()
                     local risen = Utils.Where(me.GetActorsByType("elf-redelf"), function(a) return a.Location == CPos.New(20, 27) end)[1]
                     Check(risen.Health == risen.MaxHealth / 2, "at half health (" .. risen.Health .. ")")
                     Check(PwTest.Mana(risen) == PwTest.MaxMana(risen) / 2, "with half its mana (" .. PwTest.Mana(risen) .. ")")
+                    Check(PwTest.Level(risen) == 3, "keeping its level (" .. PwTest.Level(risen) .. ")")
                     local cost = Spell("elf-angelelf", "RESURRECT", "ManaCost")
+                    Check(cost == 80, "Resurrect costs the record's 80 mana (" .. cost .. ")")
                     Check(PwTest.Mana(angel) <= before - cost + ManaRegenSlack, "Resurrect costs " .. cost .. " mana (" .. PwTest.Mana(angel) .. " left)")
                     Check(#me.GetActorsByType("primitive-soldier") == 0, "the Soldier beside it stays dead")
                 end)
             end)
         end)
-        -- A flyer's mark.
-        Later(60, function()
+        -- A flyer can be raised while it is still falling (its die animation is 6 ticks); after that it has vanished.
+        Later(5, function()
+            local before = PwTest.Mana(third)
             PwTest.CastAt(third, "resurrect", CPos.New(20, 18))
-            WaitFor("Resurrect raises the fallen Pteras from its mark", 200, function()
+            WaitFor("Resurrect raises the fallen Pteras while it is still falling", 200, function()
                 return #me.GetActorsByType("tyrano-pteras") == 1
+            end, function(ok)
+                if not ok then return end
+                Check(PwTest.Mana(third) <= before - 80 + ManaRegenSlack, "raising the flyer cost its mana")
             end)
         end)
-        -- The old body: the Soldier's die animation (14 ticks) and 640 more, then it is gone.
+        -- Gone bodies: the Soldier's die animation (14 ticks) and 320 more, and the fell Pteras after its 6.
         Later(680, function()
             local before = PwTest.Mana(late)
             PwTest.CastAt(late, "resurrect", CPos.New(20, 22))
+            PwTest.CastAt(late, "resurrect", CPos.New(20, 20))
             Later(60, function()
                 Check(PwTest.Mana(late) >= before, "a body gone, Resurrect isn't cast (" .. PwTest.Mana(late) .. " mana)")
                 Check(#Utils.Where(me.GetActorsByType("primitive-soldier"), function(a) return a.Location == CPos.New(20, 22) end) == 0,
                     "and the Soldier stays dead")
+                Check(#me.GetActorsByType("tyrano-pteras") == 1, "and the vanished Pteras stays dead")
             end)
         end)
     end)

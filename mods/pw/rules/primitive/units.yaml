@@ -6,9 +6,6 @@ primitive-buildman:
 	Inherits: ^Worker
 	BerryGatherer:
 		WorkSoundStep: 14
-	PwBody:
-		VisibleTicks: 643
-		FadeStart: 43
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
@@ -563,9 +560,10 @@ primitive-kalma:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Primitive
 	-Buildable:
-	# Its art has no death frames: killed, it is gone (a summon).
+	# Its art has no death frames: killed, it is gone (a summon). .chr 0x1c8 = 0: no healing or meat.
 	-WithDeathAnimation@ILLUSION:
 	-PwBody:
+	-PwMeatEater:
 	RenderSprites:
 		Image: primitive-kalma
 	Tooltip:

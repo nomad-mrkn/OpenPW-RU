@@ -13,10 +13,9 @@ elf-wizard:
 	Inherits@attack: ^Ranged
 	PwHunter:
 		Radius: 5c0
-	# Its art leaves no body (.chr 0x13d0 = 0): an unseen mark where it fell, which Resurrect can raise, shown as a
-	# grey dot only to a player with an AngelElf (mod change).
+	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
 	PwBody:
-		Marker: true
+		Ticks: 0
 	Passenger:
 		Weight: 1
 	PwLevels:
@@ -488,10 +487,9 @@ elf-pixie:
 elf-manaspread:
 	Inherits: ^LivingHoverer
 	Inherits@race: ^Elf
-	# Its art leaves no body (.chr 0x13d0 = 0): an unseen mark where it fell, which Resurrect can raise, shown as a
-	# grey dot only to a player with an AngelElf (mod change).
+	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
 	PwBody:
-		Marker: true
+		Ticks: 0
 	-Targetable@HOVER:
 	UsesPopulation:
 		Amount: 2
@@ -546,7 +544,6 @@ elf-elfring:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Elf
 	-PwLiving:
-	-PwMeatEater:
 	UsesPopulation:
 		Amount: 1
 	Buildable:
@@ -684,6 +681,8 @@ elf-dragon:
 # Resurrect from the start.
 elf-angelelf:
 	Inherits: ^LivingFlyer
+	# .chr 0x1c8 = 1, 0x1cc = 0: heals 1 HP every 32 ticks as well as eating carried meat.
+	PwRegenerates:
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
 	PwHunter:
@@ -732,13 +731,11 @@ elf-angelelf:
 	PwSpell@RESURRECT:
 		Name: resurrect
 		Target: Ground
-		# Mod change: 84, the original's 80 and 5%.
-		ManaCost: 84
+		# Record 10's 0x1e4: 80 mana, 0x1e8/0x1ec: 50% health and mana (Pw.exe 0x4793cb).
+		ManaCost: 80
 		Resurrect: true
 		ResurrectHealth: 50
 		ResurrectMana: 50
-		# How near the click the body must lie.
-		Radius: 0c640
 		Image: spell-resurrect
 		Icon: ability-resurrect
 		Sound: spell-resurrect-0.wav

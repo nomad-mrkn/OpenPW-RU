@@ -12,9 +12,9 @@ wild-tyranosaurus:
 	# fall 18 + body 480 (.chr 0x13d0) + wait 9600 (.chr 0x18c).
 	PwRespawns:
 		Delay: 20196
-	# Its body lies 960 ticks (mod change: twice the original's 480, .chr 0x13d0, as every body).
+	# Its body lies 480 ticks, as the original (.chr 0x13d0).
 	PwBody:
-		Ticks: 1920
+		Ticks: 960
 	# Mod change: it sees invisible units within 10 cells (no wild creature is a detector in the original, .chr 0x1f8).
 	DetectCloaked:
 		Range: 10c0
@@ -435,9 +435,9 @@ wild-picatyrano:
 	# fall 18 + body 480 (.chr 0x13d0) + wait 9600 (.chr 0x18c).
 	PwRespawns:
 		Delay: 20196
-	# Its body lies 960 ticks (mod change: twice the original's 480, .chr 0x13d0, as every body).
+	# Its body lies 480 ticks, as the original (.chr 0x13d0).
 	PwBody:
-		Ticks: 1920
+		Ticks: 960
 	Tooltip:
 		Name: actor-wild-picatyrano.name
 	Health:
@@ -463,10 +463,14 @@ wild-alien1:
 	Inherits@move: ^HoverMovement
 	Inherits@hover: ^Hovering
 	Inherits@attack: ^WildPredator
-	# Hostile: no meat, no coming back, no running off.
+	# Hostile: no healing, no meat, no coming back, no running off; .chr 0x13d0 = 0.
 	-PwDropsMeat:
 	-PwRespawns:
 	-PwFleeWhenHit:
+	-PwMeatEater:
+	-PwRegenerates:
+	PwBody:
+		Ticks: 0
 	Tooltip:
 		Name: actor-wild-alien1.name
 	Health:
@@ -488,10 +492,14 @@ wild-alien2:
 	Inherits@move: ^HoverMovement
 	Inherits@hover: ^Hovering
 	Inherits@attack: ^WildPredator
-	# Hostile: no meat, no coming back, no running off.
+	# Hostile: no healing, no meat, no coming back, no running off; .chr 0x13d0 = 0.
 	-PwDropsMeat:
 	-PwRespawns:
 	-PwFleeWhenHit:
+	-PwMeatEater:
+	-PwRegenerates:
+	PwBody:
+		Ticks: 0
 	Tooltip:
 		Name: actor-wild-alien2.name
 	Health:
@@ -515,10 +523,12 @@ wild-alien3:
 	Inherits@attack: ^WildAirPredator
 	PwHuntPrey:
 		Priority: 50
-	# Hostile: no meat, no coming back, no running off.
+	# Hostile: no healing, no meat, no coming back, no running off; .chr 0x13d0 = 0 (^WildFlyer).
 	-PwDropsMeat:
 	-PwRespawns:
 	-PwFleeWhenHit:
+	-PwMeatEater:
+	-PwRegenerates:
 	Tooltip:
 		Name: actor-wild-alien3.name
 	Health:

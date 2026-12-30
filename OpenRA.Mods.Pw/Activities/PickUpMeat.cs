@@ -15,11 +15,11 @@ using OpenRA.Mods.Pw.Traits;
 
 namespace OpenRA.Mods.Pw.Activities
 {
-	// Walk onto the meat (it takes up no space) and pick it all up (Pw.exe FUN_004630b3).
+	// Walk onto the meat's cell (it takes up no space) and take all of its meat into the carried store
+	// (Pw.exe 0x4630b3 compares the actor's cell origin with the item's).
 	public class PickUpMeat : Activity
 	{
 		const int MaxMoveAttempts = 3;
-		static readonly WDist Reach = new(1536);
 
 		readonly Actor meat;
 		readonly IMove move;
@@ -36,12 +36,12 @@ namespace OpenRA.Mods.Pw.Activities
 			if (IsCanceling || !PwMeatEater.IsMeat(meat))
 				return true;
 
-			if ((meat.CenterPosition - self.CenterPosition).HorizontalLengthSquared > Reach.LengthSquared)
+			if (self.Location != meat.Location)
 			{
 				if (moveAttempts++ >= MaxMoveAttempts)
 					return true;
 
-				QueueChild(move.MoveTo(meat.Location, 1));
+				QueueChild(move.MoveTo(meat.Location, 0));
 				return false;
 			}
 

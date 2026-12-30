@@ -188,9 +188,10 @@ do
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("Meat: " .. message, timeout, cond, andThen) end
     local function FinishWhenDone(_, deadline) Deadline = math.max(Deadline, deadline) end
     local Hunt, Regenerate, Rot, Unreachable, WorldLoaded, creeps, me
-    -- Meat (docs/game/rules.md). A killed wild creature leaves meat worth about its cost (Galimimus 40: 30-40). Living
-    -- units pick it up, carry it and eat it while hurt (1 meat, 1 HP per tick); machines don't. Meat on the ground rots.
-    -- Wild creatures heal on their own and come back a while after they die (here after 100 ticks).
+    -- Meat (docs/game/rules.md). A killed wild creature leaves meat worth its cost plus 0..cost/4-1 (Galimimus 40:
+    -- 40-49). Living units pick it up, carry it and eat it while hurt (1 meat, 1 HP per 8 ticks); machines don't.
+    -- Meat on the ground rots. Wild creatures heal on their own and come back a while after they die (here after
+    -- 100 ticks).
     WorldLoaded = function()
         me = Player.GetPlayer("Meat")
         creeps = Player.GetPlayer("Creeps")
@@ -214,10 +215,13 @@ do
                 Check(meat ~= nil, "the Galimimus leaves meat")
                 if meat == nil then return end
                 local amount = PwTest.MeatAmount(meat)
-                -- PwDropsMeat: three quarters of its Amount plus a random quarter; it may have rotted by 1 since.
+                -- PwDropsMeat: its cost plus a random remainder in 0..cost/4-1 (0x462f45, 0x4694d0); it may have
+                -- rotted by 1 since.
                 local worth = PwTest.Rule("wild-galimimus-quick", "PwDropsMeat", "Amount")
-                Check(amount >= math.floor(worth * 3 / 4) - 1 and amount <= worth,
-                    "the meat is worth about its cost, " .. worth .. " (" .. amount .. ")")
+                local quarter = math.floor(worth / 4)
+                local most = worth + (quarter > 0 and quarter - 1 or 0)
+                Check(amount >= worth - 1 and amount <= most,
+                    "the meat is its cost plus at most cost/4-1, " .. worth .. " (" .. amount .. ")")
                 Check(not PwTest.CanOrder(machine, "PwPickUpMeat", meat), "a machine can't pick up meat")
                 -- The hunter, hurt, picks it up and eats it.
                 hunter.Health = hunter.MaxHealth - 10
@@ -238,34 +242,34 @@ do
         WaitFor("meat on the ground rots away", 100, function() return meat.IsDead or not meat.IsInWorld end)
     end
 
-    -- Meat where no unit could walk to it is gone at once: on water, on a cliff, under a building, and when a
-    -- building goes up over it later. Meat on open ground stays.
+    -- A kill drop at water or a cliff is moved to the first free walkable cell of an expanding square within
+    -- radius 14 cells (Pw.exe 0x462b64); it is never deleted. Meat lies until picked up or rotted.
     Unreachable = function()
         local function Gone(a) return a.IsDead or not a.IsInWorld end
-        local function Meat(cell)
-            local m = Actor.Create("meat-small", true, { Owner = creeps, Location = cell })
-            PwTest.SetMeatAmount(m, 500)
-            return m
-        end
         -- The map has a pond at (40..42, 10..12) and a cliff at (44..45, 10..11) (tilesets/test.yaml).
         local water, cliff = At(41, 11), At(44, 10)
         Check(Map.TerrainType(water) == "Water" and Map.TerrainType(cliff) == "Cliff", "the map has water and a cliff")
 
-        local open = Meat(At(30, 30))
-        local onWater = Meat(water)
-        local onCliff = Meat(cliff)
-        Actor.Create("primitive-house", true, { Owner = me, Location = At(34, 30) })
-        local underHouse = Meat(At(34, 30))
-        local builtOver = Meat(At(38, 30))
+        local open = Actor.Create("meat-small", true, { Owner = creeps, Location = At(30, 30) })
+        PwTest.SetMeatAmount(open, 500)
+        PwTest.SpawnMeat(water, 500)
+        PwTest.SpawnMeat(cliff, 500)
         Later(2, function()
-            Check(Gone(onWater), "meat on water is gone")
-            Check(Gone(onCliff), "meat on a cliff is gone")
-            Check(Gone(underHouse), "meat under a building is gone")
-            Check(not Gone(open) and not Gone(builtOver), "meat on open ground stays")
-            Actor.Create("primitive-house", true, { Owner = me, Location = At(38, 30) })
-            WaitFor("meat a building goes up over is gone", 100, function() return Gone(builtOver) end, function()
-                Check(not Gone(open), "the meat on open ground is still there (" .. PwTest.MeatAmount(open) .. ")")
-            end)
+            Check(not Gone(open), "meat on open ground stays")
+            local function OnLand(origin)
+                return Map.ActorsInCircle(Map.CenterOfCell(origin), WDist.FromCells(15), function(a)
+                    return PwTest.MeatAmount(a) == 500 and a ~= open
+                end)
+            end
+            for _, origin in ipairs({ water, cliff }) do
+                local found = OnLand(origin)
+                local onWalkable = false
+                for _, m in ipairs(found) do
+                    local t = Map.TerrainType(m.Location)
+                    if t == "Clear" or t == "Ramp" then onWalkable = true end
+                end
+                Check(onWalkable, "a drop at " .. origin.X .. "," .. origin.Y .. " moves to a walkable cell")
+            end
         end)
     end
 
@@ -353,7 +357,7 @@ do
                 Check(PwTest.CarriedMeat(leaver) == 0, "a unit that drops its meat carries none (" .. PwTest.CarriedMeat(leaver) .. ")")
                 Check(piece ~= nil and PwTest.MeatAmount(piece) == 50,
                     "its meat lies where it stands, all 50 (" .. (piece and PwTest.MeatAmount(piece) or "none") .. ")")
-                -- Twice its idle search for meat (PwMeatEater, every 32 ticks within 6 cells).
+                -- Non-hunting units don't scan for ground items (only the Hunt branch does, 0x45d522).
                 Later(70, function()
                     Check(PwTest.CarriedMeat(leaver) == 0 and Dropped() ~= nil, "it doesn't fetch the meat it dropped")
                 end)
@@ -381,7 +385,8 @@ local function HuntBehavior()
 			"Hunt priority wins at the inclusive 7-by-4 diagonal boundary")
 	end)
 	BaseWaitFor("Hunt kills both eligible prey and carries their meat", 1400, function()
-		return preferred.IsDead and near.IsDead and PwTest.CarriedMeat(soldier) >= 40 and soldier.IsIdle
+		-- Each Galimimus costs 40 and now yields 40..49 meat (0x462f45); 80 means both bodies are picked up.
+		return preferred.IsDead and near.IsDead and PwTest.CarriedMeat(soldier) >= 80 and soldier.IsIdle
 	end, function(ok)
 		if not ok then return end
 		local settled = soldier.Location

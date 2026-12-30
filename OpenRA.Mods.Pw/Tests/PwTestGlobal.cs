@@ -272,6 +272,10 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Sets the meat left in a piece of meat on the ground (at least 1).")]
 		public void SetMeatAmount(Actor meat, int amount) => meat.TraitOrDefault<PwMeat>()?.SetAmount(amount);
 
+		[Desc("Create a kill drop at a cell, as PwDropsMeat does (Food sprite by amount, cell search).")]
+		public void SpawnMeat(CPos cell, int amount) =>
+			PwDropsMeat.Spawn(Context.World, cell, amount, PwDropsMeatInfo.DefaultActors);
+
 		[Desc("A unit's mana, or -1 without any.")]
 		public int Mana(Actor actor) => actor.TraitOrDefault<PwMana>()?.Mana ?? -1;
 
@@ -473,6 +477,13 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Demon: cast a spell on a place.")]
 		public void CastAt(Actor caster, string spell, CPos cell) =>
 			Resolve(caster, PwSpell.Cast(caster, spell, Target.FromCell(caster.World, cell)));
+
+		[Desc("Cast a spell at a point dx, dy original pixels from a cell's centre (Resurrect's click hit test).")]
+		public void CastAtPixel(Actor caster, string spell, CPos cell, int dx, int dy)
+		{
+			var pos = caster.World.Map.CenterOfCell(cell) + new WVec(dx * 32, dy * 32, 0);
+			Resolve(caster, PwSpell.Cast(caster, spell, Target.FromPos(pos)));
+		}
 
 		[Desc("Demon: cast a spell on the caster itself.")]
 		public void CastSelf(Actor caster, string spell) =>
