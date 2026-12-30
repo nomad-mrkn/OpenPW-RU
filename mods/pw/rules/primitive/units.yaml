@@ -12,7 +12,7 @@ primitive-buildman:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
-	Inherits@reach: ^FootReach
+	Inherits@reach: ^DinosaurReach
 	Inherits@morale: ^Morale
 	PwHunter:
 		Radius: 6c0

@@ -44,7 +44,7 @@ do
     -- 14. Hold (the command panel's Orders, key H): a selected Powerman on its way stops where it is and stays, and the
     --    next order ends the hold. The Orders group keeps its places: Attack, Hunt, Patrol, Hold, Guard; a building
     --    selected alone has none, only what it trains.
-    -- 15. Direct melee orders use attack rectangles for Velocis, Triceratops, Picatyrano and Tyranos.
+    -- 15. Direct melee orders use attack rectangles for Buildman, Velocis, Triceratops, Picatyrano and Tyranos.
     WorldLoaded = function()
         me = Player.GetPlayer("Combat")
         enemy = Player.GetPlayer("Creeps")
@@ -79,20 +79,29 @@ do
                 local source = Actor.Create(kind, true, { Owner = me, Location = At(x, y) })
                 local target = Actor.Create(victim, true, { Owner = enemy, Location = At(x + dx, y + dy) })
                 local label = kind .. " attacks " .. victim .. " at " .. dx .. "," .. dy
+                source.Stance = "HoldFire"
+                target.Stance = "HoldFire"
                 -- A single CHR stride can close the gap without changing the occupied cell.
-                local start, hit
+                local start, goal, hit
                 Trigger.OnDamaged(target, function(_, attacker)
-                    if attacker == source and not hit then hit = source.CenterPosition end
+                    if attacker == source and not hit then
+                        hit = source.CenterPosition
+                        Check(goal.X == target.CenterPosition.X and goal.Y == target.CenterPosition.Y, label .. " against a stationary target")
+                    end
                 end)
                 Later(1, function()
-                    source.Stance = "HoldFire"
                     start = source.CenterPosition
+                    goal = target.CenterPosition
                     PwTest.OrderOn(source, "Attack", target)
                 end)
                 WaitFor(label, 100, function() return hit ~= nil end, function(ok)
                     if ok then Check((hit == start) == inPlace, label .. (inPlace and " in place" or " after approaching")) end
                 end)
             end
+            -- Buildman against Buildman reaches 33 px east and 27 px west (CHR 0x370).
+            Reach("primitive-buildman", "primitive-buildman", 8, 48, 1, 0, true)
+            Reach("primitive-buildman", "primitive-buildman", 16, 48, -1, 0, false)
+            Reach("primitive-buildman", "primitive-buildman", 24, 48, 1, 1, false)
             -- Velocis reaches 28 px south. A Galimimus one cell south starts at 30 px (CHR 0x370).
             Reach("tyrano-velocis", "wild-galimimus", 8, 56, 0, -1, true)
             Reach("tyrano-velocis", "wild-galimimus", 8, 64, 0, 1, false)

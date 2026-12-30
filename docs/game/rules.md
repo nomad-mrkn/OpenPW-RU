@@ -129,9 +129,9 @@ Damage per hit (C, `0x457cc4`):
 - **Mod change.** OpenPW's `^Melee` template uses `Range: 1c512` and `InstantHit`. From cell centres this covers
   all eight neighbours of a one-cell target. The earlier `1c256` approximation covered the four sides.
   Neither radius reproduces the original rectangles for every pair.
-  On direct orders, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
+  On direct orders, Buildman, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
-  32 px east and 64 px south. Buildman, Powerman (including Shield of Peace) and Ranger use those rectangles
+  32 px east and 64 px south. Powerman (including Shield of Peace) and Ranger use those rectangles
   only during approach. Against buildings, attackers use the footprint and some can start a swing during
   approach at their own `StructureReach`. The Trap overrides the template with `2c0`. Kelpa's fire uses a
   separate `2c0` weapon and measures between hit rectangle centres on direct orders against mobile units.
