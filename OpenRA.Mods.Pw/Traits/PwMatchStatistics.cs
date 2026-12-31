@@ -26,6 +26,8 @@ namespace OpenRA.Mods.Pw.Traits
 		long combatCredit;
 		internal int Produced { get; private set; }
 		internal int Built { get; private set; }
+		internal int WildlifeKilled { get; private set; }
+		internal int WildBuildingsDestroyed { get; private set; }
 		internal long Berries { get; private set; }
 		internal long Total => productionCost + combatCredit + Berries;
 
@@ -73,8 +75,20 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			var killer = e.Attacker.Owner.PlayerActor.TraitOrDefault<PwMatchStatistics>();
-			if (killer != null)
-				killer.combatCredit += e.Attacker.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+			if (killer == null)
+				return;
+
+			killer.combatCredit += e.Attacker.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+
+			// PlayerStatistics skips noncombatant victims. Pw.exe counts owner 8 alongside
+			// other victims, including the rooted plants (types 160-163) as buildings.
+			if (!player.NonCombatant || player.InternalName != "Creeps")
+				return;
+
+			if (self.Info.HasTraitInfo<BuildingInfo>())
+				killer.WildBuildingsDestroyed++;
+			else if (self.Info.HasTraitInfo<IPositionableInfo>())
+				killer.WildlifeKilled++;
 		}
 
 		// Count only actual deliveries. Starting cash, refunds and debug grants are excluded.

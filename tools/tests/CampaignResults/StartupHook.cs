@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using OpenRA;
+using OpenRA.FileSystem;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
@@ -26,6 +27,51 @@ public static class StartupHook
 	const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
 
 	public static void Initialize() => Game.AfterGameStart += Probe;
+
+	// Null textures discard uploaded pixels. Restrict the content mount during construction
+	// so another faction's sheet or the opposite outcome cannot satisfy a presence check.
+	sealed class OutcomePackage(IReadOnlyPackage source, string expected) : IReadOnlyPackage
+	{
+		public string Name => source.Name;
+		public IEnumerable<string> Contents => source.Contents.Where(Allowed);
+		public bool Opened { get; private set; }
+		bool Allowed(string path) => !path.StartsWith("chrome/result-", StringComparison.Ordinal) || path == expected;
+		public bool Contains(string path) => Allowed(path) && source.Contains(path);
+		public Stream GetStream(string path)
+		{
+			if (!Allowed(path))
+				throw new InvalidOperationException($"Requested {path}, expected {expected}.");
+
+			var stream = source.GetStream(path);
+			Opened |= path == expected && stream != null;
+			return stream;
+		}
+
+		public IReadOnlyPackage OpenPackage(string path, FileSystem context) => source.OpenPackage(path, context);
+		public void Dispose() { }
+	}
+
+	static PwEndScreenWidget OpenResult(World world, string collection, string path, out bool hasSheet)
+	{
+		var mounts = (Dictionary<string, IReadOnlyPackage>)typeof(FileSystem)
+			.GetField("explicitMounts", Hidden).GetValue(Game.ModData.DefaultFileSystem);
+		var source = mounts["content"];
+		var filter = new OutcomePackage(source, path);
+		mounts["content"] = filter;
+		try
+		{
+			var widget = new PwEndScreenWidget(world, collection, 0);
+			hasSheet = typeof(PwEndScreenWidget).GetField("resultSheet", Hidden).GetValue(widget) != null;
+			if (filter.Opened != source.Contains(path) || hasSheet != filter.Opened)
+				throw new InvalidOperationException($"Unexpected outcome sheet selection for {path}.");
+
+			return widget;
+		}
+		finally
+		{
+			mounts["content"] = source;
+		}
+	}
 
 	// Use the already checked victory snapshot as the starting ledger. Exercise the event handlers
 	// before setting a win state because the engine ignores kills after a player leaves the match.
@@ -64,6 +110,15 @@ public static class StartupHook
 
 		var phantom = Actors(demon, "demon-phantom").Single();
 		var giant = Actors(primitive, "primitive-giant").Single();
+		var creeps = world.Players.Single(p => p.NonCombatant && p.InternalName == "Creeps");
+		var grazer = Actors(creeps, "wild-galimimus").First();
+		var rawKills = demon.PlayerActor.Trait<PlayerStatistics>().UnitsKilled;
+		var rawDeaths = creeps.PlayerActor.Trait<PlayerStatistics>().UnitsDead;
+		grazer.Kill(phantom);
+		if (!grazer.IsDead || creeps.PlayerActor.Trait<PlayerStatistics>().UnitsDead != rawDeaths + 1 ||
+			demon.PlayerActor.Trait<PlayerStatistics>().UnitsKilled != rawKills || Cost(phantom) <= 0)
+			throw new InvalidOperationException("Expected one wildlife death without a base engine kill.");
+
 		foreach (var victim in Actors(primitive, "primitive-powerman").Take(4).Concat(Actors(primitive, "primitive-house").Take(3)))
 			victim.Kill(phantom);
 		foreach (var victim in Actors(demon, "demon-skeleton").Take(2))
@@ -79,7 +134,7 @@ public static class StartupHook
 		}
 
 		Add(primitive, [1, 2, 4, 0, 3, 1, berries, Cost(worker) + 3L * Cost(giant) + berries]);
-		Add(demon, [0, 4, 2, 1, 1, 3, 0, Cost(tomb) + 7L * Cost(phantom)]);
+		Add(demon, [0, 5, 2, 1, 1, 3, 0, Cost(tomb) + 8L * Cost(phantom)]);
 	}
 
 	static long[] StartingValues(World world, Player player)
@@ -222,10 +277,14 @@ public static class StartupHook
 				}
 
 				var collection = outcome == WinState.Won ? $"end-{local.Faction.InternalName}" : "end-defeat";
-				var widget = new PwEndScreenWidget(world, collection, 0);
+				var suffix = outcome == WinState.Won ? "win" : "def";
+				var file = $"chrome/result-{local.Faction.InternalName}-{suffix}.png";
+				var hasSheet = false;
+				var widget = campaign ? OpenResult(world, collection, file, out hasSheet) : new PwEndScreenWidget(world, collection, 0);
 				Ui.Root.AddChild(widget);
-				var rows = ((string Name, Sprite Race, long[] Values)[])typeof(PwEndScreenWidget)
+				(string Name, Sprite Race, long[] Values)[] Scores() => ((string Name, Sprite Race, long[] Values)[])typeof(PwEndScreenWidget)
 					.GetField("scores", Hidden).GetValue(widget);
+				var rows = Scores();
 				if (campaign ? rows?.Length != players.Length : rows != null)
 					throw new InvalidOperationException($"{map} {outcome}: unexpected results ({rows?.Length ?? 0} rows).");
 
@@ -235,14 +294,6 @@ public static class StartupHook
 					if ((string)typeof(PwEndScreenWidget).GetField("result", Hidden).GetValue(widget) != FluentProvider.GetMessage(key))
 						throw new InvalidOperationException("The outcome label does not match the local player.");
 
-					var suffix = outcome == WinState.Won ? "win" : "def";
-					var file = $"content|chrome/result-{local.Faction.InternalName}-{suffix}.png";
-					var hasSheet = typeof(PwEndScreenWidget).GetField("resultSheet", Hidden).GetValue(widget) != null;
-					// A failed TryOpen can leave an empty entry in the file system index.
-					var expectedSheet = Game.ModData.DefaultFileSystem.TryGetPackageContaining(file, out var package, out var path) &&
-						package.Contains(path);
-					if (hasSheet != expectedSheet)
-						throw new InvalidOperationException($"Unexpected outcome sheet selection for {file}.");
 					if (hasSheet)
 						sheets++;
 
@@ -260,6 +311,20 @@ public static class StartupHook
 						throw new InvalidOperationException("The winner must lead the table.");
 					if (checkEvents && !rows.Select(r => r.Values[7]).SequenceEqual(ledger.Values.Select(v => v[7]).OrderDescending()))
 						throw new InvalidOperationException("Defeat rows must rank Primitive ahead of Demon by total score.");
+
+					if (events)
+					{
+						var kills = stats.UnitsKilled;
+						stats.UnitsKilled++;
+						widget.Tick();
+						Game.Renderer.BeginUI();
+						widget.Draw();
+						Game.Renderer.EndFrame(null);
+						if (!Scores().Single(r => r.Name == local.ResolvedPlayerName).Values.SequenceEqual(ledger[local]))
+							throw new InvalidOperationException("The open result table changed after a later kill.");
+						stats.UnitsKilled = kills;
+						Console.WriteLine($"Frozen results passed: {outcome}, {file}, loaded={hasSheet}.");
+					}
 				}
 
 				// The engine can open the game-over menu before the player dismisses the table.

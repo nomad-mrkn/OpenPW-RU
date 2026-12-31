@@ -108,8 +108,9 @@ namespace OpenRA.Mods.Pw.Widgets
 						var race = p.Faction.InternalName switch { "primitive" => "pri", "tyrano" => "tyr", var r => r };
 						var index = race switch { "pri" => 0, "elf" => 1, "tyr" => 2, "demon" => 3, _ => -1 };
 						var icon = index < 0 ? null : atlas?.GetImage(race) ?? Region(128 * index, 700, 108, 24);
-						return (p.ResolvedPlayerName, icon, new long[] { match.Produced, stats.UnitsKilled, stats.UnitsDead,
-							match.Built, stats.BuildingsDead, stats.BuildingsKilled, match.Berries, match.Total });
+						return (p.ResolvedPlayerName, icon, new long[] { match.Produced, stats.UnitsKilled + match.WildlifeKilled,
+							stats.UnitsDead, match.Built, stats.BuildingsDead, stats.BuildingsKilled + match.WildBuildingsDestroyed,
+							match.Berries, match.Total });
 					}).ToArray();
 			}
 
