@@ -80,7 +80,9 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			continueLabel = labels.Continue;
 			englishBitmapFont = info.EnglishBitmapFont;
-			if (singlePage && info.ShowIllustration)
+			// Older conversions have no marker list and use the second image when present.
+			const string Pictures = "briefing-pictures.txt";
+			if (singlePage && (!map.Package.Contains(Pictures) || map.Package.GetStream(Pictures).ReadAllLines().Contains("1")))
 				illustration = LoadPicture("briefing-1.png");
 
 			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, info.EnglishBitmapFont) is { } data)

@@ -397,9 +397,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (useBitmapFont && textEncoding.CodePage != 1251)
 				s.Append("\t\t\tEnglishBitmapFont: True\n");
 
-			// The archive can contain a second JPEG even when the story never selects it.
-			if (story.Count > 0 && story[0].Picture == 0 && !story.Any(p => p.Picture == 1))
-				s.Append("\t\t\tShowIllustration: False\n");
+			// Keep picture markers separate from the flattened crawl. Changing map.yaml
+			// for a presentation choice would invalidate existing saves and replays.
+			c.WriteText($"maps/{folder}/briefing-pictures.txt",
+				string.Join("\n", story.Select(p => p.Picture.ToString(CultureInfo.InvariantCulture))) + "\n");
 
 			s.Append("\t\t\tPages:\n");
 			if (story.Count > 0)

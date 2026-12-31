@@ -32,9 +32,6 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Use the English installation's handwritten face for this mission, regardless of the UI language.")]
 		public readonly bool EnglishBitmapFont = false;
 
-		[Desc("Switch from the campaign map to the illustration during the crawl.")]
-		public readonly bool ShowIllustration = true;
-
 		[Desc("The pages in order: \"<picture file>|<text>\" (\\n between paragraphs).")]
 		public readonly Dictionary<int, string> Pages = [];
 

@@ -174,16 +174,23 @@ def convert_campaign(source, output, ui_locale="en"):
     )
 
 
-@pytest.mark.parametrize("marker", ["", "#1\r\n"])
-def test_briefing_illustration_requires_story_marker(tmp_path, marker):
-    source = tmp_path / "source"
+def test_briefing_pictures_preserve_map_identity_on_reinstall(tmp_path):
     output = tmp_path / "output"
-    make_campaign(source, "cp949", "Title", "Scout", marker + "Report", first_picture=0)
-    result = convert_campaign(source, output)
-    assert result.returncode == 0, result.stdout + result.stderr
-    yaml = (output / "maps/primitive-01/map.yaml").read_text(encoding="utf-8")
-    assert "0: briefing-0.png|Scout\\n\\nReport" in yaml
-    assert ("ShowIllustration: False" in yaml) == (not marker)
+    mission = output / "maps/primitive-01"
+    snapshots = []
+    for i, marker in enumerate(("#1\r\n", "", "#1\r\n")):
+        source = tmp_path / f"source-{i}"
+        make_campaign(source, "cp949", "Title", "Scout", marker + "Report",
+                      first_picture=0, transmission="Report")
+        result = convert_campaign(source, output)
+        assert result.returncode == 0, result.stdout + result.stderr
+        yaml = (mission / "map.yaml").read_text(encoding="utf-8")
+        assert "0: briefing-0.png|Scout\\n\\nReport" in yaml
+        pictures = (mission / "briefing-pictures.txt").read_text(encoding="utf-8")
+        assert pictures.splitlines() == (["0", "1"] if marker else ["0"])
+        snapshots.append({p.name: p.read_bytes() for p in mission.iterdir()
+                          if p.suffix in {".yaml", ".bin", ".lua"} or p.name == "map.png"})
+    assert snapshots[0] == snapshots[1] == snapshots[2]
 
 
 @pytest.mark.parametrize(
