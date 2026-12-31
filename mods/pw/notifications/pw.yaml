@@ -3,8 +3,10 @@ Sounds:
 	DefaultVariant: .wav
 	Notifications:
 		ChatLine:
+		LobbyChat: ui-04
 		ClickDisabledSound:
 		ClickSound: ui-00
+		CannotPlace: ui-02
 
 # Spoken notices in the player's race: the faction picks the prefix (<race>-under-attack-<n>.wav).
 Speech:
@@ -17,6 +19,6 @@ Speech:
 	DisablePrefixes: Win, Lose
 	Notifications:
 		BaseAttack: under-attack-1, under-attack-2
-		# Victory is entry 6 (06m_win.wav). Defeat is assumed to be entry 7, the other long sound (masked name).
+		# Pw.exe 0x46248d adds the result index to entry 6.
 		Win: ui-06
 		Lose: ui-07

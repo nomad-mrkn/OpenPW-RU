@@ -9,7 +9,7 @@
     "battle-tyrano-demon": 310000,
     "battle-tyrano-elf": 310000,
     "battle-demon-elf": 310000,
-    "campaign-triggers-test": 5000
+    "campaign-triggers-test": 7500
   },
   "timeout_seconds": {
     "event-announcements-test": 90,

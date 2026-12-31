@@ -61,8 +61,12 @@ Primitive 0, Elf 1, Tyrano 2 and Demon 3. The trigger column gives decompiled ro
 | Event | Entry | Trigger in `Pw.exe` |
 |---|---|---|
 | Action rejected | 2 | `0x462870`, including failed building placement at `0x45e351` and `0x45fc31` |
+| Lobby message | 4 | `0x438732` via `0x462459` |
+| Lobby countdown | 5 | `0x438a1b` via `0x462473`. OpenPW lacks this countdown. |
 | Mission result | 6 or 7 | `0x46248d`, called from the result screen at `0x46ab5f` |
 | Under attack | `9 + 2 × race` or the following entry | `0x458203` checks damage to a locally owned actor from a different owner and applies a shared 10,000 ms cooldown. `0x46288b` chooses one of the two clips after the minimap admits the alert. |
+| Building selection and destruction | 18, 20–28 | [Character record](chr.md#sounds) fields at 0x2448–0x2458 |
+| Wizard starts or resumes construction | 21 | The worker enters state 0x5b. Calls at `0x45f9ae`, `0x45fc9f` and `0x45fe05` queue a positional sound via `0x462306`. |
 | Research completed | `29 + race` | `0x462849` after local research completes at `0x4570f6` |
 
 Local training and construction completion use the new unit's or builder's [character sounds](chr.md#sounds).

@@ -460,13 +460,19 @@ spell's illusions (unit flag 0x10 and a lifetime from Fake's 0x1ec, counted down
 | 3 × race + 1, + 2 | 3-6 min | the battle: the two tracks of the player's race in turn, each time one ends (C, `FUN_00462150`) |
 | 13 + race | 40-106 s | the start of a game and the race choice (C, `FUN_004665f0`) |
 | 17 | 57 s | the score screen after a defeat (C, `FUN_00412230`, outcomes 1 and 3) |
-| 3 | 53 s | the score screen after a victory: the code plays `4 × race + 3`, which is 3 for Primitive but a battle track for the others, so the mod plays 3 for every race (D) |
+| 4 × race + 3 | varies | the score screen after a victory (`0x412344`). Primitive uses 3, Elf 7, Tyrano 11 and Demon 15. |
 | 6, 9, 12, 18 | 21-175 s | not played by the skirmish game; perhaps the campaign |
 
 In the mod (`MusicPlaylist`, `PwRaceMusic`, `music/pw.yaml`): the installer writes them as `music/<name>.mp3`
 (`AssetInstaller/Music.cs`). The menu plays track 0; a game plays the race's start tune and then its battle
 tracks, and the victory or defeat tune at the end. The battle tracks and track 18 are in the music player; the
-others are hidden. Observers hear the plain playlist.
+others are hidden. Observers hear the plain playlist. During a campaign briefing the player hears the race's
+start tune and the map narration together. If the tune ends before the player dismisses the briefing, the
+first battle track waits until the player continues. The victory cue plays before the ending narration.
+Campaign victory silences new combat sounds and attack warnings while the story plays.
+The current faction tune can finish under the victory cue or ending narration. The next track starts on the
+score screen. In a stock Elf 01 run the opening tune finished just before the narration and the score screen
+started track 7.
 
 ## Open
 

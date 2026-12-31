@@ -19,7 +19,7 @@ using OpenRA.Widgets;
 namespace OpenRA.Mods.Pw.Widgets.Logic
 {
 	// Opens a campaign mission's briefing (PwBriefing, PwBriefingWidget) when the game starts, once, the game paused
-	// (a game with no other human) until it closes; the race music waits for it (PwRaceMusic.EndBriefing). Not in a
+	// (a game with no other human) until it closes. PwRaceMusic plays the narration over the faction score. Not in a
 	// replay, a loaded game or a headless run.
 	public class PwBriefingLogic : ChromeLogic
 	{

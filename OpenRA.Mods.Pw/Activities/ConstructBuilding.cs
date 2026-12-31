@@ -154,6 +154,9 @@ namespace OpenRA.Mods.Pw.Activities
 			}
 
 			StartCasting(self, site.CenterPosition);
+			if (!string.IsNullOrEmpty(builder.Info.ConstructionSound) && !self.World.FogObscures(self))
+				Game.Sound.Play(SoundType.World, builder.Info.ConstructionSound, self.CenterPosition);
+
 			if (lightning == null)
 			{
 				var beam = lightning = new ElfLightningBeam(self.World, self, site, construction: true);

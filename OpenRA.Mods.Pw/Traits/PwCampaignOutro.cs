@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
@@ -18,28 +20,98 @@ namespace OpenRA.Mods.Pw.Traits
 	[Desc("Record the end of campaign narration as a player order for replays.")]
 	public sealed class PwCampaignOutroInfo : TraitInfo<PwCampaignOutro>, Requires<MissionObjectivesInfo> { }
 
-	public sealed class PwCampaignOutro : IResolveOrder
+	public sealed class PwCampaignOutro : IResolveOrder, ITickRender, INotifyActorDisposing
 	{
 		const string OrderId = "PwCampaignOutroFinished";
 		int? pendingObjective;
 
-		public void Begin(int objective) => pendingObjective = objective;
+		bool started;
+		bool submitted;
+		ISound endingVoice;
 
-		public static void Notify(Player player)
+		// Arm at victory, before the cue. Older recordings can acknowledge during the cue.
+		public void Arm(Player player, int objective)
+		{
+			if (pendingObjective != null || started || player.World.IsGameOver || player.WinState != WinState.Undefined
+				|| player.IsBot || player.NonCombatant || player.PlayerActor.Trait<PwCampaignOutro>() != this)
+				return;
+
+			var objectives = player.PlayerActor.Trait<MissionObjectives>().Objectives;
+			if (objective >= 0 && objective < objectives.Count && objectives[objective].State == ObjectiveState.Incomplete)
+				pendingObjective = objective;
+		}
+
+		static bool CanSubmit(Player player)
 		{
 			var world = player.World;
-			if (world.LocalPlayer == player && !world.IsReplay && !world.IsLoadingGameSave && !world.IsGameOver)
-				world.IssueOrder(new Order(OrderId, player.PlayerActor, false));
+			return world.LocalPlayer == player && player.WinState == WinState.Undefined
+				&& !world.IsReplay && !world.IsLoadingGameSave && !world.IsGameOver;
+		}
+
+		public void Begin(Player player, int objective)
+		{
+			Arm(player, objective);
+			if (started || pendingObjective != objective || player.PlayerActor.Trait<PwCampaignOutro>() != this)
+				return;
+
+			started = true;
+			var world = player.World;
+			if (Game.IsHeadless || !CanSubmit(player))
+				return;
+
+			try
+			{
+				if (world.Map.Rules.Music.TryGetValue("outro", out var track) && track.Exists)
+					endingVoice = PwRaceMusic.PlayNarration(world, track);
+			}
+			catch (Exception e)
+			{
+				// A local decoder or sound device failure must not abort the simulation.
+				Log.Write("debug", $"Campaign outro playback failed: {e}");
+			}
+		}
+
+		public void Notify(Player player)
+		{
+			if (pendingObjective == null || submitted || !CanSubmit(player) || player.PlayerActor.Trait<PwCampaignOutro>() != this)
+				return;
+
+			submitted = true;
+			player.World.IssueOrder(new Order(OrderId, player.PlayerActor, false));
+		}
+
+		void ITickRender.TickRender(WorldRenderer wr, Actor self)
+		{
+			// A missing voice (including a skipped save catch-up) is ready on the first live frame.
+			if (!started || pendingObjective == null || submitted || Game.IsHeadless || endingVoice is { Complete: false })
+				return;
+
+			Notify(self.Owner);
+		}
+
+		void INotifyActorDisposing.Disposing(Actor self) => StopVoice();
+
+		void StopVoice()
+		{
+			if (endingVoice is { Complete: false })
+				Game.Sound.StopSound(endingVoice);
+			endingVoice = null;
 		}
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			// The script arms only the winner. The packet cannot choose an objective.
-			if (order.OrderString != OrderId || order.IsImmediate || pendingObjective is not int id)
+			if (order.OrderString != OrderId || order.IsImmediate || order.Subject != self || self.Owner.PlayerActor != self
+				|| pendingObjective is not int id || self.World.IsGameOver || self.Owner.WinState != WinState.Undefined)
 				return;
 
 			pendingObjective = null;
-			self.Trait<MissionObjectives>().MarkCompleted(self.Owner, id);
+			started = false;
+			submitted = false;
+			StopVoice();
+			var objectives = self.Trait<MissionObjectives>();
+			if (objectives.Objectives[id].State == ObjectiveState.Incomplete)
+				objectives.MarkCompleted(self.Owner, id);
 		}
 	}
 }

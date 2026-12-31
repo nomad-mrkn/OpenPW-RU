@@ -12,8 +12,8 @@
 namespace OpenRA.Mods.Pw.AssetInstaller
 {
 	// The global sounds (JW2_05, 33 WAVs, most with masked names) as sounds/ui-<nn>.wav by entry number: 0 the button
-	// click, 6 victory, 9-16 "under attack" (two per race: Primitive, Elf, Tyrano, Demon), 20-28 the buildings' select
-	// and destroyed sounds (.chr 0x244c, 0x2458). notifications/pw.yaml and the building voice sets use them.
+	// click, 6 victory, 9-16 "under attack" (two per race: Primitive, Elf, Tyrano, Demon), 18 and 20-28 the buildings'
+	// selection and destruction sounds. See docs/formats/trc.md and the building voice sets.
 	// The "under attack" pair of each race is also written as <race>-under-attack-<1|2>.wav, so the notification can
 	// pick the player's race by prefix.
 	public static class Audio

@@ -63,6 +63,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Condition granted while working from range (the Elf Wizard's casting body); none by default.")]
 		public readonly string WorkCondition = null;
 
+		[Desc("Positional sound when a ranged builder starts or resumes construction.")]
+		public readonly string ConstructionSound = null;
+
 		[GrantedConditionReference]
 		[Desc("Condition granted while it repairs a building, in reach and working: its work animation (the Buildman's",
 			"and Dinos' build sequence, the Elf Wizard's casting).")]

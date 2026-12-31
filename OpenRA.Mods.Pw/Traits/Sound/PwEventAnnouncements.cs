@@ -114,7 +114,8 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			var owner = self.Owner;
 			var world = self.World;
-			if (owner != world.LocalPlayer || owner.Spectating || e.Damage.Value <= 0 ||
+			// Notifications use the UI channel, so the world sound filter cannot suppress these for us.
+			if (owner != world.LocalPlayer || owner.Spectating || Game.Sound.DisableWorldSounds || e.Damage.Value <= 0 ||
 				e.Attacker == null || e.Attacker == world.WorldActor || e.Attacker.Owner == owner)
 				return;
 

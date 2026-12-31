@@ -72,7 +72,7 @@ Confidence: **C** confirmed in the reference program's code (static analysis of 
 | 0x2410, 0x2414 | `i32` | Unknown point (x, y), maybe the sprite centre (Rhamphos 53, 52; Blacksmith 72, 115) | | `FUN_0041cde0` |
 | 0x2420 | `i32` | Attack sound chance: played 1 in *n* times | C | `FUN_004626c7` |
 | 0x2424 | `u32[9]` | Sound count per sound group | C | `FUN_004030e0` |
-| 0x2448, 0x244c, 0x2454, 0x2458 | `i32` | Buildings only: global sounds (`JW2_05` entries). 0x244c is 20 for every building (the select sound; 0x2448 is −1), 0x2454 22–25 by size (select below 75% HP, D), 0x2458 26–28 by size (destroyed) (−1 none) | C | `FUN_004624a3`, `FUN_00462616` |
+| 0x2448, 0x244c, 0x2454, 0x2458 | `i32` | Building sounds in `JW2_05` (−1 means silent). Selection uses 0x244c during construction (20–22), then 0x2454 below 75% HP (22–25), otherwise 0x2448 (18 for SkyHouse alone). Destruction uses 0x2458 (26–28). | C | `0x462520`, `FUN_00462616` |
 | 0x245c | `i32` | Frame of the work animation that plays the work sound | C | `FUN_004627e1` |
 | 0x247c | `i32[]` | Attack steps that strike (damage or launch the projectile), ended by −1: Soldier 13 of 18, Chief 5 and 12 | C | `FUN_00457a94`, `FUN_00457920` |
 | 0x249c | `i32[]` | Attack frames that play the attack sound, ended by −1 | C | `FUN_004626c7` |

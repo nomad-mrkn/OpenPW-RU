@@ -1,9 +1,9 @@
 -- Headless campaign trigger fixture: runs campaign.lua over mission.lua and checks every implemented condition/action
 -- handler, the reveal/camera split, action 16 repeat, one-message-at-a-time timing, victory latch, outro order and
--- fallback timer. The fake Test table keeps the world alive so the checks can inspect the completed state.
+-- fallback timer. Hold wins for inspection, but propagate any unexpected loss immediately.
 local CampaignWorldLoaded, CampaignTick = WorldLoaded, Tick
 local RealTest = Test
-local PassLine, FailLine, PassAt, FailAt
+local PassLine, PassAt
 
 Test = {
     Headless = true,
@@ -13,9 +13,7 @@ Test = {
         print("campaign outcome: " .. tostring(line))
     end,
     Fail = function(line)
-        FailLine = line
-        FailAt = DateTime.GameTime
-        print("campaign outcome: " .. tostring(line))
+        RealTest.Fail(line)
     end,
 }
 
@@ -98,6 +96,18 @@ WorldLoaded = function()
         return Human.IsObjectiveCompleted(Secondary)
     end, function(ok)
         Check(ok, "PwCampaignOutro arms one objective and completes it from the local order")
+    end)
+
+    At(21, function()
+        -- Older recordings can acknowledge during the victory cue, before BeginOutro.
+        local early = Human.AddSecondaryObjective("Early outro acknowledgement")
+        PwCampaign.ArmOutro(Human, early)
+        PwCampaign.OutroFinished(Human)
+        WaitFor("an early acknowledgement resolves the next armed objective", 20, function()
+            return Human.IsObjectiveCompleted(early)
+        end, function(ok)
+            Check(ok and not Human.IsObjectiveCompleted(0), "the early order completes only the second armed objective")
+        end)
     end)
 
     At(2, function()
@@ -236,7 +246,7 @@ WorldLoaded = function()
         Check(ok, "action 25 centers the camera on a team")
     end)
 
-    WaitFor("victory latch and outro fallback timer complete the mission", 1800, function()
+    WaitFor("victory latch and outro fallback timer complete the mission", 3600, function()
         return PassLine ~= nil
     end, function(ok)
         Check(ok, "the fallback outro timer completes the objective and reports the win")
@@ -245,7 +255,8 @@ WorldLoaded = function()
         Check(not Human.IsObjectiveFailed(0), "the win does not fail the objective")
         Check(PwTest.WinState(Human) == "Won", "the win state drives the victory end screen")
         Check(Human.Cash == 4321, "condition 19 and its action chain ran before the win")
-        Check(PassAt ~= nil and PassAt - 2 * 125 == 3240, "the fallback outro timer waits 3,240 world ticks")
+        Check(PassAt ~= nil and PassAt - PwTime.Ticks(125) == 6615,
+            "the five-second cue and four-minute fallback take 6,615 world ticks (got " .. tostring(PassAt and PassAt - PwTime.Ticks(125)) .. ")")
         Finish()
     end)
 end
