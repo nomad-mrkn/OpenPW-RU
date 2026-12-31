@@ -48,6 +48,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		const int AttackSlot = 0, HuntSlot = 1, PatrolSlot = 2, HoldSlot = 3, GuardSlot = 4, ShareMeatSlot = 5;
 
 		readonly World world;
+		readonly ModData modData;
 		readonly SlotButtonWidget[] slots;
 		readonly Func<bool> firstAbilitySlotIsVisible;
 		readonly HotkeyReference baseBuildingsKey, warBuildingsKey, techBuildingsKey;
@@ -81,6 +82,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		public CommandPanelLogic(Widget widget, World world, ModData modData)
 		{
 			this.world = world;
+			this.modData = modData;
 			baseBuildingsKey = modData.Hotkeys["PwBaseBuildings"];
 			warBuildingsKey = modData.Hotkeys["PwWarBuildings"];
 			techBuildingsKey = modData.Hotkeys["PwTechBuildings"];
@@ -953,8 +955,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (info.AutoHeal)
 				slot.OnRightClick = () => world.IssueOrder(PwSpell.SetAutoCast(caster, info.Name, !spell.AutoCast));
 
+			var hotkey = string.IsNullOrEmpty(info.Hotkey) ? NoKey : modData.Hotkeys[info.Hotkey];
 			var cost = info.Cost > 0 ? info.Cost : Math.Max(info.ManaCost, info.ManaPerStep);
-			slot.GetTooltipText = () => FluentProvider.GetMessage($"spell-{info.Name}", "cost", cost);
+			slot.Key = hotkey;
+			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage($"spell-{info.Name}", "cost", cost), hotkey);
 			slot.GetTooltipDesc = () => spell.IsUnlocked(caster)
 				? FluentProvider.GetMessage($"spell-{info.Name}-desc")
 				: (spell.Info.Prerequisites.Length > 0 && (caster.TraitOrDefault<PwLevels>()?.Level ?? 0) >= info.MinLevel)

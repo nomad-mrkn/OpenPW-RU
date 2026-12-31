@@ -318,12 +318,14 @@ demon-devil:
 		# Strikes on step 18 of its attack animation (.chr 0x247c).
 		FireDelay: 36
 		Weapon: Apocalypse
-	# Raises three zombies around it (record 15: 100 kill points, 0x1ec 3).
+	# Raises three zombies around it (record 15: 100 kill points, 0x1ec 3). Record 0x150 = 1 (a place) and 0x158 = R:
+	# the stock R hotkey opens its pink targeting loop on explored ground before the cast.
 	PwSpell@RISE-DEATH:
 		TargetMask: 0
 		CastSequence: cast
 		Name: rise-death
-		Target: Self
+		Target: Ground
+		Hotkey: R
 		Cost: 100
 		Summon: demon-risezombie1, demon-risezombie2
 		SummonCount: 3

@@ -43,6 +43,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Target movement classes it can hit (record 0x154): 1 ground, 2 buildings/structures, 4 hovering units, 8 air.")]
 		public readonly int TargetMask = 31;
 
+		[Desc("Stock spell button hotkey (record 0x158 ASCII, e.g. R for Rise death).")]
+		public readonly string Hotkey = null;
+
 		[Desc("Whose units it can be aimed at (Target: Unit).")]
 		public readonly PlayerRelationship TargetRelationships = PlayerRelationship.Enemy | PlayerRelationship.Neutral;
 

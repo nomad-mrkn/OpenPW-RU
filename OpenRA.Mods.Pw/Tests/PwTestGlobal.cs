@@ -509,8 +509,14 @@ namespace OpenRA.Mods.Pw.Tests
 		}
 
 		[Desc("Demon: cast a spell on the caster itself.")]
-		public void CastSelf(Actor caster, string spell) =>
-			Resolve(caster, PwSpell.Cast(caster, spell, Target.FromActor(caster)));
+		public void CastSelf(Actor caster, string spell)
+		{
+			// A place-targeted spell needs a terrain target; a freshly created actor is not in the world yet.
+			var target = caster.TraitsImplementing<PwSpell>().Any(s => s.Info.Name == spell && s.Info.Target == PwSpellTarget.Ground)
+				? Target.FromPos(caster.World.Map.CenterOfCell(caster.Location))
+				: Target.FromActor(caster);
+			Resolve(caster, PwSpell.Cast(caster, spell, target));
+		}
 
 		[Desc("Tyrano: the units meet and merge, as the merge button does (the first takes the order).")]
 		public void Merge(Actor[] units) => Resolve(units[0], PwMerge.Merge(units));
