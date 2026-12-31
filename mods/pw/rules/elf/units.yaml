@@ -49,8 +49,8 @@ elf-wizard:
 	PwArmor:
 		Value: 0
 	PwDiagonalSpeed:
-		Cardinal: 7192
-		Diagonal: 5646
+		Cardinal: 7200
+		Diagonal: 5657
 	Mobile:
 		TurnSpeed: 256
 		Locomotor: foot-worker

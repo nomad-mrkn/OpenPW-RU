@@ -22,7 +22,10 @@ and every animation frame lasts two world ticks. The tables in docs/game keep th
 
 ## Resources
 
-- **Berries** are the resource. Every player starts with 400 (`P_PLAYE` 0x144).
+- **Berries** are the resource. Every player starts with 400 (`P_PLAYE` 0x144) in sixteen of the seventeen skirmish
+  maps; `(4) Jurassic War.jw2` gives 1000. Campaign scenarios set their own amounts per player (P01: human 1000, AI
+  500; [campaign.md](../formats/campaign.md)). The installer exports each skirmish map's amount as its
+  `PlayerResources.DefaultCash` (`Maps.cs`); campaign missions apply `Mission.Cash`.
 - Each berry bush starts with its own stock, set per bush in the map: 219 to 60,000 in the original maps, most
   skirmish bushes 4,000 (C, [map.md](../formats/map.md#map3-objects)). Hovering over either of its cells shows what
   is left. The art changes at 1,500, 1,000 and 500 left (C, `FUN_0045bb14`).

@@ -26,7 +26,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 	// - map.bin: the movement terrain per cell (tileset templates 1 Clear, 2 Ramp, 3 Water, 4 Cliff) from MAP1's flags;
 	// - terrain.bin: "PWT1", u16 width, u16 height, u16 origin x, u16 origin y, then per cell (row by row) the original
 	//   u32 MAP1 and u32 MAP2 words, which PwTerrainRenderer draws;
-	// - map.yaml: title, tileset, players, a spawn at each start position, the map objects and the wild creatures.
+	// - map.yaml: title, tileset, players, a spawn at each start position, the map objects, the wild creatures and the
+	//   starting berries (P_PLAYE 0x144, as PlayerResources.DefaultCash).
 	// The map gets a one-cell border, so original cell (x, y) is OpenRA cell (x + 1, y + 1).
 	public static class Maps
 	{
@@ -52,6 +53,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		{
 			public string Title;
 			public int Tileset, Width, Height;
+			public int StartingBerries;
 			public byte[] Map1, Map2;
 			public List<(string Actor, int X, int Y, int? BerryAmount)> Objects;
 		}
@@ -117,12 +119,17 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (tileset < 0 || tileset >= Terrain.Tilesets.Length || width <= 0 || width > GridSize || height <= 0 || height > GridSize)
 				throw new InvalidDataException($"unexpected map header (tileset {tileset}, {width}x{height})");
 
+			var pPlaye = section("P_PLAYE");
+			if (pPlaye.Length < 0x148)
+				throw new InvalidDataException($"P_PLAYE is too short for the starting berries ({pPlaye.Length} bytes)");
+
 			return new Source
 			{
 				Title = Encoding.GetEncoding(949).GetString(pMap, 0, Math.Max(0, Array.IndexOf(pMap, (byte)0, 0, 0x20))),
 				Tileset = tileset,
 				Width = width,
 				Height = height,
+				StartingBerries = BitConverter.ToInt32(pPlaye, 0x144),
 				Map1 = section("MAP1"),
 				Map2 = section("MAP2"),
 				Objects = MapObjects(section("MAP3"), Terrain.Tilesets[tileset].Name, width, height),
@@ -180,6 +187,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				Tileset = map.Tileset,
 				Width = map.Width,
 				Height = map.Height,
+				StartingBerries = map.StartingBerries,
 				Map1 = map1,
 				Map2 = map.Map2,
 				Objects = map.Objects,
@@ -554,6 +562,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				var (actor, x, y, facing) = creatures[i];
 				s.Append(CultureInfo.InvariantCulture, $"\tCreature{i}: {actor}\n\t\tOwner: Creeps\n\t\tLocation: {x},{y}\n\t\tFacing: {facing}\n");
 			}
+
+			// P_PLAYE 0x144: the original skirmish maps mostly give 400, but (4) Jurassic War gives 1000.
+			s.Append("\nRules:\n\tplayer:\n\t\tPlayerResources:\n");
+			s.Append(CultureInfo.InvariantCulture, $"\t\t\tDefaultCash: {map.StartingBerries}\n");
 
 			return s.ToString();
 		}

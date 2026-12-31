@@ -49,6 +49,7 @@ typeof(Game).GetMethod("Initialize", PrivateStatic).Invoke(null,
 
 var campaignMap = FindMap("primitive-01");
 var skirmishMap = FindMap("4-dino-legend");
+var jurassicMap = FindMap("4-jurassic-war");
 
 var browser = OpenCampaign();
 CheckChoices(FindDropdown(browser.Get("MISSION_OPTIONS"), stockLabel), ["0", "4000", "8000", "12000", "16000", "20000"], mapDefault);
@@ -89,7 +90,7 @@ Equal("MISSIONBROWSER_PANEL", Ui.CurrentWindow().Id, "reopen options from the mi
 Click(Ui.CurrentWindow().Get("BACK_BUTTON"));
 Click(Ui.Root.Get("TRIBE_EXIT"));
 
-var lobby = OpenSkirmish();
+var lobby = OpenSkirmish(skirmishMap);
 var lobbyOptions = lobby.Get("LOBBY_OPTIONS");
 CheckChoices(FindDropdown(lobbyOptions, stockLabel), ["1000", "4000", "8000", "12000", "16000", "20000"], mapDefault);
 world = Launch(lobby, "START_GAME_BUTTON", skirmishMap);
@@ -101,7 +102,13 @@ Equal(400, Cash(world.LocalPlayer), "skirmish default player cash");
 Console.WriteLine("CHECK PASS skirmish imported default stocks and default starting berries");
 
 ReturnToMenu();
-lobby = OpenSkirmish();
+lobby = OpenSkirmish(jurassicMap);
+world = Launch(lobby, "START_GAME_BUTTON", jurassicMap);
+Equal(1000, Cash(world.LocalPlayer), "Jurassic War map default starting berries");
+Console.WriteLine("CHECK PASS skirmish (4) Jurassic War starts with its map's 1000 berries");
+
+ReturnToMenu();
+lobby = OpenSkirmish(skirmishMap);
 lobbyOptions = lobby.Get("LOBBY_OPTIONS");
 Choose(FindDropdown(lobbyOptions, stockLabel), "8000");
 WaitFor(() => SelectedLobby("berrybushamount") == "8000", "server received bush option");
@@ -133,11 +140,33 @@ Console.WriteLine("MISSION BERRY STOCK TEST PASS");
 // The probe drives LogicTick directly and does not run the engine main loop.
 Environment.Exit(0);
 
-static void ReturnToMenu()
+void ReturnToMenu()
 {
 	Game.Disconnect();
 	Ui.ResetAll();
 	Game.LoadShellMap();
+	// Returning from a skirmish makes the shell map reopen the saved skirmish lobby. Let that
+	// transition finish, close the reopened lobby, and wait for the shell menu before the next launch.
+	var clock = Stopwatch.StartNew();
+	while (clock.Elapsed < TimeSpan.FromSeconds(15))
+	{
+		tick.Invoke(null, null);
+		var window = Ui.CurrentWindow();
+		if (window?.Id == "SERVER_LOBBY")
+		{
+			if (!string.IsNullOrEmpty(Manager().LobbyInfo.GlobalSettings.Map))
+			{
+				Click(window.Get("DISCONNECT_BUTTON"));
+				WaitFor(() => Ui.CurrentWindow() == null, "stale lobby closed");
+			}
+		}
+		else if (window == null && (IsVisible(Ui.Root.Get("SINGLEPLAYER_BUTTON")) || IsVisible(Ui.Root.Get("SKIRMISH_BUTTON"))))
+			return;
+
+		Thread.Sleep(10);
+	}
+
+	Equal(true, IsVisible(Ui.Root.Get("SINGLEPLAYER_BUTTON")) || IsVisible(Ui.Root.Get("SKIRMISH_BUTTON")), "shell menu after returning");
 }
 
 OrderManager Manager() => (OrderManager)orderManager.GetValue(null);
@@ -166,17 +195,35 @@ Widget OpenCampaign()
 	return window;
 }
 
-Widget OpenSkirmish()
+Widget OpenSkirmish(MapPreview map)
 {
-	Game.Settings.Server.Map = skirmishMap.Uid;
+	Game.Settings.Server.Map = map.Uid;
 	var singlePlayer = Ui.Root.Get("SINGLEPLAYER_BUTTON");
+	var skirmish = Ui.Root.Get("SKIRMISH_BUTTON");
+	WaitFor(() => IsVisible(singlePlayer) || IsVisible(skirmish), "shell menu before opening skirmish");
 	if (IsVisible(singlePlayer))
 		Click(singlePlayer);
-	var skirmish = Ui.Root.Get("SKIRMISH_BUTTON");
 	if (IsVisible(skirmish))
 		Click(skirmish);
-	WaitFor(() => Ui.CurrentWindow()?.Id == "SERVER_LOBBY" && Manager().LobbyInfo.GlobalSettings.Map == skirmishMap.Uid, "skirmish lobby");
+	WaitFor(() => Ui.CurrentWindow()?.Id == "SERVER_LOBBY" && !string.IsNullOrEmpty(Manager().LobbyInfo.GlobalSettings.Map), "skirmish lobby");
 	var window = Ui.CurrentWindow();
+	if (Manager().LobbyInfo.GlobalSettings.Map != map.Uid)
+	{
+		// SkirmishLogic restores the saved skirmish map when a client joins; select the requested map explicitly.
+		Click(window.Get("CHANGEMAP_BUTTON"));
+		WaitFor(() => Ui.CurrentWindow()?.Id == "MAPCHOOSER_PANEL", "map chooser");
+		var chooser = Ui.CurrentWindow();
+		var item = AllWidgets(chooser)
+			.Where(w => w.GetType().Name == "ScrollItemWidget")
+			.FirstOrDefault(w => Field<string>(w, "ItemKey") == map.Uid);
+		Equal(true, item != null, $"map {map.Title} in chooser");
+		Field<Action>(item, "OnClick")();
+		Click(chooser.Get("BUTTON_OK"));
+		WaitFor(() => Ui.CurrentWindow()?.Id == "SERVER_LOBBY" && Manager().LobbyInfo.GlobalSettings.Map == map.Uid,
+			$"skirmish lobby map {map.Title}");
+		window = Ui.CurrentWindow();
+	}
+
 	Click(window.Get("SKIRMISH_TABS").Get("OPTIONS_TAB"));
 	WaitFor(() => VisibleWidgets(window.Get("LOBBY_OPTIONS")).Any(w => w.Id.EndsWith("_DESC", StringComparison.Ordinal)),
 		"lobby options received the selected map");
@@ -261,6 +308,14 @@ static IEnumerable<Widget> VisibleWidgets(Widget widget)
 	yield return widget;
 	foreach (var child in widget.Children)
 		foreach (var descendant in VisibleWidgets(child))
+			yield return descendant;
+}
+
+static IEnumerable<Widget> AllWidgets(Widget widget)
+{
+	yield return widget;
+	foreach (var child in widget.Children)
+		foreach (var descendant in AllWidgets(child))
 			yield return descendant;
 }
 
