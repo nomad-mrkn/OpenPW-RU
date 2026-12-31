@@ -54,6 +54,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		long? pageStartedAt;
 		int page;
 		bool hover;
+		bool closing;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
 			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose, world.LocalPlayer?.Faction.InternalName)
@@ -225,6 +226,9 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override void Tick()
 		{
+			if (closing)
+				return;
+
 			if (!Game.IsCurrentWorld(world))
 			{
 				Dispose();
@@ -465,6 +469,9 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		void Next()
 		{
+			if (closing)
+				return;
+
 			Game.Sound.PlayNotification(world.Map.Rules, null, "Sounds", "ClickSound", null);
 			if (page + 1 < pages.Count)
 			{
@@ -478,6 +485,11 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		void Close()
 		{
+			// Releasing focus lets the root dispatch another input before deferred removal.
+			if (closing)
+				return;
+
+			closing = true;
 			YieldKeyboardFocus();
 			YieldMouseFocus(default);
 			Dispose();

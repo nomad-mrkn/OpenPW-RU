@@ -25,8 +25,28 @@ public static class StartupHook
 			if (!Game.IsHeadless || Game.IsUncapped)
 				throw new InvalidOperationException("Use Game.Platform=Null with rendering enabled.");
 
-			Game.RunAfterTick(() => Ui.Root.AddChild(new Opening(world, world.WorldActor.Info.TraitInfo<PwBriefingInfo>())));
+			Game.RunAfterTick(() =>
+			{
+				CheckDismissal(world);
+				Ui.Root.AddChild(new Opening(world, world.WorldActor.Info.TraitInfo<PwBriefingInfo>()));
+			});
 		};
+	}
+
+	static void CheckDismissal(World world)
+	{
+		var closes = 0;
+		var info = new PwBriefingInfo();
+		info.Pages.Add(0, "|First");
+		var widget = new PwBriefingWidget(world, info, () => closes++);
+		Ui.Root.AddChild(widget);
+		var escape = new KeyInput { Event = KeyInputEvent.Down, Key = Keycode.ESCAPE };
+		if (!widget.TakeKeyboardFocus() || !Ui.HandleKeyPress(escape) || widget.HasKeyboardFocus || closes != 1)
+			throw new InvalidOperationException("Escape must close the focused briefing and release focus.");
+
+		// The root can route another input to the same widget until RunAfterTick removes it.
+		if (!Ui.Root.Children.Contains(widget) || !Ui.HandleKeyPress(escape) || closes != 1)
+			throw new InvalidOperationException($"Repeated Escape before removal produced {closes} callbacks.");
 	}
 
 	sealed class Opening(World world, PwBriefingInfo info) : PwBriefingWidget(world, info, () => { })
