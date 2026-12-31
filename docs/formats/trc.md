@@ -44,7 +44,7 @@ The retail CD (one data track, ISO 9660; checked 2026-11-21) holds `Setup.exe`, 
 `Jw2_01`…`Jw2_17` without `JW2_04`. Compared with an installed copy:
 
 - `Jw2_02`, `03`, `05`, `06`, `07`, `09`…`12`, `14`…`17` and the maps are byte-identical. `Jw2_01` differs only in
-  `Mousec.dat` (122 bytes, the cursor table; the installer doesn't use it).
+  `Mousec.dat` (122 bytes, a network identifier). The game reads cursor art from `Mouse100.mcs`.
 - **`JW2_13.TRC`** is what `Setup.exe` unpacks into the game folder: `Pw.exe` (the retail exe), `Binkw32.dll`,
   `Ijl11.dll`, `Mss32.dll`, `Mp3dec.asi`, `Pwhelp.chm`, and three masked entries, which are `MapEditor.exe`,
   `Auto Patch Client.exe` and `UnInstall.exe` (each byte-identical to the installed file).

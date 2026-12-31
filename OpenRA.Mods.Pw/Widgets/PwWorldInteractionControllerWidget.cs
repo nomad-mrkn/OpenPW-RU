@@ -35,9 +35,16 @@ namespace OpenRA.Mods.Pw.Widgets
 		// the gold sequence and the A command starts at the first red highlight.
 		// Stock P01 samples the highlight on original ticks. The 100 ms threshold
 		// gives one tick at 125 ms, two at 71 ms, and three at 45 ms.
-		const int HighlightMilliseconds = 100;
-		static readonly string[] MoveFrames = Enumerable.Range(0, 8).Select(i => $"pw-move-{i}").ToArray();
-		static readonly string[] AttackFrames = Enumerable.Range(0, 8).Select(i => $"pw-attack-{i}").ToArray();
+		static string[] Frames(string name, int count = 8) =>
+			Enumerable.Range(0, count).Select(i => $"pw-{name}-{i}").ToArray();
+
+		static readonly string[] MoveFrames = Frames("move");
+		static readonly string[] AttackFrames = Frames("attack");
+		static readonly string[] PatrolFrames = Frames("attackmove");
+		static readonly string[] AbilityFrames = Frames("ability");
+		static readonly string[] CaptureFrames = Frames("capture", 4);
+		static readonly string[] EnterFrames = Frames("enter", 4);
+		static readonly string[] DeployFrames = Frames("deploy", 4);
 		string previousCursor;
 		int cursorTick;
 		int originalInterval;
@@ -81,11 +88,12 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		void AdvanceCursor()
 		{
+			var threshold = previousCursor is "attackmove" or "capture" or "enter" or "deploy" ? 110 : 100;
 			while (World.WorldTick - cursorTick >= PwTime.TicksPerOriginal)
 			{
 				cursorTick += PwTime.TicksPerOriginal;
 				highlightElapsed += originalInterval;
-				if (highlightElapsed >= HighlightMilliseconds)
+				if (highlightElapsed >= threshold)
 				{
 					highlightElapsed = 0;
 					phase = (phase + 1) % MoveFrames.Length;
@@ -96,6 +104,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		public override string GetCursor(int2 screenPos)
 		{
 			var cursor = base.GetCursor(screenPos);
+			if (cursor == "select" && World.OrderGenerator is PwUnitOrderGenerator &&
+				World.Selection.Actors.Any(a => a.Owner == World.LocalPlayer && a.Info.HasTraitInfo<MobileInfo>()))
+				cursor = "move";
+
 			if (cursor != previousCursor)
 			{
 				// Anchor to the exact world tick, including switches halfway through a pair.
@@ -111,7 +123,12 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				"default" when World.OrderGenerator is PwUnitOrderGenerator && World.Selection.Actors.Count == 0 => "pw-idle",
 				"move" => MoveFrames[(phase + 4) % 8],
-				"attack" => AttackFrames[phase],
+				"attack" or "attackoutsiderange" => AttackFrames[phase],
+				"attackmove" => PatrolFrames[phase],
+				"ability" or "heal" => AbilityFrames[phase],
+				"capture" => CaptureFrames[phase % CaptureFrames.Length],
+				"enter" => EnterFrames[phase % EnterFrames.Length],
+				"deploy" => DeployFrames[phase % DeployFrames.Length],
 				_ => cursor
 			};
 		}

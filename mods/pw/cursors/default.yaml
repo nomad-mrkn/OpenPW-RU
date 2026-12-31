@@ -2,8 +2,7 @@
 Cursors:
 	cursors/cursors.png:
 		default:
-			Start: 64
-			Length: 8
+			Start: 0
 			X: -15
 			Y: -15
 		generic-blocked:
@@ -11,8 +10,7 @@ Cursors:
 			X: -15
 			Y: -15
 		select:
-			Start: 64
-			Length: 8
+			Start: 0
 			X: -15
 			Y: -15
 		joystick-all:
@@ -22,6 +20,10 @@ Cursors:
 		move:
 			Start: 64
 			Length: 8
+			X: -15
+			Y: -15
+		move-minimap:
+			Start: 0
 			X: -15
 			Y: -15
 		move-blocked:
@@ -58,7 +60,7 @@ Cursors:
 			Y: -15
 		enter:
 			Start: 92
-			Length: 8
+			Length: 4
 			X: 0
 			Y: 1
 		enter-blocked:
@@ -79,8 +81,8 @@ Cursors:
 			X: -15
 			Y: -15
 		deploy:
-			Start: 92
-			Length: 8
+			Start: 96
+			Length: 4
 			X: 0
 			Y: 1
 		deploy-blocked:
@@ -134,9 +136,9 @@ Cursors:
 			X: -1
 			Y: -9
 		scroll-t-blocked:
-			Start: 1
-			X: -1
-			Y: -9
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-t-blocked:
 			Start: 1
 			X: -1
@@ -146,9 +148,9 @@ Cursors:
 			X: 11
 			Y: -10
 		scroll-tr-blocked:
-			Start: 3
-			X: 11
-			Y: -10
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-tr-blocked:
 			Start: 3
 			X: 11
@@ -158,9 +160,9 @@ Cursors:
 			X: 9
 			Y: -2
 		scroll-r-blocked:
-			Start: 2
-			X: 9
-			Y: -2
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-r-blocked:
 			Start: 2
 			X: 9
@@ -170,9 +172,9 @@ Cursors:
 			X: 10
 			Y: 6
 		scroll-br-blocked:
-			Start: 6
-			X: 10
-			Y: 6
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-br-blocked:
 			Start: 6
 			X: 10
@@ -182,9 +184,9 @@ Cursors:
 			X: -1
 			Y: 7
 		scroll-b-blocked:
-			Start: 4
-			X: -1
-			Y: 7
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-b-blocked:
 			Start: 4
 			X: -1
@@ -194,9 +196,9 @@ Cursors:
 			X: -13
 			Y: 7
 		scroll-bl-blocked:
-			Start: 12
-			X: -13
-			Y: 7
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-bl-blocked:
 			Start: 12
 			X: -13
@@ -206,9 +208,9 @@ Cursors:
 			X: -12
 			Y: -2
 		scroll-l-blocked:
-			Start: 8
-			X: -12
-			Y: -2
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-l-blocked:
 			Start: 8
 			X: -12
@@ -218,9 +220,9 @@ Cursors:
 			X: -13
 			Y: -10
 		scroll-tl-blocked:
-			Start: 9
-			X: -13
-			Y: -10
+			Start: 0
+			X: -15
+			Y: -15
 		joystick-tl-blocked:
 			Start: 9
 			X: -13

@@ -95,13 +95,27 @@ CheckEmpty();
 CheckHeroLabel();
 var idle = Game.ModData.Cursors["pw-idle"];
 Check(idle.Start == 64 && idle.Length == 1, "Idle pointer stays on frame 64");
-foreach (var (action, first) in new[] { ("move", 64), ("attack", 40) })
-	for (var frame = 0; frame < 8; frame++)
+foreach (var name in new[] { "default", "select", "move-minimap", "scroll-l-blocked", "move-blocked" })
+{
+	var pointer = Game.ModData.Cursors[name];
+	Check(pointer.Start == 0 && pointer.Length == 1 && pointer.Hotspot == idle.Hotspot, $"{name} stays on the normal pointer");
+}
+
+foreach (var (action, first, count) in new[]
+{
+	("move", 64, 8), ("attack", 40, 8), ("attackmove", 48, 8), ("ability", 56, 8),
+	("capture", 80, 4), ("enter", 92, 4), ("deploy", 96, 4)
+})
+{
+	var sequence = Game.ModData.Cursors[action];
+	Check(sequence.Start == first && sequence.Length == count, $"{action} uses its own stock loop");
+	for (var frame = 0; frame < count; frame++)
 	{
 		var cursor = Game.ModData.Cursors[$"pw-{action}-{frame}"];
 		Check(cursor.Start == first + frame && cursor.Length == 1 && cursor.Src == idle.Src &&
-			cursor.Hotspot == idle.Hotspot, $"{action} frame {frame} keeps the idle hotspot");
+			cursor.Hotspot == sequence.Hotspot, $"{action} frame {frame} keeps its sequence hotspot");
 	}
+}
 
 if (size == "800,600")
 {

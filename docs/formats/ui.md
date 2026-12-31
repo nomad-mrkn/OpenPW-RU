@@ -77,10 +77,30 @@ missions on a panel over its picture.
 
 ## Cursors: `Mouse100.mcs`
 
-Header `u32` 16, `u32` 100 (count), `u32` 32, `u32` 32. Then 100 cursors, each a 16-byte header (`i32` hotspot
-x, `i32` hotspot y, 0, 0) and 32 × 32 RGB565 pixels; black (0) is transparent. Cursors: pointer, eight scroll
-arrows, wait, forbidden, harvest (sickle), build (shovel), the coloured action spears (several animation frames
-each), hands, and the animated move marker. `Mousec.dat` (122 bytes) looks scrambled and is not decoded.
+The EN and RU installations contain identical art in slot 11 of `Jw2_01.trc`. The 206,416-byte
+file starts with four little-endian u32 values (16, 100, 32, 32). Frame i starts at
+`16 + i * 2064`. Read four little-endian i32 values (hotspot X and Y from the top left, 0, 0),
+then 32 × 32 row-major little-endian RGB565 pixels. Zero leaves the background visible.
+Expand each channel by copying its high bits into its low bits. No palette applies.
+The chrome installer writes a single 3,200 × 32 RGBA strip and subtracts (16, 16) from
+each hotspot for OpenRA. The executable reads slot 10 (`Mousec.dat`) as a network identifier.
+
+| Stock use | Zero-based frames | OpenPW cursor |
+|---|---|---|
+| Menu, idle, hover before selection, placement, minimap | 0 (same image and hotspot as 64) | default, pw-idle, select, move-minimap |
+| Scroll | top 1, right 2, bottom 4, left 8, add adjacent directions for corners | scroll-t through scroll-tl |
+| Wait, hand, harvest, build or repair | 13, 7, 36, 72 | wait, sell, harvest, repair |
+| Attack, patrol, pink spell, move | 40–47, 48–55, 56–63, 64–71 | attack, attackmove, ability, move |
+| Pick up, enter, unload | 80–83, 92–95, 96–99 | capture, enter, deploy |
+
+The RU executable dispatches world modes at 0x4742d4. It advances by one frame in ascending
+order and wraps each range independently. It checks elapsed time on game ticks, using 110 ms for
+patrol, pickup and both transport loops and 100 ms for move, attack and spells. Spell modes
+can also select the blue sequence (48–55). The hand and transport names describe the OpenPW
+bindings. The stock game uses the ordinary pointer on invalid building previews and at a fully
+blocked edge with nothing selected. The red no-entry drawings in the file have no confirmed
+live trigger. The world widget uses the single-frame aliases in `cursors/world.yaml` to follow
+the game clock.
 
 ## Fonts: `.fnt`
 

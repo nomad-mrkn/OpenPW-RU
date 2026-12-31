@@ -239,7 +239,22 @@ namespace OpenRA.Mods.Pw.Orders
 		{
 			var item = ItemAtMouse(world, worldPixel);
 			if (item == null)
-				return base.GetCursor(world, cell, worldPixel, mi);
+			{
+				var cursor = base.GetCursor(world, cell, worldPixel, mi);
+				if (cursor is not ("select" or "move" or "move-blocked") ||
+					!world.Selection.Actors.Any(a => a.Owner == world.LocalPlayer && a.Info.HasTraitInfo<BuilderInfo>()))
+					return cursor;
+
+				// Stock shows the shovel even when another worker already owns the site.
+				// Keep the single-builder check in CanResume for actual orders.
+				var site = TargetForInput(world, cell, worldPixel, mi);
+				if (site.Type == TargetType.Actor && site.Actor.Owner == world.LocalPlayer &&
+					site.Actor.TraitOrDefault<UnderConstruction>() is { IsComplete: false } &&
+					world.Selection.Actors.Any(a => a.Owner == world.LocalPlayer && a.TraitOrDefault<Builder>()?.CanBuild(site.Actor.Info.Name) == true))
+					return "repair";
+
+				return cursor;
+			}
 
 			var target = Target.FromActor(item);
 			return world.Selection.Actors
