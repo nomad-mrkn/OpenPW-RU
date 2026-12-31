@@ -28,12 +28,59 @@ namespace OpenRA.Mods.Pw.Scripting
 	public class PwCampaignGlobal : ScriptGlobal
 	{
 		readonly Dictionary<Player, List<object>> revealSightKeys = new();
+		readonly HashSet<Actor> hidden = new();
+		readonly Dictionary<Actor, bool> pendingHides = new();
 
 		public PwCampaignGlobal(ScriptContext context)
 			: base(context) { }
 
 		[Desc("The campaign map's folder name.")]
 		public string MissionId => Path.GetFileName(Context.World.Map.Package?.Name.TrimEnd('/', '\\'));
+
+		[Desc("Hide or return a living team member for a scripted scene. Only restore actors removed by this script.")]
+		public void SetHidden(Actor actor, bool hide)
+		{
+			if (actor.IsDead || (!actor.IsInWorld && !hidden.Contains(actor)))
+				return;
+
+			// Later triggers see the requested state immediately. Commit only the final
+			// request at frame end, after any boarding or death earlier in the frame.
+			if (!pendingHides.ContainsKey(actor))
+				Context.World.AddFrameEndTask(w => ApplyVisibility(w, actor));
+
+			pendingHides[actor] = hide;
+		}
+
+		void ApplyVisibility(World world, Actor actor)
+		{
+			pendingHides.Remove(actor, out var hide);
+			if (actor.IsDead || actor.WillDispose || actor.TraitOrDefault<Passenger>()?.Transport != null)
+			{
+				hidden.Remove(actor);
+				return;
+			}
+
+			if (hide)
+			{
+				if (actor.IsInWorld && hidden.Add(actor))
+					world.Remove(actor);
+			}
+			else if (hidden.Remove(actor) && !actor.IsInWorld)
+				world.Add(actor);
+		}
+
+		[Desc("Whether a team member is on the map, optionally including actors staged for a scene.")]
+		public bool TeamMemberPresent(Actor actor, bool includeHidden)
+		{
+			if (pendingHides.TryGetValue(actor, out var hide))
+				return includeHidden || !hide;
+
+			return actor.IsInWorld || (includeHidden && hidden.Contains(actor));
+		}
+
+		[Desc("Whether a player still has a living required actor hidden by a scene.")]
+		public bool HasHiddenRequiredUnits(Player player) =>
+			hidden.Any(a => a.Owner == player && !a.IsDead && a.Info.HasTraitInfo<MustBeDestroyedInfo>());
 
 		[Desc("Center a scripted shot in the visible play area above the interface bar.")]
 		public void CenterView(WPos point)

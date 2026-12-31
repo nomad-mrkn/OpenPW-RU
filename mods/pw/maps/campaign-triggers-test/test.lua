@@ -113,8 +113,42 @@ WorldLoaded = function()
             "action 2 places the story item at the location centre")
     end)
 
+    local first, speaker = Map.NamedActor("Unit1"), Map.NamedActor("Unit14")
+    local position, health
+    At(24, function()
+        position, health = speaker.CenterPosition, speaker.Health
+        Check(first.IsInWorld and speaker.IsInWorld, "both actors are present before the scene")
+    end)
+
+    At(30, function()
+        Check(not first.IsInWorld and not speaker.IsInWorld and not first.IsDead and not speaker.IsDead,
+            "action 23 removes the living team without killing it")
+        Check(CameraAt(20, 26), "action 25 can frame a hidden speaker before action 22")
+        Check(not Human.IsObjectiveFailed(0), "a hidden speaker does not trigger condition 17")
+    end)
+
+    At(36, function()
+        Check(first.IsInWorld and speaker.IsInWorld and speaker.CenterPosition == position and speaker.Health == health,
+            "action 22 returns the same actors at their previous position and health")
+        local dead = Map.NamedActor("Unit5")
+        Check(not dead or dead.IsDead, "action 22 does not resurrect a dead team member")
+    end)
+
     At(61, function()
         Check(Demon.Cash == 2222, "action 18 marks a trigger done and skips its later condition")
+    end)
+
+    local enemy = Map.NamedActor("Unit4")
+    At(101, function()
+        Check(not enemy.IsInWorld and not enemy.IsDead and Elf.HasNoRequiredUnits()
+            and Tyrano.HasNoRequiredUnits() and Demon.HasNoRequiredUnits(),
+            "the only remaining enemy is hidden")
+        Check(Human.Cash ~= 4321, "a hidden enemy prevents early victory")
+    end)
+    At(108, function()
+        Check(enemy.IsInWorld and PwTest.IsVisible(Human, enemy.Location),
+            "action 20 reveals a team shown in the same tick")
+        enemy.Kill()
     end)
 
     WaitFor("action 19 changes type and owner", 10, function()
@@ -227,7 +261,7 @@ Tick = function()
         fn()
     end
 
-    if not EnemiesKilled and now >= 100 then
+    if not EnemiesKilled and now >= 90 then
         EnemiesKilled = true
         for _, actor in ipairs(Map.ActorsInWorld) do
             if not actor.IsDead and actor.HasProperty("Health") and (actor.Owner == Elf or actor.Owner == Tyrano or actor.Owner == Demon) then

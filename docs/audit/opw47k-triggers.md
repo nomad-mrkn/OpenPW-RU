@@ -59,9 +59,9 @@ external pair was inferred from a candidate-only run.
 ## Remaining unknowns
 
 - External stock trigger evidence remains **0/44** (`docs/audit/triggers.md`).
-- Actions 22/23 flag-write locations are known from static analysis; their
-  gameplay names/effects are unknown. No behavior is invented beyond the no-op
-  mapping in `campaign.lua`.
+- At the time of OPW-47k, `campaign.lua` ignored actions 22 and 23.
+  [OPW-48n](../re/OPW-48n-campaign-events.md) later traced the flags,
+  identified the affected teams and implemented their return and removal.
 - Action 5 is unused in all 48 campaign scripts; its outcome is not established.
 - Action 10's parameter chooses an internal order code through object flags;
   `campaign.lua` uses its attack-move/move mapping and the full order-code map

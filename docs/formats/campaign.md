@@ -73,8 +73,8 @@ Arguments a1…a4 in order. Used by the campaign: 1, 14, 16, 17, 18, 19, 20, 21,
 | 14 | a living unit of team a1 is in location a2 | 30 |
 | 15 | a1's team timer is a2 ticks old (and restarts) | 0 |
 | 16 | at least a1 units of team a2 are in location a3 | 2 |
-| 17 | team a1 is all dead | 65 |
-| 18 | team a2 has at most a1 living units | 1 |
+| 17 | team a1 has no survivors, counting living passengers and hidden units | 65 |
+| 18 | team a2 has at most a1 survivors, counting living passengers and hidden units | 1 |
 | 19 | the game was won: the enemies are beaten, and the win waits for this trigger's chain | 32 |
 | 20 | trigger a1 is done, and was done at least a2 ticks ago | 496 |
 | 21 | the counter (action 26) equals a1 | 4 |
@@ -96,7 +96,7 @@ Arguments a1…a4 in order. Used by the campaign: 1, 14, 16, 17, 18, 19, 20, 21,
 | 19 | change the units of type a1 in team a3 owned by a4 into type a2 owned by a5, with the new type's full stats (a1 = a2: only the owner changes; E02 turns Elves into Demons, P04 and P09 hand units over) | 9 |
 | 20 | reveal terrain visibility around the first member of team a1 (sight scan, exploration and visibility bits); it does not move the camera | 17 |
 | 21 | kill team a1 | 0 |
-| 22, 23 | write unit flags for team a1: 22 clears +0xa0 bit 0x80, sets bit 1 at +0xa0 and bit 0x20 at +0x58; 23 restores them. Gameplay names remain unknown | 62 |
+| 22, 23 | 22 returns team a1 to the map. 23 hides its living members. See [unit flags and all 62 events](../re/OPW-48n-campaign-events.md). | 62 |
 | 24 | move team a1 to location a2 | 3 |
 | 25 | centre the camera on team a1; the cut clears a scripted reveal | 37 |
 | 26 | counter + 1 (32-bit wrap) | 9 |

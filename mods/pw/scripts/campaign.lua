@@ -84,13 +84,23 @@ local function Member(name)
 	return Replaced[name] or Map.NamedActor(name)
 end
 
--- Boarding removes a living passenger from the map. Only survival checks
--- include off-map members. Locations and orders still require a map position.
-local function Team(index, includeOffMap)
+local function SetHidden(index, hide)
+	for _, name in ipairs(Mission.Teams[index] or { }) do
+		local actor = Member(name)
+		if actor and not actor.IsDead then
+			PwCampaign.SetHidden(actor, hide)
+		end
+	end
+end
+
+-- Survival includes all living members. Shots and orders can address a
+-- hidden speaker. World membership changes at frame end, so D03's reveal
+-- immediately after action 22 also needs the pending return.
+local function Team(index, mode)
 	local members = { }
 	for _, name in ipairs(Mission.Teams[index] or { }) do
 		local actor = Member(name)
-		if actor and not actor.IsDead and (includeOffMap or actor.IsInWorld) then
+		if actor and not actor.IsDead and (mode == "alive" or PwCampaign.TeamMemberPresent(actor, mode == "scene")) then
 			members[#members + 1] = actor
 		end
 	end
@@ -98,8 +108,8 @@ local function Team(index, includeOffMap)
 	return members
 end
 
-local function TeamCentre(index)
-	local members = Team(index)
+local function TeamCentre(index, mode)
+	local members = Team(index, mode)
 	if #members == 0 then
 		return nil
 	end
@@ -250,8 +260,8 @@ local Conditions = {
 
 		return count >= a[1]
 	end,
-	[17] = function(a) return #Team(a[1], true) == 0 end,
-	[18] = function(a) return #Team(a[2], true) <= a[1] end,
+	[17] = function(a) return #Team(a[1], "alive") == 0 end,
+	[18] = function(a) return #Team(a[2], "alive") <= a[1] end,
 	[19] = function() return VictoryPending end,
 	[20] = function(a) return Done[a[1]] == true and Now - (FiredAt[a[1]] or 0) >= a[2] end,
 	[21] = function(a) return Counter == a[1] end,
@@ -336,7 +346,7 @@ local Actions = {
 			Warp(UnitsAt(a[4]), tx - fx, ty - fy)
 		end
 	end,
-	[10] = function(a) Command(Team(a[2]), a[3]) end,
+	[10] = function(a) Command(Team(a[2], "scene"), a[3]) end,
 	[13] = function(a, trigger)
 		Media.DisplayMessage(Message(trigger.Text), UserInterface.GetFluentMessage("pw-mission-objective-speaker"))
 	end,
@@ -390,7 +400,7 @@ local Actions = {
 	end,
 	-- Terrain visibility around the team's first member (FUN_00405170 case 20); the next camera cut ends it.
 	[20] = function(a)
-		local members = Team(a[1])
+		local members = Team(a[1], "scene")
 		if #members > 0 then
 			PwCampaign.RevealSight(Human, members[1], 0)
 		end
@@ -400,10 +410,8 @@ local Actions = {
 			actor.Kill()
 		end
 	end,
-	-- 22 and 23 set and clear unit flags of a team around scripted scenes (Pw.exe +0xa0 bits 0 and 7, +0x58 bit 5);
-	-- what they change in play is not known yet.
-	[22] = function() end,
-	[23] = function() end,
+	[22] = function(a) SetHidden(a[1], false) end,
+	[23] = function(a) SetHidden(a[1], true) end,
 	[24] = function(a)
 		local fx, fy = TeamCentre(a[1])
 		local tx, ty = Centre(a[2])
@@ -413,10 +421,15 @@ local Actions = {
 	end,
 	[25] = function(a)
 		PwCampaign.EndRevealSight(Human)
-		Look(TeamCentre(a[1]))
+		Look(TeamCentre(a[1], "scene"))
 	end,
 	[26] = function() Counter = Counter + 1 end,
 }
+
+-- The engine counts required actors in the world. A scene can temporarily hide the last one.
+local function Defeated(player)
+	return player.HasNoRequiredUnits() and not PwCampaign.HasHiddenRequiredUnits(player)
+end
 
 -- Every enemy player beaten. A mission without enemy players (P08: only wild aliens) is won by its script alone.
 local function EnemiesDefeated()
@@ -425,7 +438,7 @@ local function EnemiesDefeated()
 		local player = Player.GetPlayer(name)
 		if index < 8 and player ~= Human and not player.IsAlliedWith(Human) then
 			enemies = enemies + 1
-			if not player.HasNoRequiredUnits() then
+			if not Defeated(player) then
 				return false
 			end
 		end
@@ -511,7 +524,7 @@ function Tick()
 	Now = PwTime.Now
 
 	-- Losing everything loses; beating every enemy wins, or, with a trigger waiting for it, lets that trigger run.
-	if Human.HasNoRequiredUnits() then
+	if Defeated(Human) then
 		Lose()
 		return
 	end
