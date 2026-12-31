@@ -193,7 +193,6 @@ local function Win()
 
 		-- Audio completion depends on the local device. Record it before changing synchronized state.
 		PwCampaign.BeginOutro(Human, Objective)
-		Media.PlayMusic("outro", function() PwCampaign.OutroFinished(Human) end)
 		Trigger.AfterDelay(DateTime.Minutes(4), Complete)
 	end)
 end

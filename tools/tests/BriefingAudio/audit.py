@@ -127,7 +127,9 @@ def check_playback(rows, playback_roots, game, expect_ending=False):
                 assert sample["EngineSha256"] == binaries["OpenRA.Game.dll"]
             if "MusicKey" in briefing:
                 assert briefing["MusicKey"] == briefing["RaceStartKey"] and briefing["VoiceSeekPosition"] > 0
-                assert all(s["VoiceSeekPosition"] is None and s["MusicKey"] == s["Key"] for s in samples[1:])
+                assert race["VoiceSeekPosition"] is None and race["MusicKey"] == race["Key"]
+                if expect_ending:
+                    assert samples[2]["VoiceSeekPosition"] > 0 and samples[2]["MusicKey"] != "outro"
             assert briefing["BriefingVisible"] and briefing["Hidden"] and briefing["Key"] == "intro"
             assert briefing["Filename"] == "intro.mp3"
             assert not race["BriefingVisible"] and race["Key"] == race["RaceStartKey"]

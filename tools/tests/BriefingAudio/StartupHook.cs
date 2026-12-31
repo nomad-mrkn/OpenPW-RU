@@ -19,6 +19,7 @@ public static class StartupHook
 	static readonly FieldInfo Renderer = typeof(Game).GetField("worldRenderer", BindingFlags.NonPublic | BindingFlags.Static);
 	static readonly FieldInfo SoundFiles = typeof(Sound).GetField("fileSystem", BindingFlags.NonPublic | BindingFlags.Instance);
 	static readonly FieldInfo BriefingVoice = typeof(PwRaceMusic).GetField("briefingVoice", BindingFlags.NonPublic | BindingFlags.Instance);
+	static readonly FieldInfo EndingVoice = typeof(PwCampaignOutro).GetField("endingVoice", BindingFlags.NonPublic | BindingFlags.Instance);
 	static bool heardBriefing;
 	static bool heardRace;
 
@@ -43,7 +44,8 @@ public static class StartupHook
 				Record(world, "race", briefingVisible);
 				heardRace = true;
 			}
-			else if (heardRace && ReferenceEquals(music, world.Map.Rules.Music["outro"]))
+			else if (heardRace && world.LocalPlayer.PlayerActor.TraitOrDefault<PwCampaignOutro>() is { } outro
+				&& EndingVoice.GetValue(outro) is ISound { Complete: false, SeekPosition: > 0 })
 			{
 				Record(world, "ending", briefingVisible);
 				return;
@@ -57,11 +59,18 @@ public static class StartupHook
 	{
 		var music = Game.Sound.CurrentMusic;
 		var files = (IReadOnlyFileSystem)SoundFiles.GetValue(Game.Sound);
-		var voice = (ISound)BriefingVoice.GetValue(world.WorldActor.Trait<PwRaceMusic>());
+		var voice = phase == "ending"
+			? (ISound)EndingVoice.GetValue(world.LocalPlayer.PlayerActor.Trait<PwCampaignOutro>())
+			: (ISound)BriefingVoice.GetValue(world.WorldActor.Trait<PwRaceMusic>());
 		var rules = world.Map.Rules.Music;
 		var playlist = world.WorldActor.Trait<MusicPlaylist>();
 		var info = world.WorldActor.Info.TraitInfo<PwRaceMusicInfo>();
-		var selected = briefingVisible ? rules[info.Intro] : music;
+		var selected = phase switch
+		{
+			"briefing" => rules[info.Intro],
+			"ending" => rules["outro"],
+			_ => music
+		};
 		using var track = files.Open(selected.Filename);
 		var report = new
 		{

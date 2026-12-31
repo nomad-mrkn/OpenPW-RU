@@ -117,7 +117,7 @@ def test_campaign_and_wizard_sound_routes():
     assert "DisablePrefixes: Win, Lose" in notifications
     assert "Win: ui-06" in notifications and "Lose: ui-07" in notifications
     assert script.index('Media.PlaySpeechNotification(Human, "Win")') < script.index(
-        'Media.PlayMusic("outro"'
+        "PwCampaign.BeginOutro(Human, Objective)"
     )
     assert script.index('Media.PlaySpeechNotification(Human, "Lose")') < script.index(
         "Human.MarkFailedObjective(Objective)"

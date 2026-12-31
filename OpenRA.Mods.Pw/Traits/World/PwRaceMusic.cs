@@ -98,17 +98,18 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 		}
 
-		// Stock plays the briefing voice independently of the music slider. Stream it
-		// like a music track without taking over the faction playlist.
-		void PlayBriefing(MusicInfo track)
+		// Stock keeps playing the faction's music under both narration tracks.
+		internal static ISound PlayNarration(World world, MusicInfo track)
 		{
 			using var stream = world.Map.Open(track.Filename);
 			ISoundLoader loader = new PwMp3Loader();
 			if (loader.TryParseSound(stream, out var format))
 			{
 				using (format)
-					briefingVoice = Game.Sound.Play(format, Game.Sound.SoundVolume * track.VolumeModifier);
+					return Game.Sound.Play(format, Game.Sound.SoundVolume * track.VolumeModifier);
 			}
+
+			return null;
 		}
 
 		void Begin(World world, bool briefing)
@@ -130,7 +131,7 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				PlayStart(faction);
 				if (Track(info.Intro) is MusicInfo narration)
-					PlayBriefing(narration);
+					briefingVoice = PlayNarration(world, narration);
 			}
 			else if (Track(info.Intro) is MusicInfo intro)
 				playlist.Play(intro, () => PlayStart(faction));

@@ -410,7 +410,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				s.Append(CultureInfo.InvariantCulture, $"\t{actor}:\n\t\tBuildable:\n\t\t\tPrerequisites: ~disabled\n");
 
 			// The narrations of the intro and the ending story, as hidden music tracks of the map: music is streamed, a
-			// sound would be decoded whole and stall the game. PwRaceMusic plays "intro" first; the script plays "outro".
+			// sound would be decoded whole and stall the game. PwRaceMusic and PwCampaignOutro stream these over the score.
 			s.Append("\nMusic:\n");
 			s.Append("\tintro:\n\t\tTitle: Briefing\n\t\tExtension: mp3\n\t\tHidden: true\n");
 			s.Append("\toutro:\n\t\tTitle: Ending\n\t\tExtension: mp3\n\t\tHidden: true\n");

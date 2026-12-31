@@ -75,12 +75,9 @@ namespace OpenRA.Mods.Pw.Scripting
 			return int.TryParse(selected, out var cash) && cash != defaultCash ? cash : scenarioAmount;
 		}
 
-		[Desc("Allow the winner's recorded outro notification to complete this objective.")]
+		[Desc("Play the ending narration and use its recorded completion order to finish this objective.")]
 		public void BeginOutro(Player player, int objective) =>
-			player.PlayerActor.Trait<PwCampaignOutro>().Begin(objective);
-
-		[Desc("Submit the local audio completion as a simulation order.")]
-		public void OutroFinished(Player player) => PwCampaignOutro.Notify(player);
+			player.PlayerActor.Trait<PwCampaignOutro>().Begin(player, objective);
 
 		[Desc("Record this campaign mission as won (PwCampaignProgress), which opens the next one in the campaign menu.",
 			"Not in a replay.")]

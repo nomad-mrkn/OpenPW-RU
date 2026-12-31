@@ -455,7 +455,8 @@ In the mod (`MusicPlaylist`, `PwRaceMusic`, `music/pw.yaml`): the installer writ
 tracks, and the victory or defeat tune at the end. The battle tracks and track 18 are in the music player; the
 others are hidden. Observers hear the plain playlist. During a campaign briefing the player hears the race's
 start tune and the map narration together. If the tune ends before the player dismisses the briefing, the
-first battle track waits until the player continues.
+first battle track waits until the player continues. The victory cue plays before the ending narration.
+The current faction music continues under the ending until the score screen.
 
 ## Open
 
