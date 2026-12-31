@@ -117,6 +117,13 @@ foreach (var (action, first, count) in new[]
 	}
 }
 
+var healCursor = Game.ModData.Cursors["heal"];
+Check(healCursor.Start == 56 && healCursor.Length == 8 && healCursor.Src == idle.Src &&
+	healCursor.Hotspot == Game.ModData.Cursors["ability"].Hotspot, "heal shares the pink ability loop");
+var riseDeathInfo = world.Map.Rules.Actors["demon-devil"].TraitInfos<PwSpellInfo>().Single(s => s.Name == "rise-death");
+Check(riseDeathInfo.Target == PwSpellTarget.Ground && riseDeathInfo.Hotkey == "R",
+	"Rise death keeps the stock 0x150 place target and 0x158 R hotkey");
+
 if (size == "800,600")
 {
 	// Null skips the render tick that populates the screen map for mouse hit testing.
@@ -406,6 +413,38 @@ Check(bonus.IsVisible() && bonus.GetText().StartsWith("+", StringComparison.Ordi
 eater.Store(1);
 TickUi();
 Check(selection.Get("MEAT_BUTTON").IsVisible() && selection.Get("MEAT_ICON").IsVisible(), "Carried meat exposes the drop button");
+
+// OPW-48d: the stock R hotkey on a Devil opens Rise death's ground targeting mode over both ground and units.
+var speed = Ui.Root.Get<PwPlayerContainerWidget>("PLAYER_WIDGETS").LogicObjects.OfType<PwLocalSpeedLogic>().Single();
+var initialSpeed = speed.CurrentStep;
+speed.Select(1);
+var devil = world.CreateActor("demon-devil", [new OwnerInit(world.LocalPlayer), new LocationInit(fighter.Location)]);
+TickUi();
+Select(devil);
+var riseSlot = slots.Single(s => s.IsVisible() && s.GetTooltipText().StartsWith(FluentProvider.GetMessage("spell-rise-death", "cost", 100), StringComparison.Ordinal));
+Check(riseSlot.Key.GetValue().Key == Keycode.R, "The Devil's spell slot binds the stock R hotkey");
+Check(Sync.RunUnsynced(world, () => Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = Keycode.R })),
+	"R opens Rise death targeting");
+TickUi();
+Check(world.OrderGenerator.GetType().Name == "AbilityOrderGenerator", "R enters the ground ability targeter");
+renderer.Viewport.Center(world.Map.CenterOfCell(devil.Location));
+Sync.RunUnsynced(world, () => world.TickRender(renderer));
+var devilPoint = renderer.Viewport.WorldToViewPx(renderer.ScreenPxPosition(devil.CenterPosition));
+var nearbyGround = devilPoint + new int2(48, 0);
+Check(nearbyGround.Y < hud.Top, "The ability cursor probe stays clear of the HUD");
+Check(Ui.Root.GetCursorOuter(devilPoint) == "pw-ability-0", "R over the Devil shows the first pink ability frame");
+Check(Ui.Root.GetCursorOuter(nearbyGround) == "pw-ability-0", "R over nearby ground shows the first pink ability frame");
+for (var frame = 1; frame <= 8; frame++)
+{
+	world.Tick();
+	world.Tick();
+	var expected = $"pw-ability-{frame % 8}";
+	Check(Ui.Root.GetCursorOuter(nearbyGround) == expected, $"Rise death loops the pink ability strip at {expected}");
+}
+
+Sync.RunUnsynced(world, () => world.CancelInputMode());
+TickUi();
+speed.Select(initialSpeed);
 Select();
 CheckEmpty();
 Console.WriteLine("OPW40_HUD_FOCUSED PASS");

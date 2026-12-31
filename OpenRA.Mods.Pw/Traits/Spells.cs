@@ -39,6 +39,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public readonly PwSpellTarget Target = PwSpellTarget.Ground;
 
+		[Desc("Stock spell button hotkey (record 0x158 ASCII, e.g. R for Rise death).")]
+		public readonly string Hotkey = null;
+
 		[Desc("Whose units it can be aimed at (Target: Unit).")]
 		public readonly PlayerRelationship TargetRelationships = PlayerRelationship.Enemy | PlayerRelationship.Neutral;
 

@@ -388,6 +388,10 @@ tick, `0x478b6e`), throwing enemies that walk in every 4 ticks (`0x478a40`) 12 c
 place 7 to 54 ticks after the cast, the ManaSpread lost; Resurrect (below). The ManaSpread's passive (.chr 0x1f8 bit 0x4, and its name) gives nearby casters mana (the amounts
 are the mod's). Magic.trt holds 16 icons (records 0-15): Cure, record 18, takes Vanishing's.
 
+**Rise death** (record 15, the Devil; target type 1, a place; hotkey R; 100 kill points) opens its place-targeting
+mode when R is pressed (world mode 53, the pink 56-63 loop at 100 ms) and casts on the clicked place; the mod raises
+its three zombies around the Devil (see [OPW-48d](../re/OPW-48d-targeting.md)).
+
 **Resurrect** (record 10, the AngelElf; target type 4, a fallen unit; 80 mana, the mod's 84) raises one body (C, `Pw.exe`,
 2026-11-22). The target is the dead unit under the cursor (C, `FUN_00475104`): any unit type (not a building) that
 is dead, still in the dead list and seen by the player, whoever owned it. The cast (C, `0x479397`) gives the unit to
