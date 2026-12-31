@@ -165,10 +165,53 @@ static class BriefingLocale
 		}
 	}
 
+	static void CheckPictures(Type widget)
+	{
+		var method = widget.GetMethod("UseIllustration", PrivateStatic);
+		var directory = Directory.CreateTempSubdirectory();
+		try
+		{
+			using var package = new OpenRA.FileSystem.Folder(directory.FullName);
+			var path = Path.Combine(directory.FullName, "briefing-pictures.txt");
+			void Expect(string label, bool expected)
+			{
+				var actual = (bool)method.Invoke(null, [package]);
+				if (actual != expected)
+					failures++;
+				Console.WriteLine($"{(actual == expected ? "PASS" : "FAIL")}\t{label}\t{actual}");
+			}
+
+			Expect("pictures-missing", true);
+			File.WriteAllText(path, "0\n");
+			Expect("pictures-map", false);
+			using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+				Expect("pictures-locked", true);
+			Expect("pictures-unlocked", false);
+			File.WriteAllText(path, "0\n1\n");
+			Expect("pictures-both", true);
+			File.WriteAllText(path, "1\n");
+			Expect("pictures-initial-one", true);
+		}
+		finally
+		{
+			directory.Delete(true);
+		}
+	}
+
 	static int Main(string[] args)
 	{
 		var widget = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, "OpenRA.Mods.Pw.dll"))
 			.GetType("OpenRA.Mods.Pw.Widgets.PwBriefingWidget", true);
+		Log.AddChannel("debug", null);
+		try
+		{
+			CheckPictures(widget);
+		}
+		finally
+		{
+			Log.Dispose();
+		}
+
 		var method = widget.GetMethod("LocalizeLabels", PrivateStatic);
 		(string Header, string Continue) Labels(string mission, string uid, string header = "Title: Custom") =>
 			((string, string))method.Invoke(null, [mission, uid, header]);

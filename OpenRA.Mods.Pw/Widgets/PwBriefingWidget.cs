@@ -81,13 +81,33 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			continueLabel = labels.Continue;
 			englishBitmapFont = info.EnglishBitmapFont;
-			// Older conversions have no marker list and use the second image when present.
-			const string Pictures = "briefing-pictures.txt";
-			if (singlePage && (!map.Package.Contains(Pictures) || map.Package.GetStream(Pictures).ReadAllLines().Contains("1")))
+			if (singlePage && UseIllustration(map.Package))
 				illustration = LoadPicture("briefing-1.png");
 
 			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, info.EnglishBitmapFont) is { } data)
 				bitmapFont = new PwBitmapFont(data);
+		}
+
+		static bool UseIllustration(OpenRA.FileSystem.IReadOnlyPackage package)
+		{
+			const string Pictures = "briefing-pictures.txt";
+			try
+			{
+				// Older conversions have no list and use the second image when present.
+				if (!package.Contains(Pictures))
+					return true;
+
+				using var stream = package.GetStream(Pictures);
+				if (stream != null)
+					return stream.ReadAllLines().Contains("1");
+			}
+			catch (IOException)
+			{
+				// Treat a failed read like a package that returned no stream.
+			}
+
+			Log.Write("debug", $"Could not read {Pictures} in {package.Name}. Trying the second image.");
+			return true;
 		}
 
 		internal static (string Header, string Continue) LocalizeLabels(string mission, string mapUid, string header)
