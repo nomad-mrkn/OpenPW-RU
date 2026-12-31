@@ -78,5 +78,120 @@ WorldLoaded = function()
         return Count(sieger, "elf-dragon") >= 1
     end)
 
+    -- Parity fixtures (AssetInstaller/Campaign.cs and PwCampaignBotModule): training quotas for the other races,
+    -- UNUSED and the ignored UNUNSED_SCRIPT typo, strict ATTACK_INTERVAL quotient, attack group size,
+    -- the FUN_0041c470 third-counter percent and the population threshold inside the counter and winable checks.
+    local function Snapshot(player, types)
+        local list = { }
+        for _, kind in ipairs(types) do
+            for _, actor in ipairs(player.GetActorsByType(kind)) do
+                list[#list + 1] = { Actor = actor, At = actor.Location }
+            end
+        end
+
+        return list
+    end
+
+    local function Moved(starts, distance)
+        local count = 0
+        for _, start in ipairs(starts) do
+            if not start.Actor.IsDead and (start.Actor.Location - start.At).Length > distance then
+                count = count + 1
+            end
+        end
+
+        return count
+    end
+
+    local primTrain = Player.GetPlayer("PrimTrain")
+    local tyranoTrain = Player.GetPlayer("TyranoTrain")
+    local passiveTyrano = Player.GetPlayer("PassiveTyrano")
+    local defaultBot = Player.GetPlayer("DefaultBot")
+    local intervalBot = Player.GetPlayer("IntervalBot")
+    local groupBot = Player.GetPlayer("GroupBot")
+    local primNo = Player.GetPlayer("PrimNo")
+    local primYes = Player.GetPlayer("PrimYes")
+    local popBot = Player.GetPlayer("PopBot")
+    local popCounterBot = Player.GetPlayer("PopCounterBot")
+    local popWinBot = Player.GetPlayer("PopWinBot")
+    primTrain.Cash = 5000
+    tyranoTrain.Cash = 5000
+    passiveTyrano.Cash = 5000
+    for _, bot in ipairs({ defaultBot, intervalBot, groupBot, primNo, primYes, popBot, popCounterBot, popWinBot }) do
+        bot.Cash = 0
+    end
+
+    WaitFor("PrimTrain trains its 2 Powermen and 2 Soldiers", 8000, function()
+        return Count(primTrain, "primitive-powerman") >= 2 and Count(primTrain, "primitive-soldier") >= 2
+    end, function()
+        Check(Count(primTrain, "primitive-powerman") <= 2 and Count(primTrain, "primitive-soldier") <= 2,
+            "PrimTrain stops at its script quotas")
+        Later(500, function()
+            Check(Count(primTrain, "primitive-powerman") == 2 and Count(primTrain, "primitive-soldier") == 2,
+                "PrimTrain keeps its script quotas without extra units")
+        end)
+    end)
+
+    WaitFor("TyranoTrain trains its 2 Masos and 2 Velocis", 8000, function()
+        return Count(tyranoTrain, "tyrano-masos") >= 2 and Count(tyranoTrain, "tyrano-velocis") >= 2
+    end, function()
+        Check(Count(tyranoTrain, "tyrano-masos") <= 2 and Count(tyranoTrain, "tyrano-velocis") <= 2,
+            "TyranoTrain stops at its script quotas")
+        Later(500, function()
+            Check(Count(tyranoTrain, "tyrano-masos") == 2 and Count(tyranoTrain, "tyrano-velocis") == 2,
+                "TyranoTrain keeps its script quotas without extra units")
+        end)
+    end)
+
+    Later(1200, function()
+        Check(Count(passiveTyrano, "tyrano-masos") == 0 and Count(passiveTyrano, "tyrano-eggnest") == 1,
+            "PassiveTyrano (UNUSED_SCRIPT) builds and trains nothing")
+    end)
+
+    local defaultStarts = Snapshot(defaultBot, { "primitive-powerman" })
+    WaitFor("DefaultBot (ignored UNUNSED_SCRIPT typo) runs the default active AI and attacks", 2000, function()
+        return Moved(defaultStarts, 2) > 0
+    end)
+
+    local intervalStarts = Snapshot(intervalBot, { "demon-skeleton" })
+    Later(45, function()
+        Check(Moved(intervalStarts, 1) == 0,
+            "ATTACK_INTERVAL 1 does not attack on the first 30-tick check (original quotient must exceed 1)")
+    end)
+    WaitFor("ATTACK_INTERVAL 1 attacks after the strict 22-original-tick quotient", 600, function()
+        return Moved(intervalStarts, 2) > 0
+    end)
+
+    local groupStarts = Snapshot(groupBot, { "elf-redelf" })
+    WaitFor("GroupBot attacks with ATTACK_UNIT 2", 1500, function()
+        return Moved(groupStarts, 2) >= 2
+    end, function()
+        Later(100, function()
+            Check(Moved(groupStarts, 2) == 2, "GroupBot sends exactly the larger of ATTACK_UNIT and ATTACK_UNIT_PS percent")
+        end)
+    end)
+
+    local primNoStarts = Snapshot(primNo, { "primitive-giant", "primitive-bowmachine", "primitive-knight" })
+    local primYesStarts = Snapshot(primYes, { "primitive-giant", "primitive-bowmachine", "primitive-knight" })
+    WaitFor("PrimYes attacks with the FUN_0041c470 third-counter percent", 1500, function()
+        return Moved(primYesStarts, 2) > 0
+    end, function()
+        Check(Moved(primNoStarts, 2) == 0,
+            "PrimNo (one counter short under the FUN_0041c470 third-counter percent) stays home")
+        Check(Count(primNo, "primitive-giant") == 4 and Count(primNo, "primitive-bowmachine") == 2 and Count(primNo, "primitive-knight") == 1,
+            "PrimNo keeps its placed counters")
+        Check(Count(primYes, "primitive-giant") == 5 and Count(primYes, "primitive-bowmachine") == 2 and Count(primYes, "primitive-knight") == 1,
+            "PrimYes keeps its placed counters")
+    end)
+
+    local popStarts = Snapshot(popBot, { "demon-devil" })
+    local popCounterStarts = Snapshot(popCounterBot, { "demon-devil" })
+    local popWinStarts = Snapshot(popWinBot, { "demon-devil" })
+    WaitFor("PopCounterBot and PopWinBot attack above the population threshold", 1500, function()
+        return Moved(popCounterStarts, 2) > 0 and Moved(popWinStarts, 2) > 0
+    end, function()
+        Check(Moved(popStarts, 2) == 0, "PopBot with every attack setting off stays home above the population threshold")
+    end)
+
     FinishWhenDone("CAMPAIGN AI", 25000)
 end

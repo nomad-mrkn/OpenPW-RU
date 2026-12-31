@@ -29,9 +29,8 @@ player:
 				tyrano-eggthrower: 35
 			demon:
 				demon-gargoyle: 60
-		# The original's counter table (Pw.exe 0x547b28), written by research/tools/counter_table.py: by the AI's race, the
-		# units it trains against each enemy unit type while its script's UNIT_BY_ENEMY is above 0, and the percent of
-		# the enemy's count it wants of each.
+		# The original's counter table (Pw.exe 0x547b28): by the AI's race, the units it trains against each enemy
+		# unit type while its script's UNIT_BY_ENEMY is above 0, and the percent of the enemy's count it wants of each.
 		Counters:
 			primitive:
 				primitive-powerman:
@@ -577,5 +576,56 @@ player:
 					demon-skeleton: 50
 				demon-risezombie2:
 					demon-skeleton: 50
+		# The attack decision (FUN_0041c470) repeats the second counter's percent for the third entry where the
+		# production table above has a different third percent (Pw.exe table 0x547b28): only the differing entries.
+		CounterAttackPercents:
+			primitive:
+				primitive-soldier:
+					primitive-knight: 50
+				primitive-knight:
+					primitive-bowmachine: 200
+				elf-whiteelf:
+					primitive-giant: 100
+				tyrano-velocis:
+					primitive-knight: 50
+				tyrano-dilophos:
+					primitive-knight: 100
+			elf:
+				primitive-giant:
+					elf-unicorn: 100
+				primitive-knight:
+					elf-dragon: 50
+				elf-redelf:
+					elf-whiteelf: 30
+				elf-whiteelf:
+					elf-blueelf: 30
+				elf-ranger:
+					elf-unicorn: 50
+				tyrano-twinvelocis:
+					elf-unicorn: 30
+				tyrano-dilophos:
+					elf-unicorn: 50
+				demon-warlock:
+					elf-unicorn: 50
+			tyrano:
+				primitive-flattop:
+					tyrano-mutant: 100
+				elf-whiteelf:
+					tyrano-eggthrower: 30
+				elf-blueelf:
+					tyrano-trices: 50
+				elf-dragon:
+					tyrano-trices: 100
+				elf-phoenix:
+					tyrano-mutant: 50
+				tyrano-velocis:
+					tyrano-eggthrower: 30
+			demon:
+				primitive-soldier:
+					demon-kelpa: 20
+				primitive-knight:
+					demon-warlock: 50
+				tyrano-dilophos:
+					demon-warlock: 30
 	PwGathererBotModule@campaign:
 		RequiresCondition: enable-campaign-ai

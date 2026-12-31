@@ -116,6 +116,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		static readonly string[] Colors = { "E02020", "2050E0", "20C020", "E0C020", "20C0C0", "C020C0", "E08020", "A0A0A0" };
 
+		// P_PLAYE +0xa4 + 4 * owner: the player's race (docs/formats/campaign.md; the AI reads the same dword).
+		static readonly string[] RaceNames = { "primitive", "elf", "tyrano", "demon" };
+
 		public static void Export(InstallContext c)
 		{
 			var archive = c.Game.Archive("Jw2_06.trc");
@@ -242,11 +245,18 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (units.Count < all.Count)
 				c.Warnings.Add($"campaign {prefix}: left out {all.Count - units.Count} units of types the mod does not have yet");
 
-			// The players: the local one (P_PLAYE +0) and every one that owns something, by the race most of it belongs to.
+			// The players: the local one (P_PLAYE +0) and every one that owns something, with the race stored at
+			// P_PLAYE +0xa4 + 4 * owner (the same dword the AI reads, docs/re/building_definition_fields_426.md).
 			var human = BitConverter.ToInt32(playe, 0);
 			var owners = units.Where(u => u.Owner < Players).Select(u => u.Owner).Append(human).Distinct().Order().ToList();
-			var races = owners.ToDictionary(o => o, o => units.Where(u => u.Owner == o && Units.Race(u.Type) != "wild")
-				.GroupBy(u => Units.Race(u.Type)).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? "primitive");
+			var races = owners.ToDictionary(o => o, o =>
+			{
+				var race = BitConverter.ToInt32(playe, 0xa4 + 4 * o);
+				if (race < 0 || race >= RaceNames.Length)
+					throw new InvalidDataException($"campaign {prefix}: player {o} has invalid race {race}");
+
+				return RaceNames[race];
+			});
 			var names = new Dictionary<int, string>();
 			foreach (var o in owners)
 			{
@@ -473,7 +483,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		// An AI script (docs/formats/text.md). The main block runs again and again: its GO_IF_UNDER_RELCNT <label> 2 runs
 		// the start block on the first tick, its GO_IF_OVER_ATTCNT <label> <n> the later block once n attacks have
-		// been made. A script without them is its own start block. UNUSE(D)_SCRIPT turns the player's AI off.
+		// been made. A script without them is its own start block. UNUSE(D)_SCRIPT turns the player's AI off; the
+		// misspelling UNUNSED_SCRIPT is not in Pw.exe's command table, so the compiler ignores it and the player keeps
+		// the default AI (docs/re/ai_script.md).
 		static AiPlan AiScript(TrcArchive scripts, string name, string race, Func<int, string> image)
 		{
 			var plan = new AiPlan();
@@ -501,7 +513,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				foreach (var words in lines)
 				{
 					var command = words[0];
-					if (command is "UNUSE_SCRIPT" or "UNUSED_SCRIPT" or "UNUNSED_SCRIPT")
+					if (command is "UNUSE_SCRIPT" or "UNUSED_SCRIPT")
 						settings["PASSIVE"] = 1;
 					else if (command == "ON_EXCEPT_TRIGGER_TEAM")
 						plan.KeepTeams = true;
