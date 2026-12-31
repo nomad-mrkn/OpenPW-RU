@@ -50,6 +50,7 @@ namespace OpenRA.Mods.Pw.Traits
 		ISound briefingVoice;
 		bool showingBriefing;
 		bool battlePending;
+		bool battleEnded;
 
 		public PwRaceMusic(PwRaceMusicInfo info)
 		{
@@ -69,6 +70,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IGameOver.GameOver(World world)
 		{
+			if (world.IsLoadingGameSave)
+				return;
+
 			var player = world.LocalPlayer;
 			if (player?.WinState == WinState.Won && info.Victory.TryGetValue(player.Faction.InternalName, out var name)
 				&& Track(name) is MusicInfo tune)
@@ -102,6 +106,7 @@ namespace OpenRA.Mods.Pw.Traits
 		// Stock waits for the score screen before starting another one.
 		internal void EndBattle()
 		{
+			battleEnded = true;
 			battle = [];
 
 			// The simulation continues during the story. Keep new combat sounds out of
@@ -127,6 +132,9 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			this.world = world;
 			playlist = world.WorldActor.Trait<MusicPlaylist>();
+			if (battleEnded || world.IsGameOver)
+				return;
+
 			var faction = world.LocalPlayer?.Faction.InternalName;
 			if (faction == null || !info.Battle.TryGetValue(faction, out var names))
 				return;
@@ -152,6 +160,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void PlayStart(string faction)
 		{
+			if (battleEnded || world.IsGameOver)
+				return;
+
 			if (info.Start.TryGetValue(faction, out var start) && Track(start) is MusicInfo tune)
 				playlist.Play(tune, PlayNext);
 			else
