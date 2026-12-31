@@ -86,6 +86,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (!CounterFont.Export(c))
 				c.Warnings.Add("chrome: JW2_01.TRC lacks a valid Fe1011rd.fnt/Font.pnt; HUD resource digits fall back to FreeSans");
 
+			OptionControls.Export(c);
+
 			var mcs = c.Game.Archive("Jw2_01.trc").Read("Mouse100.mcs");
 			const int stride = 16 + 2 * CursorSize * CursorSize;
 			if (mcs.Length != 16 + CursorCount * stride || BitConverter.ToInt32(mcs, 0) != 16 ||
@@ -557,7 +559,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		}
 
 		// A menu file's resource blocks: the chain that starts after the records and ends exactly at the end of the file.
-		static List<(int Type, int At, int Size)> MenuBlocks(byte[] data)
+		internal static List<(int Type, int At, int Size)> MenuBlocks(byte[] data)
 		{
 			for (var start = 16; start + 8 <= data.Length; start += 4)
 			{

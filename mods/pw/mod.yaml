@@ -23,6 +23,7 @@ FileSystem: PwFileSystem
 		content|install-manifest.txt
 		content|missions/pw.yaml
 		content|chrome/level-badges.png
+		content|chrome/options-controls.png
 	ContentInstallerMod: pw-content
 
 MapFolders:
