@@ -41,7 +41,7 @@ DilophosaurusSpit:
 	ReloadDelay: 72
 	Range: 4c0
 	Projectile: PwBullet
-		Speed: 288
+		Speed: 576
 		Image: weapon-poison-arrows
 		Sequences: flight
 	Warhead@1Dam: SubtractArmorDamage
@@ -99,15 +99,15 @@ Alien3Hit:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 50
 
-# The plants' spores: the Ascomoid's shot (JW2_12 Ascomoid.wpn, 20 px per tick). ReloadDelay is the attack animation
-# plus the attack delay (.chr 0x13cc), in world ticks.
+# The plants use the Ascomoid's shot (JW2_12 Ascomoid.wpn, 20 two-pixel steps per original tick).
+# ReloadDelay includes the attack animation and the attack delay (.chr 0x13cc), in world ticks.
 ^PlantSpore:
 	Inherits: ^Arrow
 	Range: 8c0
 	Projectile: PwBullet
 		Image: weapon-ascomoid
 		Sequences: flight
-		Speed: 320
+		Speed: 640
 	Report: weapon-ascomoid-0.wav
 	Warhead@2Eff: CreateEffect
 		ValidTargets: Ground, Air

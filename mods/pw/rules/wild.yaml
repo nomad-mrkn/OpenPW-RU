@@ -350,7 +350,7 @@ wild-pteranodon:
 		Amount: 100
 	Aircraft:
 		AltitudeVelocity: 0c22
-		Speed: 112
+		Speed: 144
 	RevealsShroud:
 		Range: 10c0
 

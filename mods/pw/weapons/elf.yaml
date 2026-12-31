@@ -149,7 +149,7 @@ BubbleShot:
 	Projectile: PwBullet
 		Image: weapon-bubble
 		Sequences: flight
-		Speed: 320
+		Speed: 640
 	Warhead@1Dam: PwBubble
 		Condition: bubbled
 		Damage: 25
