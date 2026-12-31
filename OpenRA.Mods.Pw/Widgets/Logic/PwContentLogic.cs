@@ -48,6 +48,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		[ObjectCreator.UseCtor]
 		public PwContentLogic(Widget widget)
 		{
+			if (Game.IsHeadless)
+			{
+				Game.EndTest(RunStatus.TestFailed,
+					$"TEST FAIL: Missing or outdated OpenPW content in {PwContent.Folder}. Refresh the converted assets.");
+				return;
+			}
+
 			LoadUiLocale(Game.ModData.DefaultFileSystem);
 			modFolder = Game.Mods[GameMod].Package.Name;
 			var panel = widget.Get("PANEL");
