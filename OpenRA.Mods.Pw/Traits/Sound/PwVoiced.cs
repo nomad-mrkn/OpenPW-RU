@@ -41,10 +41,29 @@ namespace OpenRA.Mods.Pw.Traits
 
 		string IVoiced.VoiceSet => voiceSet;
 
+		string ResolvePhrase(Actor self, string phrase)
+		{
+			if (phrase == null || voiceSet == null)
+				return null;
+
+			var voices = self.World.Map.Rules.Voices[voiceSet].Voices;
+			if (phrase != "Select")
+				return voices.ContainsKey(phrase) ? phrase : null;
+
+			if (voices.ContainsKey("SelectConstruction") && self.TraitOrDefault<UnderConstruction>() is { IsComplete: false })
+				return "SelectConstruction";
+
+			if (voices.ContainsKey("SelectDamaged") && self.GetDamageState() >= DamageState.Medium)
+				return "SelectDamaged";
+
+			return voices.ContainsKey(phrase) ? phrase : null;
+		}
+
 		bool IVoiced.PlayVoice(Actor self, string phrase, string variant)
 		{
 			// The engine throws on a phrase the set doesn't have (a tower given an order has no Action voice).
-			if (phrase == null || !((IVoiced)this).HasVoice(self, phrase))
+			phrase = ResolvePhrase(self, phrase);
+			if (phrase == null)
 				return false;
 
 			return Game.Sound.PlayPredefined(SoundType.World, self.World.Map.Rules, null, self, voiceSet, phrase, variant, true, WPos.Zero, info.Volume, true);
@@ -53,7 +72,8 @@ namespace OpenRA.Mods.Pw.Traits
 		bool IVoiced.PlayVoiceLocal(Actor self, string phrase, string variant, float volume)
 		{
 			// Heard where the unit is (work, attack, death), so only when it can be seen: not from units in the fog.
-			if (phrase == null || !((IVoiced)this).HasVoice(self, phrase) || self.World.FogObscures(self))
+			phrase = ResolvePhrase(self, phrase);
+			if (phrase == null || self.World.FogObscures(self))
 				return false;
 
 			return Game.Sound.PlayPredefined(SoundType.World, self.World.Map.Rules, null, self, voiceSet, phrase, variant, false, self.CenterPosition, volume, true);
@@ -61,7 +81,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		bool IVoiced.HasVoice(Actor self, string voice)
 		{
-			return voiceSet != null && self.World.Map.Rules.Voices[voiceSet].Voices.ContainsKey(voice);
+			return ResolvePhrase(self, voice) != null;
 		}
 
 		// Plays a voice heard where the unit is (attack, work), if the unit has it.

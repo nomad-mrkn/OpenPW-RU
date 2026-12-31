@@ -1,6 +1,7 @@
 # OpenRA common lobby layout with a local Game Type selector above the player list.
 Background@SERVER_LOBBY:
 	Logic: LobbyLogic, PwGameTypeLogic
+		ChatLineSound: LobbyChat
 		ChatTemplates:
 			Chat: CHAT_LINE_TEMPLATE
 			Join: SYSTEM_LINE_TEMPLATE

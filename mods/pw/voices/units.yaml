@@ -566,223 +566,263 @@ wild-picatyrano:
 primitive-sanctuary:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-22
 		Die: ui-26
 
 primitive-house:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-24
 		Die: ui-28
 
 primitive-stonetower:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-24
 		Die: ui-28
 
 primitive-powerhouse:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 primitive-soldierhouse:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 primitive-skyhouse:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		Select: ui-18
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 primitive-blacksmith:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 primitive-landincreaser:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 primitive-skyincreaser:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 primitive-trap:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-25
 		Die: ui-28
 
 elf-heaven:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-elftree:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-bubble:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-redhall:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-bluehall:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-manahall:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-skyhall:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-elflibrary:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-skylibrary:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 elf-manalibrary:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-21
+		SelectConstruction: ui-21
+		SelectDamaged: ui-25
 
 tyrano-tyranonest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-22
 		Die: ui-26
 
 tyrano-nest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-24
 		Die: ui-28
 
 tyrano-ascomoid:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-24
 		Die: ui-28
 
 tyrano-eggnest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 tyrano-landnest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 tyrano-skynest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 tyrano-thrownest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 tyrano-upgradenest:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 tyrano-landnisdos:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-22
 		Die: ui-26
 
 tyrano-skynisdos:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-22
 		Die: ui-26
 
 demon-demonden:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-22
 		Die: ui-26
 
 demon-tomb:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-24
 		Die: ui-28
 
 demon-volcano:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-22
+		SelectConstruction: ui-22
+		SelectDamaged: ui-25
 		Die: ui-28
 
 demon-deathden:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 demon-flyden:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 demon-magicden:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 demon-hell:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 demon-dirtyportal:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27
 
 demon-highportal:
 	DefaultVariant: .wav
 	Voices:
-		Select: ui-20
+		SelectConstruction: ui-20
+		SelectDamaged: ui-23
 		Die: ui-27

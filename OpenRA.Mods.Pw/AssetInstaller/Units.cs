@@ -143,13 +143,21 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			// Buildings have no sounds of their own: they play global sounds (JW2_05, written by the audio stage as
-			// ui-<nn>.wav): .chr 0x244c on select, 0x2458 when destroyed (-1 none).
+			// ui-<nn>.wav). The select sound depends on construction and health (Pw.exe 0x462520, -1 means silent).
 			if (yaml.Length == 0)
 			{
-				var select = BitConverter.ToInt32(chr.Record, 0x244c);
+				var select = BitConverter.ToInt32(chr.Record, 0x2448);
+				var constructing = BitConverter.ToInt32(chr.Record, 0x244c);
+				var damaged = BitConverter.ToInt32(chr.Record, 0x2454);
 				var destroyed = BitConverter.ToInt32(chr.Record, 0x2458);
 				if (select >= 0)
 					yaml.Append(CultureInfo.InvariantCulture, $"\t\tSelect: ui-{select:D2}\n");
+
+				if (constructing >= 0)
+					yaml.Append(CultureInfo.InvariantCulture, $"\t\tSelectConstruction: ui-{constructing:D2}\n");
+
+				if (damaged >= 0)
+					yaml.Append(CultureInfo.InvariantCulture, $"\t\tSelectDamaged: ui-{damaged:D2}\n");
 
 				if (destroyed >= 0)
 					yaml.Append(CultureInfo.InvariantCulture, $"\t\tDie: ui-{destroyed:D2}\n");

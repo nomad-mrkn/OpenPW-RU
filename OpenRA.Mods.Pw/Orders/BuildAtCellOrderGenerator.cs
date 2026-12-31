@@ -94,7 +94,10 @@ namespace OpenRA.Mods.Pw.Orders
 			}
 
 			if (!Builder.CanPlace(world, builder, actorInfo, buildingInfo, cell))
+			{
+				Game.Sound.PlayNotification(world.Map.Rules, world.LocalPlayer, "Sounds", "CannotPlace", null);
 				yield break;
+			}
 
 			world.CancelInputMode();
 			yield return new Order(Builder.OrderID, builder, Target.FromCell(world, cell), false)

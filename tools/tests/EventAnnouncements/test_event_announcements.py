@@ -130,6 +130,36 @@ def test_reference_global_clips():
             assert pcm(ru_wav) != pcm(member(en, index)[1])
 
 
+@pytest.mark.parametrize("variable", PINS)
+def test_building_global_sounds(variable):
+    data = archive(variable, "Jw2_09.trc")
+    voices = (ROOT / "mods/pw/voices/units.yaml").read_text()
+    buildings = {}
+    for block in voices.split("\n\n"):
+        clips = dict(re.findall(r"^\t\t(\w+): ui-(\d+)$", block, re.MULTILINE))
+        if clips:
+            buildings[block.split(":")[0]] = clips
+
+    fields = {"Select": 0x2448, "SelectConstruction": 0x244C, "SelectDamaged": 0x2454, "Die": 0x2458}
+    count = 0
+    for index in range(96, 160):
+        name, record = member(data, index)
+        if name.lower() == b"null.chr":
+            assert len(record) == 1
+            continue
+        prefix = RACES[(index - 96) // 16] + "-" + name.decode().split(".")[0].lower()
+        (actor,) = [actor for actor in buildings if actor.startswith(prefix)]
+        expected = {}
+        for phrase, offset in fields.items():
+            slot = struct.unpack_from("<i", record, offset)[0]
+            if slot != -1:
+                expected[phrase] = f"{slot:02}"
+        assert buildings.pop(actor) == expected, actor
+        count += 1
+
+    assert count == 39 and not buildings
+
+
 def test_construction_uses_builder_group_eight():
     ru = archive("OPW29_RU_SOURCE", "Jw2_09.trc")
     en = archive("OPW29_EN_SOURCE", "Jw2_09.trc")
