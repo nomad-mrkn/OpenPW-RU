@@ -80,7 +80,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			continueLabel = labels.Continue;
 			englishBitmapFont = info.EnglishBitmapFont;
-			if (singlePage)
+			if (singlePage && info.ShowIllustration)
 				illustration = LoadPicture("briefing-1.png");
 
 			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, info.EnglishBitmapFont) is { } data)

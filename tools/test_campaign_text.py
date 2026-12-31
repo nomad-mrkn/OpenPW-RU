@@ -75,6 +75,7 @@ def make_campaign(
     player_races=None,
     action15_player=None,
     transmission=None,
+    first_picture=1,
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
@@ -91,7 +92,7 @@ def make_campaign(
     if heading is not None:
         header = f"  {heading}\r\n".encode(encoding) + header
     scenario[8 : 8 + len(header)] = header
-    intro_text = f"#1\r\n{speaker}\r\n\r\n{message}".encode(encoding)
+    intro_text = f"#{first_picture}\r\n{speaker}\r\n\r\n{message}".encode(encoding)
     scenario[0x808 : 0x808 + len(intro_text)] = intro_text
     ending = f"{message}\r\n\r\n{speaker}".encode(encoding)
     scenario[0x1808 : 0x1808 + len(ending)] = ending
@@ -125,6 +126,7 @@ def make_campaign(
             "P01_S.MP3": intro,
             "P_MAP": p_map,
             "P_SCENA": scenario,
+            "P01_0.JPG": b"",
             "P01_1.JPG": b"",
             "P_PLAYE": playe,
             "P_UB": bytes(8 * 170),
@@ -170,6 +172,18 @@ def convert_campaign(source, output, ui_locale="en"):
         timeout=45,
         check=False,
     )
+
+
+@pytest.mark.parametrize("marker", ["", "#1\r\n"])
+def test_briefing_illustration_requires_story_marker(tmp_path, marker):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    make_campaign(source, "cp949", "Title", "Scout", marker + "Report", first_picture=0)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    yaml = (output / "maps/primitive-01/map.yaml").read_text(encoding="utf-8")
+    assert "0: briefing-0.png|Scout\\n\\nReport" in yaml
+    assert ("ShowIllustration: False" in yaml) == (not marker)
 
 
 @pytest.mark.parametrize(

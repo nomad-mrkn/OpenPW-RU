@@ -397,6 +397,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (useBitmapFont && textEncoding.CodePage != 1251)
 				s.Append("\t\t\tEnglishBitmapFont: True\n");
 
+			// The archive can contain a second JPEG even when the story never selects it.
+			if (story.Count > 0 && story[0].Picture == 0 && !story.Any(p => p.Picture == 1))
+				s.Append("\t\t\tShowIllustration: False\n");
+
 			s.Append("\t\t\tPages:\n");
 			if (story.Count > 0)
 			{
