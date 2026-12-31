@@ -29,6 +29,8 @@ local function ArtTest()
     CheckArt(bush, 0, 3, "an empty bush stays on the almost empty frame")
     Check(PwTest.Rule("berry-bush-0", "BerryBush", "MaxGatherers") == 1, "a bush allows one gatherer at a time")
     CheckArt(bush, 1500, 0, "the art returns to frame 0 when set back to 1,500")
+    -- Remove the threshold fixture so its 1,500-berry bush cannot be picked as the contention free bush.
+    bush.Destroy()
 end
 
 -- Four race bases in the corners, each with a main building, a bush and a worker beside it.
@@ -87,7 +89,8 @@ local function RunRace(race, delay)
         Check(PwTest.Rule(race.workerType, "BerryGatherer", "Amount") == 12, race.name .. " worker's BerryGatherer amount is 12")
         local base = PwTest.Berries(bush)
         local earned = PwTest.Earned(player)
-        PwTest.Gather(worker, bush)
+        -- A Gather order issued in the actor creation tick is dropped; order after the actor is in the world.
+        Later(1, function() PwTest.Gather(worker, bush) end)
         WaitTaken(12, base, race.name .. " worker", function()
             WaitDelivery(12, base, earned, race.name .. " worker", function()
                 worker.Stop()

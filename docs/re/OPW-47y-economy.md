@@ -91,6 +91,14 @@ New `mods/pw/maps/worker-economy-test` covers the previously missing pieces:
 - Elf Wizard berry flight: `flight` sequence, 16 frames, 8 consecutive
   original-tick samples advancing one frame each, arrival and no carrying.
 
+The fixture orders each race worker's first Gather one tick after actor creation
+(a same-tick Gather is dropped), and destroys the threshold bush after ArtTest
+so it cannot be chosen as the contention free bush. The `BerryStock` probe now
+waits for the shell menu, closes the automatically reopened stale skirmish
+lobby, and selects the requested map explicitly through the lobby map chooser
+when the saved skirmish map differs (SkirmishLogic restores saved skirmish
+settings on client join).
+
 `PwTestGlobal` gained `TripAmount`, `BerryArt`, `BerryFlightArt` helpers;
 `BerryFlight` and `GatherBerries` expose read-only frame/sequence properties.
 
@@ -115,18 +123,25 @@ New `mods/pw/maps/worker-economy-test` covers the previously missing pieces:
 
 ## Build and runtime status
 
-The local environment has no `dotnet` executable (and no built
-`OpenRA.Utility.exe`/engine checkout in the worktree), so C# compilation and
-Lua engine maps could not run here. The static Python source audit and this
-receipt's independent verifier run offline; the verifier prints
-`OPW47Y_RECEIPT_VERIFY PASS` (static parity PASS, runtime tests BLOCKED). To
-finish the named check in an equipped environment:
+Headless runtime verification ran with dotnet 10.0.405 at
+`D:/PW/.tools/dotnet/dotnet.exe` (no interactive game launch or desktop input).
+The evidence logs are bound by SHA-256 in the receipt under `runtime_evidence`
+and kept in `.runtime/OPW-47y/logs/`:
 
-```bash
-python run_tests.py --only worker-economy-test,economy-test,berry-count-test,berry-stock-test,gather-test,timing-test,elf-test
-# run tools/tests/BerryStock through its harness (prepare with install-assets, then the probe)
-# run tools/campaign-settings-smoke/check.py
-```
+- `dotnet build OpenRA.Mods.Pw -c Release --nologo -v m`: **PASS**, 0 warnings,
+  0 errors.
+- `python run_tests.py --no-build --no-check --only
+  worker-economy-test,economy-test,primitive-test,elf-test,berry-count-test,berry-stock-test,gather-test,timing-test,tyrano-test,demon-test`:
+  **10/10 maps PASS** in 55 s, including `worker-economy-test` **86 checks**;
+  YAML check PASS.
+- `tools/tests/BerryStock` Release build, `prepare` against `D:/PW/game-src`,
+  and headless probe: **PASS** (`MISSION BERRY STOCK TEST PASS`), covering the
+  campaign checks, Dino Legend defaults (400 cash, 146 bushes), Jurassic War
+  map default (1000 berries), the 8000-bush/2500-cash/slowest/fog override,
+  and the authored berry-count map fallback.
 
-The named check `OPW47-ECONOMY PARITY PASS` is **BLOCKED** on those runtime/build
-executions; static source parity and verifier integrity pass.
+The independent verifier prints `OPW47Y_RECEIPT_VERIFY PASS`; static source
+parity and the measured headless suites satisfy the named check
+`OPW47-ECONOMY PARITY PASS`. `tools/campaign-settings-smoke` was not rerun in
+this pass; P01's 1000 human / 500 AI berries remain source-verified from the
+47i campaign database and its existing fixture remains in the tree.
