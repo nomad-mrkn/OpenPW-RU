@@ -493,11 +493,23 @@ do
     -- The attacker attacks; the first change in the target's health must be exactly the expected damage.
     FirstHit = function(attackerType, targetType, damage, at, targetAt)
         local attacker = Actor.Create(attackerType, true, { Owner = me, Location = at })
-        local target = Actor.Create(targetType, true, { Owner = enemy, Location = targetAt })
+        -- Takeoff moves a flyer forward by one flight step. Start it airborne so its speed
+        -- cannot shift the hit rectangle in these stationary damage checks.
+        local placement = { Owner = enemy, Location = targetAt }
+        local altitude = PwTest.RuleOr(targetType, "Aircraft", "CruiseAltitude", 0)
+        if altitude > 0 then
+            placement.CenterPosition = Map.CenterOfCell(targetAt) + WVec.New(0, 0, altitude)
+        end
+        local target = Actor.Create(targetType, true, placement)
         local full = target.MaxHealth
-        -- Created actors join the world at the end of the tick: order the attack on the next one.
-        Later(1, function() attacker.Attack(target) end)
         local label = attackerType .. " hits " .. targetType
+        -- Created actors join the world at the end of the tick.
+        Later(1, function()
+            if altitude > 0 then
+                Check(target.CenterPosition == placement.CenterPosition, label .. " with the flyer centered before the shot")
+            end
+            attacker.Attack(target)
+        end)
         WaitFor(label, 400, function() return target.IsDead or target.Health < full end, function(ok)
             if ok and not target.IsDead then
                 Check(full - target.Health == damage, label .. " for " .. damage .. " (did " .. (full - target.Health) .. ")")

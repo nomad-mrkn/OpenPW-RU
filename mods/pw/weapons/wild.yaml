@@ -107,8 +107,8 @@ Alien3Hit:
 		ValidTargets: Ground, Air
 		Damage: 50
 
-# The plants' spores: the Ascomoid's shot (JW2_12 Ascomoid.wpn, 20 px per tick). ReloadDelay is the attack animation
-# plus the attack delay (.chr 0x13cc), in world ticks.
+# The plants use the Ascomoid's shot (JW2_12 Ascomoid.wpn, 20 two-pixel steps per original tick).
+# ReloadDelay includes the attack animation and the attack delay (.chr 0x13cc), in world ticks.
 ^PlantSpore:
 	Inherits: ^Arrow
 	Range: 8c0
