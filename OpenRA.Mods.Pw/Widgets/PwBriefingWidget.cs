@@ -128,10 +128,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		static string StoryDigestKey(string key, string mapUid)
 		{
 			var mod = MapCache.UnknownMap;
-			if (!mod.TryGetMessage(key + ".map-id", out var current))
+			if (!mod.TryGetMessage(key + ".map-id", out var current) || string.IsNullOrWhiteSpace(current))
 				return null;
 
-			var preservesLines = current == mapUid ||
+			var preservesLines = PwBriefingInfo.MatchesMap(key, mapUid) ||
 				(mod.TryGetMessage(key + ".legacy-map-id", out var legacy) && legacy == mapUid);
 			var joinsLines = mod.TryGetMessage(key + ".flat-map-id", out var flat) && flat == mapUid;
 			if (preservesLines == joinsLines)

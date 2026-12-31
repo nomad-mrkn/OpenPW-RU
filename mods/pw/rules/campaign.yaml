@@ -53,11 +53,12 @@ primitive-chief:
 		# P01 OBC Unit128, current mana at +0x24.
 		StartingMana: 37
 
-# E01 team 0 is the camera subject. Its placed actor and exchanges belong to this map revision.
+# E01 team 0 is the camera subject. Both verified revisions place the same actor.
 elf-angelelf:
 	PwCampaignSpeaker:
 		Mission: elf-01
 		MapUid: 7f584020ce0a1ba95dbbaedf07c664b4ed832c75
+		SplitSpeakerMapUid: a1756f34fc8983c5f2ea96a28d496fb40b9caafb
 		PlacedActor: Unit116
 		LabelOffset: -10,4
 		Owner: Elf1

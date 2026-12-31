@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -38,6 +39,13 @@ static class BriefingLocale
 		public void Dispose() { }
 	}
 
+	static (string Title, string Objective, string Briefing) CampaignText(Map map)
+	{
+		var method = Assembly.Load("OpenRA.Mods.Common").GetType("OpenRA.Mods.Common.Widgets.Logic.GameInfoLogic", true)
+			.GetMethod("CampaignText", PrivateStatic);
+		return ((string, string, string))method.Invoke(null, [map]);
+	}
+
 	static void CheckMenu(string catalogRoot)
 	{
 		const string Header = "Stage\nTitle: Synthetic\nObjective: Hold";
@@ -52,9 +60,6 @@ static class BriefingLocale
 		var briefing = FluentProvider.GetMessage("pw-campaign-briefing");
 		Check("menu-converter", Header + "\n\nFirst word second line\n\nLast line", briefing);
 		var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(page))).ToLowerInvariant();
-		var method = Assembly.Load("OpenRA.Mods.Common").GetType("OpenRA.Mods.Common.Widgets.Logic.GameInfoLogic", true)
-			.GetMethod("CampaignText", PrivateStatic);
-
 		var map = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
 		map.RequiresMod = "pw";
 		map.Categories = ["Campaign"];
@@ -70,7 +75,7 @@ static class BriefingLocale
 			map.RuleDefinitions = new MiniYaml(null, [new MiniYamlNode("world", null, [trait])]);
 		}
 
-		string Menu() => (((string, string, string))method.Invoke(null, [map])).Item3;
+		string Menu() => CampaignText(map).Briefing;
 		string Catalog(string locale) => File.ReadAllText(Path.Combine(catalogRoot, locale, "briefing.ftl")) + "\n" +
 			File.ReadAllText(Path.Combine(catalogRoot, locale, "ui.ftl"));
 		var russian = Catalog("ru");
@@ -102,6 +107,25 @@ static class BriefingLocale
 			var fixture = russian.Replace(pin, digest);
 			Set("modFluentBundle", "ru", fixture);
 			Check(mission + "-paired-body", expected, Menu());
+			var alternate = new string('a', 40);
+			var extra = new string('b', 40);
+			var aliases = fixture.Replace(".alternate-map-ids =", ".unused-alternates =")
+				.Replace(".map-id = " + uid, $".map-id = {uid}\n    .alternate-map-ids = {alternate} {extra}");
+			Set("modFluentBundle", "ru", aliases);
+			Identify(mission, alternate);
+			Check(mission + "-alternate-body", expected, Menu());
+			Identify(mission, extra);
+			Check(mission + "-extra-body", expected, Menu());
+			Identify(mission, extra[..39]);
+			Check(mission + "-partial-id", null, Menu());
+			Identify(mission, extra.ToUpperInvariant());
+			Check(mission + "-uppercase-alias", null, Menu());
+			Identify(mission, extra);
+			Set("modFluentBundle", "ru", aliases.Replace(digest, pin));
+			Check(mission + "-alias-wrong-digest", original, Menu());
+			Set("modFluentBundle", "ru", aliases.Replace(".map-id = " + uid, ".unused-id = " + uid));
+			Check(mission + "-alias-missing-primary", null, Menu());
+			Identify(mission, uid);
 			Set("modFluentBundle", "en", english);
 			Check(mission + "-english", null, Menu());
 			Set("modFluentBundle", "ru", fixture);
@@ -163,6 +187,88 @@ static class BriefingLocale
 			Identify(null, uid);
 			Check("menu-no-package", null, Menu());
 		}
+	}
+
+	static void CheckDialogue()
+	{
+		const string Mission = "sample-01";
+		var current = new string('a', 40);
+		var first = new string('b', 40);
+		var second = new string('c', 40);
+		var other = new string('d', 40);
+		var catalog = $"""
+			pw-briefing-sample-01 = Header
+			    .map-id = {current}
+			    .alternate-map-ids = {first} {second}
+			    .source-label = Captain
+			    .speaker-label = Commander
+			pw-briefing-sample-01-opening-1 = Advance
+			    .source-text = Move
+			    .source-speaker = Captain
+			    .speaker = Commander
+			pw-briefing-sample-01-opening-2 = Translated exchange
+			    .source-text =
+			        Scout -
+			        Clear
+			        Archer -
+			        Ready
+			""";
+		Set("modFluentBundle", "ru", catalog);
+		Set("mapFluentBundle", "en", catalog.Replace(first, other));
+
+		var speaker = typeof(OpenRA.Mods.Pw.Traits.PwCampaignSpeaker).GetMethod("LocalizeSpeaker", PrivateStatic);
+		var transmission = typeof(OpenRA.Mods.Pw.Widgets.Logic.PwBriefingLogic).GetMethod("LocalizeTransmission", PrivateStatic);
+		var map = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
+		map.RequiresMod = "pw";
+		map.Categories = ["Campaign"];
+		map.Visibility = MapVisibility.MissionSelector;
+		typeof(Map).GetProperty("Package").SetValue(map, new Package(Mission));
+		var world = (World)RuntimeHelpers.GetUninitializedObject(typeof(World));
+		typeof(World).GetField(nameof(World.Map)).SetValue(world, map);
+
+		void Expect(string label, string uid, bool trusted, string name = "Captain", string text = "Move")
+		{
+			typeof(Map).GetProperty("Uid").SetValue(map, uid);
+			var expectedName = trusted && name == "Captain" ? "Commander" : name;
+			Check(label + "-label", expectedName, (string)speaker.Invoke(null, [Mission, uid, name]));
+			var actual = ((string Speaker, string Text))transmission.Invoke(null, [world, name, text]);
+			var translate = trusted && name == "Captain" && text == "Move";
+			Check(label + "-speaker", translate ? "Commander" : name, actual.Speaker);
+			Check(label + "-line", translate ? "Advance" : text, actual.Text);
+		}
+
+		Expect("dialogue-primary", current, true);
+		Expect("dialogue-first", first, true);
+		Expect("dialogue-second", second, true);
+		Expect("dialogue-map-spoof", other, false);
+		Expect("dialogue-partial", first[..39], false);
+		Expect("dialogue-edited-speaker", second, true, "Scout");
+		Expect("dialogue-missing-speaker", second, true, "");
+		Expect("dialogue-edited-line", second, true, text: "Move!");
+		void Exchange(string label, string name, string text, bool trusted)
+		{
+			var actual = ((string Speaker, string Text))transmission.Invoke(null, [world, name, text]);
+			Check(label + "-speaker", trusted ? "" : name, actual.Speaker);
+			Check(label + "-line", trusted ? "Translated exchange" : text, actual.Text);
+		}
+
+		const string Reply = "Clear\nArcher -\nReady";
+		Exchange("inline-dialogue", "", "Scout -\n" + Reply, true);
+		Exchange("split-dialogue", "Scout", Reply, true);
+		Exchange("changed-dialogue", "Scout", Reply + "!", false);
+		Exchange("changed-name", "Guard", Reply, false);
+		Exchange("multiline-name", "Scout -\nClear\nArcher", "Ready", false);
+		Exchange("missing-name", "", Reply, false);
+		Set("modFluentBundle", "ru", catalog.Replace("    .map-id =", "    .unrelated-id ="));
+		Expect("dialogue-missing-primary", second, false);
+
+		Set("mapFluentBundle", "en", "speaker-0 = Scout\ntransmission-0 = Clear\ntransmission-1 = Ready\n");
+		var read = typeof(OpenRA.Mods.Pw.Traits.PwCampaignSpeaker).GetMethod("ReadExchange", PrivateStatic);
+		string Read(string key, bool split) => (string)read.Invoke(null, [key, split]);
+		Check("speaker-inline", "Clear", Read("transmission-0", false));
+		Check("speaker-split", "Scout -\nClear", Read("transmission-0", true));
+		Check("speaker-missing", "", Read("transmission-1", true));
+		Check("exchange-missing", "", Read("transmission-2", true));
 	}
 
 	static void CheckPictures(Type widget)
@@ -246,14 +352,15 @@ static class BriefingLocale
 
 		const string Legacy = "2123456789abcdef0123456789abcdef01234567";
 		const string FlatId = "3123456789abcdef0123456789abcdef01234567";
+		const string Alternate = "4123456789abcdef0123456789abcdef01234567";
 		const string Page = "First\nline";
 		const string Flat = "First line";
 		static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 		var catalog = Fixture.Replace("\npw-briefing-continue",
-			$"\n    .legacy-map-id = {Legacy}\n    .flat-map-id = {FlatId}\n    .flat-story-sha256 = {Digest(Flat)}" +
+			$"\n    .alternate-map-ids = {Alternate}\n    .legacy-map-id = {Legacy}\n    .flat-map-id = {FlatId}\n    .flat-story-sha256 = {Digest(Flat)}" +
 			$"\n    .story-sha256 = {Digest(Page)}\n    .story = Первая строка\npw-briefing-continue");
 		Set("modFluentBundle", "ru", catalog);
-		foreach (var (version, id, page) in new[] { ("current", Id, Page), ("legacy", Legacy, Page), ("flat", FlatId, Flat) })
+		foreach (var (version, id, page) in new[] { ("current", Id, Page), ("alternate", Alternate, Page), ("legacy", Legacy, Page), ("flat", FlatId, Flat) })
 		{
 			Check(version + "-header", "Mod title", Labels(Name, id).Header);
 			Check(version + "-crawl", "Первая строка", Story(Name, id, page));
@@ -264,8 +371,18 @@ static class BriefingLocale
 		Check("flat-wrong-page", Page, Story(Name, FlatId, Page));
 		Check("legacy-wrong-page", Flat, Story(Name, Legacy, Flat));
 		Check("current-wrong-page", Flat, Story(Name, Id, Flat));
+		Check("alternate-wrong-page", Flat, Story(Name, Alternate, Flat));
+		foreach (var invalid in new[] { Alternate[..39], Alternate.ToUpperInvariant() })
+		{
+			Check($"invalid-alias-header-{invalid}", null, Labels(Name, invalid).Header);
+			Check($"invalid-alias-story-{invalid}", Page, Story(Name, invalid, Page));
+		}
 
-		foreach (var id in new[] { Id, Legacy })
+		Set("modFluentBundle", "ru", catalog.Replace(".map-id =", ".unused-id ="));
+		Check("alternate-no-primary-header", null, Labels(Name, Alternate).Header);
+		Check("alternate-no-primary-story", Page, Story(Name, Alternate, Page));
+
+		foreach (var id in new[] { Id, Alternate, Legacy })
 		{
 			Set("modFluentBundle", "ru", catalog.Replace(FlatId, id));
 			Check($"ambiguous-header-{id}", null, Labels(Name, id).Header);
@@ -278,9 +395,11 @@ static class BriefingLocale
 		Check("map-cannot-supply-flat-digest", Flat, Story(Name, FlatId, Flat));
 		Set("modFluentBundle", "ru", catalog.Replace(".story-sha256", ".unused"));
 		Check("map-cannot-supply-legacy-digest", Page, Story(Name, Legacy, Page));
+		Check("map-cannot-supply-alternate-digest", Page, Story(Name, Alternate, Page));
 		Set("modFluentBundle", "ru", catalog.Replace(".story =", ".unused ="));
 		Check("map-cannot-supply-story", Flat, Story(Name, FlatId, Flat));
 
+		var menuPackages = new HashSet<(string Mission, string Uid)>();
 		foreach (var locale in new[] { "ru", "en" })
 		{
 			var path = Path.Combine(args[0], locale);
@@ -304,10 +423,21 @@ static class BriefingLocale
 							!FluentProvider.TryGetMessage(key, out title) || string.IsNullOrWhiteSpace(title))
 							throw new InvalidDataException(key);
 
+						menuPackages.Add((mission, uid));
 						foreach (var suffix in new[] { "-title", "-objective", ".menu-title", ".story" })
 							if (!FluentProvider.TryGetMessage(key + suffix, out var value) ||
 								!value.Any(c => c >= '\u0400' && c <= '\u04ff') || value.Any(char.IsAsciiLetter))
 								throw new InvalidDataException(key + suffix);
+
+						if (FluentProvider.TryGetMessage(key + ".alternate-map-ids", out var alternateIds))
+							foreach (var alternate in alternateIds.Split(' '))
+							{
+								if (alternate.Length != 40 || !alternate.All(char.IsAsciiHexDigitLower) || !seen.Add(alternate))
+									throw new InvalidDataException(key + ".alternate-map-ids");
+
+								menuPackages.Add((mission, alternate));
+								Check(mission + "-" + alternate, title, Labels(mission, alternate).Header);
+							}
 
 						foreach (var suffix in new[] { ".legacy-map-id", ".flat-map-id" })
 						{
@@ -336,14 +466,43 @@ static class BriefingLocale
 
 						using var package = new OpenRA.FileSystem.Folder(folder);
 						var mapId = Map.ComputeUID(package);
-						var line = File.ReadLines(Path.Combine(folder, "map.yaml"))
-							.Single(l => l.TrimStart().StartsWith("0: briefing-0.png|", StringComparison.Ordinal));
-						var source = OpenRA.Mods.Pw.Traits.PwBriefingInfo.Unescape(line.Split('|', 2)[1]);
+						var yaml = MiniYaml.FromString(File.ReadAllText(Path.Combine(folder, "map.yaml")), "map.yaml")
+							.ToDictionary(n => n.Key, n => n.Value);
+						var rules = yaml["Rules"];
+						var info = rules.NodeWithKey("world").Value.NodeWithKey("PwBriefing").Value;
+						var page = info.NodeWithKey("Pages").Value.NodeWithKey("0").Value.Value;
+						var source = OpenRA.Mods.Pw.Traits.PwBriefingInfo.Unescape(page.Split('|', 2)[1]);
 						var expected = source;
 						if (locale == "ru" && !FluentProvider.TryGetMessage(key + ".story", out expected))
 							throw new InvalidDataException(key);
 
-						Check($"{locale}-{mission}-{mapId}", expected, Story(mission, mapId, source));
+						var label = $"{locale}-{mission}-{mapId}";
+						Check(label, expected, Story(mission, mapId, source));
+						var header = OpenRA.Mods.Pw.Traits.PwBriefingInfo.Unescape(info.NodeWithKey("Header").Value.Value);
+						Check(label + "-header", title, Labels(mission, mapId, header).Header);
+
+						// The menu accepts primary and alternate IDs only. Test the same packages in both locales.
+						if (!menuPackages.Contains((mission, mapId)))
+							continue;
+
+						var map = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
+						map.RequiresMod = yaml["RequiresMod"].Value;
+						map.Categories = yaml["Categories"].Value.Split(',', StringSplitOptions.TrimEntries).ToImmutableArray();
+						map.Visibility = Enum.Parse<MapVisibility>(yaml["Visibility"].Value);
+						map.RuleDefinitions = rules;
+						typeof(Map).GetProperty("Package").SetValue(map, package);
+						typeof(Map).GetProperty("Uid").SetValue(map, mapId);
+						Set("mapFluentBundle", "en", File.ReadAllText(Path.Combine(folder, "map.ftl")));
+						var menu = CampaignText(map);
+						typeof(FluentProvider).GetField("mapFluentBundle", PrivateStatic).SetValue(null, null);
+						string menuTitle = null, objective = null;
+						if (locale == "ru" && (!MapCache.UnknownMap.TryGetMessage(key + ".menu-title", out menuTitle) ||
+							!MapCache.UnknownMap.TryGetMessage(key + "-objective", out objective)))
+							throw new InvalidDataException(key);
+
+						Check(label + "-menu-title", menuTitle, menu.Title);
+						Check(label + "-menu-objective", objective, menu.Objective);
+						Check(label + "-menu-body", locale == "ru" ? title + "\n\n" + expected : null, menu.Briefing);
 					}
 					Check($"{locale}-{mission}-button", locale == "ru" ? "Продолжить" : null, Labels(mission, uid).Continue);
 				}
@@ -351,6 +510,7 @@ static class BriefingLocale
 		}
 
 		CheckMenu(args[0]);
+		CheckDialogue();
 		return failures == 0 ? 0 : 1;
 	}
 }

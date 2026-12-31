@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Pw.Widgets.Logic;
@@ -43,6 +44,18 @@ namespace OpenRA.Mods.Pw.Traits
 			});
 
 		public static string Unescape(string text) => text.Replace("\\n", "\n");
+
+		// A new conversion can change map metadata without changing the English source text.
+		internal static bool MatchesMap(string key, string mapUid)
+		{
+			var mod = MapCache.UnknownMap;
+			if (string.IsNullOrWhiteSpace(mapUid) || !mod.TryGetMessage(key + ".map-id", out var uid) ||
+				string.IsNullOrWhiteSpace(uid))
+				return false;
+
+			return uid == mapUid || (mod.TryGetMessage(key + ".alternate-map-ids", out var aliases) &&
+				aliases.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(mapUid, StringComparer.Ordinal));
+		}
 
 		public override object Create(ActorInitializer init) { return new PwBriefing(init.World); }
 	}

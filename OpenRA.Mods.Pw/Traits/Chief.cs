@@ -104,6 +104,8 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		[FieldLoader.Require] public readonly string Mission;
 		[FieldLoader.Require] public readonly string MapUid;
+		[Desc("Revision that stores the first speaker separately from each exchange.")]
+		public readonly string SplitSpeakerMapUid;
 		[FieldLoader.Require] public readonly string PlacedActor;
 		[FieldLoader.Require] public readonly string Owner;
 		[FieldLoader.Require] public readonly ImmutableArray<string> Exchanges = [];
@@ -142,6 +144,23 @@ namespace OpenRA.Mods.Pw.Traits
 			return count >= 2 && common.Count == 1 ? common.Single() : "";
 		}
 
+		internal static string ReadExchange(string key, bool split)
+		{
+			const string Prefix = "transmission-";
+			if (!FluentProvider.TryGetMessage(key, out var text) || string.IsNullOrWhiteSpace(text))
+				return "";
+
+			if (!split)
+				return text;
+
+			if (!key.StartsWith(Prefix, StringComparison.Ordinal) ||
+				!FluentProvider.TryGetMessage("speaker-" + key[Prefix.Length..], out var speaker) ||
+				string.IsNullOrWhiteSpace(speaker) || speaker.Any(char.IsControl))
+				return "";
+
+			return $"{speaker} -\n{text}";
+		}
+
 		internal static string LocalizeSpeaker(string mission, string mapUid, string speaker)
 		{
 			if (string.IsNullOrWhiteSpace(speaker) || string.IsNullOrWhiteSpace(mapUid) || string.IsNullOrWhiteSpace(mission))
@@ -150,7 +169,7 @@ namespace OpenRA.Mods.Pw.Traits
 			// Only the mod can translate the speaker identified by the map exchanges.
 			var mod = MapCache.UnknownMap;
 			var key = $"pw-briefing-{mission}";
-			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != mapUid ||
+			if (!PwBriefingInfo.MatchesMap(key, mapUid) ||
 				!mod.TryGetMessage(key + ".source-label", out var source) || source != speaker ||
 				!mod.TryGetMessage(key + ".speaker-label", out var name) || string.IsNullOrWhiteSpace(name) ||
 				name.Length >= 40 || name.Trim() != name || name.Any(char.IsControl))
@@ -162,15 +181,15 @@ namespace OpenRA.Mods.Pw.Traits
 		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
 		{
 			var map = self.World.Map;
-			if (map.Uid != info.MapUid || Path.GetFileName(map.Package?.Name.TrimEnd('/', '\\')) != info.Mission ||
+			var split = !string.IsNullOrEmpty(info.SplitSpeakerMapUid) && map.Uid == info.SplitSpeakerMapUid;
+			if ((!split && map.Uid != info.MapUid) || Path.GetFileName(map.Package?.Name.TrimEnd('/', '\\')) != info.Mission ||
 				self.Owner.InternalName != info.Owner || !PwCampaignHero.CanLabel(self) ||
 				self.World.WorldActor.TraitOrDefault<SpawnMapActors>()?.Actors.GetValueOrDefault(info.PlacedActor) != self)
 				yield break;
 
 			if (label == null)
 			{
-				var speaker = SharedSpeaker(info.Exchanges.Distinct().Select(key =>
-					FluentProvider.TryGetMessage(key, out var text) ? text : ""));
+				var speaker = SharedSpeaker(info.Exchanges.Distinct().Select(key => ReadExchange(key, split)));
 				label = LocalizeSpeaker(info.Mission, map.Uid, speaker);
 			}
 

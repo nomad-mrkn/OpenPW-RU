@@ -70,7 +70,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var mod = MapCache.UnknownMap;
 
 			// The UID excludes map.ftl. Preserve edits to either half of the dialogue.
-			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != map.Uid)
+			if (!PwBriefingInfo.MatchesMap(key, map.Uid))
 				return (speaker, text);
 
 			for (var i = 1; ; i++)
@@ -79,11 +79,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (!mod.TryGetMessage(opening + ".source-text", out var sourceText))
 					return (speaker, text);
 
-				if (sourceText != text)
+				var hasSpeaker = mod.TryGetMessage(opening + ".source-speaker", out var sourceSpeaker);
+				// Newer exports separate the first name from a multiline exchange.
+				var split = !hasSpeaker && !string.IsNullOrEmpty(speaker);
+				if (split && (string.IsNullOrWhiteSpace(speaker) || speaker.Any(char.IsControl)))
 					continue;
 
-				var hasSpeaker = mod.TryGetMessage(opening + ".source-speaker", out var sourceSpeaker);
-				if (hasSpeaker ? sourceSpeaker != speaker : !string.IsNullOrEmpty(speaker))
+				if ((hasSpeaker && sourceSpeaker != speaker) || sourceText != (split ? $"{speaker} -\n{text}" : text))
 					continue;
 
 				if (!mod.TryGetMessage(opening, out var line) || string.IsNullOrWhiteSpace(line))
@@ -94,7 +96,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (hasName != hasSpeaker || (hasName && (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(speaker))))
 					return (speaker, text);
 
-				return (hasName ? name : speaker, line);
+				return (hasName ? name : "", line);
 			}
 		}
 
