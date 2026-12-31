@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
@@ -23,7 +24,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwHold(); }
 	}
 
-	public class PwHold : INotifyCreated, IResolveOrder, INotifyOwnerChanged
+	public class PwHold : INotifyCreated, IResolveOrder, INotifyOwnerChanged, IDisableEnemyAutoTarget
 	{
 		public const string OrderID = "PwHold";
 		public const string GuardOrderID = "PwGuard";
@@ -37,6 +38,18 @@ namespace OpenRA.Mods.Pw.Traits
 		public bool Guarding { get; private set; }
 
 		public static bool IsHolding(Actor actor) => actor.TraitOrDefault<PwHold>()?.Holding ?? false;
+
+		// Exclude unreachable targets before Defend ranks them by center distance.
+		bool IDisableEnemyAutoTarget.DisableEnemyAutoTarget(Actor self, Actor attacker)
+		{
+			if (!attacker.IsIdle || attacker.TraitOrDefault<AutoTarget>() is not { IsTraitDisabled: false, Stance: UnitStance.Defend } ||
+				attacker.TraitOrDefault<PwMeleeAttack>() == null)
+				return false;
+
+			var target = Target.FromActor(self);
+			return PwMeleeAttack.StationaryReach(attacker, target) is { } reach &&
+				!reach.IsInOrderedRange(attacker.CenterPosition, target, reach.MaxRange());
+		}
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{

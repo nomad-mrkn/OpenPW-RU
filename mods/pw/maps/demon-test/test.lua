@@ -40,7 +40,45 @@ WorldLoaded = function()
         PhantomReturn(17, false)
         PhantomReturn(9, true)
     end)
+    Later(175, PhantomRecross)
     FinishWhenDone("DEMON", 4000)
+end
+
+-- With seed 45 the pair crosses the east edge before clearing horizontal
+-- contact. Other headings can finish separating vertically before the hide.
+PhantomRecross = function()
+    local center = Map.CenterOfCell(CPos.New(5, 23))
+    local function Land()
+        return Actor.Create("demon-phantom", true, { Owner = me,
+            CenterPosition = center + WVec.New(0, 0, 16), CreationActivityDelay = 1 })
+    end
+    local first, second = Land(), nil
+    Later(10, function() PwCampaign.SetHidden(first, true) end)
+    Later(12, function() second = Land() end)
+    Later(22, function()
+        Check(first.CenterPosition == center and second.CenterPosition == center and second.IsIdle,
+            "the second Phantom lands on the first one's hidden position")
+        PwCampaign.SetHidden(first, false)
+    end)
+    Later(38, function()
+        local gap = first.CenterPosition - second.CenterPosition
+        Check((gap.Y == 0 and math.abs(gap.X) == 32 * 32 and first.Location ~= second.Location)
+            or math.abs(gap.Y) == 31 * 32, "the Phantoms reach a cell boundary or clear vertical contact")
+        PwCampaign.SetHidden(first, true)
+        PwCampaign.SetHidden(second, true)
+    end)
+    Later(39, function()
+        Check(not first.IsInWorld and not second.IsInWorld, "both Phantoms leave the map")
+        PwCampaign.SetHidden(second, false)
+    end)
+    Later(40, function() PwCampaign.SetHidden(first, false) end)
+    Later(55, function()
+        local gap = first.CenterPosition - second.CenterPosition
+        Check(first.IsInWorld and second.IsInWorld and first.IsIdle and second.IsIdle
+            and first.CenterPosition.Z == center.Z and second.CenterPosition.Z == center.Z
+            and (math.abs(gap.X) == 47 * 32 or math.abs(gap.Y) == 31 * 32),
+            "the landed Phantoms finish separating after both return (gap " .. gap.X / 32 .. "," .. gap.Y / 32 .. " px)")
+    end)
 end
 
 PhantomReturn = function(row, enclosed)

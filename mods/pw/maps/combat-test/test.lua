@@ -118,6 +118,11 @@ do
             -- target anchor (top left for House), travel is signed pixels, 32 world units each.
             -- Separate owners keep other tests' roaming troops and towers out of these fights.
             local melee, foe = Player.GetPlayer("Melee"), Player.GetPlayer("MeleeFoe")
+            -- OPW-46i original ticks from mouse down to the first state 29.
+            local preparation = {
+                [0] = 1, [2] = 2, [3] = 4, [4] = 2, [6] = 6, [11] = 3, [14] = 4, [24] = 1,
+                [27] = 2, [30] = 3, [31] = 3, [32] = 2, [36] = 3, [40] = 7, [51] = 2, [54] = 3
+            }
             local function Contact(row, kind, victim, x, y, ox, oy, dx, dy, loss)
                 local label = kind .. " vs " .. victim .. " (row " .. row .. ")"
                 local source = Actor.Create(kind, true, { Owner = melee, Location = At(x + ox, y + oy) })
@@ -128,6 +133,7 @@ do
                     local start, goal, hp = source.CenterPosition, target.CenterPosition, target.Health
                     local hits, moved, before = 0, false, start
                     local prepared, lastHit, lastHP
+                    local issued = DateTime.GameTime
                     local windup = kind == "primitive-buildman" and 8 or 5
                     local interval = kind == "primitive-buildman" and 29 or 30
                     -- The recording for row 54 ends its attack after the second hit.
@@ -135,6 +141,9 @@ do
                     local function SamplePreparation()
                         if not prepared and PwTest.IsReloading(source) then
                             prepared = DateTime.GameTime
+                            Check(prepared - issued == PwTime.Ticks(preparation[row]),
+                                label .. " starts preparation after " .. preparation[row]
+                                .. " original ticks (got " .. (prepared - issued) .. " world ticks)")
                         end
                     end
                     Trigger.OnDamaged(target, function(_, attacker)
@@ -172,7 +181,7 @@ do
                         return hits == recorded
                     end)
                     PwTest.OrderOn(source, "Attack", target)
-                    -- A stationary attacker prepares before the first waiter callback.
+                    -- Include the first world tick so an early swing cannot escape observation.
                     Trigger.AfterDelay(1, SamplePreparation)
                 end)
             end
@@ -193,6 +202,53 @@ do
             Contact(40, builder, "demon-insect", 80, 68, 1, 1, -18, -18, 10)
             Contact(51, power, builder, 38, 60, 0, -1, 0, 7, 25)
             Contact(54, power, builder, 46, 60, -1, -1, 8, 8, 25)
+
+            -- Reissuing the order must neither skip nor restart the first walk frame.
+            local worker = Actor.Create(builder, true, { Owner = melee, Location = At(79, 82) })
+            local victim = Actor.Create(builder, true, { Owner = foe, Location = At(80, 82) })
+            worker.Stance, victim.Stance = "HoldFire", "HoldFire"
+            Later(1, function()
+                local start, hits = DateTime.GameTime, 0
+                Trigger.OnDamaged(victim, function(_, attacker)
+                    if hits >= 2 then return end
+                    local expected = PwTime.Ticks(1 + 8 + hits * 29) - 1
+                    hits = hits + 1
+                    Check(attacker == worker and DateTime.GameTime - start == expected,
+                        "repeated worker orders keep hit " .. hits .. " at world tick " .. expected)
+                end)
+                local function RepeatAttack()
+                    PwTest.OrderOn(worker, "Attack", victim)
+                    if DateTime.GameTime - start < PwTime.Ticks(32) then Trigger.AfterDelay(1, RepeatAttack) end
+                end
+                PwTest.OrderOn(worker, "Attack", victim)
+                RepeatAttack()
+                WaitFor("the worker hits twice despite repeated orders", 40, function() return hits == 2 end)
+            end)
+
+            -- An order after an intervening wait needs its own first step.
+            local queued = Actor.Create(builder, true, { Owner = melee, Location = At(74, 76) })
+            local returning = Actor.Create(builder, true, { Owner = foe, Location = At(75, 76) })
+            queued.Stance, returning.Stance = "HoldFire", "HoldFire"
+            Later(2, function()
+                local resumed, elapsed
+                Trigger.OnDamaged(returning, function(_, attacker)
+                    if resumed and not elapsed and attacker == queued then elapsed = DateTime.GameTime - resumed end
+                end)
+                queued.Attack(returning)
+                Later(1, function()
+                    queued.Wait(PwTime.Ticks(45))
+                    queued.CallFunc(function() resumed = DateTime.GameTime end)
+                    queued.Attack(returning)
+                    PwCampaign.SetHidden(returning, true)
+                end)
+                Later(35, function() PwCampaign.SetHidden(returning, false) end)
+                WaitFor("the queued worker hits the returned target", 65, function() return elapsed ~= nil end, function(ok)
+                    if ok then
+                        Check(elapsed == PwTime.Ticks(8),
+                            "the queued worker takes a full step before preparation (hit after " .. elapsed .. " world ticks)")
+                    end
+                end)
+            end)
 
             -- Target minus source in pixels. Double Powerman's bounds, then subtract
             -- Buildman's opposite edges: [-20 - 13, 32 + 7] on X and [-24 - 14, 24 + 2] on Y.
@@ -235,13 +291,31 @@ do
                         Check((gap > 26) == prepared, label .. (prepared and " lands the prepared hit beyond contact" or " closes before hitting"))
                     end
                 end)
-                Later(1, function() PwTest.OrderOn(source, "Attack", target) end)
+                if route == "auto" then
+                    -- No explicit attack. The Powerman must find the worker after its move.
+                    Later(35, function()
+                        PwTest.MoveOrder(source, At(x, 47))
+                        source.Stance = "AttackAnything"
+                    end)
+                    Later(62, function()
+                        Check(source.Location == At(x, 49) and target.CenterPosition.Y == Map.CenterOfCell(At(x, 50)).Y + 15 * 32,
+                            label .. " returns to the blocked approach on its own")
+                        Check(starts == 0 and hits == 0, label .. " cannot start an automatic attack through the blockers")
+                    end)
+                else
+                    Later(1, function() PwTest.OrderOn(source, "Attack", target) end)
+                end
                 Later(delay, function() PwTest.MoveOrder(target, At(x, 51)) end)
                 Sample()
                 if route == "reopen" or route == "blocked" then
                     Later(12, function() source.Stance = "AttackAnything" end)
                 end
-                if route == "blocked" then
+                if route == "auto" then
+                    WaitFor(label .. " attacks after the southwest exit opens", 144, function()
+                        return hits == 1 and starts == 1 and source.Location.Y == 51
+                    end)
+                    return
+                elseif route == "blocked" then
                     Later(45, function()
                         Check(starts == 1 and hits == 1, label .. " cannot reacquire through the blockers")
                         source.Stance = "HoldFire"
@@ -269,13 +343,14 @@ do
             end
             local function Corner(x, route)
                 local rear = Block(x, 51)
-                Pursue(x, 3, true, route)
+                Pursue(x, 3, route ~= "auto", route)
                 if route == "side" then return end
                 if route == "detour" then Later(7, function() rear.Destroy() end) end
                 if route == "reopen" then Later(48, function() rear.Destroy() end) end
                 Later(8, function()
                     for y = 49, 51 do
-                        Block(x - 1, y)
+                        local west = Block(x - 1, y)
+                        if route == "auto" and y == 51 then Later(55, function() west.Destroy() end) end
                         Block(x + 1, y)
                     end
                 end)
@@ -284,6 +359,44 @@ do
             Corner(42, "side")
             Corner(48, "detour")
             Corner(54, "blocked")
+            Corner(72, "auto")
+
+            -- The closer worker is six pixels outside contact. The other is
+            -- farther from the attacker's center but within both CHR bounds.
+            local function Stationary(x, stance)
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(x, 35) })
+                local near = Actor.Create(builder, true, { Owner = foe, Location = At(x, 36) })
+                local far = Actor.Create(builder, true, { Owner = foe, Location = At(x + 1, 34) })
+                source.Stance, near.Stance, far.Stance = "HoldFire", "HoldFire", "HoldFire"
+                Later(1, function()
+                    local origin = source.CenterPosition
+                    if stance == "PwHold" then
+                        PwTest.OrderOn(source, stance, source)
+                    else
+                        source.Stance = stance
+                    end
+                    if stance == "ReturnFire" then PwTest.Damage(source, 5, near) end
+                    Later(22, function()
+                        Check(source.CenterPosition == origin and near.Health == near.MaxHealth,
+                            stance .. " keeps position and cannot hit the closer worker outside contact")
+                        if stance == "ReturnFire" then
+                            Check(far.Health == far.MaxHealth, "ReturnFire ignores a reachable bystander")
+                            -- Both attack on this tick. The unreachable aggressor must not claim the response.
+                            PwTest.Damage(source, 5, near)
+                            PwTest.Damage(source, 5, far)
+                            Later(22, function()
+                                Check(source.CenterPosition == origin and near.Health == near.MaxHealth and far.Health == far.MaxHealth - 25,
+                                    "ReturnFire strikes only the reachable attacker when both hit in the same tick")
+                            end)
+                        else
+                            Check(far.Health == far.MaxHealth - 25, stance .. " selects the reachable worker")
+                        end
+                    end)
+                end)
+            end
+            Stationary(64, "Defend")
+            Stationary(72, "PwHold")
+            Stationary(80, "ReturnFire")
 
             -- A native Move advances every world tick. Restarting the stride on each
             -- position change would let the slower Buildman finish the whole route.

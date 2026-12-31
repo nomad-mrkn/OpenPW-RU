@@ -50,6 +50,8 @@ namespace OpenRA.Mods.Pw.Traits
 		internal bool HasBounds(in Target target) =>
 			source.Width > 0 && target.Type == TargetType.Actor && bounds.ContainsKey(target.Actor.Info.Name);
 
+		internal bool HasApproachBounds(in Target target) => approachOnly && HasBounds(target);
+
 		// Pw.exe 0x457b43..0x457bf6 doubles the attacker's rectangle. Solve for all
 		// attacker positions that overlap the target, including edge contact.
 		internal Rectangle Origins(in Target target)

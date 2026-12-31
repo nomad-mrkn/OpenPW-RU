@@ -135,9 +135,13 @@ Damage per hit (C, `0x457cc4`):
   On direct orders, Buildman, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
   32 px east and 64 px south. On direct orders against listed mobile targets, Powerman (including Shield
-  of Peace) and Ranger check both weapon range and rectangle contact before each swing. They can take a
-  final step inside weapon range or walk around a blocked side. Moving out of contact after preparation
-  does not cancel the hit. See [the pursuit checks](../re/OPW-57-hidden-and-melee.md).
+  of Peace) and Ranger check both weapon range and rectangle contact before each swing. Outside campaigns
+  they also check the initial mobile target they acquire on their own. They can take a final step inside
+  weapon range or walk around a blocked side. While holding position they can select a reachable enemy
+  over a closer one outside contact. Moving out of contact after preparation does not cancel the hit.
+  A Buildman with a ready weapon waits one original tick before starting preparation for a direct attack
+  from contact with a stationary target. An immediate repeat on the same target preserves that first tick.
+  See [the pursuit and timing checks](../re/OPW-57-hidden-and-melee.md).
   Against buildings, attackers use the footprint and some can start a swing during approach at their own
   `StructureReach`. For a House, the final step from an adjacent position also checks the attack rectangle
   relative to the top-left footprint corner. The Trap overrides the template with `2c0`. Kelpa's fire uses a
@@ -153,7 +157,9 @@ does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage k
 **Scripted hiding.** An attacker can finish a prepared hit after leaving the map. A direct hit keeps its
 living target through a scripted hide. A replacement on the same spot receives neither that hit nor the
 direct poison stun. Bubble Shot also keeps its victim. Venom Arrow still affects an area.
-See [OPW-56](../re/OPW-56-hidden-and-melee.md) for the tested cases and the limits of the comparison.
+When a script hides two landed Phantoms during separation they can resume after both return,
+even if one has crossed a cell boundary. See [OPW-56](../re/OPW-56-hidden-and-melee.md) and
+[OPW-57](../re/OPW-57-hidden-and-melee.md) for the tests and the limits of the comparison.
 
 ### Observed attack timing
 

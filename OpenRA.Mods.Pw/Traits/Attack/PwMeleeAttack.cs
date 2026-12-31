@@ -69,9 +69,46 @@ namespace OpenRA.Mods.Pw.Traits
 			this.info = info;
 		}
 
+		internal static PwRectangleArmament StationaryReach(Actor self, in Target target)
+		{
+			if (target.Type != TargetType.Actor || !target.Actor.Info.HasTraitInfo<MobileInfo>() ||
+				!self.Info.HasTraitInfo<MobileInfo>() || self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>() ||
+				self.TraitOrDefault<IPwApproach>() == null)
+				return null;
+
+			var reach = self.TraitOrDefault<PwRectangleArmament>();
+			return reach != null && reach.HasApproachBounds(target) ? reach : null;
+		}
+
+		// A target may move after the scan. Retaliation can also bypass the scan entirely.
+		sealed class StationaryAttack(Actor actor, in Target victim, PwRectangleArmament reach, Color? color)
+			: OpenRA.Mods.Common.Activities.Attack(actor, victim, false, false, color)
+		{
+			protected override AttackStatus TickAttack(Actor self, AttackFrontal attack)
+			{
+				if (reach.HasBounds(target) && !reach.IsInOrderedRange(self.CenterPosition, target, reach.MaxRange()))
+					return AttackStatus.UnableToAttack;
+
+				return base.TickAttack(self, attack);
+			}
+		}
+
 		public override Activity GetAttackActivity(
 			Actor self, AttackSource source, in Target newTarget, bool allowMove, bool forceAttack, Color? targetLineColor = null)
 		{
+			if (!allowMove && source == AttackSource.AutoTarget && !forceAttack && StationaryReach(self, newTarget) is { } reach)
+			{
+				var stationary = new StationaryAttack(self, newTarget, reach, targetLineColor);
+
+				// ReturnFire reacts only while idle. A missed contact must not
+				// prevent retaliation against a second attacker on the same tick.
+				if (self.IsIdle && self.TraitOrDefault<AutoTarget>()?.Stance == UnitStance.ReturnFire &&
+					!reach.IsInOrderedRange(self.CenterPosition, newTarget, reach.MaxRange()))
+					stationary.Cancel(self);
+
+				return stationary;
+			}
+
 			if (!allowMove || !self.Info.HasTraitInfo<MobileInfo>())
 				return base.GetAttackActivity(self, source, newTarget, allowMove, forceAttack, targetLineColor);
 
@@ -83,7 +120,8 @@ namespace OpenRA.Mods.Pw.Traits
 				&& target.Actor.Info.HasTraitInfo<BuildingInfo>() && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>())
 				target = NearestFootprint(self, target);
 
-			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, groupWise);
+			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval,
+				groupWise, automatic: source == AttackSource.AutoTarget);
 		}
 
 		// Keep the chosen owner and building type. For adjacent copies, measure the

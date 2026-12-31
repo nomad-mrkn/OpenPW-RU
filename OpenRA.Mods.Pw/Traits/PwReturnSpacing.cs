@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -21,6 +22,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		List<Actor> returnGroup;
 		Actor returnPeer;
+		(uint Id, int Generation)? interruptedPeer;
 		ReturnState returnState;
 		int returnHeading;
 		int returnFrame;
@@ -40,14 +42,22 @@ namespace OpenRA.Mods.Pw.Traits
 				mobile.FromCell == mobile.ToCell && self.Location.Layer == 0 && self.CenterPosition.Z == 0;
 		}
 
-		// Action 22 restores the exact position. Track only the allies sharing
-		// that cell at the time of the return, leaving existing orders alone.
+		// Action 22 restores the exact position. Start a new group only with
+		// idle allies sharing the return cell. An interrupted pair can resume.
 		internal void OnReturn(Actor self)
 		{
 			if (!CanSeparate(self) || !HasReturnSteps(self))
 				return;
 
-			foreach (var other in self.World.ActorMap.GetActorsAt(self.Location))
+			// A second hide can interrupt a landed pair just across a cell edge.
+			var candidates = self.World.ActorMap.GetActorsAt(self.Location);
+			if (interruptedPeer is { } saved && self.World.GetActorById(saved.Id) is { } previous &&
+				previous.Generation == saved.Generation && previous.Location != self.Location &&
+				previous.TraitOrDefault<PwContactPush>() is { returnGroup: null or { Count: 1 } } partner &&
+				partner.interruptedPeer == (self.ActorID, self.Generation))
+				candidates = candidates.Append(previous);
+
+			foreach (var other in candidates)
 			{
 				if (other == self || other.Owner != self.Owner)
 					continue;
@@ -57,6 +67,15 @@ namespace OpenRA.Mods.Pw.Traits
 					!Touching(other.CenterPosition - self.CenterPosition, peer.bounds))
 					continue;
 
+				if (other.Location != self.Location)
+				{
+					// Frame-end callbacks can hide the pair again before the next tick.
+					returnPeer = other;
+					peer.returnPeer = self;
+				}
+
+				interruptedPeer = null;
+				peer.interruptedPeer = null;
 				returnGroup ??= [self];
 				if (peer.returnGroup == null)
 				{
@@ -83,7 +102,25 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		// Another actor can replace either participant in this same frame.
-		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self) => LeaveGroup(self);
+		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
+		{
+			// Both participants can be hidden. Keep the reciprocal IDs until either becomes busy.
+			if (aircraft == null || !self.IsIdle || !PwHiddenActors.IsHidden(Target.FromActor(self)))
+				interruptedPeer = null;
+			else if (returnGroup?.Count == 2 && returnPeer is { } other && other.Location != self.Location)
+			{
+				var peer = other.Trait<PwContactPush>();
+				if (peer.CanSeparate(other) && peer.returnPeer == self && Touching(other.CenterPosition - self.CenterPosition, peer.bounds))
+				{
+					interruptedPeer = (other.ActorID, other.Generation);
+					peer.interruptedPeer = (self.ActorID, self.Generation);
+				}
+			}
+
+			LeaveGroup(self);
+		}
+
+		void INotifyBecomingIdle.OnBecomingIdle(Actor self) => interruptedPeer = null;
 
 		Actor Neighbour(Actor self)
 		{

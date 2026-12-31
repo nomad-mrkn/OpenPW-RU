@@ -53,6 +53,8 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly Mobile mobile;
 		readonly PwOrderedArmament orderedArmament;
 		readonly bool onActor;
+		readonly Target initialAutoTarget;
+		bool newWorkerOrder;
 		Target ordered;
 		WPos lastTargetPosition;
 		readonly bool forceAttack;
@@ -82,7 +84,7 @@ namespace OpenRA.Mods.Pw.Activities
 		WPos IMeleeEngagement.StructureContact(WPos origin) => structureContact ??= origin;
 
 		public MeleeAttack(Actor self, AttackFrontal attack, in Target target, bool forceAttack, Color? targetLineColor, int searchRadius, int checkInterval,
-			bool groupWise, bool hunting = false)
+			bool groupWise, bool hunting = false, bool automatic = false)
 		{
 			this.attack = attack;
 			ordered = target;
@@ -102,6 +104,8 @@ namespace OpenRA.Mods.Pw.Activities
 				var direct = self.TraitOrDefault<PwOrderedArmament>();
 				if (direct is not PwCenterArmament)
 					orderedArmament = direct;
+
+				newWorkerOrder = onActor && self.Info.HasTraitInfo<PwWorkerSpacingInfo>();
 			}
 			else if (groupWise && !forceAttack && !hunting && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>())
 			{
@@ -115,6 +119,8 @@ namespace OpenRA.Mods.Pw.Activities
 					&& attack.GetMaximumRangeVersusTarget(target) < MeleeReach)
 					ChildHasPriority = false;
 			}
+			else if (automatic && !forceAttack && onActor)
+				initialAutoTarget = target;
 		}
 
 		internal bool ReachesBlockedTarget(CPos cell, WPos position)
@@ -301,10 +307,23 @@ namespace OpenRA.Mods.Pw.Activities
 					QueueChild(new Wait(PwTime.Ticks(2) - 1));
 			}
 
+			// A stationary worker already in contact prepares on the first full step.
+			if (newWorkerOrder && target == ordered && inRange && !closeGap && range < MeleeReach &&
+				contact is PwRectangleArmament { IsReloading: false } &&
+				(structure || target.Actor.TraitOrDefault<Mobile>() is { } stationary &&
+					!stationary.CurrentMovementTypes.HasMovementType(MovementType.Horizontal)))
+				QueueChild(new Wait(PwTime.TicksPerOriginal - 1));
+
+			// Check the original auto-target, leaving group substitutions and
+			// temporary interceptors on their own approach rules.
+			var automatic = mobileTarget && target == initialAutoTarget;
+			if (automatic && self.TraitOrDefault<PwRectangleArmament>() is { } rectangleReach && rectangleReach.HasApproachBounds(target))
+				contact = rectangleReach;
+
 			if (target == ordered && mobileTarget && armament == null && contact is PwRectangleArmament foot &&
 				self.TraitOrDefault<IPwApproach>() is { } walk)
 			{
-				QueueChild(new FootAttack(self, target, foot, walk, force, targetLineColor, checkInterval));
+				QueueChild(new FootAttack(self, target, foot, walk, force, targetLineColor, checkInterval, automatic));
 				return;
 			}
 
@@ -315,7 +334,8 @@ namespace OpenRA.Mods.Pw.Activities
 
 		// A victim can leave CHR contact while still inside the weapon's cell
 		// range. Check contact even when the player repeats the order.
-		sealed class FootAttack(Actor actor, in Target victim, PwRectangleArmament reach, IPwApproach stride, bool force, Color? color, int retryInterval)
+		sealed class FootAttack(Actor actor, in Target victim, PwRectangleArmament reach, IPwApproach stride,
+			bool force, Color? color, int retryInterval, bool automatic)
 			: Attack(actor, victim, true, force, color)
 		{
 			enum ApproachStep { Direct, Side, Finish, Path, Exhausted }
@@ -343,9 +363,9 @@ namespace OpenRA.Mods.Pw.Activities
 						QueueChild(walk);
 					else if (reach.FireDelay == 0)
 					{
-						// Going idle here would let AutoTarget reacquire the same enemy
-						// at cell range. Retry the path unless another order is waiting.
-						if (step == ApproachStep.Exhausted && WouldReacquire(self))
+						// Retry the path without repeatedly going idle and acquiring
+						// the same enemy. Let a better auto-target interrupt the wait.
+						if (step == ApproachStep.Exhausted && WouldReacquire(self) && !BetterTarget(self))
 						{
 							var remaining = retryInterval;
 							step = ApproachStep.Path;
@@ -360,6 +380,16 @@ namespace OpenRA.Mods.Pw.Activities
 				}
 
 				base.DoAttack(self, attack, armaments);
+			}
+
+			bool BetterTarget(Actor self)
+			{
+				if (!automatic)
+					return false;
+
+				var scanner = self.Trait<AutoTarget>();
+				var next = scanner.ScanForTarget(self, scanner.AllowMove, scanner.Info.AllowTurning, ignoreScanInterval: true);
+				return next.Type == TargetType.Actor && next.Actor != target.Actor;
 			}
 
 			bool WouldReacquire(Actor self) => self.CurrentActivity.NextActivity == null &&
@@ -580,6 +610,11 @@ namespace OpenRA.Mods.Pw.Activities
 
 		protected override void OnLastRun(Actor self)
 		{
+			// Only an immediate repeat on the same actor generation keeps the
+			// previous step. A wait or another order starts a new approach.
+			if (NextActivity is MeleeAttack { newWorkerOrder: true } next && engaged == next.ordered.Actor && ordered == next.ordered)
+				next.newWorkerOrder = false;
+
 			engaged = null;
 		}
 

@@ -34,7 +34,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) => new PwContactPush(init.Self, this);
 	}
 
-	public sealed partial class PwContactPush : ITick, INotifyCreated, INotifyRemovedFromWorld
+	public sealed partial class PwContactPush : ITick, INotifyCreated, INotifyRemovedFromWorld, INotifyBecomingIdle
 	{
 		const int Pixel = 32;
 		readonly Rectangle bounds;
