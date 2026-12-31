@@ -174,8 +174,10 @@ local function Win()
 		PwCampaign.Won()
 	end
 
-	-- The ending story, read out by the map's "outro" music track; the mission is won when it has been told (or after
-	-- two minutes, should the music not play).
+	-- Campaign maps remove ConquestVictoryConditions, so the script plays the result cues.
+	Media.PlaySpeechNotification(Human, "Win")
+
+	-- Leave room for the longest outro (Primitive 12 runs for over 137 seconds).
 	local function Complete()
 		if not Human.IsObjectiveCompleted(Objective) then
 			Human.MarkCompletedObjective(Objective)
@@ -183,14 +185,17 @@ local function Win()
 		end
 	end
 
-	if Mission.Ending then
-		Media.DisplayMessage(Message(Mission.Ending), "")
-	end
+	-- Stock plays the victory cue (4.86 seconds) before the ending narration.
+	Trigger.AfterDelay(DateTime.Seconds(5), function()
+		if Mission.Ending then
+			Media.DisplayMessage(Message(Mission.Ending), "")
+		end
 
-	-- Audio completion depends on the local device. Record it before changing synchronized state.
-	PwCampaign.BeginOutro(Human, Objective)
-	Media.PlayMusic("outro", function() PwCampaign.OutroFinished(Human) end)
-	Trigger.AfterDelay(DateTime.Minutes(2), Complete)
+		-- Audio completion depends on the local device. Record it before changing synchronized state.
+		PwCampaign.BeginOutro(Human, Objective)
+		Media.PlayMusic("outro", function() PwCampaign.OutroFinished(Human) end)
+		Trigger.AfterDelay(DateTime.Minutes(4), Complete)
+	end)
 end
 
 local function Lose()
@@ -199,6 +204,7 @@ local function Lose()
 	end
 
 	Ended = true
+	Media.PlaySpeechNotification(Human, "Lose")
 	Human.MarkFailedObjective(Objective)
 	EndHeadless(false)
 end

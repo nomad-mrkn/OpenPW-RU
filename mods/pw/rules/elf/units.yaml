@@ -34,6 +34,7 @@ elf-wizard:
 		# Ten original ticks from casting state to eligibility for the next global repair pulse.
 		RepairStartDelay: 20
 		WorkCondition: building
+		ConstructionSound: ui-21.wav
 	Buildable:
 		Description: description-elf-wizard
 		Queue: elf-heaven

@@ -111,6 +111,27 @@ def test_research_dispatch_mapping():
     assert bindings == {race: f"ui-{i}.wav" for i, race in enumerate(RACES, start=29)}
 
 
+def test_campaign_and_wizard_sound_routes():
+    notifications = (ROOT / "mods/pw/notifications/pw.yaml").read_text()
+    script = (ROOT / "mods/pw/scripts/campaign.lua").read_text()
+    assert "DisablePrefixes: Win, Lose" in notifications
+    assert "Win: ui-06" in notifications and "Lose: ui-07" in notifications
+    assert script.index('Media.PlaySpeechNotification(Human, "Win")') < script.index(
+        'Media.PlayMusic("outro"'
+    )
+    assert script.index('Media.PlaySpeechNotification(Human, "Lose")') < script.index(
+        "Human.MarkFailedObjective(Objective)"
+    )
+
+    elf = (ROOT / "mods/pw/rules/elf/units.yaml").read_text()
+    wizard = elf.split("elf-wizard:\n")[1].split("\n\n")[0]
+    assert "\t\tConstructionSound: ui-21.wav" in wizard
+    ru = archive("OPW29_RU_SOURCE", "Jw2_05.trc")
+    en = archive("OPW29_EN_SOURCE", "Jw2_05.trc")
+    for index in (6, 7, 21):
+        assert pcm(member(ru, index)[1]) == pcm(member(en, index)[1])
+
+
 def test_reference_global_clips():
     ru = archive("OPW29_RU_SOURCE", "Jw2_05.trc")
     en = archive("OPW29_EN_SOURCE", "Jw2_05.trc")
