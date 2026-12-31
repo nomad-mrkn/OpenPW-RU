@@ -1,0 +1,85 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Campaign Story Items
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 88,88
+
+Bounds: 1,1,86,86
+
+Visibility: MissionSelector
+
+Categories: Test
+
+FluentMessages: map.ftl
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: Random
+		Enemies: Multi0, Human, Ally, Enemy
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		NonCombatant: True
+		Faction: primitive
+	PlayerReference@Human:
+		Name: Human
+		LockFaction: True
+		Faction: primitive
+		Enemies: Creeps, Enemy
+	PlayerReference@Ally:
+		Name: Ally
+		LockFaction: True
+		Faction: primitive
+		Allies: Human
+		Enemies: Creeps, Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		LockFaction: True
+		Faction: primitive
+		Enemies: Human, Ally, Creeps
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 2,2
+	HumanKeeper: primitive-buildman
+		Owner: Human
+		Location: 40,40
+
+Rules: pw|rules/campaign.yaml
+	player:
+		# Fog off and the map explored: the tests check rules, not visibility.
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		# The script decides victory and defeat (scripts/campaign.lua).
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			# Load order under FrozenSet here is campaign, mission, run, test; run keeps campaign's Tick and test wraps it.
+			Scripts: pw|scripts/campaign.lua, mission.lua, campaign-items-run.lua, campaign-items-test.lua
+		# 5x speed: the test runs in a few seconds.
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
+			# Every unit counts towards losing (scripts/campaign.lua), as in the converted campaign maps.
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False

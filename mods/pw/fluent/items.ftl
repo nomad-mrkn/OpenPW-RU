@@ -10,4 +10,4 @@ actor-primitive-item-venom-arrow =
     .name = Soldier's Venom Arrow
 
 actor-primitive-item-spear-of-justice =
-    .name = Knight's Spear of Justice
+    .name = Knight'spear of Justice

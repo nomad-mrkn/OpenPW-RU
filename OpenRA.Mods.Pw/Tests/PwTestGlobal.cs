@@ -115,6 +115,13 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("The berry count shown by the world tooltip for a visible bush.")]
 		public string BerryTooltip(Actor bush) => ((IProvideTooltipInfo)bush.Trait<BerryBush>()).TooltipText;
 
+		[Desc("The resolved tooltip name of an actor type in the current language.")]
+		public string Tooltip(Actor actor)
+		{
+			var tooltip = actor.Info.TraitInfoOrDefault<TooltipInfo>();
+			return tooltip == null ? "" : FluentProvider.GetMessage(tooltip.Name);
+		}
+
 		[Desc("Set the berries left in a bush, up to its starting stock.")]
 		public void SetBerries(Actor bush, int amount) => bush.Trait<BerryBush>().SetRemaining(amount);
 
@@ -134,6 +141,11 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Every unit a building's own training queue offers, prerequisites aside, comma separated.")]
 		public string Trainable(Actor producer) =>
 			string.Join(",", producer.TraitsImplementing<ProductionQueue>().SelectMany(q => q.AllItems()).Select(a => a.Name));
+
+		[Desc("Every unit a building's queue offers, in the command panel's BuildPaletteOrder, comma separated.")]
+		public string TrainableOrdered(Actor producer) =>
+			string.Join(",", producer.TraitsImplementing<ProductionQueue>().SelectMany(q => q.AllItems())
+				.OrderBy(a => a.TraitInfoOrDefault<BuildableInfo>()?.BuildPaletteOrder ?? 9999).Select(a => a.Name));
 
 		[Desc("Select one actor, as a click would.")]
 		public void Select(Actor actor) => actor.World.Selection.Combine(actor.World, new[] { actor }, false, true);
