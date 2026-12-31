@@ -101,11 +101,10 @@ local function SpellTables()
     CheckRule("elf-manaspread", "PwSpell@METEOR", "TargetMask", 31, "Meteo")
     CheckStr("elf-manaspread", "PwSpell@METEOR", "CastSequence", "cast", "Meteo")
     CheckStr("elf-manaspread", "PwSpell@METEOR", "KillsCaster", "True", "Meteo")
-    -- Record 10: Resurrect (mana 80, 50% health and mana, 20 px body search, mask 29).
+    -- Record 10: Resurrect (mana 80, 50% health and mana, .chr 0x360 collision hit test, mask 29).
     CheckRule("elf-angelelf", "PwSpell@RESURRECT", "ManaCost", 80, "Resurrect")
     CheckRule("elf-angelelf", "PwSpell@RESURRECT", "ResurrectHealth", 50, "Resurrect")
     CheckRule("elf-angelelf", "PwSpell@RESURRECT", "ResurrectMana", 50, "Resurrect")
-    CheckRule("elf-angelelf", "PwSpell@RESURRECT", "Radius", 20 * 32, "Resurrect")
     CheckRule("elf-angelelf", "PwSpell@RESURRECT", "TargetMask", 29, "Resurrect")
     CheckStr("elf-angelelf", "PwSpell@RESURRECT", "CastSequence", "cast", "Resurrect")
     -- Record 11: Stone curse (85 KP, level 1, 66 ticks, hit frame 4, mask 29).
@@ -376,23 +375,28 @@ local function DropStoneQuakeTest()
     end)
 
     local warlock = Actor.Create("demon-warlock", true, { Owner = me, Location = At(14, 22) })
+    -- Uncast control at the health left by Quake's 150 KP cost: both share PwRegenerates ticks.
+    local control = Actor.Create("demon-warlock", true, { Owner = me, Location = At(30, 22) })
     local house = Actor.Create("primitive-house", true, { Owner = enemy, Location = At(20, 24) })
     local ground = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(18, 22) })
     local hover = Actor.Create("demon-warlock", true, { Owner = enemy, Location = At(18, 23) })
     local qair = Actor.Create("demon-deatheye", true, { Owner = enemy, Location = At(17, 22) })
-    Hold(warlock); Hold(ground); Hold(hover)
+    Hold(warlock); Hold(control); Hold(ground); Hold(hover)
     Later(2, function()
         WaitFor("the Quake air target takes off", 100, function() return IsAirborne(qair) end, function(ok)
             if not ok then return end
             PwTest.GiveLevels(warlock, 1)
             local houseHealth = house.Health
+            control.Health = 50
             PwTest.CastAt(warlock, "quake", At(18, 22))
             WaitFor("Quake shakes the ground and building", 150, function()
                 return house.Health == houseHealth - 300 and ground.IsDead
             end, function(hit)
                 if not hit then return end
-                Check(warlock.Health == 50 + 160 * 25 / 100,
-                    "Quake costs 150 KP and the killed BuildMan gives 25% of 160 back (" .. warlock.Health .. ")")
+                local killPoints = 160 * 25 / 100
+                Check(warlock.Health - control.Health == killPoints and control.Health >= 50,
+                    "Quake costs 150 KP and the killed Powerman gives 25% of 160 back (" .. warlock.Health ..
+                    " vs control " .. control.Health .. ")")
                 Check(hover.Health == hover.MaxHealth, "Quake skips hovering units (mask 19)")
                 Check(qair.Health == qair.MaxHealth, "Quake skips air units (mask 19)")
             end)
@@ -489,16 +493,20 @@ end
 
 local function NoxiousGasTest()
     local caster = Actor.Create("demon-warlock", true, { Owner = me, Location = At(26, 52) })
+    -- Uncast control at the health left by Noxious gas's 120 KP cost: both share PwRegenerates ticks.
+    local control = Actor.Create("demon-warlock", true, { Owner = me, Location = At(26, 58) })
     local chief = Actor.Create("primitive-chief", true, { Owner = enemy, Location = At(31, 52) })
     local house = Actor.Create("primitive-house", true, { Owner = enemy, Location = At(33, 52) })
-    Hold(caster); Hold(chief)
+    Hold(caster); Hold(control); Hold(chief)
     Later(2, function()
+        control.Health = 80
         PwTest.CastAt(caster, "noxious-gas", At(31, 52))
         WaitFor("Noxious gas starts hurting the living target", 80, function()
             return chief.Health < 700
         end, function(ok)
             if not ok then return end
-            Check(caster.Health == 80, "Noxious gas costs 120 KP")
+            Check(caster.Health == control.Health and control.Health >= 80,
+                "Noxious gas costs 120 KP (" .. caster.Health .. " vs control " .. control.Health .. ")")
             local firstHit = DateTime.GameTime
             WaitFor("Noxious gas lasts 144 original ticks", 300, function()
                 return DateTime.GameTime >= firstHit + PwTime.Ticks(150)
@@ -513,15 +521,19 @@ end
 
 local function SuicideTest()
     local caster = Actor.Create("demon-warlock", true, { Owner = me, Location = At(40, 52) })
+    -- Uncast control at the health left by the rejected 1 KP cost: both share PwRegenerates ticks.
+    local control = Actor.Create("demon-warlock", true, { Owner = me, Location = At(36, 58) })
     local foe = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(42, 52) })
     local hover = Actor.Create("demon-warlock", true, { Owner = enemy, Location = At(43, 52) })
     local ally = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(41, 53) })
-    Hold(caster); Hold(foe); Hold(hover); Hold(ally)
+    Hold(caster); Hold(control); Hold(foe); Hold(hover); Hold(ally)
     Later(2, function()
         caster.Health = 1
+        control.Health = 1
         PwTest.CastSelf(caster, "suicide")
         Later(8, function()
-            Check(not caster.IsDead and caster.Health == 1, "Suicide needs more KP than its 1 cost")
+            Check(not caster.IsDead and caster.Health == control.Health and control.Health >= 1,
+                "Suicide needs more KP than its 1 cost (" .. caster.Health .. " vs control " .. control.Health .. ")")
             caster.Health = 2
             PwTest.CastSelf(caster, "suicide")
             WaitFor("Suicide kills the caster", 60, function() return caster.IsDead end, function(ok)
@@ -711,6 +723,58 @@ local function ResurrectTest()
     end)
 end
 
+local function ResurrectCollisionTest()
+    -- Resurrect hit-tests the dead unit's .chr 0x360 collision rectangle (RedElf -12,-33,28,49; Pw.exe 0x475104),
+    -- not the removed 20 px (0c640) search radius.
+    local hitCaster = Actor.Create("elf-angelelf", true, { Owner = me, Location = At(60, 28) })
+    local hitCell = At(64, 28)
+    local hitTarget = Actor.Create("elf-redelf", true, { Owner = enemy, Location = hitCell })
+    local missCaster = Actor.Create("elf-angelelf", true, { Owner = me, Location = At(68, 28) })
+    local missCell = At(72, 28)
+    local missTarget = Actor.Create("elf-redelf", true, { Owner = enemy, Location = missCell })
+    Hold(hitCaster); Hold(hitTarget); Hold(missCaster); Hold(missTarget)
+
+    local function RaisedAt(cell)
+        return Utils.Where(me.GetActorsByType("elf-redelf"),
+            function(a) return not a.IsDead and a.IsInWorld and a.Location == cell end)[1]
+    end
+
+    Later(2, function()
+        hitTarget.Kill()
+        missTarget.Kill()
+        WaitFor("both RedElf bodies are open", 10, function()
+            return PwTest.Bodies(me, hitCell) == 1 and PwTest.Bodies(me, missCell) == 1
+        end, function(ok)
+            if not ok then return end
+            PwTest.SetMana(hitCaster, 100)
+            local hitBefore = PwTest.Mana(hitCaster)
+            -- dy = -25 original pixels: inside the rectangle's top -33, beyond the old 20 px circle.
+            PwTest.CastAtPixel(hitCaster, "resurrect", hitCell, 0, -25)
+            WaitFor("Resurrect hits inside the .chr collision rectangle beyond 20 px", 120, function()
+                return RaisedAt(hitCell) ~= nil
+            end, function(hit)
+                if not hit then return end
+                local risen = RaisedAt(hitCell)
+                Check(risen ~= nil and risen.Owner == me, "the body inside .chr 0x360 rises as the caster's")
+                Check(PwTest.Mana(hitCaster) <= hitBefore - 80 + ManaRegenSlack,
+                    "a rectangle hit costs 80 mana (" .. PwTest.Mana(hitCaster) .. " left)")
+            end)
+
+            PwTest.SetMana(missCaster, 100)
+            local missBefore = PwTest.Mana(missCaster)
+            -- dx = +17 original pixels: outside the rectangle's right +16, inside the old 20 px circle.
+            PwTest.CastAtPixel(missCaster, "resurrect", missCell, 17, 0)
+            Later(30, function()
+                Check(RaisedAt(missCell) == nil,
+                    "a click outside .chr 0x360 inside the old 20 px radius does not raise it")
+                Check(PwTest.Bodies(me, missCell) == 1, "the missed body stays open")
+                Check(PwTest.Mana(missCaster) >= missBefore,
+                    "a rectangle miss costs no mana (" .. PwTest.Mana(missCaster) .. ")")
+            end)
+        end)
+    end)
+end
+
 local function MeteorTest()
     PwTest.CompleteUpgrade(me, "elf-upgrade-meteor-manaspread-1")
     local spread = Actor.Create("elf-manaspread", true, { Owner = me, Location = At(54, 16) })
@@ -730,27 +794,32 @@ end
 
 local function KPRejectionTest()
     local q = Actor.Create("demon-warlock", true, { Owner = me, Location = At(70, 58) })
+    -- Uncast controls share PwRegenerates ticks, so only an accepted cast would change the health difference.
+    local qControl = Actor.Create("demon-warlock", true, { Owner = me, Location = At(60, 58) })
     local h = Actor.Create("primitive-house", true, { Owner = enemy, Location = At(73, 60) })
-    Hold(q)
+    Hold(q); Hold(qControl)
     Later(2, function()
         PwTest.GiveLevels(q, 1)
         q.Health = 150
+        qControl.Health = 150
         PwTest.CastAt(q, "quake", At(73, 60))
         Later(20, function()
-            Check(q.Health == 150 and h.Health == h.MaxHealth,
-                "Quake needs more KP than its 150 cost")
+            Check(q.Health == qControl.Health and h.Health == h.MaxHealth,
+                "Quake needs more KP than its 150 cost (" .. q.Health .. " vs control " .. qControl.Health .. ")")
         end)
     end)
 
     local n = Actor.Create("demon-warlock", true, { Owner = me, Location = At(70, 64) })
+    local nControl = Actor.Create("demon-warlock", true, { Owner = me, Location = At(60, 64) })
     local v = Actor.Create("primitive-buildman", true, { Owner = enemy, Location = At(73, 64) })
-    Hold(n); Hold(v)
+    Hold(n); Hold(nControl); Hold(v)
     Later(2, function()
         n.Health = 120
+        nControl.Health = 120
         PwTest.CastAt(n, "noxious-gas", At(73, 64))
         Later(20, function()
-            Check(n.Health == 120 and v.Health == v.MaxHealth,
-                "Noxious gas needs more KP than its 120 cost")
+            Check(n.Health == nControl.Health and v.Health == v.MaxHealth,
+                "Noxious gas needs more KP than its 120 cost (" .. n.Health .. " vs control " .. nControl.Health .. ")")
         end)
     end)
 
@@ -892,6 +961,7 @@ WorldLoaded = function()
     Later(5, KillPointsTest)
     Later(5, FakeTest)
     Later(5, ResurrectTest)
+    Later(5, ResurrectCollisionTest)
     Later(5, MeteorTest)
     Later(5, PauseAndPoisonTest)
     Later(60, KPRejectionTest)
