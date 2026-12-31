@@ -1,0 +1,55 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Spells
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 88,88
+
+Bounds: 1,1,86,86
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		Faction: primitive
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: demon
+		Enemies: Multi0
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Multi0
+		Location: 4,4
+
+Rules:
+	player:
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: testlib.lua, test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true

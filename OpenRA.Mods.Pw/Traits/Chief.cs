@@ -297,6 +297,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public readonly string Sound = "spell-fall-out-0.wav";
 
+		[Desc("Caster art and sequence played when Fall out is cast (record 0's 11 caster frames).")]
+		public readonly string CastImage = "spell-fall-out";
+
+		[SequenceReference(nameof(CastImage))]
+		public readonly string CastSequence = "cast";
+
 		[VoiceReference]
 		public readonly string Voice = "Action";
 

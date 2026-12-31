@@ -325,6 +325,7 @@ tyrano-eggthrower:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
+	-PwLiving:
 	PwHunter:
 		Radius: 12c0
 	Passenger:

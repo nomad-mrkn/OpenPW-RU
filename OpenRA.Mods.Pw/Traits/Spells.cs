@@ -39,6 +39,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public readonly PwSpellTarget Target = PwSpellTarget.Ground;
 
+		[Desc("Target movement classes it can hit (record 0x154): 1 ground, 2 buildings/structures, 4 hovering units, 8 air.")]
+		public readonly int TargetMask = 31;
+
 		[Desc("Whose units it can be aimed at (Target: Unit).")]
 		public readonly PlayerRelationship TargetRelationships = PlayerRelationship.Enemy | PlayerRelationship.Neutral;
 
@@ -217,9 +220,21 @@ namespace OpenRA.Mods.Pw.Traits
 		public bool IsReady(Actor self) => IsUnlocked(self) && !IsTraitDisabled && !IsTraitPaused && self.Trait<IHealth>().HP > Info.Cost
 			&& (Info.ManaCost + Info.ManaPerStep == 0 || (self.TraitOrDefault<PwMana>()?.Mana ?? 0) >= Math.Max(Info.ManaCost, Info.ManaPerStep));
 
+		public bool TargetAllowed(Actor target)
+		{
+			var types = target.GetEnabledTargetTypes();
+			if (types.Contains("Structure"))
+				return (Info.TargetMask & 2) != 0;
+			if (types.Contains("Air"))
+				return (Info.TargetMask & 8) != 0;
+			if (types.Contains("Hover"))
+				return (Info.TargetMask & 4) != 0;
+			return (Info.TargetMask & 1) != 0;
+		}
+
 		public bool CanTarget(Actor self, Actor target) =>
 			target != null && !target.IsDead && target.IsInWorld && target.Info.HasTraitInfo<IHealthInfo>()
-			&& !target.Info.HasTraitInfo<BuildingInfo>() && Info.TargetRelationships.HasRelationship(self.Owner.RelationshipWith(target.Owner));
+			&& TargetAllowed(target) && Info.TargetRelationships.HasRelationship(self.Owner.RelationshipWith(target.Owner));
 
 		static int Power(Actor self, int value) => value + value * (self.TraitOrDefault<PwLevels>()?.SpellPower ?? 0) / 100;
 
@@ -329,28 +344,45 @@ namespace OpenRA.Mods.Pw.Traits
 			if (Info.Sound != null && heard && (!Info.SoundOnce || sound == null || sound.Complete))
 				sound = Game.Sound.Play(SoundType.World, Info.Sound, pos, Info.SoundVolume);
 
-			if (Info.Image != null && Info.PortalTicks == 0)
+			if (Info.Image != null)
 			{
 				if (Info.CastSequence != null)
 					world.AddFrameEndTask(w => w.Add(new PwSpriteEffect(w, Info.Image, Info.CastSequence, self.CenterPosition, self, maximum: true, casting: true)));
 
-				ShowEffect(world, victim, pos);
-
-				// Looped for EffectTicks: again each time the art ends.
-				var sequence = world.Map.Sequences.GetSequence(Info.Image, Info.EffectSequence);
-				var length = Math.Max(1, sequence.Length * sequence.Tick / 40);
-				for (var t = length; t < Info.EffectTicks; t += length)
+				if (Info.PortalTicks == 0)
 				{
-					var delay = t;
-					world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(delay, () => ShowEffect(w, victim, pos))));
+					ShowEffect(world, victim, pos);
+
+					// Looped for EffectTicks: again each time the art ends.
+					var sequence = world.Map.Sequences.GetSequence(Info.Image, Info.EffectSequence);
+					var length = Math.Max(1, sequence.Length * sequence.Tick / 40);
+					for (var t = length; t < Info.EffectTicks; t += length)
+					{
+						var delay = t;
+						world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(delay, () => ShowEffect(w, victim, pos))));
+					}
 				}
 			}
 
 			if (victim != null && Info.PetrifyTicks > 0)
 			{
-				var stone = victim.TraitsImplementing<ExternalCondition>()
-					.FirstOrDefault(c => c.Info.Condition == Info.PetrifyCondition && c.CanGrantCondition(self));
-				stone?.GrantCondition(victim, self, Power(self, Info.PetrifyTicks));
+				var ticks = Power(self, Info.PetrifyTicks);
+				void Petrify()
+				{
+					if (victim.IsDead || !victim.IsInWorld)
+						return;
+
+					var stone = victim.TraitsImplementing<ExternalCondition>()
+						.FirstOrDefault(c => c.Info.Condition == Info.PetrifyCondition && c.CanGrantCondition(self));
+					// ExternalCondition keeps the expiry tick active too; subtract one for the exact duration.
+					stone?.GrantCondition(victim, self, Math.Max(1, ticks - 1));
+				}
+
+				// The petrified flag and stone counter start on the effect's hit frame (record 0x8bc).
+				if (Info.Delay == 0)
+					Petrify();
+				else
+					world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(Info.Delay, Petrify)));
 			}
 
 			if (Info.Shield > 0)
@@ -430,6 +462,7 @@ namespace OpenRA.Mods.Pw.Traits
 			return self.World.FindActorsInCircle(pos, Info.Radius)
 				.Where(a => !a.IsDead && a.IsInWorld && a.TraitOrDefault<IHealth>() != null
 					&& (!Info.LivingOnly || a.Info.HasTraitInfo<PwLivingInfo>())
+					&& TargetAllowed(a)
 					&& Info.AffectsRelationships.HasRelationship(self.Owner.RelationshipWith(a.Owner)))
 				.ToList();
 		}

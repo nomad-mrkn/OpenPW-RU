@@ -9,8 +9,10 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Eluant;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
@@ -526,6 +528,22 @@ namespace OpenRA.Mods.Pw.Tests
 			return Number(traitInfo, field) ?? throw new LuaException($"Rule: {actorType} {trait} has no number {field}");
 		}
 
+		[Desc("A string field from the rules as the game loaded them, for a trait named as in Rule.")]
+		public string RuleString(string actorType, string trait, string field)
+		{
+			if (!Context.World.Map.Rules.Actors.TryGetValue(actorType, out var info))
+				throw new LuaException($"RuleString: no actor type {actorType}");
+
+			var at = trait.IndexOf('@');
+			var (name, instance) = at < 0 ? (trait, null) : (trait[..at], trait[(at + 1)..]);
+			var traitInfo = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == name + "Info"
+				&& (instance == null || t.InstanceName == instance))
+				?? throw new LuaException($"RuleString: {actorType} has no {trait}");
+			var value = traitInfo.GetType().GetField(field)?.GetValue(traitInfo)
+				?? throw new LuaException($"RuleString: {actorType} {trait} has no field {field}");
+			return value as string ?? value.ToString();
+		}
+
 		[Desc("As Rule, but the fallback when the actor has no such trait (armour on an actor without PwArmor: 0).")]
 		public int RuleOr(string actorType, string trait, string field, int fallback)
 		{
@@ -569,5 +587,44 @@ namespace OpenRA.Mods.Pw.Tests
 		public bool Tinted(Actor actor, string condition) =>
 			actor.TraitsImplementing<WithColoredOverlay>().Any(o => !o.IsTraitDisabled && o.Info.RequiresCondition != null
 				&& o.Info.RequiresCondition.Variables.Contains(condition));
+
+		static readonly FieldInfo ConditionCacheField = typeof(Actor).GetField("conditionCache",
+			BindingFlags.Instance | BindingFlags.NonPublic);
+
+		[Desc("Enabled target types of the actor, comma separated (Ground, Structure, Hover, Air, ...).")]
+		public string TargetTypes(Actor actor) => string.Join(",", actor.GetEnabledTargetTypes());
+
+		[Desc("Whether the actor currently has the named condition granted (any token alive).")]
+		public bool HasCondition(Actor actor, string condition) =>
+			ConditionCacheField?.GetValue(actor) is Dictionary<string, int> cache
+			&& cache.TryGetValue(condition, out var count) && count > 0;
+
+		[Desc("Grant an external condition on a unit for the given world ticks (the trait's duration convention).")]
+		public void ApplyCondition(Actor unit, string condition, int ticks)
+		{
+			var trait = unit.TraitsImplementing<ExternalCondition>()
+				.FirstOrDefault(c => c.Info.Condition == condition && c.CanGrantCondition(unit));
+			trait?.GrantCondition(unit, unit, ticks);
+		}
+
+		[Desc("Frames in a sequence of the loaded map sequences, or -1 when the sequence does not exist.")]
+		public int SequenceLength(string image, string sequence)
+		{
+			var sequences = Context.World.Map.Sequences;
+			if (!sequences.Images.Contains(image) || !sequences.Sequences(image).Contains(sequence))
+				return -1;
+
+			return sequences.GetSequence(image, sequence).Length;
+		}
+
+		[Desc("Tick length in ms of a sequence of the loaded map sequences, or -1 when the sequence does not exist.")]
+		public int SequenceTick(string image, string sequence)
+		{
+			var sequences = Context.World.Map.Sequences;
+			if (!sequences.Images.Contains(image) || !sequences.Sequences(image).Contains(sequence))
+				return -1;
+
+			return sequences.GetSequence(image, sequence).Tick;
+		}
 	}
 }

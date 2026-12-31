@@ -562,6 +562,7 @@ primitive-revolver:
 primitive-kalma:
 	Inherits: ^LivingFlyer
 	Inherits@race: ^Primitive
+	-PwLiving:
 	-Buildable:
 	# Its art has no death frames: killed, it is gone (a summon).
 	-WithDeathAnimation@ILLUSION:
