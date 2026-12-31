@@ -1,7 +1,7 @@
 -- Timings in original ticks (tickrate-plan.md): how long things take, measured in world ticks and divided by the world
 -- ticks in one original tick (PwTime.TicksPerOriginal). Each is checked against the value measured before the tick
 -- change (Baseline), within 3% or 2 original ticks. A missing baseline only prints the value.
--- Baselines from 2026-11-22 except the corrected approach and work timings below.
+-- Baselines from 2026-11-22 except the corrected approach, work and body timings below.
 Baseline = {
     ["cure heals 60 hp"] = 32,
     ["soldier walks 10 cells"] = 51,
@@ -20,7 +20,8 @@ Baseline = {
     ["buildman builds a house"] = 300,
     -- Includes the approach. The first through twentieth repair steps span 19 four-tick intervals.
     ["buildman repairs 100 hp"] = 92.5,
-    ["soldier body lies"] = 653,
+    -- OPW-47w: 14 ticks to fall + 320 on the ground. Measurement starts one tick after death.
+    ["soldier body lies"] = 14 + 320 - 1,
     ["velociraptor respawns"] = 2255,
 }
 
@@ -180,6 +181,7 @@ Body = function()
     Later(2, function()
         soldier.Kill()
         Later(1, function()
+            Check(PwTest.Bodies(me, CPos.New(2, 14)) == 1, "soldier enters the graveyard")
             Until("soldier body lies", 1000, function() return PwTest.Bodies(me, CPos.New(2, 14)) == 0 end)
         end)
     end)
