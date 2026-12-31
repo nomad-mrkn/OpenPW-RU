@@ -311,21 +311,41 @@ namespace OpenRA.Mods.Pw.Widgets
 		public override bool HandleMouseInput(MouseInput mi)
 		{
 			// Everything under it is out of reach while it shows.
-			if (mi.Event == MouseInputEvent.Up && Ready && (scores == null || continueButton.Contains(mi.Location)))
-				Close();
+			if (scores == null)
+			{
+				if (mi.Event == MouseInputEvent.Up && Ready)
+					Close();
+
+				return true;
+			}
+
+			// Capture only fresh presses on Continue. A release from the battle or the fade must not dismiss the table.
+			if (mi.Event == MouseInputEvent.Down && mi.Button == MouseButton.Left)
+			{
+				if (Ready && continueButton.Contains(mi.Location))
+					TakeMouseFocus(mi);
+				else
+					YieldMouseFocus(mi);
+			}
+			else if (mi.Event == MouseInputEvent.Up && HasMouseFocus)
+			{
+				YieldMouseFocus(mi);
+				if (mi.Button == MouseButton.Left && continueButton.Contains(mi.Location))
+					Close();
+			}
 
 			return true;
 		}
 
 		public override bool HandleKeyPress(KeyInput e)
 		{
-			if (e.Event == KeyInputEvent.Down && Ready && (e.Key == Keycode.ESCAPE || e.Key == Keycode.RETURN || e.Key == Keycode.SPACE))
-			{
-				Close();
-				return true;
-			}
+			if (e.Key is not (Keycode.ESCAPE or Keycode.RETURN or Keycode.SPACE))
+				return false;
 
-			return false;
+			if (e.Event == KeyInputEvent.Down && !e.IsRepeat && Ready)
+				Close();
+
+			return true;
 		}
 
 		void Close()

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -14,6 +15,7 @@ using OpenRA.Mods.Pw;
 using OpenRA.Mods.Pw.Effects;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Mods.Pw.Widgets;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
@@ -88,6 +90,82 @@ public static class StartupHook
 		var units = actors.Where(a => !a.Info.HasTraitInfo<BuildingInfo>() && a.Info.HasTraitInfo<IPositionableInfo>()).ToArray();
 		var total = buildings.Concat(units).Sum(a => (long)(a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0));
 		return [units.Length, 0, 0, buildings.Length, 0, 0, 0, total];
+	}
+
+	static void CheckInput(PwEndScreenWidget widget, bool table, Keycode? closeKey, MenuButtonWidget button, bool menuOpen)
+	{
+		var clicks = 0;
+		button.OnClick = () => clicks++;
+		widget.Tick();
+		Game.Renderer.BeginUI();
+		widget.Draw();
+		Game.Renderer.EndFrame(null);
+
+		void Check(bool handled, string action, bool closed = false)
+		{
+			if (!handled || widget.HasKeyboardFocus == closed || Ui.Root.Children.Contains(widget) == closed ||
+				clicks != (closed && !menuOpen ? 1 : 0) || (closed && widget.HasMouseFocus))
+				throw new InvalidOperationException($"{action}: handled={handled}, attached={Ui.Root.Children.Contains(widget)}, focus={widget.HasKeyboardFocus}, clicks={clicks}.");
+		}
+
+		Check(true, "Initial focus");
+		// Freeze the engine clock so even a slow host can exercise the exact 799/800 ms boundary.
+		var clock = (Stopwatch)typeof(Game).GetField("Stopwatch", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		var shownAt = typeof(PwEndScreenWidget).GetField("shownAt", Hidden);
+		clock.Stop();
+		try
+		{
+			void Age(int ms) => shownAt.SetValue(widget, Game.RunTime - ms);
+			Age(799);
+			if (closeKey is Keycode key)
+			{
+				bool Send(KeyInputEvent type, bool repeat = false) =>
+					Ui.HandleKeyPress(new KeyInput { Key = key, Event = type, IsRepeat = repeat });
+				Check(Send(KeyInputEvent.Down), $"Premature {key}");
+				Age(800);
+				Check(Send(KeyInputEvent.Down, true), $"Repeated {key}");
+				Check(Send(KeyInputEvent.Up), $"Released {key}");
+				Check(Send(KeyInputEvent.Down), $"Fresh {key}", true);
+				Console.WriteLine($"Input passed: {key}, 799 ms press, 800 ms repeat, release and fresh press, menuOpen={menuOpen}.");
+				return;
+			}
+
+			var rect = (Rectangle)typeof(PwEndScreenWidget).GetField("continueButton", Hidden).GetValue(widget);
+			var outside = new int2(4, 4);
+			var inside = table ? new int2(rect.X + rect.Width / 2, rect.Y + rect.Height / 2) : outside;
+			void Mouse(MouseInputEvent type, int2 point, MouseButton which = MouseButton.Left, bool closed = false) =>
+				Check(Ui.HandleInput(new MouseInput(type, which, point, default, Modifiers.None, 1)), $"{which} {type} at {point}", closed);
+
+			if (table)
+			{
+				Mouse(MouseInputEvent.Down, inside);
+				Age(800);
+				Mouse(MouseInputEvent.Up, inside);
+				Mouse(MouseInputEvent.Up, inside);
+				Mouse(MouseInputEvent.Down, outside);
+				Mouse(MouseInputEvent.Up, inside);
+				Mouse(MouseInputEvent.Down, inside);
+				Mouse(MouseInputEvent.Up, outside);
+				Mouse(MouseInputEvent.Up, inside);
+				foreach (var other in new[] { MouseButton.Right, MouseButton.Middle })
+				{
+					Mouse(MouseInputEvent.Down, inside, other);
+					Mouse(MouseInputEvent.Up, inside, other);
+					Mouse(MouseInputEvent.Down, inside);
+					Mouse(MouseInputEvent.Up, inside, other);
+					Mouse(MouseInputEvent.Up, inside);
+				}
+			}
+
+			Age(800);
+			Mouse(MouseInputEvent.Down, inside);
+			Mouse(MouseInputEvent.Up, inside, closed: true);
+			Console.WriteLine($"Input passed: {(table ? "Continue" : "click anywhere")}, menuOpen={menuOpen}.");
+		}
+		finally
+		{
+			clock.Start();
+		}
 	}
 
 	static void Probe()
@@ -180,21 +258,24 @@ public static class StartupHook
 
 					if (outcome == WinState.Won && rows[0].Name != local.ResolvedPlayerName)
 						throw new InvalidOperationException("The winner must lead the table.");
+					if (checkEvents && !rows.Select(r => r.Values[7]).SequenceEqual(ledger.Values.Select(v => v[7]).OrderDescending()))
+						throw new InvalidOperationException("Defeat rows must rank Primitive ahead of Demon by total score.");
 				}
-
-				Game.Renderer.BeginUI();
-				widget.Draw();
-				Game.Renderer.EndFrame(null);
 
 				// The engine can open the game-over menu before the player dismisses the table.
 				var open = outcome == WinState.Lost ? new ContainerWidget() : null;
 				if (open != null)
 					menu.AddChild(open);
-				var clicks = 0;
-				button.OnClick = () => clicks++;
-				typeof(PwEndScreenWidget).GetMethod("Close", Hidden).Invoke(widget, null);
-				if (Ui.Root.Children.Contains(widget) || !Game.IsCurrentWorld(world) ||
-					(open == null ? clicks != 1 : clicks != 0 || !menu.Children.Contains(open)))
+				if (events)
+					foreach (var closeKey in new[] { Keycode.RETURN, Keycode.SPACE, Keycode.ESCAPE })
+					{
+						CheckInput(widget, campaign, closeKey, button, open != null);
+						widget = new PwEndScreenWidget(world, collection, 0);
+						Ui.Root.AddChild(widget);
+					}
+
+				CheckInput(widget, campaign, null, button, open != null);
+				if (!Game.IsCurrentWorld(world) || (open != null && !menu.Children.Contains(open)))
 					throw new InvalidOperationException("Closing the screen must return to the in-game mission menu.");
 				if (open != null)
 					menu.RemoveChild(open);
