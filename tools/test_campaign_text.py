@@ -74,6 +74,7 @@ def make_campaign(
     story=(),
     player_races=None,
     action15_player=None,
+    transmission=None,
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
@@ -99,7 +100,9 @@ def make_campaign(
     action = trigger + 0x8A6
     script[trigger + 0x1BCE] = 1
     struct.pack_into("<I", script, action, 1)
-    opening = f"  [{speaker}] -\r\n  [{message}]  ".encode(encoding)
+    if transmission is None:
+        transmission = f"  [{speaker}] -\r\n  [{message}]  "
+    opening = transmission.encode(encoding)
     text = action + 0x58
     script[text : text + len(opening)] = opening
     script[text + len(opening) + 1] = ord("x")
@@ -198,6 +201,32 @@ def test_campaign_text_uses_source_edition(
     assert message not in script
     assert f"    {speaker}\n\n    {message}\n" in ftl.split("objective =", 1)[0]
     assert f"0: briefing-1.png|{speaker}\\n\\n{message}" in yaml
+
+
+@pytest.mark.parametrize(
+    "raw,speaker,body",
+    [
+        ("[Scout] - First\r\nSecond", "Scout", "First\n    Second"),
+        ("[Scout] -\r\nFirst\r\nSecond", "Scout", "First\n    Second"),
+        ("First\r\nLeft - right", None, "First\n    Left - right"),
+    ],
+)
+def test_campaign_separates_speaker_only_on_the_first_line(tmp_path, raw, speaker, body):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    make_campaign(source, "cp949", "Title", "Scout", "Sample", transmission=raw)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    mission = output / "maps/primitive-01"
+    ftl = (mission / "map.ftl").read_text(encoding="utf-8")
+    script = (mission / "mission.lua").read_text(encoding="utf-8")
+    if speaker is None:
+        assert "speaker-0 =" not in ftl
+        assert 'Speaker = nil, Text = "transmission-0",' in script
+    else:
+        assert f"speaker-0 =\n    {speaker}\n" in ftl
+        assert 'Speaker = "speaker-0", Text = "transmission-0",' in script
+    assert f"transmission-0 =\n    {body}\n" in ftl
 
 
 def test_campaign_uses_player_race_array_and_trigger_references(tmp_path):

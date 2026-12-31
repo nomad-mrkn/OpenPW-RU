@@ -880,8 +880,11 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		static (string Speaker, string Message) Transmission(string raw)
 		{
 			var text = string.Join("\n", Lines(raw).Select(Clean)).Trim();
-			var dash = text.IndexOf(" - ", StringComparison.Ordinal);
-			return dash > 0 && dash < 40 ? (text[..dash].Trim(), text[(dash + 3)..].Trim()) : ("", text);
+			// A speaker label may end the first line. Keep breaks inside the message.
+			var label = Regex.Match(text, @"\A(.{1,39}?) -[ \n]");
+			return label.Success
+				? (label.Groups[1].Value.Trim(), text[label.Length..].Trim())
+				: ("", text);
 		}
 
 		static string Clean(string text) => Regex.Replace(text.Replace("[", "").Replace("]", ""), @"\s+", " ").Trim();
