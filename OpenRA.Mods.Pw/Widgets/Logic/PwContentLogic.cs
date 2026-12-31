@@ -100,7 +100,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 		static bool IsInstalled() => File.Exists(Path.Combine(PwContent.Folder, PwContent.ManifestFile)) &&
 			File.Exists(Path.Combine(PwContent.Folder, "missions", "pw.yaml")) &&
-			File.Exists(Path.Combine(PwContent.Folder, Chrome.LevelBadgesFile));
+			File.Exists(Path.Combine(PwContent.Folder, Chrome.LevelBadgesFile)) &&
+			File.Exists(Path.Combine(PwContent.Folder, OptionControls.OutputFile));
 
 		public static void LoadUiLocale(IReadOnlyFileSystem fileSystem)
 		{

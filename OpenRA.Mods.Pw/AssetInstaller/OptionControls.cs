@@ -20,8 +20,11 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 	// so only the text-free controls are reusable: the left/right arrow buttons (frames 15-18), the slider
 	// track (frame 19) and the knob (frame 20). They become chrome/options-controls.png, referenced by
 	// mods/pw/chrome/chrome.yaml and the F10 speed panel layout.
+	// Only the shipped 2002 EN/RU Jw2_02 layout is validated (21 frames; 15-18 17x17, 19 97x17, 20 12x12);
+	// an absent member or another layout fails the chrome stage explicitly rather than writing a wrong sheet.
 	internal static class OptionControls
 	{
+		internal const string OutputFile = "chrome/options-controls.png";
 		const string Member = "P_option_men";
 		const int SheetWidth = 256;
 		const int SheetHeight = 32;
@@ -57,7 +60,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (frames[20].Width != KnobSize || frames[20].Height != KnobSize)
 				throw new InvalidOperationException($"{Member}: frame 20 is not {KnobSize}x{KnobSize}");
 
-			var palette = paletteBlock.At;
+			var paletteAt = paletteBlock.At;
 			var rgba = new byte[4 * SheetWidth * SheetHeight];
 			void Blit(ChrFile.Frame frame, int left, int top)
 			{
@@ -67,9 +70,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					{
 						var index = frame.Pixels[y * frame.Width + x];
 						var o = 4 * ((top + y) * SheetWidth + left + x);
-						var r = palette[4 * index];
-						var g = palette[4 * index + 1];
-						var b = palette[4 * index + 2];
+						var r = data[paletteAt + 4 * index];
+						var g = data[paletteAt + 4 * index + 1];
+						var b = data[paletteAt + 4 * index + 2];
 						var transparent = index == 0 || (r < 16 && g > 240 && b < 16);
 						rgba[o] = r;
 						rgba[o + 1] = g;
@@ -88,7 +91,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			Blit(frames[19], 128, 0);
 			Blit(frames[20], 226 + KnobPadding, KnobPadding);
 
-			c.WriteFile("chrome/options-controls.png", new Png(rgba, SpriteFrameType.Rgba32, SheetWidth, SheetHeight).Save());
+			c.WriteFile(OutputFile, new Png(rgba, SpriteFrameType.Rgba32, SheetWidth, SheetHeight).Save());
 		}
 	}
 }

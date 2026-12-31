@@ -318,7 +318,8 @@ pw-slider-thumb-pressed:
 	Inherits: pw-slider-thumb
 
 pw-slider-thumb-disabled:
-	Inherits: pw-slider-thumb
+	# Stock P_option_men only has one knob frame; keep the existing greyed disabled button treatment.
+	Inherits: button-disabled
 
 checkbox:
 	Inherits: button-pressed
