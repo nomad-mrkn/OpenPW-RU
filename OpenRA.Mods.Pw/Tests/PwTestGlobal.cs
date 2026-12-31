@@ -48,6 +48,15 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Elapsed wall-clock milliseconds, for testing real-time effects such as attack warning cooldowns.")]
 		public double WallTime => Game.RunTime;
 
+		[Desc("Whether a cell is visible to a player.")]
+		public bool IsVisible(Player player, CPos cell) => player.Shroud.IsVisible(cell);
+
+		[Desc("Whether a cell is explored by a player.")]
+		public bool IsExplored(Player player, CPos cell) => player.Shroud.IsExplored(cell);
+
+		[Desc("A player's win state name (Undefined, Won or Lost).")]
+		public string WinState(Player player) => player.WinState.ToString();
+
 		[Desc("Apply damage from a specified attacker, or the world if no attacker is given.")]
 		public void Damage(Actor victim, int amount, Actor attacker = null) =>
 			victim.InflictDamage(attacker ?? victim.World.WorldActor, new Damage(amount));

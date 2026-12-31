@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -26,6 +27,8 @@ namespace OpenRA.Mods.Pw.Scripting
 	[ScriptGlobal("PwCampaign")]
 	public class PwCampaignGlobal : ScriptGlobal
 	{
+		readonly Dictionary<Player, List<object>> revealSightKeys = new();
+
 		public PwCampaignGlobal(ScriptContext context)
 			: base(context) { }
 
@@ -55,7 +58,8 @@ namespace OpenRA.Mods.Pw.Scripting
 				PwBriefingLogic.DisplayTransmission(world, speaker, text, duration);
 		}
 
-		[Desc("Reveal the area around an actor to one player for the given number of world ticks.")]
+		[Desc("Reveal the area around an actor to one player. A positive duration is in world ticks; zero keeps the",
+			"reveal until EndRevealSight.")]
 		public void RevealSight(Player player, Actor source, int duration)
 		{
 			var map = Context.World.Map;
@@ -63,7 +67,26 @@ namespace OpenRA.Mods.Pw.Scripting
 			var cells = Shroud.ProjectedCellsInRange(map, source.Location, sight.Range, sight.MaxHeightDelta).ToArray();
 			var key = new object();
 			player.Shroud.AddSource(key, Shroud.SourceType.Visibility, cells);
-			Context.World.AddFrameEndTask(w => w.Add(new DelayedAction(duration, () => player.Shroud.RemoveSource(key))));
+			if (duration > 0)
+			{
+				Context.World.AddFrameEndTask(w => w.Add(new DelayedAction(duration, () => player.Shroud.RemoveSource(key))));
+				return;
+			}
+
+			if (!revealSightKeys.TryGetValue(player, out var keys))
+				revealSightKeys[player] = keys = [];
+			keys.Add(key);
+		}
+
+		[Desc("Remove the scripted reveals without a duration.")]
+		public void EndRevealSight(Player player)
+		{
+			if (player == null || !revealSightKeys.TryGetValue(player, out var keys))
+				return;
+
+			foreach (var key in keys)
+				player.Shroud.RemoveSource(key);
+			keys.Clear();
 		}
 
 		[Desc("Return the starting berries selected for the human player, or the scenario's starting amount.")]

@@ -8,7 +8,8 @@
     "battle-primitive-elf": 310000,
     "battle-tyrano-demon": 310000,
     "battle-tyrano-elf": 310000,
-    "battle-demon-elf": 310000
+    "battle-demon-elf": 310000,
+    "campaign-triggers-test": 5000
   },
   "timeout_seconds": {
     "event-announcements-test": 90,
@@ -19,7 +20,8 @@
     "battle-primitive-elf": 3600,
     "battle-tyrano-demon": 3600,
     "battle-tyrano-elf": 3600,
-    "battle-demon-elf": 3600
+    "battle-demon-elf": 3600,
+    "campaign-triggers-test": 180
   },
   "default_timeout_seconds": 300
 }

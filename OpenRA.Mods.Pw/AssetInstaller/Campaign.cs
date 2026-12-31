@@ -47,6 +47,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		const int ObjectivesAction = 13;
 		const int ChangeTypeAction = 19;
 
+		// P_PLAYE +0xa4: each player's race (0 Primitive, 1 Elf, 2 Tyrano, 3 Demon).
+		static readonly string[] RaceNames = { "primitive", "elf", "tyrano", "demon" };
+
 		// The scenarios converted so far: prefix (race letter and number, as the archive names them) and map folder.
 		static readonly (string Prefix, string Folder)[] Missions =
 		{
@@ -242,11 +245,22 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (units.Count < all.Count)
 				c.Warnings.Add($"campaign {prefix}: left out {all.Count - units.Count} units of types the mod does not have yet");
 
-			// The players: the local one (P_PLAYE +0) and every one that owns something, by the race most of it belongs to.
+			// The players: the local one (P_PLAYE +0), every one that owns something, and every player a trigger can
+			// address (E02's action 19 hands units to player 2, who starts with none). The race is P_PLAYE +0xa4.
 			var human = BitConverter.ToInt32(playe, 0);
-			var owners = units.Where(u => u.Owner < Players).Select(u => u.Owner).Append(human).Distinct().Order().ToList();
-			var races = owners.ToDictionary(o => o, o => units.Where(u => u.Owner == o && Units.Race(u.Type) != "wild")
-				.GroupBy(u => Units.Race(u.Type)).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? "primitive");
+			if (human < 0 || human >= Players)
+				throw new InvalidDataException($"campaign {prefix}: invalid local player {human}");
+
+			var owners = units.Where(u => u.Owner < Players).Select(u => u.Owner)
+				.Concat(ReferencedPlayers(script)).Append(human).Distinct().Order().ToList();
+			var races = owners.ToDictionary(o => o, o =>
+			{
+				var race = BitConverter.ToInt32(playe, 0xa4 + 4 * o);
+				if (race < 0 || race >= RaceNames.Length)
+					throw new InvalidDataException($"campaign {prefix}: invalid race {race} for player {o}");
+
+				return RaceNames[race];
+			});
 			var names = new Dictionary<int, string>();
 			foreach (var o in owners)
 			{
@@ -537,6 +551,36 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			return plan;
+		}
+
+		// Players addressed by an in-use trigger action: 6 gives units to a5, 15 sets a1's resources, and 19 changes
+		// the owner a4 to a5. Only known player arguments count; other stale fields in the trigger are ignored.
+		static HashSet<int> ReferencedPlayers(byte[] script)
+		{
+			var players = new HashSet<int>();
+			var count = script.Length > MoreTriggersAt ? 256 : 32;
+			for (var i = 0; i < count; i++)
+			{
+				var t = i < 32 ? 4 + i * TriggerSize : MoreTriggersAt + (i - 32) * TriggerSize;
+				if (script[t + 0x1bce] == 0)
+					continue;
+
+				var action = t + 0x8a6;
+				var type = BitConverter.ToInt32(script, action);
+				int Arg(int offset) => BitConverter.ToInt32(script, action + offset);
+				if (type == 6)
+					players.Add(Arg(0x958));
+				else if (type == 15)
+					players.Add(Arg(8));
+				else if (type == ChangeTypeAction)
+				{
+					players.Add(Arg(0x704));
+					players.Add(Arg(0x958));
+				}
+			}
+
+			players.RemoveWhere(p => p < 0 || p >= Players);
+			return players;
 		}
 
 		// The placed unit slots in any of the script's teams.

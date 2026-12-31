@@ -17,7 +17,9 @@
 
 local Border = 1
 local Now = 0
-local Done, FiredAt, ShowUntil = { }, { }, { }
+local Done, FiredAt = { }, { }
+local MessageTrigger, MessageAge, MessageLastTick
+local Moving = { }
 local TeamTimers = { }
 local Counter = 0
 local VictoryPending = false
@@ -139,6 +141,20 @@ local function Command(actors, location)
 	end
 end
 
+local function Move(actors, location)
+	local x, y = Centre(location)
+	if not x then
+		return
+	end
+
+	for _, actor in ipairs(actors) do
+		if actor.HasProperty("Move") then
+			actor.Stop()
+			actor.Move(ToCell(x, y), 2)
+		end
+	end
+end
+
 local function Warp(actors, dx, dy)
 	for _, actor in ipairs(actors) do
 		local x, y = Pixel(actor)
@@ -179,8 +195,8 @@ local function Win()
 	local function Complete()
 		if not Human.IsObjectiveCompleted(Objective) then
 			Human.MarkCompletedObjective(Objective)
-			EndHeadless(true)
 		end
+		EndHeadless(true)
 	end
 
 	if Mission.Ending then
@@ -236,15 +252,27 @@ local Conditions = {
 	[17] = function(a) return #Team(a[1]) == 0 end,
 	[18] = function(a) return #Team(a[2]) <= a[1] end,
 	[19] = function() return VictoryPending end,
-	[20] = function(a) return Done[a[1]] == true and Now - FiredAt[a[1]] >= a[2] end,
+	[20] = function(a) return Done[a[1]] == true and Now - (FiredAt[a[1]] or 0) >= a[2] end,
 	[21] = function(a) return Counter == a[1] end,
 }
 
 -- Each returns true while its trigger has to keep running.
 local Actions = {
-	[0] = function(a) Look(Centre(a[1])) end,
+	[0] = function(a)
+		PwCampaign.EndRevealSight(Human)
+		Look(Centre(a[1]))
+	end,
+	-- One message at a time (FUN_00405170 case 1): a new message marks the previous record done, and the current
+	-- record stays repeating until its age reaches the duration.
 	[1] = function(a, trigger, index)
-		if not ShowUntil[index] then
+		if MessageTrigger ~= index then
+			if MessageTrigger ~= nil and not Done[MessageTrigger] then
+				Done[MessageTrigger] = true
+				local previous = Mission.Triggers[MessageTrigger]
+				print("campaign: tick " .. Now .. ", trigger " .. MessageTrigger .. " (" .. previous.Name .. ") done")
+			end
+
+			MessageTrigger, MessageAge, MessageLastTick = index, 0, Now
 			local text = Message(trigger.Text)
 			-- Older maps flattened the line break after the opening salutation.
 			if PwCampaign.MissionId == "primitive-01" and trigger.Text == "transmission-0" and not string.find(text, "\n") then
@@ -252,10 +280,12 @@ local Actions = {
 			end
 
 			PwCampaign.DisplayTransmission(text, Message(trigger.Speaker), PwTime.Ticks(trigger.Duration))
-			ShowUntil[index] = Now + trigger.Duration
+		elseif MessageLastTick ~= Now then
+			MessageAge = MessageAge + 1
+			MessageLastTick = Now
 		end
 
-		return Now < ShowUntil[index]
+		return MessageAge < trigger.Duration
 	end,
 	-- Puts a ground object of type a2 - 1000 at location a3's centre (FUN_00462b10, the OBI pool): in the campaign, a story
 	-- item (Item.itm 18 the Sword of Jurrasic, 22 the Sorcerous of the Neuully; rules/campaign.yaml). The human's
@@ -315,7 +345,24 @@ local Actions = {
 			player.Cash = a[2]
 		end
 	end,
-	[16] = function(a) Command(Team(a[1]), a[2]) end,
+	-- Move the team to the location and keep the trigger running until its centroid reaches the rectangle (the
+	-- original sets the repeat byte while the centroid is outside).
+	[16] = function(a, trigger, index)
+		local members = Team(a[1])
+		local x, y = TeamCentre(a[1])
+		local r = Mission.Locations[a[2]]
+		if #members == 0 or not x or not r or (r[1] <= x and x <= r[3] and r[2] <= y and y <= r[4]) then
+			Moving[index] = nil
+			return false
+		end
+
+		if not Moving[index] then
+			Move(members, a[2])
+			Moving[index] = true
+		end
+
+		return true
+	end,
 	[17] = function(a) Done[a[1]] = false end,
 	[18] = function(a) Done[a[1]] = true end,
 	-- The units of type a1 in team a3 owned by player a4 become type a2 owned by player a5, at full health (the original
@@ -340,17 +387,11 @@ local Actions = {
 			end
 		end
 	end,
-	[20] = function(a, trigger, index)
+	-- Terrain visibility around the team's first member (FUN_00405170 case 20); the next camera cut ends it.
+	[20] = function(a)
 		local members = Team(a[1])
 		if #members > 0 then
-			-- D08's first action 20 reveals the Elf scout's sight for the transmission.
-			-- The preceding location action sets the camera.
-			if index == 1 and PwCampaign.MissionId == "demon-08" then
-				PwCampaign.RevealSight(Human, members[1], Mission.Triggers[2].Duration * PwTime.TicksPerOriginal)
-				return
-			end
-
-			Look(Pixel(members[1]))
+			PwCampaign.RevealSight(Human, members[1], 0)
 		end
 	end,
 	[21] = function(a)
@@ -369,7 +410,10 @@ local Actions = {
 			Warp(Team(a[1]), tx - fx, ty - fy)
 		end
 	end,
-	[25] = function(a) Look(TeamCentre(a[1])) end,
+	[25] = function(a)
+		PwCampaign.EndRevealSight(Human)
+		Look(TeamCentre(a[1]))
+	end,
 	[26] = function() Counter = Counter + 1 end,
 }
 
@@ -409,7 +453,6 @@ local function RunTriggers()
 					print("campaign: tick " .. Now .. ", trigger " .. index .. " (" .. trigger.Name .. ") done")
 					Done[index] = true
 					FiredAt[index] = Now
-					ShowUntil[index] = nil
 				end
 			end
 		end
