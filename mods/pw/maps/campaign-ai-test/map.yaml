@@ -67,6 +67,82 @@ Players:
 		Faction: primitive
 		LockFaction: True
 		Enemies: Sieger, Creeps
+	PlayerReference@NewTarget:
+		Name: NewTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: PrimTrain, TyranoTrain, PassiveTyrano, IntervalBot, GroupBot, PrimNo, PrimYes, PopBot, PopCounterBot, PopWinBot, Creeps
+	PlayerReference@WeakTarget:
+		Name: WeakTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: DefaultBot, Creeps
+	PlayerReference@PrimTrain:
+		Name: PrimTrain
+		Bot: campaign
+		Faction: primitive
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@TyranoTrain:
+		Name: TyranoTrain
+		Bot: campaign
+		Faction: tyrano
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@PassiveTyrano:
+		Name: PassiveTyrano
+		Bot: campaign
+		Faction: tyrano
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@DefaultBot:
+		Name: DefaultBot
+		Bot: campaign
+		Faction: primitive
+		LockFaction: True
+		Enemies: WeakTarget, Creeps
+	PlayerReference@IntervalBot:
+		Name: IntervalBot
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@GroupBot:
+		Name: GroupBot
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@PrimNo:
+		Name: PrimNo
+		Bot: campaign
+		Faction: primitive
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@PrimYes:
+		Name: PrimYes
+		Bot: campaign
+		Faction: primitive
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@PopBot:
+		Name: PopBot
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@PopCounterBot:
+		Name: PopCounterBot
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+		Enemies: NewTarget, Creeps
+	PlayerReference@PopWinBot:
+		Name: PopWinBot
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+		Enemies: NewTarget, Creeps
 
 Actors:
 	Spawn0: mpspawn
@@ -148,6 +224,188 @@ Actors:
 	TargetPowerman3: primitive-powerman
 		Owner: Target
 		Location: 73,125
+	# Parity fixtures: all four races, scripted/UNUSED/typo-default AI, attack interval/group size,
+	# the attack-decision third-counter percent and the population gate.
+	NewTargetSanctuary: primitive-sanctuary
+		Owner: NewTarget
+		Location: 60,8
+	NewTargetSoldier0: primitive-soldier
+		Owner: NewTarget
+		Location: 67,10
+	NewTargetSoldier1: primitive-soldier
+		Owner: NewTarget
+		Location: 68,10
+	NewTargetSoldier2: primitive-soldier
+		Owner: NewTarget
+		Location: 69,10
+	NewTargetSoldier3: primitive-soldier
+		Owner: NewTarget
+		Location: 70,10
+	WeakTargetSanctuary: primitive-sanctuary
+		Owner: WeakTarget
+		Location: 60,30
+	PrimTrainSanctuary: primitive-sanctuary
+		Owner: PrimTrain
+		Location: 22,8
+	PrimTrainPowerhouse: primitive-powerhouse
+		Owner: PrimTrain
+		Location: 29,8
+	PrimTrainSoldierHouse: primitive-soldierhouse
+		Owner: PrimTrain
+		Location: 35,8
+	TyranoTrainNest: tyrano-tyranonest
+		Owner: TyranoTrain
+		Location: 22,20
+	TyranoTrainEggNest: tyrano-eggnest
+		Owner: TyranoTrain
+		Location: 29,20
+	TyranoTrainHouse: tyrano-nest
+		Owner: TyranoTrain
+		Location: 34,20
+	PassiveTyranoEggNest: tyrano-eggnest
+		Owner: PassiveTyrano
+		Location: 22,30
+	PassiveTyranoNest: tyrano-tyranonest
+		Owner: PassiveTyrano
+		Location: 27,30
+	DefaultBotSanctuary: primitive-sanctuary
+		Owner: DefaultBot
+		Location: 5,65
+	DefaultBotPowerman0: primitive-powerman
+		Owner: DefaultBot
+		Location: 12,67
+	DefaultBotPowerman1: primitive-powerman
+		Owner: DefaultBot
+		Location: 13,67
+	IntervalBotDen: demon-demonden
+		Owner: IntervalBot
+		Location: 38,34
+	IntervalBotSkeleton: demon-skeleton
+		Owner: IntervalBot
+		Location: 45,36
+	GroupBotHeaven: elf-heaven
+		Owner: GroupBot
+		Location: 5,45
+	GroupBotRedElf0: elf-redelf
+		Owner: GroupBot
+		Location: 13,47
+	GroupBotRedElf1: elf-redelf
+		Owner: GroupBot
+		Location: 14,47
+	GroupBotRedElf2: elf-redelf
+		Owner: GroupBot
+		Location: 15,47
+	GroupBotRedElf3: elf-redelf
+		Owner: GroupBot
+		Location: 16,47
+	GroupBotRedElf4: elf-redelf
+		Owner: GroupBot
+		Location: 17,47
+	PrimNoSanctuary: primitive-sanctuary
+		Owner: PrimNo
+		Location: 48,85
+	PrimNoGiant0: primitive-giant
+		Owner: PrimNo
+		Location: 55,85
+	PrimNoGiant1: primitive-giant
+		Owner: PrimNo
+		Location: 56,85
+	PrimNoGiant2: primitive-giant
+		Owner: PrimNo
+		Location: 57,85
+	PrimNoGiant3: primitive-giant
+		Owner: PrimNo
+		Location: 58,85
+	PrimNoBow0: primitive-bowmachine
+		Owner: PrimNo
+		Location: 55,87
+	PrimNoBow1: primitive-bowmachine
+		Owner: PrimNo
+		Location: 56,87
+	PrimNoKnight: primitive-knight
+		Owner: PrimNo
+		Location: 57,87
+	PrimYesSanctuary: primitive-sanctuary
+		Owner: PrimYes
+		Location: 48,105
+	PrimYesGiant0: primitive-giant
+		Owner: PrimYes
+		Location: 55,105
+	PrimYesGiant1: primitive-giant
+		Owner: PrimYes
+		Location: 56,105
+	PrimYesGiant2: primitive-giant
+		Owner: PrimYes
+		Location: 57,105
+	PrimYesGiant3: primitive-giant
+		Owner: PrimYes
+		Location: 58,105
+	PrimYesGiant4: primitive-giant
+		Owner: PrimYes
+		Location: 59,105
+	PrimYesBow0: primitive-bowmachine
+		Owner: PrimYes
+		Location: 55,107
+	PrimYesBow1: primitive-bowmachine
+		Owner: PrimYes
+		Location: 56,107
+	PrimYesKnight: primitive-knight
+		Owner: PrimYes
+		Location: 57,107
+	PopBotDen: demon-demonden
+		Owner: PopBot
+		Location: 70,78
+	PopBotDevil0: demon-devil
+		Owner: PopBot
+		Location: 77,80
+	PopBotDevil1: demon-devil
+		Owner: PopBot
+		Location: 78,80
+	PopBotDevil2: demon-devil
+		Owner: PopBot
+		Location: 79,80
+	PopBotDevil3: demon-devil
+		Owner: PopBot
+		Location: 80,80
+	PopBotDevil4: demon-devil
+		Owner: PopBot
+		Location: 81,80
+	PopCounterBotDen: demon-demonden
+		Owner: PopCounterBot
+		Location: 70,98
+	PopCounterBotDevil0: demon-devil
+		Owner: PopCounterBot
+		Location: 77,100
+	PopCounterBotDevil1: demon-devil
+		Owner: PopCounterBot
+		Location: 78,100
+	PopCounterBotDevil2: demon-devil
+		Owner: PopCounterBot
+		Location: 79,100
+	PopCounterBotDevil3: demon-devil
+		Owner: PopCounterBot
+		Location: 80,100
+	PopCounterBotDevil4: demon-devil
+		Owner: PopCounterBot
+		Location: 81,100
+	PopWinBotDen: demon-demonden
+		Owner: PopWinBot
+		Location: 70,116
+	PopWinBotDevil0: demon-devil
+		Owner: PopWinBot
+		Location: 77,118
+	PopWinBotDevil1: demon-devil
+		Owner: PopWinBot
+		Location: 78,118
+	PopWinBotDevil2: demon-devil
+		Owner: PopWinBot
+		Location: 79,118
+	PopWinBotDevil3: demon-devil
+		Owner: PopWinBot
+		Location: 80,118
+	PopWinBotDevil4: demon-devil
+		Owner: PopWinBot
+		Location: 81,118
 
 Rules: pw|rules/campaign-ai.yaml
 	player:
@@ -168,6 +426,14 @@ Rules: pw|rules/campaign-ai.yaml
 					demon-skeleton: 4
 				Passive:
 					demon-skeleton: 3
+				PrimTrain:
+					primitive-powerman: 2
+					primitive-soldier: 2
+				TyranoTrain:
+					tyrano-masos: 2
+					tyrano-velocis: 2
+				PassiveTyrano:
+					tyrano-masos: 2
 				# Counter wants nothing of its own: what it trains is the counters of Target's 4 Powermen.
 			Settings:
 				Raider:
@@ -189,6 +455,98 @@ Rules: pw|rules/campaign-ai.yaml
 					ATTACK_WINABLE: 0
 					ATTACK_BACK: 0
 					HUNT: 0
+				PrimTrain:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+				TyranoTrain:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+				PassiveTyrano:
+					PASSIVE: 1
+				IntervalBot:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 1
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
+				GroupBot:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 5
+					ATTACK_UNIT: 2
+					ATTACK_UNIT_PS: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
+				PrimNo:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					UNIT_BY_ENEMY: 10
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
+				PrimYes:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					UNIT_BY_ENEMY: 10
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
+				PopBot:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
+				PopCounterBot:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 999
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
+				PopWinBot:
+					NO_SUPPLY_BY_UNIT: 0
+					NO_BUILDER_BERY: 0
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 999
+					ATTACK_BACK: 0
+					ATTACK_INTERVAL: 0
+					UNIT_BY_ENEMY: 0
+					HUNT: 0
+					ATTACK_MOVE: 50
 			Kept:
 				Raider: KeptSkeleton
 	world:

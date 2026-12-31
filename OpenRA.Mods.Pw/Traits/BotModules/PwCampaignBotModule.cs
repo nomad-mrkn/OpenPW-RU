@@ -15,8 +15,8 @@ using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
-using OpenRA.Mods.Common.Warheads;
 using OpenRA.Mods.Pw.Activities;
+using OpenRA.Mods.Pw.Warheads;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -47,8 +47,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		[Desc("By player: its script's settings, by command without SET_ (ATTACK_COUNTER, ATTACK_INTERVAL, ATTACK_WINABLE,",
 			"ATTACK_BACK, ATTACK_UNIT, ATTACK_UNIT_PS, ATTACK_MOVE, HUNT, NO_SUPPLY_BY_UNIT, NO_BUILDER_BERY, UNIT_BY_ENEMY; PASSIVE 1",
-			"for UNUSE_SCRIPT, no AI at all; others are kept but not played). Settings left out take the original's",
-			"defaults.")]
+			"for UNUSE_SCRIPT or UNUSED_SCRIPT, no AI at all; others are kept but not played). Settings left out take the",
+			"original's defaults.")]
 		public readonly Dictionary<string, Dictionary<string, int>> Settings = [];
 
 		[Desc("By player: after this many attacks the Later settings and LaterTrain apply.")]
@@ -62,9 +62,14 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly Dictionary<string, Dictionary<string, int>> LaterTrain = [];
 
 		[Desc("By the AI's race (faction): for each enemy unit type, the units of its own race that counter it, each with",
-			"the percent of the enemy's count it wants (Pw.exe table 0x547b28, research/tools/counter_table.py). With",
-			"UNIT_BY_ENEMY above 0 it wants, of each counter, the enemy's count x (percent + UNIT_BY_ENEMY) / 100.")]
+			"the percent of the enemy's count it wants (Pw.exe table 0x547b28). With UNIT_BY_ENEMY above 0 it wants, of",
+			"each counter, the enemy's count x (percent + UNIT_BY_ENEMY) / 100.")]
 		public readonly Dictionary<string, Dictionary<string, Dictionary<string, int>>> Counters = [];
+
+		[Desc("By the AI's race and enemy unit type: the third counter whose percent the attack decision (FUN_0041c470)",
+			"takes from the second counter instead of the production table's third value (Pw.exe 0x547b28). Only entries",
+			"where the two percents differ are listed.")]
+		public readonly Dictionary<string, Dictionary<string, Dictionary<string, int>>> CounterAttackPercents = [];
 
 		[Desc("Whatever its script, it wants its race's detector (Detectors) against the enemy's invisible units of these",
 			"types: one for every 4 of them, and one more (Pw.exe FUN_0041e670, table 0x5477e4).")]
@@ -112,7 +117,7 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("How far around a target or gathering point it looks for a cell its units can reach.")]
 		public readonly int ReachRadius = 8;
 
-		[Desc("Population at which it attacks whatever its settings (the original's 144).")]
+		[Desc("Population above which the counter or winable check attacks regardless of army size (the original's 144).")]
 		public readonly int FullPopulation = 144;
 
 		public override object Create(ActorInitializer init) { return new PwCampaignBotModule(init.Self, this); }
@@ -128,7 +133,7 @@ namespace OpenRA.Mods.Pw.Traits
 			{ "NO_SUPPLY_BY_UNIT", 125 }, { "NO_BUILDER_BERY", 0 }, { "UNIT_BY_ENEMY", 0 }, { "PASSIVE", 0 },
 		};
 
-		// ATTACK_INTERVAL counts in steps of 22 original ticks.
+		// ATTACK_INTERVAL counts in steps of 22 original ticks; the original attacks when the quotient is above it.
 		static readonly int IntervalStep = PwTime.Ticks(22);
 
 		readonly World world;
@@ -220,6 +225,36 @@ namespace OpenRA.Mods.Pw.Traits
 						wants.Add((counter, type.Count() * (percent + byEnemy) / 100));
 
 			return wants;
+		}
+
+		// The attack decision's counter totals (Pw.exe FUN_0041c470): the required enemy counters and the owned counters.
+		// The original repeats the second entry's percent for the third entry where the production manager uses the
+		// third's own (CounterAttackPercents lists those entries; docs/formats/text.md).
+		(int Required, int Owned) CounterAttackTotals(Player enemy, List<Actor> owned)
+		{
+			var byEnemy = Setting("UNIT_BY_ENEMY");
+			if (byEnemy <= 0 || enemy == null || !Info.Counters.TryGetValue(player.Faction.InternalName, out var table))
+				return (0, 0);
+
+			Info.CounterAttackPercents.TryGetValue(player.Faction.InternalName, out var attackPercents);
+			var required = 0;
+			var have = 0;
+			foreach (var type in PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld).GroupBy(a => a.Info.Name))
+			{
+				if (!table.TryGetValue(type.Key, out var counters))
+					continue;
+
+				var count = type.Count();
+				foreach (var (counter, percent) in counters)
+				{
+					var weight = attackPercents != null && attackPercents.TryGetValue(type.Key, out var overrides)
+						&& overrides.TryGetValue(counter, out var attackPercent) ? attackPercent : percent;
+					required += count * (weight + byEnemy) / 100;
+					have += owned.Count(a => a.Info.Name == counter);
+				}
+			}
+
+			return (required, have);
 		}
 
 		void EnsureRoster()
@@ -560,14 +595,15 @@ namespace OpenRA.Mods.Pw.Traits
 		bool ShouldAttack(List<Actor> owned, List<Actor> army, Player enemy)
 		{
 			var interval = Setting("ATTACK_INTERVAL");
-			if (interval > 0 && world.WorldTick - lastInterval >= interval * IntervalStep)
+			if (interval > 0 && (world.WorldTick - lastInterval) / IntervalStep > interval)
 			{
 				lastInterval = world.WorldTick;
 				return true;
 			}
 
+			var population = PwPopulation.Used(player);
 			var counter = Setting("ATTACK_COUNTER");
-			if ((counter > 0 && army.Count >= counter) || PwPopulation.Used(player) > Info.FullPopulation)
+			if (counter > 0 && (army.Count >= counter || population > Info.FullPopulation))
 				return true;
 
 			var strength = army.Sum(Strength);
@@ -576,15 +612,18 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var enemyArmy = PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info)).ToList();
 			var winable = Setting("ATTACK_WINABLE");
-			if (winable > 0 && strength * 100 / (enemyArmy.Sum(Strength) + 1) >= winable)
+			if (winable > 0 && (strength * 100 / (enemyArmy.Sum(Strength) + 1) >= winable || population > Info.FullPopulation))
 				return true;
 
 			// UNIT_BY_ENEMY: it has, of the counters, at least what the enemy's units call for, and more than 3 (a counter
 			// counts once for each enemy type it answers, as in the original).
-			var wants = CounterWants(enemy);
-			var have = wants.Sum(w => owned.Count(a => a.Info.Name == w.Counter));
-			if (wants.Count > 0 && have > 3 && have >= wants.Sum(w => w.Count))
-				return true;
+			var byEnemy = Setting("UNIT_BY_ENEMY");
+			if (byEnemy > 0)
+			{
+				var (required, have) = CounterAttackTotals(enemy, owned);
+				if (have > 3 && have >= required)
+					return true;
+			}
 
 			var back = Setting("ATTACK_BACK");
 			var enemyBase = PwBotUtils.BaseCenter(PwBotUtils.Owned(world, enemy));
@@ -596,14 +635,16 @@ namespace OpenRA.Mods.Pw.Traits
 			return strength * 100 / (defenders + 1) >= back;
 		}
 
-		// HP, attack and armour, as the original sums them (FUN_0041c7e0).
+		// HP, attack and armour, as the original sums them (FUN_0041c7e0: actor words +0x18, +0x1c and +0x20).
 		static int Strength(Actor a)
 		{
 			var hp = a.TraitOrDefault<IHealth>()?.HP ?? 0;
-			var armour = a.Info.TraitInfoOrDefault<PwArmorInfo>()?.Value ?? 0;
-			var attack = a.TraitsImplementing<Armament>().Select(w => w.Weapon.Warheads.OfType<DamageWarhead>().Sum(d => d.Damage))
+			var attack = a.TraitsImplementing<Armament>()
+				.Select(w => w.Weapon.Warheads.OfType<SubtractArmorDamageWarhead>().Sum(d => d.Damage))
 				.DefaultIfEmpty(0).Max();
-			return hp + armour + attack;
+			var armour = a.TraitsImplementing<PwArmor>().Sum(x => x.Value);
+			var bonuses = a.TraitsImplementing<IPwStatBonus>().Sum(b => b.AttackBonus + b.ArmorBonus);
+			return hp + attack + armour + bonuses;
 		}
 
 		// The enemy whose nearest building (or unit) is nearest the base.
