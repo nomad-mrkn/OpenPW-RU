@@ -19,21 +19,21 @@ TriceratopsBite:
 	ReloadDelay: 104
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 80
-	Report: weapon-dinos-hit-0.wav
+	Report: weapon-buildman-hit-0.wav
 
 CeratosaurusBite:
 	Inherits: ^Melee
 	ReloadDelay: 68
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 50
-	Report: weapon-dinos-hit-0.wav
+	Report: weapon-buildman-hit-0.wav
 
 PachycephalosaurusBite:
 	Inherits: ^Melee
 	ReloadDelay: 84
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 60
-	Report: weapon-dinos-hit-0.wav
+	Report: weapon-buildman-hit-0.wav
 
 DilophosaurusSpit:
 	Inherits: ^Arrow
@@ -41,7 +41,8 @@ DilophosaurusSpit:
 	ReloadDelay: 72
 	Range: 4c0
 	Projectile: PwBullet
-		Speed: 288
+		PixelSteps: true
+		Speed: 576
 		Image: weapon-poison-arrows
 		Sequences: flight
 	Warhead@1Dam: SubtractArmorDamage
@@ -53,7 +54,7 @@ VelociraptorBite:
 	ReloadDelay: 48
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 35
-	Report: weapon-velocis-hit-0.wav
+	Report: weapon-buildman-hit-0.wav
 
 PicatyranoBite:
 	Inherits: ^Melee
@@ -67,10 +68,12 @@ PicatyranoBite:
 		ValidTargets: Ground, Air
 		ImpactSounds: weapon-tyranos-hit-1.wav
 
-# The aliens' shot (JW2_12 Alien.wpn). Its record gives no projectile speed (0); it flies as fast as the arrows.
+# The aliens' shot (JW2_12 Alien.wpn): mode 0 (fixed endpoint); its record gives no projectile speed (0), so it
+# flies as fast as the arrows.
 ^AlienShot:
 	Inherits: ^Arrow
 	Projectile: PwBullet
+		Mode: 0
 		Speed: 288
 		Image: weapon-alien
 		Sequences: flight
@@ -81,7 +84,7 @@ PicatyranoBite:
 
 Alien1Shot:
 	Inherits: ^AlienShot
-	ReloadDelay: 48
+	ReloadDelay: 32
 	Range: 5c0
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 20
@@ -93,10 +96,12 @@ Alien2Shot:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 70
 
+# CHR 85 range 32 px, target mask 31 (docs/game/wild.md: Alien (melee)).
 Alien3Hit:
 	Inherits: ^Melee
 	# JW2_12 record 42 target mask 31 hits ground, buildings, hover and air.
 	ValidTargets: Ground, Air
+	Range: 1c0
 	ReloadDelay: 100
 	Warhead@1Dam: SubtractArmorDamage
 		ValidTargets: Ground, Air
@@ -110,7 +115,9 @@ Alien3Hit:
 	Projectile: PwBullet
 		Image: weapon-ascomoid
 		Sequences: flight
-		Speed: 320
+		PixelSteps: true
+		LaunchDelay: 1
+		Speed: 640
 	Report: weapon-ascomoid-0.wav
 	Warhead@2Eff: CreateEffect
 		ValidTargets: Ground, Air

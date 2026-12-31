@@ -25,6 +25,12 @@ namespace OpenRA.Mods.Pw.Traits
 		int ArmorBonus { get; }
 	}
 
+	// Exact range added to an actor's weapon in original pixels (levels, upgrades).
+	public interface IPwRangeBonus
+	{
+		int RangeBonusPixels { get; }
+	}
+
 	[Desc("Levels 0-9 (docs/game/rules.md, Pw.exe FUN_00458adc): a kill gives experience, every XpPerLevel experience is a ",
 		"level. Attack and armour grow evenly to their caps by level 9; Level.lvt adds a shorter attack delay, range and ",
 		"spell power.")]
@@ -68,7 +74,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwLevels(init, this); }
 	}
 
-	public class PwLevels : IPwStatBonus, IReloadModifier, IRangeModifier, ITransformActorInitModifier
+	public class PwLevels : IPwStatBonus, IPwRangeBonus, IReloadModifier, IRangeModifier, ITransformActorInitModifier
 	{
 		readonly PwLevelsInfo info;
 		readonly int placedLevel;
@@ -119,6 +125,7 @@ namespace OpenRA.Mods.Pw.Traits
 		// Percent added to its spells' effect at its level.
 		public int SpellPower => At(info.SpellPower, Level);
 		public int ArmorBonus => Share(info.ArmorGain);
+		int IPwRangeBonus.RangeBonusPixels => At(info.RangeBonus, Level);
 
 		static int At(int[] table, int level) => level < table.Length ? table[level] : 0;
 
@@ -163,9 +170,14 @@ namespace OpenRA.Mods.Pw.Traits
 			if (reduction == 0 || reload <= 0)
 				return 100;
 
+			// The reduction is a percentage of the original attack delay (.chr 0x13cc), a whole number
+			// of original ticks. Round the percentage modifier up so Armament's integer percentage
+			// never shortens the reload below that exact world-tick count.
 			var delay = Math.Min(info.AttackDelay, reload);
-			var shortened = reload - delay * reduction / 100;
-			return Math.Max(1, shortened * 100 / reload);
+			var originalDelay = delay / PwTime.TicksPerOriginal;
+			var shortenedOriginal = originalDelay - originalDelay * reduction / 100;
+			var shortened = reload - (delay - shortenedOriginal * PwTime.TicksPerOriginal);
+			return Math.Max(1, (shortened * 100 + reload - 1) / reload);
 		}
 
 		int IRangeModifier.GetRangeModifier()

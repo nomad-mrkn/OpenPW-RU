@@ -34,6 +34,7 @@ primitive-upgrade-stonetower-detection-1:
 		Image: primitive-upgrade-stonetower-detection
 	PwUpgrade:
 		Level: 1
+		Units: primitive-stonetower
 		Detection: 1
 
 primitive-upgrade-fall-out-for-chief-1:

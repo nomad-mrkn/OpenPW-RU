@@ -305,7 +305,7 @@ tyrano-trices:
 		Speed: 80
 	RevealsShroud:
 		Range: 9c0
-	Armament:
+	PwArmament:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
 		FireDelay: 14
 		Weapon: CarrnosBoomerang
@@ -466,7 +466,7 @@ tyrano-rhamphos:
 		Speed: 112
 	RevealsShroud:
 		Range: 10c0
-	Armament:
+	PwArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: RhamphosArrow
@@ -566,7 +566,7 @@ tyrano-pteras:
 		Speed: 112
 	RevealsShroud:
 		Range: 11c0
-	Armament:
+	PwArmament:
 		# Strikes on step 9 of its attack animation (.chr 0x247c).
 		FireDelay: 18
 		Weapon: PterasAxe
@@ -662,7 +662,7 @@ tyrano-mutant:
 		Speed: 88
 	RevealsShroud:
 		Range: 12c0
-	Armament:
+	PwArmament:
 		# Strikes on step 8 of its attack animation (.chr 0x247c).
 		FireDelay: 16
 		Weapon: MutantArrow

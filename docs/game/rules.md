@@ -135,13 +135,14 @@ Damage per hit (C, `0x457cc4`):
   only during approach. Against buildings, attackers use the footprint and some can start a swing during
   approach at their own `StructureReach`. The Trap overrides the template with `2c0`. Kelpa's fire uses a
   separate `2c0` weapon and measures between hit rectangle centres on direct orders against mobile units.
-- The time between attacks is the attack delay at 0x13cc, reduced by the level bonus.
+- The time between attacks is the attack delay at 0x13cc, reduced by the level bonus. The reduction is a percentage of
+  the original-tick attack delay (rounded down), and level/upgrade range bonuses add whole original pixels exactly.
 
 **Poison.** The poison weapons (`JW2_12` "Poison arrows", record 20: the Dilophos and the wild Dilophosaurus;
 "poison-arrow", record 44: the Soldier's Venom arrow) stun the unit they hit for a moment, as in the original. The mod
-stuns for 12 ticks: the unit can't move or attack, tinted green (`^Poison` in weapons/defaults.yaml). How the original
-does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage kind, is the effect's draw style (C,
-`FUN_0047a8e0` picks the draw routine by it).
+stuns for 10 original ticks (20 world ticks): the unit can't move or attack, tinted green (`^Poison` in
+weapons/defaults.yaml). How the original does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage
+kind, is the effect's draw style (C, `FUN_0047a8e0` picks the draw routine by it).
 
 ### Observed attack timing
 

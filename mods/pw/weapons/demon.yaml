@@ -141,12 +141,13 @@ Zombie2Hit:
 	Inherits: ZombieHit
 	ReloadDelay: 62
 
-# The Imp's blow: no weapon file in its type record, so no sound or impact art.
+# The Imp's type record uses weapon 0 (BuildMan Hit): its sound plays, with no impact frames.
 ImpHit:
 	Inherits: ^Melee
 	ReloadDelay: 56
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 30
+	Report: weapon-buildman-hit-0.wav
 
 # Volcano: the Demon tower's lava shot at ground or air (20 two-pixel steps per tick).
 VolcanoShot:
