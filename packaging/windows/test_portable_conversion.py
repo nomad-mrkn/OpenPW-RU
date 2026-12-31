@@ -56,6 +56,45 @@ def portable():
     return Path(path).resolve(strict=True)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows portable updater")
+def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path):
+    destination = tmp_path / "portable"
+    support = destination / "game/Support"
+    uid = "0123456789abcdef0123456789abcdef"
+    local = [
+        "pw-campaign.yaml",
+        f"pw-campaign.yaml.{uid}.pending",
+        f"pw-campaign.yaml.{uid}.tmp",
+        f"pw-campaign.yaml.{uid}.pending.tmp",
+        f"pw-campaign.yaml.{uid}.pending.{uid}.tmp",
+    ]
+    kept = ["settings.yaml", "Content/pw/install-manifest.txt", "Content/pw/pw-campaign.yaml"]
+    for name in local + kept:
+        path = support / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(name.encode())
+
+    # Wrap the 16px artwork in a single-entry ICO for the launcher compiler.
+    png = (ROOT / "packaging/artwork/icon_16x16.png").read_bytes()
+    icon = bytes.fromhex("0000010001001010000001002000") + len(png).to_bytes(4, "little") + b"\x16\0\0\0" + png
+    release = tmp_path / "input.zip"
+    with ZipFile(release, "w") as archive:
+        archive.writestr("OpenPW/game/OpenPW.exe", b"synthetic")
+        archive.writestr("OpenPW/game/pw.ico", icon)
+
+    subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+         str(ROOT / "packaging/windows/update-portable.ps1"), "-Destination", str(destination),
+         "-Zip", str(release), "-Tag", "test", "-Content", str(tmp_path / "unused"), "-SkipContent", "-Pack"],
+        env={**os.environ, "TEMP": str(tmp_path), "TMP": str(tmp_path)}, cwd=tmp_path, check=True, timeout=60,
+    )
+    for name in local + kept:
+        assert (support / name).read_bytes() == name.encode()
+    with ZipFile(tmp_path / "portable-test.zip") as archive:
+        prefix = ARCHIVE_GAME + "Support/"
+        assert {name.removeprefix(prefix) for name in archive.namelist() if name.startswith(prefix)} == set(kept)
+
+
 def test_portable_archive_excludes_local_content(portable, tmp_path):
     with ZipFile(portable) as archive:
         names = archive.namelist()

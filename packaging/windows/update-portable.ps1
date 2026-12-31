@@ -147,6 +147,7 @@ if ($Pack) {
 		foreach ($file in Get-ChildItem -Recurse -File $Destination) {
 			$name = $file.FullName.Substring($Destination.Length + 1).Replace('\', '/')
 			if ($name -match '^game/Support/(Logs|Replays|ModMetadata)/') { continue }
+			if ($name -match '^game/Support/pw-campaign\.yaml(?:\.(?:[^/]+\.)?(?:pending|tmp))?$') { continue }
 			[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipFile, $file.FullName, "OpenPW/$name",
 				[IO.Compression.CompressionLevel]::Optimal) | Out-Null
 		}
