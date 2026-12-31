@@ -76,6 +76,8 @@ def make_campaign(
     action15_player=None,
     transmission=None,
     first_picture=1,
+    starting_score=None,
+    recap=None,
 ):
     source.mkdir()
     for archive in (1, 2, 5, 7, 9, 11, 12, 15, 16):
@@ -94,7 +96,7 @@ def make_campaign(
     scenario[8 : 8 + len(header)] = header
     intro_text = f"#{first_picture}\r\n{speaker}\r\n\r\n{message}".encode(encoding)
     scenario[0x808 : 0x808 + len(intro_text)] = intro_text
-    ending = f"{message}\r\n\r\n{speaker}".encode(encoding)
+    ending = (recap if recap is not None else f"{message}\r\n\r\n{speaker}").encode(encoding)
     scenario[0x1808 : 0x1808 + len(ending)] = ending
     script = bytearray(0x92A99C - 0x8EC420)
     trigger = 4
@@ -114,6 +116,11 @@ def make_campaign(
         struct.pack_into("<I", script, second_action, 15)
         struct.pack_into("<I", script, second_action + 8, action15_player)
     playe = bytearray(0x254)
+    jw2 = bytearray(0x1440 if starting_score is None else 0x1694)
+    if starting_score is not None:
+        for offset, value in zip((0x1454, 0x1474, 0x15D4, 0x15F4, 0x1654, 0x1674), starting_score, strict=True):
+            struct.pack_into("<I", jw2, offset, value)
+        struct.pack_into("<I", playe, 0x234, 5)
     for player, race in (player_races or {}).items():
         struct.pack_into("<I", playe, 0xA4 + 4 * player, race)
     if story:
@@ -132,7 +139,7 @@ def make_campaign(
             "P_UB": bytes(8 * 170),
             "P_SCRIP": script,
             "OBC": b"",
-            "JW2": bytes(0x1440),
+            "JW2": jw2,
             "MAP1": bytes(4),
             "MAP2": bytes(4),
             "MAP3": bytes(4),
@@ -218,10 +225,43 @@ def test_campaign_text_uses_source_edition(
     assert f"speaker-0 =\n    {speaker}\n" in ftl
     assert f"transmission-0 =\n    {message}\n" in ftl
     assert f"ending =\n    {message}\n    \n    {speaker}\n" in ftl
+    assert not (mission / "campaign-score.txt").exists()
     assert speaker not in script
     assert message not in script
     assert f"    {speaker}\n\n    {message}\n" in ftl.split("objective =", 1)[0]
     assert f"0: briefing-1.png|{speaker}\\n\\n{message}" in yaml
+
+
+def test_campaign_reinstall_removes_stale_starting_scores(tmp_path):
+    output = tmp_path / "output"
+    score = "maps/primitive-01/campaign-score.txt"
+    for index, values in enumerate(((3, 2, 100, 200, 30, 40), None)):
+        source = tmp_path / f"source-{index}"
+        make_campaign(source, "cp949", "Title", "Scout", "March.", starting_score=values)
+        result = convert_campaign(source, output)
+        assert result.returncode == 0, result.stdout + result.stderr
+        manifest = (output / "install-manifest.txt").read_text(encoding="utf-8").splitlines()
+        assert (output / score).exists() == (values is not None)
+        assert (score in manifest) == (values is not None)
+
+
+def test_campaign_recap_keeps_layout_and_starting_scores(tmp_path):
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    make_campaign(
+        source, "cp949", "Title", "Scout", "March.", heading="Stage 1",
+        objective_field="Objective", objective="Find\r\n    the watchtower\r\n  Location : Valley",
+        recap="#-----#\r\nFirst line\r\nsecond line.\r\n\r\nLast.\r\n\r\n@",
+        starting_score=(3, 2, 100, 200, 30, 40),
+    )
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    mission = output / "maps/primitive-01"
+    assert (mission / "campaign-score.txt").read_text(encoding="utf-8").splitlines() == ["Primitive 3 2 370 5"]
+    ftl = (mission / "map.ftl").read_text(encoding="utf-8")
+    assert "pw-recap-header =" in ftl and "  Location : Valley" in ftl
+    assert "pw-recap-story =\n    First line\n    second line.\n    \n    Last.\n\n" in ftl
+    assert "ending =\n    First line second line.\n    \n    Last.\n" in ftl
 
 
 @pytest.mark.parametrize(

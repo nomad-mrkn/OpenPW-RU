@@ -27,6 +27,17 @@ namespace OpenRA.Mods.Pw.Widgets
 		};
 
 		readonly Clip clip;
+		readonly Action after;
+		readonly long deadline;
+		bool finishing;
+
+		// Jw2_08.trc members 8..15 on the 16-entry play disc.
+		internal static ushort CampaignFrames(string folder) => folder switch
+		{
+			"primitive-06" => 172, "elf-06" => 140, "tyrano-06" => 159, "demon-06" => 207,
+			"primitive-12" => 914, "elf-12" => 971, "tyrano-12" => 1424, "demon-12" => 2057,
+			_ => 0,
+		};
 
 		sealed class Clip : IVideo, IDisposable
 		{
@@ -43,18 +54,16 @@ namespace OpenRA.Mods.Pw.Widgets
 			public int SampleBits => 16;
 			public int SampleRate => 22050;
 
-			public Clip(int index)
+			public Clip(string path, ushort count, ushort height, bool hasAudio)
 			{
-				var (name, count, height) = Clips[index];
 				FrameCount = count;
 				Height = height;
-				var path = "content|movies/" + name;
 				var fs = Game.ModData.DefaultFileSystem;
-				if (index > 0)
+				if (hasAudio)
 				{
 					using var pcm = fs.Open(path + ".pcm");
 					if (pcm.Length % 4 != 0 || Math.Abs(pcm.Length - FrameCount * SampleRate / Framerate * 4) > SampleRate * 4)
-						throw new InvalidDataException("Unexpected intro audio duration.");
+						throw new InvalidDataException("Unexpected movie audio duration.");
 
 					AudioData = new byte[pcm.Length];
 					pcm.ReadExactly(AudioData);
@@ -64,7 +73,7 @@ namespace OpenRA.Mods.Pw.Widgets
 				try
 				{
 					if (!frames.CanSeek || frames.Length != (long)FrameCount * Width * Height * 4)
-						throw new InvalidDataException("Incomplete intro video.");
+						throw new InvalidDataException("Incomplete movie frames.");
 
 					Reset();
 				}
@@ -111,6 +120,37 @@ namespace OpenRA.Mods.Pw.Widgets
 			return true;
 		}
 
+		internal static bool TryPlayCampaign(string folder, Action after)
+		{
+			var count = CampaignFrames(folder);
+			return count != 0 && !Game.IsHeadless && TryPlay("content|campaign-movies/" + folder, count, 320, true, after);
+		}
+
+		static bool TryPlay(string path, ushort count, ushort height, bool audio, Action after)
+		{
+			Clip video;
+			try
+			{
+				var fs = Game.ModData.DefaultFileSystem;
+				if (!fs.Exists(path + ".bgra") || (audio && !fs.Exists(path + ".pcm")))
+					return false;
+
+				video = new Clip(path, count, height, audio);
+			}
+			catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+			{
+				Log.Write("debug", $"Cannot play {path}: {ex.Message}");
+				return false;
+			}
+
+			var widget = new PwIntroWidget(video, after);
+			Ui.Root.AddChild(widget);
+			widget.TakeKeyboardFocus();
+			widget.Play(video);
+			widget.PlayThen(widget.Finish);
+			return true;
+		}
+
 		public static void Start()
 		{
 			var resume = Game.Sound.MusicPlaying;
@@ -121,27 +161,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				if (index < Clips.Length)
 				{
-					try
-					{
-						var widget = new PwIntroWidget(new Clip(index));
-						Ui.Root.AddChild(widget);
-						widget.TakeKeyboardFocus();
-						widget.Play(widget.clip);
-						widget.PlayThen(() =>
-						{
-							if (widget.Parent == null)
-								return;
-
-							widget.YieldKeyboardFocus();
-							Ui.Root.RemoveChild(widget);
-							Next(index + 1);
-						});
+					var (name, count, height) = Clips[index];
+					if (TryPlay("content|movies/" + name, count, height, index != 0, () => Next(index + 1)))
 						return;
-					}
-					catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-					{
-						Log.Write("debug", $"Cannot play {Clips[index].Name}: {ex.Message}");
-					}
 				}
 
 				if (resume)
@@ -151,31 +173,69 @@ namespace OpenRA.Mods.Pw.Widgets
 			Next(0);
 		}
 
-		PwIntroWidget(Clip clip)
+		PwIntroWidget(Clip clip, Action after)
 		{
 			this.clip = clip;
+			this.after = after;
+			// A missing audio source can leave the video clock at zero on a paused world.
+			deadline = Game.RunTime + clip.FrameCount * 1000 / clip.Framerate + 2000;
 			AspectRatio = 1;
 			DrawOverlay = false;
 			var size = Game.Renderer.Resolution;
 			Bounds = new WidgetBounds(0, 0, size.Width, size.Height);
 		}
 
+		void Finish()
+		{
+			if (!Ui.Root.Children.Contains(this))
+				return;
+
+			Ui.Root.RemoveChild(this);
+			after();
+		}
+
+		void FinishAfterTick()
+		{
+			// Stop() rewinds and reads the stream again, which can fail after a disk error.
+			finishing = true;
+			Game.RunAfterTick(Finish);
+		}
+
 		public override void Draw()
 		{
 			WidgetUtils.FillRectWithColor(RenderBounds, Color.Black);
-			base.Draw();
+			if (finishing)
+				return;
+			if (Game.RunTime >= deadline)
+			{
+				FinishAfterTick();
+				return;
+			}
+
+			try
+			{
+				base.Draw();
+			}
+			catch (IOException ex)
+			{
+				Log.Write("debug", $"Movie read failed: {ex.Message}");
+				FinishAfterTick();
+			}
 		}
 
 		public override bool HandleKeyPress(KeyInput e)
 		{
-			if (!Paused && !e.IsRepeat)
-				base.HandleKeyPress(e);
+			if (!finishing && !Paused && !e.IsRepeat && e.Event == KeyInputEvent.Down && Hotkey.FromKeyInput(e) == CancelKey && Skippable)
+				FinishAfterTick();
 
 			return true;
 		}
 
 		public override void Removed()
 		{
+			YieldKeyboardFocus();
+			if (!Paused)
+				Game.Sound.StopVideo();
 			clip.Dispose();
 			base.Removed();
 		}

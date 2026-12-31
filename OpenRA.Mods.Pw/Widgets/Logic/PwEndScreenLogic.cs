@@ -9,25 +9,52 @@
  */
 #endregion
 
+using System;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Pw.Widgets.Logic
 {
-	// Shows the victory or defeat screen (PwEndScreenWidget) when the local player wins or loses, after the objectives'
-	// GameOverDelay (when the engine swaps the interface bar for the observer widgets). The screen goes on the UI root,
-	// above the menus, so it outlives the player widgets this logic belongs to. The collection supplies the
-	// background for the results table and the fallback picture for games without scores.
+	// Keep the player's minimap and interface behind the campaign outcome prompt.
 	public class PwEndScreenLogic : ChromeLogic
 	{
 		readonly World world;
+		readonly Action restorePlayerUi;
 		bool shown;
 
 		[ObjectCreator.UseCtor]
-		public PwEndScreenLogic(World world)
+		public PwEndScreenLogic(Widget widget, World world)
 		{
 			this.world = world;
+			if (world.IsReplay || world.LocalPlayer == null || !PwCampaignProgress.IsCampaign(world.Map))
+				return;
+
+			// LoadIngamePlayerOrObserverUILogic ticks the sidebar before this logic and
+			// invokes the options button on GameOver. Defer both until the pages close.
+			var ticker = widget.Get("SIDEBAR_TICKER");
+			var options = widget.Get<MenuButtonWidget>("OPTIONS_BUTTON");
+			var visible = ticker.IsVisible;
+			var openMenu = options.OnClick;
+			ticker.IsVisible = () => world.LocalPlayer.WinState == WinState.Undefined && visible();
+			options.OnClick = () =>
+			{
+				if (world.LocalPlayer.WinState == WinState.Undefined)
+					openMenu();
+				else if (world.IsGameOver && !shown)
+				{
+					// GameOver removes an already open menu without its onExit callback.
+					// Restore the player tree so this logic can tick and show the result.
+					Ui.Root.Get("WORLD_ROOT").IsVisible = () => true;
+				}
+			};
+
+			restorePlayerUi = () =>
+			{
+				ticker.IsVisible = visible;
+				options.OnClick = openMenu;
+			};
 		}
 
 		public override void Tick()
@@ -41,14 +68,23 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var race = player.Faction.InternalName;
 			var collection = won && ChromeProvider.Collections.ContainsKey($"end-{race}") ? $"end-{race}" : "end-defeat";
 			if (won && collection == "end-defeat")
+			{
+				restorePlayerUi?.Invoke();
 				return;
+			}
 
 			var elapsed = world.WorldTick;
-			var delay = player.PlayerActor.Info.TraitInfoOrDefault<MissionObjectivesInfo>()?.GameOverDelay ?? 0;
+			var delay = restorePlayerUi != null ? 0 :
+				player.PlayerActor.Info.TraitInfoOrDefault<MissionObjectivesInfo>()?.GameOverDelay ?? 0;
 			Game.RunAfterDelay(delay, () =>
 			{
-				if (Game.IsCurrentWorld(world))
-					Ui.Root.AddChild(new PwEndScreenWidget(world, collection, elapsed));
+				if (!Game.IsCurrentWorld(world))
+					return;
+
+				var widget = new PwEndScreenWidget(world, collection, elapsed) { RestorePlayerUi = restorePlayerUi };
+				widget.ShowCampaignOutcome();
+				Ui.Root.AddChild(widget);
+				widget.TakeKeyboardFocus();
 			});
 		}
 	}

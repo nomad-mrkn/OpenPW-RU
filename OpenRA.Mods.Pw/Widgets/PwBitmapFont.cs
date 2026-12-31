@@ -24,7 +24,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly Sheet sheet;
 		readonly Sprite[] glyphs = new Sprite[PwBitmapFontData.GlyphCount];
 
-		public PwBitmapFont(PwBitmapFontData data)
+		public PwBitmapFont(PwBitmapFontData data, bool clipToAdvance = false)
 		{
 			this.data = data;
 			var size = new Size(Columns * data.Width, glyphs.Length / Columns * data.Height).NextPowerOf2();
@@ -34,6 +34,10 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				var location = new Rectangle(i % Columns * data.Width, i / Columns * data.Height, data.Width, data.Height);
 				data.CopyGlyph(i, pixels.AsSpan(4 * (location.Y * size.Width + location.X)), 4 * size.Width);
+				var advance = data.Advance(i);
+				if (clipToAdvance && advance > 0 && advance < data.Width)
+					location = new Rectangle(location.X, location.Y, advance, data.Height);
+
 				glyphs[i] = new Sprite(sheet, location, TextureChannel.RGBA);
 			}
 

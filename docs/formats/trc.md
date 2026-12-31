@@ -95,10 +95,16 @@ header). Names as stored (12 bytes, masked ones all `0xCC`); sizes in bytes.
 | 14 | `T_12.bik` | 56,562,260 | Tyrano, mission 12 |
 | 15 | `D_12.bik` | 79,359,468 | Demon, mission 12 |
 
-The names use the campaign scenarios' race letters and numbers (`P01`…`P12`, `E`, `T`, `D`: 12 missions a race,
-[campaign.md](campaign.md)), so each race's campaign has a video at its first, middle and last mission. This is read
-from the names; when `Pw.exe` plays them is not confirmed (the game probably reads them from the CD). OpenPW doesn't
-use them: OpenRA can't play Bink.
+In the 16-entry edition, the post-result call at `Pw.exe` address `0x456b94` reaches `0x467441`.
+The lookup at `0x58de30` uses the incremented selector times four plus the race index. Entries 24 to 27
+select members 8 to 11 after mission VI. Entries 48 to 51 select members 12 to 15 after XII.
+The separate entry path at `0x467503` handles the opening of a campaign. A second result table at
+`0x58df30` refers to another disc layout. The converter accepts only the 16-entry layout above.
+
+Use [the local conversion commands](../re/skirmish-and-intro.md#local-import) to decode members 0 to 2 or 8 to 15
+with FFmpeg. Each result clip has 640 × 320 pixels at 15 frames per second. The converter writes raw BGRA frames
+and signed little-endian stereo PCM at 22,050 Hz, 16 bits per sample. OpenPW streams the frames from the local
+profile. It can advance without the optional movie files. See [the route checks](../re/OPW-54-campaign-results.md).
 
 ## Confirmed by
 

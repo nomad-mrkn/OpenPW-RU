@@ -70,9 +70,14 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IGameOver.GameOver(World world)
 		{
-			if (world.IsLoadingGameSave)
+			if (world.IsLoadingGameSave || world.LocalPlayer?.PlayerActor.TraitOrDefault<PwCampaignOutro>()?.Interactive == true)
 				return;
 
+			PlayScoreMusic();
+		}
+
+		internal void PlayScoreMusic()
+		{
 			var player = world.LocalPlayer;
 			if (player?.WinState == WinState.Won && info.Victory.TryGetValue(player.Faction.InternalName, out var name)
 				&& Track(name) is MusicInfo tune)

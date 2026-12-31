@@ -12,6 +12,7 @@
 using System;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.ServerTraits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -28,6 +29,14 @@ namespace OpenRA.Mods.Pw.Traits
 		bool started;
 		bool submitted;
 		ISound endingVoice;
+		internal bool Interactive { get; private set; }
+		internal long NarrationReadyAt { get; private set; }
+
+		// The local result widget owns the story in a solo campaign. Keep the recorded order
+		// and the script timeout for replays, unattended runs, and older campaign packages.
+		static bool HasResultPages(Player player) =>
+			!Game.IsHeadless && CanSubmit(player) && PwPrivateCheatSession.IsPrivateGame(player.World)
+			&& PwCampaignProgress.IsCampaign(player.World.Map) && player.World.WorldActor.TraitOrDefault<PwBriefing>() != null;
 
 		// Arm at victory, before the cue. Older recordings can acknowledge during the cue.
 		public void Arm(Player player, int objective)
@@ -38,7 +47,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var objectives = player.PlayerActor.Trait<MissionObjectives>().Objectives;
 			if (objective >= 0 && objective < objectives.Count && objectives[objective].State == ObjectiveState.Incomplete)
+			{
 				pendingObjective = objective;
+				// campaign.lua starts the 4.86 s victory cue at Arm and allows five seconds before speech.
+				// This timestamp only schedules local sound. It never controls an order or an objective.
+				NarrationReadyAt = Game.RunTime + 5000;
+			}
 		}
 
 		static bool CanSubmit(Player player)
@@ -56,7 +70,15 @@ namespace OpenRA.Mods.Pw.Traits
 
 			started = true;
 			var world = player.World;
-			if (Game.IsHeadless || !CanSubmit(player))
+			if (Game.IsHeadless || !CanSubmit(player) || HasResultPages(player))
+				return;
+
+			PlayVoice(world);
+		}
+
+		internal void PlayVoice(World world)
+		{
+			if (Game.IsHeadless || world.IsReplay || world.IsLoadingGameSave || endingVoice != null)
 				return;
 
 			try
@@ -82,6 +104,15 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void ITickRender.TickRender(WorldRenderer wr, Actor self)
 		{
+			// Freeze the result before the player reads the recap. An early acknowledgement
+			// during the victory cue is already part of the replay protocol.
+			if (pendingObjective != null && !submitted && HasResultPages(self.Owner))
+			{
+				Interactive = true;
+				Notify(self.Owner);
+				return;
+			}
+
 			// A missing voice (including a skipped save catch-up) is ready on the first live frame.
 			if (!started || pendingObjective == null || submitted || Game.IsHeadless || endingVoice is { Complete: false })
 				return;
@@ -91,7 +122,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void INotifyActorDisposing.Disposing(Actor self) => StopVoice();
 
-		void StopVoice()
+		internal void StopVoice()
 		{
 			if (endingVoice is { Complete: false })
 				Game.Sound.StopSound(endingVoice);

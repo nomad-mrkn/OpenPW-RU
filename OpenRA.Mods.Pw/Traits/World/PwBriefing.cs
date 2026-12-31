@@ -12,6 +12,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Traits;
 
@@ -60,8 +62,18 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwBriefing(init.World); }
 	}
 
-	public class PwBriefing(World world)
+	public class PwBriefing(World world) : RenderPostProcessPassBase("menufade", PostProcessPassType.AfterAnnotations)
 	{
+		// Desaturate the battlefield only. The recap text and button are drawn later in the UI pass.
+		internal bool ShowingRecap { get; set; }
+		protected override bool Enabled => ShowingRecap;
+		protected override void PrepareRender(WorldRenderer wr, IShader shader)
+		{
+			shader.SetVec("From", (int)MenuPostProcessEffect.EffectType.Desaturated);
+			shader.SetVec("To", (int)MenuPostProcessEffect.EffectType.Desaturated);
+			shader.SetVec("Blend", 0f);
+		}
+
 		// Shown once a game (not again when the player widgets are rebuilt).
 		public bool Shown;
 		public bool Closed { get; private set; }

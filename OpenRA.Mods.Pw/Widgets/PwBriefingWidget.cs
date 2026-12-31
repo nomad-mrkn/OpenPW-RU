@@ -45,6 +45,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly bool crawlStory;
 		readonly bool englishBitmapFont;
 		readonly bool translatedHeader, translatedStory;
+		readonly bool recapHeader;
 		string[] translatedLines;
 		SpriteFont translatedFont;
 		int translatedWidth;
@@ -57,12 +58,16 @@ namespace OpenRA.Mods.Pw.Widgets
 		bool closing;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
-			: this(world, PwBriefingInfo.Unescape(info.Header), info.PageList, onClose, world.LocalPlayer?.Faction.InternalName)
+			: this(world, info, onClose, null) { }
+
+		internal PwBriefingWidget(World world, PwBriefingInfo info, Action onClose, string ending)
+			: this(world, PwBriefingInfo.Unescape(info.Header), ending == null ? info.PageList : [("", ending)],
+				onClose, world.LocalPlayer?.Faction.InternalName)
 		{
 			crawlStory = true;
 			var mission = Path.GetFileName(world.Map.Package?.Name.TrimEnd('/', '\\'));
 			var map = world.Map;
-			var singlePage = pages.Count == 1 && info.PageList.First().Picture == "briefing-0.png";
+			var singlePage = ending == null && pages.Count == 1 && info.PageList.First().Picture == "briefing-0.png";
 			var campaign = PwCampaignProgress.IsCampaign(map);
 			if (singlePage && campaign && header.Contains("Title:", StringComparison.Ordinal))
 			{
@@ -79,13 +84,30 @@ namespace OpenRA.Mods.Pw.Widgets
 				translatedHeader = true;
 			}
 
+			if (ending != null)
+			{
+				var preview = Game.ModData.MapCache[map.Uid];
+				if (!translatedHeader && preview.TryGetMessage("pw-recap-header", out var title) && !string.IsNullOrWhiteSpace(title))
+				{
+					header = title;
+					recapHeader = true;
+					headerArea = new Rectangle(180, 85, 620, 125);
+				}
+
+				if (preview.TryGetMessage("pw-recap-story", out var story) && !string.IsNullOrWhiteSpace(story))
+				{
+					pages[0] = (null, story);
+					crawlArea = new Rectangle(180, PwBriefingCrawl.ClipTop, 620, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
+				}
+			}
+
 			continueLabel = labels.Continue;
 			englishBitmapFont = info.EnglishBitmapFont;
 			if (singlePage && UseIllustration(map.Package))
 				illustration = LoadPicture("briefing-1.png");
 
 			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, info.EnglishBitmapFont) is { } data)
-				bitmapFont = new PwBitmapFont(data);
+				bitmapFont = new PwBitmapFont(data, clipToAdvance: ending != null);
 		}
 
 		static bool UseIllustration(OpenRA.FileSystem.IReadOnlyPackage package)
@@ -264,10 +286,14 @@ namespace OpenRA.Mods.Pw.Widgets
 				TakeMouseFocus(default);
 		}
 
-		public override void Draw()
+		public override void Draw() => DrawPage(false);
+
+		// The result widget owns the background, button, focus and lifetime during the recap.
+		internal void DrawPage(bool recap)
 		{
 			var size = Game.Renderer.Resolution;
-			WidgetUtils.FillRectWithColor(new Rectangle(0, 0, size.Width, size.Height), Color.Black);
+			if (!recap)
+				WidgetUtils.FillRectWithColor(new Rectangle(0, 0, size.Width, size.Height), Color.Black);
 			var (scale, x, y) = Screen();
 			var (picture, text) = pages[page];
 			pageStartedAt ??= Game.RunTime;
@@ -276,7 +302,7 @@ namespace OpenRA.Mods.Pw.Widgets
 				picture = illustration;
 
 			picture ??= raceBackground;
-			if (picture != null)
+			if (!recap && picture != null)
 				Game.Renderer.RgbaSpriteRenderer.DrawSprite(picture, new Vector3(x, y, 0), scale);
 
 			var titleFont = Game.Renderer.Fonts["Bold"];
@@ -298,6 +324,9 @@ namespace OpenRA.Mods.Pw.Widgets
 				DrawLines(titleFont, header, titleArea, titleColor, true);
 				DrawLines(storyFont, text, OnWindow(textArea), storyColor, false);
 			}
+
+			if (recap)
+				return;
 
 			var area = OnWindow(buttonArea);
 			if (continueLabel != null && englishBitmapFont)
@@ -347,16 +376,18 @@ namespace OpenRA.Mods.Pw.Widgets
 				return;
 			}
 
-			headerLines ??= Layout(font, header, area.Width, raceBackground != null);
+			headerLines ??= Layout(font, header, area.Width, raceBackground != null && !recapHeader);
 
 			var top = area.Y;
 			var linePitch = raceBackground != null ? 20 : bitmapFont == null ? font.Measure("").Y + 2 : PwBriefingCrawl.LinePitch;
+			if (recapHeader)
+				linePitch = Math.Min(20, area.Height / headerLines.Length);
 			foreach (var (glyphs, width) in headerLines)
 			{
 				if (raceBackground != null && top + linePitch > area.Bottom)
 					break;
 
-				var left = raceBackground == null ? area.X + (area.Width - width) / 2 : area.X;
+				var left = raceBackground == null && !recapHeader ? area.X + (area.Width - width) / 2 : area.X;
 				DrawGlyphs(font, glyphs, left, top, color);
 				top += linePitch;
 			}
@@ -517,7 +548,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		}
 
 		// After this tick: the UI may be iterating its widgets.
-		void Dispose()
+		internal void Dispose()
 		{
 			Game.RunAfterTick(() =>
 			{

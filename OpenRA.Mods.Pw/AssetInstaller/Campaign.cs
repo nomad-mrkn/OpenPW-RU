@@ -232,6 +232,28 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			c.WriteFile($"maps/{folder}/outro.mp3", outro);
 		}
 
+		// Pw.exe loads the saved scoreboard, including points for actors no longer on the map.
+		// All 48 stock missions start with zero losses, kills, razings and berries.
+		internal static string StartingScores(byte[] header, byte[] playe, Dictionary<int, string> names)
+		{
+			if (header.Length < 0x1674 + 4 * Players || playe.Length < 0x234 + 4 * Players)
+				return null;
+
+			var scores = new StringBuilder();
+			foreach (var (slot, name) in names)
+			{
+				if (slot >= Players)
+					continue;
+
+				uint Field(int offset) => BitConverter.ToUInt32(header, offset + 4 * slot);
+				var points = (long)Field(0x15d4) + Field(0x15f4) + Field(0x1654) + Field(0x1674);
+				var alliance = BitConverter.ToUInt32(playe, 0x234 + 4 * slot);
+				scores.Append(CultureInfo.InvariantCulture, $"{name} {Field(0x1454)} {Field(0x1474)} {points} {alliance}\n");
+			}
+
+			return scores.ToString();
+		}
+
 		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image,
 			byte[] scenario, Encoding textEncoding, bool useBitmapFont)
 		{
@@ -240,7 +262,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var availability = section("P_UB");
 			var script = section("P_SCRIP");
 
-			var all = Maps.PlacedUnits(section("OBC"), section("JW2"), image);
+			var headerData = section("JW2");
+			var all = Maps.PlacedUnits(section("OBC"), headerData, image);
 			var units = all.Where(u => !Unsupported.Contains(u.Type) && u.Owner >= 0 && u.Owner <= Wildlife).ToList();
 			if (units.Count < all.Count)
 				c.Warnings.Add($"campaign {prefix}: left out {all.Count - units.Count} units of types the mod does not have yet");
@@ -269,6 +292,15 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			names[Wildlife] = "Creeps";
+			var scorePath = $"maps/{folder}/campaign-score.txt";
+			if (StartingScores(headerData, playe, names) is string scores)
+				c.WriteText(scorePath, scores);
+			else
+			{
+				// A shorter JW2 must not inherit another installation's starting scores.
+				File.Delete(c.OutputPath(scorePath));
+				c.Written.Remove(scorePath);
+			}
 
 			// Alliances: P_PLAYE 0x234, a bit mask per player.
 			bool Allied(int a, int b) => a != b && (BitConverter.ToInt32(playe, 0x234 + 4 * a) & (1 << b)) != 0;
@@ -286,7 +318,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				: char.ToUpperInvariant(race[0]) + race[1..];
 			var introText = Text(scenario, 0x808, 0x1000, textEncoding);
 			var briefingHeader = $"{Lines(header).FirstOrDefault()}\n{titleLabel ?? "Title"}: {title}\n{objectiveLabel ?? "Objective"}: {objective}".TrimStart('\n');
-			var ending = Story(Text(scenario, 0x1808, 0x1000, textEncoding));
+			var endingText = Text(scenario, 0x1808, 0x1000, textEncoding);
+			var ending = Story(endingText);
 
 			var s = new StringBuilder(Maps.Header(map, $"{raceTitle} {number}: {title}", "Wizard Soft", "MissionSelector", "Campaign"));
 
@@ -296,6 +329,15 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// UTF-8, so text in them loses every character outside ASCII; a Fluent file keeps it, and can be translated).
 			s.Append("FluentMessages: map.ftl\n\n");
 			var messages = BriefingFtl(prefix, briefingHeader, StoryParagraphs(introText));
+			// The recap retains the location, indentation and hard line breaks that the
+			// objectives panel and the script's paragraph-oriented fallback omit.
+			if (ending.Length > 0)
+			{
+				AppendMessage(messages, "pw-recap-header", header.TrimEnd());
+				var lines = endingText.Replace("\r\n", "\n").Split('\n')
+					.Where(line => !line.TrimStart().StartsWith('#') && line.Trim() != "@");
+				AppendMessage(messages, "pw-recap-story", string.Join('\n', lines).TrimEnd());
+			}
 			s.Append("Players:\n");
 			s.Append("\tPlayerReference@Neutral:\n\t\tName: Neutral\n\t\tOwnsWorld: True\n\t\tNonCombatant: True\n\t\tFaction: Random\n");
 			s.Append("\tPlayerReference@Creeps:\n\t\tName: Creeps\n\t\tNonCombatant: True\n\t\tFaction: Random\n");
@@ -761,7 +803,13 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 			messages.Append(id).Append(" =\n");
 			foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
-				messages.Append("    ").Append(FluentText(line)).Append('\n');
+			{
+				messages.Append("    ");
+				// Fluent strips the common indentation. An empty literal protects authored spaces.
+				if (line.StartsWith(' '))
+					messages.Append("{\"\"}");
+				messages.Append(FluentText(line)).Append('\n');
+			}
 
 			messages.Append('\n');
 			return true;

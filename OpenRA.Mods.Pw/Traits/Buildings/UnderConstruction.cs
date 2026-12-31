@@ -74,7 +74,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new UnderConstruction(init, this); }
 	}
 
-	public class UnderConstruction : ITick, INotifyRemovedFromWorld, IResolveOrder
+	public class UnderConstruction : INotifyCreated, ITick, INotifyRemovedFromWorld, IResolveOrder
 	{
 		public const string CancelOrderID = "PwCancelConstruction";
 
@@ -110,6 +110,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 			if (!string.IsNullOrEmpty(info.Condition))
 				conditionToken = init.Self.GrantCondition(info.Condition);
+		}
+
+		void INotifyCreated.Created(Actor self)
+		{
+			if (!IsComplete)
+				self.Owner.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.FoundationPlaced(self.Info);
 		}
 
 		public bool TryAssignBuilder(Actor worker, bool removeWorkerFromWorld = true)

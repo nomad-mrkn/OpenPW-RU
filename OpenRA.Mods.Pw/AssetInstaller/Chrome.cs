@@ -160,12 +160,55 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			ExportResults(c);
 		}
 
+		// Result_bg, Win, Defeat and the two Continue states for the battlefield and the recap.
+		// These slots share Outcome.pnt. Result_cont and Outcome_cont have duplicate names.
+		static void ExportCampaignOutcome(InstallContext c, TrcArchive archive, byte[] palette)
+		{
+			const int Width = 512;
+			const int Height = 256;
+			var rgba = new byte[4 * Width * Height];
+			void Place(int entry, int left, int top, int width, int height)
+			{
+				var at = 0;
+				var frame = ChrFile.ReadFrame(archive.Read(entry), ref at);
+				if (frame.Width != width || frame.Height != height)
+					throw new InvalidOperationException($"Jw2_02.trc member {entry}: expected a {width}x{height} outcome frame");
+
+				for (var i = 0; i < frame.Pixels.Length; i++)
+				{
+					var index = frame.Pixels[i];
+					if (index == 0)
+						continue;
+
+					var o = 4 * ((top + i / width) * Width + left + i % width);
+					if (palette[4 * index] == 255 && palette[4 * index + 1] == 0 && palette[4 * index + 2] == 255)
+					{
+						rgba[o + 3] = 150;
+						continue;
+					}
+
+					Array.Copy(palette, 4 * index, rgba, o, 3);
+					rgba[o + 3] = 255;
+				}
+			}
+
+			Place(53, 0, 0, 293, 175);
+			Place(54, 0, 176, 103, 35);
+			Place(55, 104, 176, 103, 35);
+			Place(56, 300, 0, 81, 33);
+			Place(57, 300, 36, 128, 33);
+			Place(76, 0, 212, 103, 35);
+			Place(77, 104, 212, 103, 35);
+			c.WriteFile("chrome/campaign-outcome.png", new Png(rgba, SpriteFrameType.Rgba32, Width, Height).Save());
+		}
+
 		// The play screen is 800 x 600. Keep the outcome labels and race names below
 		// it so the renderer can replace the English headings for a localized UI.
 		static void ExportResults(InstallContext c)
 		{
 			var archive = c.Game.Archive("Jw2_02.trc");
 			var palette = archive.Read(52);
+			ExportCampaignOutcome(c, archive, palette);
 			foreach (var race in Races)
 			foreach (var outcome in new[] { "def", "win" })
 			{

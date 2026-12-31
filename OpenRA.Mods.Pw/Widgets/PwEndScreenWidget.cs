@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using OpenRA.Graphics;
@@ -18,6 +19,7 @@ using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Common.Widgets.Logic;
 using OpenRA.Mods.Pw.ServerTraits;
 using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
 
@@ -27,7 +29,7 @@ namespace OpenRA.Mods.Pw.Widgets
 	// collection's picture fitted to the window, its blurred copy filling the margins, fading in. The picture carries
 	// the message panel with its title (tools/end_screens.py); the widget writes the elapsed time and "Click to
 	// continue" in the panel's lower part. Campaigns and private skirmishes show the results table.
-	public class PwEndScreenWidget : Widget
+	public partial class PwEndScreenWidget : Widget
 	{
 		// The picture's size and its panel in picture pixels: tools/end_screens.py PANEL (centre 1010, 416; 426 x 212).
 		const int PictureWidth = 1248;
@@ -46,12 +48,17 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly string defeatMessage;
 		readonly string elapsed;
 		readonly string next;
-		readonly long shownAt;
+		long shownAt;
+		bool closed;
+		readonly bool campaign;
+		readonly bool nativeLabels;
 		readonly bool quitOnClose;
 		readonly (string Name, Sprite Race, long[] Values)[] scores;
+		readonly long[] columnMaxima;
 		readonly string[] headings;
 		readonly string result;
 		readonly Sheet resultSheet;
+		readonly PwScoreDigits digits;
 		readonly Sprite background;
 		readonly Sprite title;
 		readonly Sprite captions;
@@ -73,7 +80,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			var time = seconds >= 3600 ? $"{seconds / 3600}:{seconds / 60 % 60:D2}:{seconds % 60:D2}" : $"{seconds / 60}:{seconds % 60:D2}";
 			elapsed = FluentProvider.GetMessage("label-end-elapsed", "time", time);
 			next = FluentProvider.GetMessage("label-end-continue");
-			var campaign = PwCampaignProgress.IsCampaign(world.Map);
+			campaign = PwCampaignProgress.IsCampaign(world.Map);
 			quitOnClose = !world.IsReplay && world.Map.Visibility.HasFlag(MapVisibility.Lobby) && PwPrivateCheatSession.IsPrivateGame(world);
 			if (quitOnClose || (campaign && !world.IsReplay))
 			{
@@ -82,13 +89,17 @@ namespace OpenRA.Mods.Pw.Widgets
 				headings = new[] { "product", "kill", "lost", "build", "ruin", "razing", "berry", "total" }
 					.Select(key => FluentProvider.GetMessage("pw-score-" + key)).ToArray();
 				var files = Game.ModData.DefaultFileSystem;
+				var briefing = world.WorldActor.Info.TraitInfoOrDefault<PwBriefingInfo>();
+				var english = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale == "en";
+				nativeLabels = briefing is { UseBitmapFont: true } ? briefing.EnglishBitmapFont == english : english;
 				var outcome = world.LocalPlayer.WinState == WinState.Won ? "win" : "def";
 				if (files.TryOpen($"content|chrome/result-{world.LocalPlayer.Faction.InternalName}-{outcome}.png", out var stream))
 				{
 					using (stream)
 						resultSheet = new Sheet(SheetType.BGRA, stream);
 					background = Region(0, 0, 800, 600);
-					if (((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale == "en")
+					digits = new PwScoreDigits(files, briefing?.EnglishBitmapFont ?? english);
+					if (nativeLabels)
 					{
 						title = Region(0, 600, 800, 64);
 						captions = Region(0, 664, 800, 16);
@@ -97,21 +108,31 @@ namespace OpenRA.Mods.Pw.Widgets
 				}
 
 				var atlas = resultSheet == null ? new PwCampaignAtlas(files, "campaign-select") : null;
+				var rows = new List<(string Name, Sprite Race, long[] Values)>();
+				columnMaxima = new long[headings.Length - 1];
 				// Campaign opponents occupy fixed, non-playable slots.
-				scores = world.Players.Where(p => !p.NonCombatant && (campaign || p.PlayerReference.Playable))
-					.OrderByDescending(p => p.WinState == WinState.Won)
-					.ThenByDescending(p => p.PlayerActor.Trait<PwMatchStatistics>().Total)
-					.Select(p =>
-					{
-						var stats = p.PlayerActor.Trait<PlayerStatistics>();
-						var match = p.PlayerActor.Trait<PwMatchStatistics>();
-						var race = p.Faction.InternalName switch { "primitive" => "pri", "tyrano" => "tyr", var r => r };
-						var index = race switch { "pri" => 0, "elf" => 1, "tyr" => 2, "demon" => 3, _ => -1 };
-						var icon = index < 0 ? null : atlas?.GetImage(race) ?? Region(128 * index, 700, 108, 24);
-						return (p.ResolvedPlayerName, icon, new long[] { match.Produced, stats.UnitsKilled + match.WildlifeKilled,
-							stats.UnitsDead, match.Built, stats.BuildingsDead, stats.BuildingsKilled + match.WildBuildingsDestroyed,
-							match.Berries, match.Total });
-					}).ToArray();
+				foreach (var p in world.Players.Where(p => !p.NonCombatant && (campaign || p.PlayerReference.Playable))
+					.OrderByDescending(p => p.PlayerActor.Trait<PwMatchStatistics>().Ranking(world.LocalPlayer)))
+				{
+					var stats = p.PlayerActor.Trait<PlayerStatistics>();
+					var match = p.PlayerActor.Trait<PwMatchStatistics>();
+					long[] values = [match.Produced, stats.UnitsKilled + match.WildlifeKilled, stats.UnitsDead,
+						match.Built, stats.BuildingsDead - match.UnfinishedBuildingsLost,
+						stats.BuildingsKilled + match.WildBuildingsDestroyed, match.Berries, match.Total];
+
+					// Pw.exe 0x412b39 scales the bars before 0x413270 skips rows with no units.
+					for (var i = 0; i < columnMaxima.Length; i++)
+						columnMaxima[i] = Math.Max(columnMaxima[i], values[i]);
+					if (campaign && match.Produced == 0)
+						continue;
+
+					var race = p.Faction.InternalName switch { "primitive" => "pri", "tyrano" => "tyr", var r => r };
+					var index = race switch { "pri" => 0, "elf" => 1, "tyr" => 2, "demon" => 3, _ => -1 };
+					var icon = index < 0 ? null : atlas?.GetImage(race) ?? Region(128 * index, 700, 108, 24);
+					rows.Add((p.ResolvedPlayerName, icon, values));
+				}
+
+				scores = rows.ToArray();
 			}
 
 			shownAt = Game.RunTime;
@@ -123,6 +144,12 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override void Removed()
 		{
+			EndRecap();
+			if (menu != null)
+				menu.IsVisible = previousMenuVisibility;
+			RestorePlayerUi?.Invoke();
+			outcomeSheet?.Dispose();
+			digits?.Dispose();
 			resultSheet?.Dispose();
 			base.Removed();
 		}
@@ -149,6 +176,12 @@ namespace OpenRA.Mods.Pw.Widgets
 		public override void Draw()
 		{
 			var size = Game.Renderer.Resolution;
+			if (phase != Phase.Scores)
+			{
+				DrawCampaignPage(size);
+				return;
+			}
+
 			var alpha = Math.Min(1f, (Game.RunTime - shownAt) / (float)FadeMilliseconds);
 			var renderer = Game.Renderer.RgbaSpriteRenderer;
 
@@ -203,7 +236,14 @@ namespace OpenRA.Mods.Pw.Widgets
 			var gold = Color.FromArgb(255, 181, 80);
 			var renderer = Game.Renderer.RgbaSpriteRenderer;
 			void Image(Sprite sprite, int x, int y) => renderer.DrawSprite(sprite, new Vector3(left + x * scale, top + y * scale, 0), scale);
-			Rectangle Box(int x, int y, int w, int h) => new((int)(left + x * scale), (int)(top + y * scale), (int)(w * scale), (int)(h * scale));
+			// Adjacent borders must share a pixel boundary at fractional UI scales.
+			Rectangle Box(int x, int y, int w, int h)
+			{
+				var x0 = (int)(left + x * scale);
+				var y0 = (int)(top + y * scale);
+				return Rectangle.FromLTRB(x0, y0, Math.Max(x0 + 1, (int)(left + (x + w) * scale)),
+					Math.Max(y0 + 1, (int)(top + (y + h) * scale)));
+			}
 			Image(background, 0, 0);
 			if (title != null)
 				Image(title, 0, 0);
@@ -221,9 +261,10 @@ namespace OpenRA.Mods.Pw.Widgets
 				var (name, race, values) = scores[row];
 				var y = 85 + 45 * row;
 				if (captions != null)
-					Image(captions, 0, y - 21);
-				body.DrawTextWithContrast(WidgetUtils.TruncateText(name, (int)(140 * scale), body),
-					new Vector2(left, top + (y - 17) * scale), Color.White, Color.Black, 1);
+					Image(captions, 0, y - 20);
+				if (!campaign || name == world.LocalPlayer.ResolvedPlayerName)
+					body.DrawTextWithContrast(WidgetUtils.TruncateText(name, (int)(140 * scale), body),
+						new Vector2(left, top + (y - 17) * scale), Color.White, Color.Black, 1);
 				if (race != null)
 					Image(race, 10, y);
 
@@ -234,15 +275,30 @@ namespace OpenRA.Mods.Pw.Widgets
 					if (heading != null)
 						DrawCentred(heading, WidgetUtils.TruncateText(headings[i], PwScoreFonts.ColumnWidth(scale), heading),
 							centre, top + (y - 11) * scale, gold);
-					WidgetUtils.FillRectWithColor(Box(x, y, 40, 15), Color.FromArgb(61, 35, 117));
-					WidgetUtils.FillRectWithColor(Box(x + 1, y + 1, 38, 13), Color.FromArgb(45, 28, 25));
-					var maximum = scores.Max(r => r.Values[i]);
-					if (maximum > 0 && values[i] > 0)
-						WidgetUtils.FillRectWithColor(Box(x + 2, y + 2, (int)(36 * values[i] / maximum), 11), Color.FromArgb(193, 12, 6));
-					DrawCentred(body, values[i].ToString(System.Globalization.CultureInfo.InvariantCulture), centre, top + (y + 7) * scale, Color.White);
+					var edge = Color.FromArgb(16, 20, 206);
+					WidgetUtils.FillRectWithColor(Box(x, y, 40, 1), edge);
+					WidgetUtils.FillRectWithColor(Box(x, y + 14, 40, 1), edge);
+					WidgetUtils.FillRectWithColor(Box(x, y + 1, 1, 13), edge);
+					WidgetUtils.FillRectWithColor(Box(x + 39, y + 1, 1, 13), edge);
+					var maximum = columnMaxima[i];
+					var width = maximum > 0 ? (int)(36 * values[i] / maximum) : 0;
+					if (width > 0)
+					{
+						WidgetUtils.FillRectWithColor(Box(x + 2, y + 2, width, 11), edge);
+						if (width > 2)
+							WidgetUtils.FillRectWithColor(Box(x + 3, y + 3, width - 2, 9), Color.FromArgb(206, 20, 16));
+					}
+					var number = values[i].ToString(System.Globalization.CultureInfo.InvariantCulture);
+					var offset = i == 6 ? 510 : x + 2;
+					if (!digits.TryDraw(number, false, left + offset * scale, top + (y + 3) * scale, scale))
+						body.DrawTextWithContrast(" " + number, new Vector2(left + offset * scale, top + (y + 3) * scale - body.TopOffset),
+							Color.White, Color.Black, 1);
 				}
 
-				DrawCentred(bold, values[7].ToString(System.Globalization.CultureInfo.InvariantCulture), left + 651 * scale, top + (y + 10) * scale, Color.White);
+				var total = values[7].ToString(System.Globalization.CultureInfo.InvariantCulture);
+				if (!digits.TryDraw(total, true, left + 620 * scale, top + (y + 3) * scale, scale))
+					bold.DrawTextWithContrast(" " + total, new Vector2(left + 620 * scale, top + (y + 3) * scale - bold.TopOffset),
+						Color.White, Color.Black, 1);
 			}
 
 			continueButton = Box(336, 540, 130, 36);
@@ -289,9 +345,8 @@ namespace OpenRA.Mods.Pw.Widgets
 				for (var i = 0; i < values.Length; i++)
 				{
 					var x = left + playerWidth + i * column;
-					var max = scores.Max(r => r.Values[i]);
-					if (i < values.Length - 1 && max > 0 && values[i] > 0)
-						WidgetUtils.FillRectWithColor(new Rectangle(x + 5, y + step / 2 - 9, (int)((column - 10) * values[i] / max), 18),
+					if (i < columnMaxima.Length && columnMaxima[i] > 0 && values[i] > 0)
+						WidgetUtils.FillRectWithColor(new Rectangle(x + 5, y + step / 2 - 9, (int)((column - 10) * values[i] / columnMaxima[i]), 18),
 							Color.FromArgb(160, 41, 21));
 					DrawCentred(body, values[i].ToString(System.Globalization.CultureInfo.InvariantCulture), x + column / 2, y + step / 2, i == values.Length - 1 ? gold : Color.White);
 				}
@@ -313,11 +368,14 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override bool HandleMouseInput(MouseInput mi)
 		{
+			if (closed)
+				return true;
+
 			// Everything under it is out of reach while it shows.
 			if (scores == null)
 			{
 				if (mi.Event == MouseInputEvent.Up && Ready)
-					Close();
+					Advance(false);
 
 				return true;
 			}
@@ -334,7 +392,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				YieldMouseFocus(mi);
 				if (mi.Button == MouseButton.Left && continueButton.Contains(mi.Location))
-					Close();
+					Advance(true);
 			}
 
 			return true;
@@ -345,14 +403,24 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (e.Key is not (Keycode.ESCAPE or Keycode.RETURN or Keycode.SPACE))
 				return false;
 
-			if (e.Event == KeyInputEvent.Down && !e.IsRepeat && Ready)
-				Close();
+			if (e.Event == KeyInputEvent.Down && !e.IsRepeat && Ready && !closed)
+				Advance(e.Key != Keycode.ESCAPE);
 
 			return true;
 		}
 
-		void Close()
+		void Advance(bool proceed)
 		{
+			if (HasMouseFocus)
+				YieldMouseFocus(default);
+
+			if (phase != Phase.Scores)
+			{
+				AdvanceCampaignPage();
+				return;
+			}
+
+			closed = true;
 			YieldKeyboardFocus();
 			Parent?.RemoveChild(this);
 
@@ -362,10 +430,11 @@ namespace OpenRA.Mods.Pw.Widgets
 				return;
 			}
 
-			// The in-game menu (statistics, leave), unless one is open already.
-			var menuRoot = Ui.Root.GetOrNull("MENU_ROOT");
-			if (menuRoot != null && menuRoot.Children.Count == 0)
-				Ui.Root.GetOrNull<MenuButtonWidget>("OPTIONS_BUTTON")?.OnClick?.Invoke();
+			if (proceed && campaign && PwCampaignContinuation.TryContinue(world))
+				return;
+
+			// Escape keeps the in-game menu available even when Continue has a destination.
+			PwCampaignContinuation.ShowIngameMenu(world);
 		}
 	}
 }
