@@ -71,13 +71,53 @@ def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path, suf
         "Logs/debug.log",
         "Replays/test.orarep",
         "ModMetadata/test.yaml",
+        *(f"Content/pw/maps/{name}/test.lua" for name in TEST_MAPS),
     ]
-    kept = ["settings.yaml", "Content/pw/install-manifest.txt", "Content/pw/pw-campaign.yaml"]
+    kept = [
+        "settings.yaml", "Content/pw/install-manifest.txt", "Content/pw/pw-campaign.yaml",
+        "Content/pw/maps/primitive-01/map.yaml", "Content/pw/maps/battle-river/map.yaml",
+        "Content/pw/other/pathing-test/example.txt",
+    ]
     for name in local + kept:
         path = support / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(name.encode())
 
+    run_update(tmp_path, destination, suffix, "-SkipContent")
+    for name in local + kept:
+        assert (support / name).read_bytes() == name.encode()
+    with ZipFile(tmp_path / "portable-test.zip") as archive:
+        assert "OpenPW/game/OpenPW.exe" in archive.namelist()
+        assert not any("/maps/cheat-campaign-" in name for name in archive.namelist())
+        assert ARCHIVE_GAME + "mods/pw/maps/shellmap/map.yaml" in archive.namelist()
+        prefix = ARCHIVE_GAME + "Support/"
+        assert {name.removeprefix(prefix) for name in archive.namelist() if name.startswith(prefix)} == set(kept)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows portable updater")
+def test_update_pack_excludes_generated_test_maps(tmp_path):
+    destination = tmp_path / "portable"
+    content = tmp_path / "content"
+    installed = destination / "game/Support/Content/pw"
+    files = ["install-manifest.txt", "maps/primitive-01/map.yaml", "maps/battle-river/map.yaml",
+             "other/pathing-test/example.txt"]
+    for name in files + [f"maps/{m}/test.lua" for m in TEST_MAPS]:
+        path = content / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(name.encode())
+    stale = installed / "maps/pathing-test/test.lua"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"old")
+
+    run_update(tmp_path, destination, "")
+    assert {f.relative_to(installed).as_posix() for f in installed.rglob("*") if f.is_file()} == set(files)
+    assert (content / "maps/pathing-test/test.lua").is_file()
+    with ZipFile(tmp_path / "portable-test.zip") as archive:
+        prefix = ARCHIVE_GAME + "Support/Content/pw/"
+        assert {name.removeprefix(prefix) for name in archive.namelist() if name.startswith(prefix)} == set(files)
+
+
+def run_update(tmp_path, destination, suffix, *options):
     # Wrap the 16px artwork in a single-entry ICO for the launcher compiler.
     png = (ROOT / "packaging/artwork/icon_16x16.png").read_bytes()
     icon = bytes.fromhex("0000010001001010000001002000") + len(png).to_bytes(4, "little") + b"\x16\0\0\0" + png
@@ -85,19 +125,16 @@ def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path, suf
     with ZipFile(release, "w") as archive:
         archive.writestr("OpenPW/game/OpenPW.exe", b"synthetic")
         archive.writestr("OpenPW/game/pw.ico", icon)
+        # Older Windows archives shipped these fixtures alongside the shellmap.
+        for name in ("cheat-campaign-01", "cheat-campaign-02", "shellmap"):
+            archive.writestr(ARCHIVE_GAME + f"mods/pw/maps/{name}/map.yaml", name)
 
     subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
          str(ROOT / "packaging/windows/update-portable.ps1"), "-Destination", str(destination) + suffix,
-         "-Zip", str(release), "-Tag", "test", "-Content", str(tmp_path / "unused"), "-SkipContent", "-Pack"],
+         "-Zip", str(release), "-Tag", "test", "-Content", str(tmp_path / "content"), *options, "-Pack"],
         env={**os.environ, "TEMP": str(tmp_path), "TMP": str(tmp_path)}, cwd=tmp_path, check=True, timeout=60,
     )
-    for name in local + kept:
-        assert (support / name).read_bytes() == name.encode()
-    with ZipFile(tmp_path / "portable-test.zip") as archive:
-        assert "OpenPW/game/OpenPW.exe" in archive.namelist()
-        prefix = ARCHIVE_GAME + "Support/"
-        assert {name.removeprefix(prefix) for name in archive.namelist() if name.startswith(prefix)} == set(kept)
 
 
 def test_portable_archive_excludes_local_content(portable, tmp_path):
@@ -115,14 +152,19 @@ def test_portable_archive_excludes_local_content(portable, tmp_path):
         tracked = subprocess.check_output(
             ["git.exe", "ls-files", "--cached", "--", "mods"], cwd=ROOT, text=True, timeout=10
         ).splitlines()
+        # Identify fixtures by their test entry point independently of the packager's category check.
+        dev_maps = tuple(path.removesuffix("test.lua") for path in tracked
+                         if re.match(r"^mods/[^/]+/maps/[^/]+/test\.lua$", path))
         expected = {
-            path for path in tracked if not re.match(r"^mods/[^/]+/maps/([^/]+-test|test)/", path)
+            path for path in tracked
+            if not re.match(r"^mods/[^/]+/maps/([^/]+-test|test)/", path) and not path.startswith(dev_maps)
         }
         packaged = {
             name.removeprefix(ARCHIVE_GAME)
             for name in names
             if name.startswith((ARCHIVE_GAME + "mods/pw/", ARCHIVE_GAME + "mods/pw-content/"))
         }
+        assert "mods/pw/maps/shellmap/map.yaml" in packaged
         assert packaged == expected
         for path in packaged - {"mods/pw/mod.yaml", "mods/pw-content/mod.yaml"}:
             assert archive.read(ARCHIVE_GAME + path) == (ROOT / path).read_bytes(), path

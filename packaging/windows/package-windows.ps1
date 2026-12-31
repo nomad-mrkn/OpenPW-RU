@@ -206,12 +206,24 @@ try {
 }
 finally { Pop-Location }
 
+# Some campaign fixtures have numbered directories and more than one category.
+$testMaps = @{}
+foreach ($file in $tracked) {
+	if ($file -match '^(mods/[^/]+/maps/[^/]+)/map\.yaml$') {
+		$folder = $Matches[1]
+		if (Select-String -LiteralPath (Join-Path $root $file) -Pattern '^Categories:\s*(?:[^,]+,\s*)*Test\s*(?:,|$)' -Quiet) {
+			$testMaps[$folder] = $true
+		}
+	}
+}
+
 $copied = 0
 foreach ($file in $tracked) {
 	# The automated test maps (start-test, combat-test, ...) need the test harness and would only clutter the map list;
 	# the Mod SDK's placeholder "Test Map" (maps/test) likewise.
 	# The asset installer embeds the Lua helper it needs to export test maps onto locally converted terrain.
 	if ($file -match '^mods/[^/]+/maps/([^/]+-test|test)/') { continue }
+	if ($file -match '^(mods/[^/]+/maps/[^/]+)/' -and $testMaps.ContainsKey($Matches[1])) { continue }
 	$target = Join-Path $build $file
 	New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
 	Copy-Item -LiteralPath (Join-Path $root $file) -Destination $target
