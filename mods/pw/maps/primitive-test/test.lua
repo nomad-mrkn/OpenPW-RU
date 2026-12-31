@@ -29,21 +29,21 @@ do
             cost = 150, buildTicks = 160, hotkey = 70, equips = "primitive-soldier", becomes = "primitive-soldier-fire-arrow",
             equippedName = "Soldier (Fire Arrow)", wrong = "primitive-powerman", typeCost = 300,
             hp = 150, armor = 2, armorGain = 27, attackGain = 36, xp = 14, delay = 22, diagonal = 8297,
-            fireTrait = "Armament", fireDelay = 26, weapon = "FireArrow", damage = 35, reload = 80,
+            fireTrait = "PwArmament", fireDelay = 26, weapon = "FireArrow", damage = 35, reload = 80,
         },
         {
             row = 6, item = "primitive-item-venom-arrow", itemName = "Soldier's Venom Arrow",
             cost = 150, buildTicks = 160, hotkey = 86, equips = "primitive-soldier", becomes = "primitive-soldier-venom-arrow",
             equippedName = "Soldier (Venom Arrow)", wrong = "primitive-powerman", typeCost = 300,
             hp = 150, armor = 2, armorGain = 27, attackGain = 36, xp = 14, delay = 22, diagonal = 8297,
-            fireTrait = "Armament", fireDelay = 26, weapon = "VenomArrow", damage = 35, reload = 80,
+            fireTrait = "PwArmament", fireDelay = 26, weapon = "VenomArrow", damage = 35, reload = 80,
         },
         {
             row = 7, item = "primitive-item-spear-of-justice", itemName = "Knight'spear of Justice",
             cost = 300, buildTicks = 240, hotkey = 75, equips = "primitive-knight", becomes = "primitive-knight-spear-of-justice",
             equippedName = "Knight (Spear of Justice)", wrong = "primitive-soldier", typeCost = 600,
             hp = 300, armor = 5, armorGain = 18, attackGain = 41, xp = 18, delay = 36, diagonal = 9240,
-            fireTrait = "Armament", fireDelay = 12, weapon = "SpearOfJustice", damage = 60, reload = 96,
+            fireTrait = "PwArmament", fireDelay = 12, weapon = "SpearOfJustice", damage = 60, reload = 96,
         },
     }
 
