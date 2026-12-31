@@ -95,8 +95,11 @@ Alien2Shot:
 
 Alien3Hit:
 	Inherits: ^Melee
+	# JW2_12 record 42 target mask 31 hits ground, buildings, hover and air.
+	ValidTargets: Ground, Air
 	ReloadDelay: 100
 	Warhead@1Dam: SubtractArmorDamage
+		ValidTargets: Ground, Air
 		Damage: 50
 
 # The plants' spores: the Ascomoid's shot (JW2_12 Ascomoid.wpn, 20 px per tick). ReloadDelay is the attack animation

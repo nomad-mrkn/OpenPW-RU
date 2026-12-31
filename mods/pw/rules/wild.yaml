@@ -15,10 +15,6 @@ wild-tyranosaurus:
 	# Its body lies 960 ticks (mod change: twice the original's 480, .chr 0x13d0, as every body).
 	PwBody:
 		Ticks: 1920
-	# Mod change: it sees invisible units within 10 cells (no wild creature is a detector in the original, .chr 0x1f8).
-	DetectCloaked:
-		Range: 10c0
-		DetectionTypes: Invisible
 	Tooltip:
 		Name: actor-wild-tyranosaurus.name
 	Health:
@@ -121,10 +117,6 @@ wild-dilophosaurus:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 2880 (.chr 0x18c).
 	PwRespawns:
 		Delay: 6428
-	# Mod change: it sees invisible units within 7 cells (no wild creature is a detector in the original, .chr 0x1f8).
-	DetectCloaked:
-		Range: 7c0
-		DetectionTypes: Invisible
 	Tooltip:
 		Name: actor-wild-dilophosaurus.name
 	Health:

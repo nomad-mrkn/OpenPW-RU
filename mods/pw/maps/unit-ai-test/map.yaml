@@ -1,0 +1,119 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Unit targeting and wild behavior
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 88,88
+
+Bounds: 1,1,86,86
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: Random
+		Enemies: Test, Foe, Multi0
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		LockFaction: True
+		NonCombatant: True
+		Faction: primitive
+	PlayerReference@Test:
+		Name: Test
+		LockFaction: True
+		Faction: primitive
+		Enemies: Creeps, Foe
+	PlayerReference@Foe:
+		Name: Foe
+		LockFaction: True
+		Faction: primitive
+		Enemies: Creeps, Test
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 2,2
+
+Rules:
+	player:
+		# Fog off and the map explored: the tests check rules, not visibility.
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+		# Scripted actors appear after the first victory check.
+		-ConquestVictoryConditions:
+	world:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: testlib.lua, test.lua
+		# 5x speed: the test runs in a few seconds.
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
+	# Fixtures keep the source-derived targeting traits of the real actors
+	# (PwHuntPrey priority, PwHunter radius, AutoTarget scan radius, attack
+	# traits), but stop wandering and respawning and lower HP for test speed.
+	unit-ai-grazer:
+		Inherits: wild-galimimus
+		RenderSprites:
+			Image: wild-galimimus
+		-Wanders:
+		-PwRespawns:
+		Health:
+			HP: 40
+	unit-ai-prey:
+		Inherits: unit-ai-grazer
+		-PwFleeWhenHit:
+		Health:
+			HP: 20
+	unit-ai-prey-50:
+		Inherits: unit-ai-prey
+		PwHuntPrey:
+			Priority: 50
+	unit-ai-predator:
+		Inherits: wild-velociraptor
+		RenderSprites:
+			Image: wild-velociraptor
+		-Wanders:
+		-PwRespawns:
+		Health:
+			HP: 40
+	unit-ai-target:
+		Inherits: elf-unicorn
+		RenderSprites:
+			Image: elf-unicorn
+		Health:
+			HP: 100000
+	unit-ai-brittle-target:
+		Inherits: unit-ai-target
+		Health:
+			HP: 20
+	unit-ai-air-target:
+		Inherits: primitive-kalma
+		RenderSprites:
+			Image: primitive-kalma
+		Health:
+			HP: 1000
+	unit-ai-plant:
+		Inherits: wild-demonflower
+		RenderSprites:
+			Image: wild-demonflower
+		Health:
+			HP: 20
