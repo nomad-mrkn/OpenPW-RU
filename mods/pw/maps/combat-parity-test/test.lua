@@ -34,6 +34,11 @@ WorldLoaded = function()
     me = Player.GetPlayer("Combat")
     enemy = Player.GetPlayer("CombatFoe")
 
+    -- These flyers need pixel range bonuses from PwArmament, not rounded percentages.
+    Check(PwTest.RuleOr("elf-phoenix", "PwArmament", "FireDelay", -1) == 22, "Phoenix uses PwArmament on attack step 11")
+    Check(PwTest.RuleOr("elf-dragon", "PwArmament", "FireDelay", -1) == 24, "Dragon uses PwArmament on attack step 12")
+    Check(PwTest.RuleOr("elf-angelelf", "PwArmament", "FireDelay", -1) == 16, "AngelElf uses PwArmament on attack step 8")
+
     -- 1. Damage formula and armour floor.
     Later(5, function()
         local buildman = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(4, 4) })
