@@ -2,6 +2,7 @@
 // This file is distributed under the GNU General Public License, version 3 or later. See COPYING.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -10,6 +11,7 @@ using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw;
+using OpenRA.Mods.Pw.Effects;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Mods.Pw.Widgets;
 using OpenRA.Traits;
@@ -22,6 +24,71 @@ public static class StartupHook
 	const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
 
 	public static void Initialize() => Game.AfterGameStart += Probe;
+
+	// Use the already checked victory snapshot as the starting ledger. Exercise the event handlers
+	// before setting a win state because the engine ignores kills after a player leaves the match.
+	static void ExerciseStatistics(World world, Dictionary<Player, long[]> expected)
+	{
+		var demon = world.LocalPlayer;
+		var primitive = expected.Keys.Single(p => p.InternalName == "Primitive");
+		Actor[] Actors(Player owner, string name) =>
+			world.Actors.Where(a => a.Owner == owner && a.Info.Name == name).ToArray();
+		static int Cost(Actor actor) => actor.Info.TraitInfo<ValuedInfo>().Cost;
+
+		// Dispatch production notifications without waiting for a build queue or a worker.
+		static void Complete(Actor actor, string kind)
+		{
+			var notify = typeof(PwCompletionIndicators).GetMethod("NotifyCompleted", BindingFlags.NonPublic | BindingFlags.Static);
+			notify.Invoke(null, [actor, actor.Info, Enum.Parse(notify.GetParameters()[2].ParameterType, kind)]);
+		}
+
+		var tomb = world.CreateActor("demon-tomb", [new OwnerInit(demon), new LocationInit(new CPos(70, 70))]);
+		var worker = world.CreateActor("primitive-buildman", [new OwnerInit(primitive), new LocationInit(new CPos(68, 70))]);
+		Complete(tomb, "Construction");
+		Complete(worker, "Training");
+
+		var sanctuary = Actors(primitive, "primitive-sanctuary").Single();
+		var resources = primitive.PlayerActor.Trait<PlayerResources>();
+		resources.GiveCash(101);
+		var before = resources.Cash;
+		const int berries = 37;
+		var info = worker.Info.TraitInfo<BerryGathererInfo>();
+		var flight = new BerryFlight(world, sanctuary.CenterPosition, sanctuary, primitive, berries,
+			info.FlightImage, info.FlightSequence, info.FlightPalette, info.FlightSpeed);
+		world.Add(flight);
+		flight.Tick(world);
+		if (!flight.IsComplete || resources.Cash != before + berries)
+			throw new InvalidOperationException("Berry delivery failed.");
+
+		var phantom = Actors(demon, "demon-phantom").Single();
+		var giant = Actors(primitive, "primitive-giant").Single();
+		foreach (var victim in Actors(primitive, "primitive-powerman").Take(4).Concat(Actors(primitive, "primitive-house").Take(3)))
+			victim.Kill(phantom);
+		foreach (var victim in Actors(demon, "demon-skeleton").Take(2))
+			victim.Kill(giant);
+		tomb.Kill(giant);
+
+		// Combat credit uses the attacker's cost for each kill, including buildings.
+		void Add(Player player, long[] delta)
+		{
+			var values = expected[player];
+			for (var i = 0; i < values.Length; i++)
+				values[i] += delta[i];
+		}
+
+		Add(primitive, [1, 2, 4, 0, 3, 1, berries, Cost(worker) + 3L * Cost(giant) + berries]);
+		Add(demon, [0, 4, 2, 1, 1, 3, 0, Cost(tomb) + 7L * Cost(phantom)]);
+	}
+
+	static long[] StartingValues(World world, Player player)
+	{
+		var actors = world.Actors.Where(a => a.Owner == player && a.Info.HasTraitInfo<UpdatesPlayerStatisticsInfo>()).ToArray();
+		var buildings = actors.Where(a => a.Info.HasTraitInfo<BuildingInfo>() &&
+			a.TraitOrDefault<UnderConstruction>()?.IsComplete != false).ToArray();
+		var units = actors.Where(a => !a.Info.HasTraitInfo<BuildingInfo>() && a.Info.HasTraitInfo<IPositionableInfo>()).ToArray();
+		var total = buildings.Concat(units).Sum(a => (long)(a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0));
+		return [units.Length, 0, 0, buildings.Length, 0, 0, 0, total];
+	}
 
 	static void Probe()
 	{
@@ -54,14 +121,27 @@ public static class StartupHook
 		var originalState = local.WinState;
 		var stats = local.PlayerActor.Trait<PlayerStatistics>();
 		var initial = (stats.UnitsKilled, stats.UnitsDead, stats.BuildingsDead, stats.BuildingsKilled);
+		var events = map == "demon-01";
+		var ledger = players.ToDictionary(player => player, player => StartingValues(world, player));
 		try
 		{
 			foreach (var outcome in new[] { WinState.Won, WinState.Lost })
 			{
+				var checkEvents = events && outcome == WinState.Lost;
+				if (checkEvents)
+				{
+					local.WinState = originalState;
+					ExerciseStatistics(world, ledger);
+				}
+
 				local.WinState = outcome;
 				// Distinct values catch swapped columns that would all read zero at tick 0.
-				if (outcome == WinState.Lost)
+				if (!events && outcome == WinState.Lost)
+				{
 					(stats.UnitsKilled, stats.UnitsDead, stats.BuildingsDead, stats.BuildingsKilled) = (2, 3, 5, 7);
+					var values = ledger[local];
+					(values[1], values[2], values[4], values[5]) = (2, 3, 5, 7);
+				}
 
 				var collection = outcome == WinState.Won ? $"end-{local.Faction.InternalName}" : "end-defeat";
 				var widget = new PwEndScreenWidget(world, collection, 0);
@@ -91,16 +171,11 @@ public static class StartupHook
 					foreach (var player in players)
 					{
 						var row = rows.Single(r => r.Name == player.ResolvedPlayerName);
-						var actors = world.Actors.Where(a => a.Owner == player && a.Info.HasTraitInfo<UpdatesPlayerStatisticsInfo>()).ToArray();
-						var buildings = actors.Where(a => a.Info.HasTraitInfo<BuildingInfo>() &&
-							a.TraitOrDefault<UnderConstruction>()?.IsComplete != false).ToArray();
-						var units = actors.Where(a => !a.Info.HasTraitInfo<BuildingInfo>() && a.Info.HasTraitInfo<IPositionableInfo>()).ToArray();
-						var total = buildings.Concat(units).Sum(a => (long)(a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0));
-						var counts = player.PlayerActor.Trait<PlayerStatistics>();
-						long[] expected = [units.Length, counts.UnitsKilled, counts.UnitsDead, buildings.Length,
-							counts.BuildingsDead, counts.BuildingsKilled, 0, total];
+						var expected = ledger[player];
 						if (row.Race == null || !row.Values.SequenceEqual(expected))
 							throw new InvalidOperationException($"{map} {row.Name}: got {string.Join(",", row.Values)}, expected {string.Join(",", expected)}.");
+						if (checkEvents)
+							Console.WriteLine($"Campaign events {player.InternalName}: {string.Join(",", row.Values)}");
 					}
 
 					if (outcome == WinState.Won && rows[0].Name != local.ResolvedPlayerName)
