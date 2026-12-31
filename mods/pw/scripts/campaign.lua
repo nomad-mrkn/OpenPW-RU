@@ -25,6 +25,7 @@ local Counter = 0
 local VictoryPending = false
 local VictoryTrigger = false
 local Ended = false
+local HeadlessReported = false
 local Human, Objective
 local Reported = { }
 
@@ -182,7 +183,8 @@ end
 -- Without a window (a headless run of the mission), the game ends with the mission: past it, the player watches as
 -- a spectator, and the simulation slows to a crawl.
 local function EndHeadless(won)
-	if Test and Test.Headless then
+	if Test and Test.Headless and not HeadlessReported then
+		HeadlessReported = true
 		local line = "campaign: " .. (won and "won" or "lost") .. " at tick " .. Now
 		if won then Test.Pass(line) else Test.Fail(line) end
 	end
@@ -518,6 +520,10 @@ end
 
 function Tick()
 	if Ended then
+		-- A recorded acknowledgement can win and pause the world before the fallback runs.
+		if Test and Test.Headless and not HeadlessReported and Human.IsObjectiveCompleted(Objective) then
+			EndHeadless(true)
+		end
 		return
 	end
 
