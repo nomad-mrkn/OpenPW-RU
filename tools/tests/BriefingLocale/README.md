@@ -16,11 +16,19 @@ Primary, alternate and legacy line-preserving conversions share a story digest. 
 
 ## Headless opening frames
 
-Install the English campaign under `engine/Support/Content/pw` and run the Release probe above to build the startup hook. Run the following command from the repository root with Python and .NET on PATH.
+Use a private copy of the engine and its support directory. Install the campaign converted from English media under `engine/Support/Content/pw` and run the Release probe above to build the startup hook. Run the following command from the repository root with Python and .NET on PATH.
 
 ```powershell
 rtk python tools/tests/BriefingLocale/run_openings.py --all
 ```
+
+For a separate installation converted from Russian media, use the native source check in both interface languages.
+
+```powershell
+rtk python tools/tests/BriefingLocale/run_openings.py --native-ru --all
+```
+
+Select the mode by source media. With English maps, the Russian interface uses the verified translation. With Russian maps, both interfaces keep the original title and story. The native check compares the laid-out characters with the source in order, ignoring whitespace. It also checks the Russian header, the native text layout and the normal and hover images for Continue. Both modes check the localized button caption and require two consecutive Escape presses before widget removal to trigger just one close callback.
 
 Expect 96 opening checks. Omit `--all` for the eight first-mission checks. Use `--jobs` to set the number of concurrent clients. Each client writes logs and replays to a temporary directory.
 

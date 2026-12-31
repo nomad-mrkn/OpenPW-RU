@@ -59,6 +59,22 @@ public static class StartupHook
 
 		T Field<T>(string name) => (T)typeof(PwBriefingWidget).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(this);
 
+		void CheckNativeLayout(string mission)
+		{
+			if (!sourceTitle.Contains("Название:", StringComparison.Ordinal) || !source.Any(c => c is >= '\u0400' and <= '\u04ff') ||
+				Field<bool>("englishBitmapFont") || Field<bool>("translatedHeader") || Field<Array>("translatedLines") != null)
+				throw new InvalidDataException($"Expected native Russian text and layout for {mission}.");
+
+			var button = ChromeProvider.GetImage("briefing-" + mission.Split('-')[0], "continue");
+			if (button == null || button != Field<Sprite>("button") || button != Field<Sprite>("buttonHover"))
+				throw new InvalidDataException($"Unexpected native Continue button for {mission}.");
+
+			static string Compact(string text) => new(text.Where(c => !char.IsWhiteSpace(c)).ToArray());
+			var lines = Field<((string Text, int X)[] Glyphs, int Width)[]>("storyLines");
+			if (Compact(string.Concat(lines.SelectMany(l => l.Glyphs).Select(g => g.Text))) != Compact(source))
+				throw new InvalidDataException($"The native briefing layout lost text for {mission}.");
+		}
+
 		public override void Draw()
 		{
 			base.Draw();
@@ -68,22 +84,27 @@ public static class StartupHook
 
 			var mission = Path.GetFileName(Path.TrimEndingDirectorySeparator(map.Package.Name));
 			var locale = Environment.GetEnvironmentVariable("OPENPW_UI_LOCALE");
-			var russian = locale == "ru";
+			var native = Environment.GetEnvironmentVariable("OPENPW_TEST_NATIVE_RU") == "1";
+			var translated = locale == "ru" && !native;
 			var key = "pw-briefing-" + mission;
 			var story = source;
 			var title = sourceTitle;
 			string caption = null;
-			if (russian && (!MapCache.UnknownMap.TryGetMessage(key + ".story", out story) ||
-				!MapCache.UnknownMap.TryGetMessage(key, out title) ||
-				!MapCache.UnknownMap.TryGetMessage("pw-briefing-continue", out caption)))
+			if (translated && (!MapCache.UnknownMap.TryGetMessage(key + ".story", out story) ||
+				!MapCache.UnknownMap.TryGetMessage(key, out title)))
 				throw new InvalidDataException(key);
+			if (locale == "ru" && !MapCache.UnknownMap.TryGetMessage("pw-briefing-continue", out caption))
+				throw new InvalidDataException("pw-briefing-continue");
 
 			var page = Field<List<(Sprite Picture, string Text)>>("pages").Single();
-			var lines = Field<Array>(russian ? "translatedLines" : "storyLines");
+			var lines = Field<Array>(translated ? "translatedLines" : "storyLines");
 			if (locale is not ("ru" or "en") || page.Picture == null || page.Text != story ||
 				Field<string>("header") != title || Field<string>("continueLabel") != caption ||
-				Field<bool>("translatedStory") != russian || lines == null || lines.Length == 0)
+				Field<bool>("translatedStory") != translated || lines == null || lines.Length == 0)
 				throw new InvalidDataException($"Unexpected opening for {mission} ({locale}).");
+
+			if (native)
+				CheckNativeLayout(mission);
 
 			Console.WriteLine($"PASS opening {mission} {locale} {map.Uid} lines={lines.Length}");
 			Game.Exit();
