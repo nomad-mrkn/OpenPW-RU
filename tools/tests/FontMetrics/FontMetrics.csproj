@@ -5,6 +5,7 @@
 		<EngineBin>../../../engine/bin</EngineBin>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="../../../OpenRA.Mods.Pw/Widgets/PwScoreFonts.cs" Link="PwScoreFonts.cs" />
 		<Reference Include="OpenRA.Game" HintPath="$(EngineBin)/OpenRA.Game.dll" />
 		<Reference Include="OpenRA.Platforms.Default" HintPath="$(EngineBin)/OpenRA.Platforms.Default.dll" />
 		<None Include="$(EngineBin)/freetype6.dll" Link="freetype6.dll" CopyToOutputDirectory="PreserveNewest" />

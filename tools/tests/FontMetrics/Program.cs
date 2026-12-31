@@ -1,21 +1,70 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using OpenRA;
 using OpenRA.Graphics;
+using OpenRA.Mods.Pw.Widgets;
 using OpenRA.Platforms.Default;
 
 // Run from repository root after make.cmd all. Never start the SDL window.
 Log.AddChannel("perf", null);
 try
 {
-	MeasureFonts();
+	if (args is ["--scores"])
+		CheckScoreFonts();
+	else
+		MeasureFonts();
 }
 finally
 {
 	Log.Dispose();
+}
+
+static void CheckScoreFonts()
+{
+	var labels = File.ReadLines("mods/pw/fluent/ru/ui.ftl").Where(line => line.StartsWith("pw-score-", StringComparison.Ordinal))
+		.Select(line => line.Split(" = ", 2)).ToDictionary(parts => parts[0], parts => parts[1]);
+	var headings = new[] { "product", "kill", "lost", "build", "ruin", "razing", "berry" }
+		.Select(key => labels["pw-score-" + key]).ToArray();
+	var next = labels["pw-score-continue"];
+	var roles = MiniYaml.FromFile("mods/pw/mod.chrome.yaml").Single(n => n.Key == "Fonts").Value.ToDictionary();
+	var platform = new DefaultPlatform();
+	var fonts = new Dictionary<string, SpriteFont>();
+	using var sheet = new SheetBuilder(SheetType.BGRA, 512);
+	try
+	{
+		foreach (var name in new[] { "Regular", "Small", "Tiny", "MediumBold", "Bold", "TinyBold" })
+		{
+			var fields = roles[name].ToDictionary(v => v.Value);
+			var data = File.ReadAllBytes(Path.Combine("engine/mods/common", fields["Font"].Split('|')[1]));
+			fonts.Add(name, new SpriteFont(platform, name, data, int.Parse(fields["Size"], CultureInfo.InvariantCulture),
+				int.Parse(fields["Ascender"], CultureInfo.InvariantCulture), 1f, sheet));
+		}
+
+		foreach (var (w, h, dpi) in new[] { (800, 600, 1f), (960, 540, 2f), (1024, 720, 1f), (1024, 720, 1.5f), (1920, 1080, 1f) })
+		{
+			foreach (var font in fonts.Values)
+				font.SetScale(dpi);
+			var scale = Math.Min(w / 800f, h / 600f);
+			var heading = PwScoreFonts.Heading(fonts, headings, scale);
+			var button = PwScoreFonts.Button(fonts, next, scale);
+			var widest = headings.Max(text => heading.Measure(text).X);
+			var caption = button.Measure(next).X;
+			if (widest > (int)(49 * scale) || caption + 4 > (int)(126 * scale))
+				throw new InvalidDataException($"Clipped score text at {w}x{h} @{dpi}: heading {widest}, button {caption}.");
+			if (h >= 720 && (heading != fonts["Regular"] || button != fonts["MediumBold"]))
+				throw new InvalidDataException($"Unnecessary font reduction at {w}x{h} @{dpi}.");
+			Console.WriteLine($"PASS {w}x{h} @{dpi}: heading {widest}, button {caption}.");
+		}
+	}
+	finally
+	{
+		foreach (var font in fonts.Values)
+			font.Dispose();
+	}
 }
 
 static void MeasureFonts()

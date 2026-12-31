@@ -214,6 +214,7 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			// The 800 x 600 result repeats its column labels for each player.
 			int[] columns = [148, 198, 248, 298, 348, 398, 513];
+			var heading = captions == null ? PwScoreFonts.Heading(Game.Renderer.Fonts, headings.AsSpan(0, columns.Length), scale) : null;
 			for (var row = 0; row < scores.Length; row++)
 			{
 				var (name, race, values) = scores[row];
@@ -229,8 +230,9 @@ namespace OpenRA.Mods.Pw.Widgets
 				{
 					var x = columns[i];
 					var centre = left + (x + 20) * scale;
-					if (captions == null)
-						DrawCentred(body, WidgetUtils.TruncateText(headings[i], (int)(49 * scale), body), centre, top + (y - 11) * scale, gold);
+					if (heading != null)
+						DrawCentred(heading, WidgetUtils.TruncateText(headings[i], PwScoreFonts.ColumnWidth(scale), heading),
+							centre, top + (y - 11) * scale, gold);
 					WidgetUtils.FillRectWithColor(Box(x, y, 40, 15), Color.FromArgb(61, 35, 117));
 					WidgetUtils.FillRectWithColor(Box(x + 1, y + 1, 38, 13), Color.FromArgb(45, 28, 25));
 					var maximum = scores.Max(r => r.Values[i]);
@@ -249,7 +251,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				WidgetUtils.FillRectWithColor(continueButton, gold);
 				WidgetUtils.FillRectWithColor(Box(338, 542, 126, 32), Color.FromArgb(51, 36, 22));
-				DrawCentred(bold, next, left + 401 * scale, top + 558 * scale, Color.White);
+				DrawCentred(PwScoreFonts.Button(Game.Renderer.Fonts, next, scale), next, left + 401 * scale, top + 558 * scale, Color.White);
 			}
 		}
 
