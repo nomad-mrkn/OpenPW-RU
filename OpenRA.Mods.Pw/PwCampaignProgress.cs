@@ -23,22 +23,42 @@ namespace OpenRA.Mods.Pw
 	// folder (pw-campaign.yaml). A race's first mission is always open; each won mission opens the next.
 	public static class PwCampaignProgress
 	{
-		static string FilePath => Path.Combine(Platform.SupportDir, "pw-campaign.yaml");
+		const string FileName = "pw-campaign.yaml";
+		static string FilePath => Path.Combine(Platform.SupportDir, FileName);
 
 		static HashSet<string> won;
 		static bool pendingSave;
+
+		static IEnumerable<string> ReadLines(string path)
+		{
+			// Allow concurrent replacement on Windows, but never merge lossy text back into a profile.
+			using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+			using var reader = new StreamReader(stream, new UTF8Encoding(false, true));
+			while (reader.ReadLine() is string line)
+			{
+				// BOM detection can select a decoder that substitutes invalid bytes.
+				if (line.Contains('\uFFFD') || line.Contains('\0'))
+					throw new InvalidDataException("Invalid campaign text.");
+
+				yield return line;
+			}
+		}
 
 		static void MergeSavedWins()
 		{
 			try
 			{
-				// A concurrent initial read must not prevent another instance replacing the file on Windows.
-				using var stream = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-				var node = MiniYaml.FromStream(stream, FilePath).Single();
+				// MiniYaml normally skips lines without keys. Reject extra data before replacing the file.
+				var line = ReadLines(FilePath).Single(l => !string.IsNullOrWhiteSpace(l) && !l.TrimStart().StartsWith('#'));
+				var node = MiniYaml.FromString(line, FilePath).Single();
 				if (node.Key != "Won" || string.IsNullOrWhiteSpace(node.Value.Value) || node.Value.Nodes.Length != 0)
 					throw new InvalidDataException("Expected a single Won list.");
 
-				won.UnionWith(FieldLoader.GetValue<string[]>("Won", node.Value.Value));
+				var saved = FieldLoader.GetValue<string[]>("Won", node.Value.Value);
+				if (saved.Length == 0)
+					throw new InvalidDataException("Expected at least one campaign win.");
+
+				won.UnionWith(saved);
 			}
 			catch (FileNotFoundException)
 			{
@@ -50,18 +70,8 @@ namespace OpenRA.Mods.Pw
 		{
 			get
 			{
-				if (won != null)
-					return won;
-
-				won = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-				try
-				{
-					MergeSavedWins();
-				}
-				catch (Exception e)
-				{
-					Log.Write("debug", $"Campaign progress {FilePath} could not be read: {e.Message}");
-				}
+				if (won == null)
+					Refresh();
 
 				return won;
 			}
@@ -80,6 +90,13 @@ namespace OpenRA.Mods.Pw
 
 		public static string Folder(string race, int number) => $"{race}-{number:00}";
 
+		// Refresh on entry to the mission list, never from the per-frame button predicates.
+		public static void Refresh()
+		{
+			won ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			Synchronize(null);
+		}
+
 		static string SaveMutexName()
 		{
 			var path = Path.GetFullPath(FilePath);
@@ -96,23 +113,49 @@ namespace OpenRA.Mods.Pw
 
 			// Retain the in-session unlock and retry a failed save on the next victory.
 			pendingSave = true;
+			Synchronize(folder);
+		}
+
+		static bool TryAcquire(Mutex mutex, TimeSpan timeout)
+		{
+			try
+			{
+				return mutex.WaitOne(timeout);
+			}
+			catch (AbandonedMutexException)
+			{
+				// We own the mutex now. The previous writer only published complete files.
+				return true;
+			}
+		}
+
+		static void Synchronize(string victory)
+		{
 			try
 			{
 				// Serialize the entire merge and replace across game instances sharing this profile.
 				using var mutex = new Mutex(false, SaveMutexName());
-				try
+				if (!TryAcquire(mutex, victory == null ? TimeSpan.Zero : TimeSpan.FromSeconds(2)))
 				{
-					if (!mutex.WaitOne(TimeSpan.FromSeconds(2)))
-						throw new TimeoutException("Another instance is saving campaign progress.");
-				}
-				catch (AbandonedMutexException)
-				{
-					// We own the mutex now. The previous writer only published complete files.
+					if (victory != null)
+					{
+						// This process may exit before the current writer finishes.
+						var id = Guid.NewGuid().ToString("N");
+						Publish($"{FilePath}.{id}.pending", new[] { $"OpenPW-Campaign-{id}", victory }, false);
+					}
+					else
+					{
+						// A writer may move a win from a pending record into the profile during this read.
+						MergePending();
+						MergeSavedWins();
+					}
+
+					return;
 				}
 
 				try
 				{
-					Save();
+					MergeAndSave();
 				}
 				finally
 				{
@@ -121,24 +164,95 @@ namespace OpenRA.Mods.Pw
 			}
 			catch (Exception e)
 			{
-				Log.Write("debug", $"Campaign progress {FilePath} could not be saved: {e.Message}");
+				Log.Write("debug", $"Campaign progress {FilePath} could not be synchronized: {e.Message}");
 			}
 		}
 
-		static void Save()
+		static void MergeAndSave()
 		{
+			var records = MergePending();
 			MergeSavedWins();
-			var yaml = new MiniYamlNode("Won", FieldSaver.FormatValue(Won.OrderBy(f => f, StringComparer.Ordinal).ToArray()));
-			var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+			if (!pendingSave)
+				return;
+
+			var yaml = new MiniYamlNode("Won", FieldSaver.FormatValue(won.OrderBy(f => f, StringComparer.Ordinal).ToArray()));
+			Publish(FilePath, new[] { yaml }.ToLines(), true);
+			pendingSave = false;
+			foreach (var (path, lines) in records)
+			{
+				try
+				{
+					if (ReadLines(path).SequenceEqual(lines))
+						File.Delete(path);
+				}
+				catch (Exception e)
+				{
+					Log.Write("debug", $"Could not remove merged campaign win {path}: {e.Message}");
+				}
+			}
+		}
+
+		static List<(string Path, string[] Lines)> MergePending()
+		{
+			var records = new List<(string, string[])>();
+			string[] paths;
 			try
 			{
-				File.WriteAllLines(temp, new[] { yaml }.ToLines());
-				File.Move(temp, FilePath, true);
-				pendingSave = false;
+				paths = Directory.GetFiles(Platform.SupportDir, FileName + ".*.pending");
 			}
-			finally
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				// Some profiles allow direct file access but deny directory listings.
+				Log.Write("debug", $"Could not list pending campaign wins: {e.Message}");
+				return records;
+			}
+
+			foreach (var path in paths)
+			{
+				var id = Path.GetExtension(Path.GetFileNameWithoutExtension(path)).TrimStart('.');
+				if (!Guid.TryParseExact(id, "N", out _) || Path.GetFileName(path) != $"{FileName}.{id}.pending")
+					continue;
+
+				try
+				{
+					if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+						continue;
+
+					var lines = ReadLines(path).ToArray();
+					if (lines.Length != 2 || lines[0] != $"OpenPW-Campaign-{id}" || string.IsNullOrWhiteSpace(lines[1])
+						|| lines[1] != lines[1].Trim() || lines[1].Contains(',') || lines[1] != Path.GetFileName(lines[1]))
+						continue;
+
+					won.Add(lines[1]);
+					pendingSave = true;
+					records.Add((path, lines));
+				}
+				catch (Exception e)
+				{
+					Log.Write("debug", $"Could not read pending campaign win {path}: {e.Message}");
+				}
+			}
+
+			return records;
+		}
+
+		static void Publish(string destination, IEnumerable<string> lines, bool overwrite)
+		{
+			var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+			var stream = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+			try
+			{
+				using (stream)
+				using (var writer = new StreamWriter(stream))
+					foreach (var line in lines)
+						writer.WriteLine(line);
+
+				File.Move(temp, destination, overwrite);
+			}
+			catch
 			{
 				File.Delete(temp);
+				throw;
 			}
 		}
 	}

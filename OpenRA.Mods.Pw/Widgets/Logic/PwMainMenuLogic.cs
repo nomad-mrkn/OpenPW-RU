@@ -207,6 +207,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 					// Preserve the selected tribe when Back closes the options window.
 					race = r;
+					PwCampaignProgress.Refresh();
 					for (var number = 2; number <= MissionsPerRace; number++)
 						if (PwCampaignProgress.IsOpen(r, number) && CampaignMap(PwCampaignProgress.Folder(r, number)) != null)
 							return;
