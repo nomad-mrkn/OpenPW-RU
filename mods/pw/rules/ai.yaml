@@ -40,17 +40,27 @@ player:
 
 	PwBaseBuilderBotModule@easy:
 		RequiresCondition: enable-easy-ai
+		# Ai_00.txt sets SET_NO_SUPPLY_BY_UNIT 130 (last of 125 and 130).
+		SupplyPercent: 130
+		# Ai_00.txt sets SET_DEFENSE_TOWER 0: the skirmish AI builds no guard towers.
+		GuardSpots: false
 		BuildingLimits:
 			primitive-powerhouse: 2
 			primitive-soldierhouse: 2
 			primitive-trap: 2
+			primitive-stonetower: 0
 			tyrano-eggnest: 2
+			tyrano-ascomoid: 0
 			demon-deathden: 2
+			demon-volcano: 0
 			elf-redhall: 2
+			elf-bubble: 0
 	PwGathererBotModule@easy:
 		RequiresCondition: enable-easy-ai
 	PwUnitBuilderBotModule@easy:
 		RequiresCondition: enable-easy-ai
+		# Ai_00.txt sets SET_NO_BUILDER_BERY 250 (at most 15 workers, docs/formats/text.md).
+		BuilderBerryPercent: 250
 		# Tyrano units have no armour of their own: the mutations come first (the races' other research waits for cash).
 		PriorityResearch: tyrano-upgrade-ground-dino-mutation-armor, tyrano-upgrade-ground-dinos-mutation-weapon
 		UnitWeights:
@@ -118,7 +128,9 @@ player:
 		AssignRolesInterval: 100
 		AttackForceInterval: 150
 		RushInterval: 1200
+		# Ai_00.txt sets SET_ATTACK_COUNTER 8.
 		SquadSize: 8
+		SquadSizeRandomBonus: 0
 		# Attack waves go for the other players, not wild creatures (PwDefenseBotModule deals with those).
 		IgnoredEnemyTargetTypes: Wild
 		ExcludeFromSquadsTypes: primitive-buildman, primitive-revolver, tyrano-dinos, tyrano-dsunguri, tyrano-twinrhamphos, demon-insect, demon-phantom, demon-deatheye, elf-wizard, elf-elfring, elf-pixie, elf-unicorn, elf-manaspread
@@ -132,33 +144,39 @@ player:
 	PwBaseBuilderBotModule@medium:
 		RequiresCondition: enable-medium-ai
 		DecisionInterval: 100
+		# Ai_00.txt sets SET_NO_SUPPLY_BY_UNIT 130 (last of 125 and 130).
+		SupplyPercent: 130
 		MinimumWorkers: 5
 		CashReserve: 150
 		PopulationMargin: 4
-		# A second main building by other berries after about 8 minutes (71 ms ticks); its towers come from the
-		# higher tower limits.
+		# A second main building by other berries after about 8 minutes (71 ms ticks).
 		ExpansionDelay: 13500
 		# One Trap by the berry bushes.
 		BushDefenses:
 			primitive-trap: 1
+		# Ai_00.txt sets SET_DEFENSE_TOWER 0: the skirmish AI builds no guard towers.
+		GuardSpots: false
 		BuildingLimits:
 			primitive-powerhouse: 2
 			primitive-soldierhouse: 2
-			primitive-stonetower: 4
+			primitive-stonetower: 0
 			primitive-trap: 2
 			tyrano-eggnest: 2
-			tyrano-ascomoid: 4
+			tyrano-ascomoid: 0
 			demon-deathden: 2
-			demon-volcano: 4
+			demon-volcano: 0
 			elf-redhall: 2
-			elf-bubble: 4
+			elf-bubble: 0
 	PwGathererBotModule@medium:
 		RequiresCondition: enable-medium-ai
 	PwUnitBuilderBotModule@medium:
 		RequiresCondition: enable-medium-ai
+		# Ai_00.txt sets SET_NO_BUILDER_BERY 250 (at most 15 workers, docs/formats/text.md).
+		BuilderBerryPercent: 250
 		# More workers for the second base.
 		MinimumWorkers: 7
-		MaximumWorkers: 16
+		# Ai_00.txt SET_NO_BUILDER_BERY 250 and docs/formats/text.md cap the worker target at 15.
+		MaximumWorkers: 15
 		ResearchCash: 1250
 		# Tyrano units have no armour of their own: the mutations come first (the races' other research waits for cash).
 		PriorityResearch: tyrano-upgrade-ground-dino-mutation-armor, tyrano-upgrade-ground-dinos-mutation-weapon
@@ -233,8 +251,9 @@ player:
 		AssignRolesInterval: 100
 		AttackForceInterval: 150
 		RushInterval: 1200
-		SquadSize: 10
-		SquadSizeRandomBonus: 3
+		# Ai_00.txt sets SET_ATTACK_COUNTER 8 (same attack threshold for Medium).
+		SquadSize: 8
+		SquadSizeRandomBonus: 0
 		# Attack waves go for the other players, not wild creatures (PwDefenseBotModule deals with those).
 		IgnoredEnemyTargetTypes: Wild
 		ExcludeFromSquadsTypes: primitive-buildman, primitive-revolver, tyrano-dinos, tyrano-dsunguri, tyrano-rhamphos, tyrano-twinrhamphos, demon-insect, demon-phantom, demon-deatheye, elf-wizard, elf-elfring, elf-pixie, elf-unicorn, elf-manaspread

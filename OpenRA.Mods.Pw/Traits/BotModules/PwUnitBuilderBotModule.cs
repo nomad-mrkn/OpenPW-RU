@@ -35,6 +35,14 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Workers kept at most: between MinimumWorkers and this, they take WorkerWeight in the army mix.")]
 		public readonly int MaximumWorkers = 12;
 
+		[Desc("When above 0, the workers wanted are this percent of the berry bushes within BuilderBushRadius of the",
+			"base, at most 15 (the original's NO_BUILDER_BERY, Pw.exe FUN_0041e670; Ai_00.txt sets 250). 0 uses",
+			"MinimumWorkers and MaximumWorkers.")]
+		public readonly int BuilderBerryPercent = 0;
+
+		[Desc("Berry bushes this many cells from the base centre count for the workers wanted.")]
+		public readonly int BuilderBushRadius = 12;
+
 		[Desc("Weight of a worker in the mix once MinimumWorkers is reached.")]
 		public readonly int WorkerWeight = 15;
 
@@ -93,11 +101,24 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var counts = PwBotUtils.Owned(world, player).GroupBy(a => a.Info.Name).ToDictionary(g => g.Key, g => g.Count());
 			int Count(string type) => counts.TryGetValue(type, out var n) ? n : 0;
-			var workers = PwBotUtils.Owned(world, player).Count(a => PwBotUtils.IsWorker(a.Info));
+			var owned = PwBotUtils.Owned(world, player).ToList();
+			var workers = owned.Count(a => PwBotUtils.IsWorker(a.Info));
+			var workerTarget = Info.MinimumWorkers;
+			if (Info.BuilderBerryPercent > 0)
+			{
+				var center = PwBotUtils.BaseCenter(owned.Where(a => a.IsInWorld).ToList());
+				if (center != null)
+				{
+					var radius = Info.BuilderBushRadius * Info.BuilderBushRadius;
+					var bushes = world.ActorsHavingTrait<BerryBush>().Count(b => b.IsInWorld && !b.Trait<BerryBush>().IsEmpty
+						&& (b.Location - center.Value).LengthSquared <= radius);
+					workerTarget = System.Math.Min(15, bushes) * Info.BuilderBerryPercent / 100;
+				}
+			}
 
 			// Workers first, from any queue that has them, one at a time.
 			var workerQueue = queues.FirstOrDefault(q => q.Trait.BuildableItems().Any(i => PwBotUtils.IsWorker(i)));
-			if (workers < Info.MinimumWorkers && workerQueue.Trait != null)
+			if (workers < workerTarget && workerQueue.Trait != null)
 			{
 				var worker = workerQueue.Trait.BuildableItems().First(i => PwBotUtils.IsWorker(i));
 				if (Affordable(worker, 0))
@@ -108,7 +129,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			foreach (var queue in queues)
 			{
-				var item = Choose(queue.Trait.BuildableItems().ToList(), workers, Count);
+				var item = Choose(queue.Trait.BuildableItems().ToList(), workers, workerTarget, Count);
 				if (item == null)
 					continue;
 
@@ -119,7 +140,7 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 		}
 
-		ActorInfo Choose(List<ActorInfo> items, int workers, Func<string, int> count)
+		ActorInfo Choose(List<ActorInfo> items, int workers, int workerTarget, Func<string, int> count)
 		{
 			var cash = PwBotUtils.Cash(player);
 
@@ -160,7 +181,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 				int weight;
 				if (PwBotUtils.IsWorker(item))
-					weight = workers < Info.MaximumWorkers ? Info.WorkerWeight : 0;
+					weight = workers < (Info.BuilderBerryPercent > 0 ? workerTarget : Info.MaximumWorkers) ? Info.WorkerWeight : 0;
 				else if (PwBotUtils.IsArmy(item))
 					weight = Info.UnitWeights.TryGetValue(item.Name, out var w) ? w : Info.DefaultUnitWeight;
 
