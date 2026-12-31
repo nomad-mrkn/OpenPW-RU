@@ -122,6 +122,11 @@ def test_campaign_and_wizard_sound_routes():
     assert script.index('Media.PlaySpeechNotification(Human, "Lose")') < script.index(
         "Human.MarkFailedObjective(Objective)"
     )
+    campaign = (ROOT / "OpenRA.Mods.Pw/Scripting/PwCampaignGlobal.cs").read_text()
+    assert "TraitOrDefault<PwRaceMusic>()?.EndBattle()" in campaign
+    assert script.index("PwCampaign.Won()") < script.index(
+        'Media.PlaySpeechNotification(Human, "Win")'
+    )
 
     elf = (ROOT / "mods/pw/rules/elf/units.yaml").read_text()
     wizard = elf.split("elf-wizard:\n")[1].split("\n\n")[0]

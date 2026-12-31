@@ -84,6 +84,7 @@ namespace OpenRA.Mods.Pw.Scripting
 		public void Won()
 		{
 			var world = Context.World;
+			world.WorldActor.TraitOrDefault<PwRaceMusic>()?.EndBattle();
 			if (world.IsReplay || world.Map.Package == null)
 				return;
 
