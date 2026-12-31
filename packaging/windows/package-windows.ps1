@@ -90,7 +90,7 @@ foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-l
 		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch',
 		'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch',
 		'openra-verify-solo-replay.patch', 'openra-solo-replay-outcome.patch',
-		'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch')) {
+		'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch', 'openra-solo-replay-tail.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
 	$applyOptions = $patchArgs
 	if ($patchName -eq 'openra-key-event-modifiers.patch') { $applyOptions += '--ignore-space-change' }
@@ -112,6 +112,12 @@ foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-l
 		if ($patchName -eq 'openra-ru-ui-polish.patch') {
 			$aliases = Join-Path $root "tools\patches\openra-campaign-menu-aliases.patch"
 			($combined + (Get-Content -Raw -LiteralPath $aliases)) |
+				& git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+		}
+		if ($patchName -eq 'openra-verify-solo-replay.patch') {
+			$tail = Join-Path $root "tools\patches\openra-solo-replay-tail.patch"
+			($combined + (Get-Content -Raw -LiteralPath $tail)) |
 				& git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
 			if ($LASTEXITCODE -eq 0) { continue }
 		}

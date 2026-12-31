@@ -1,0 +1,70 @@
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -792,7 +792,12 @@
+ 			{
+ 				if (OrderManager.NetFrameNumber > verified.TickCount &&
+ 					OrderManager.LocalFrameNumber % verified.LobbyInfo.GlobalSettings.NetFrameInterval == 0)
+-					EndTest(RunStatus.TestFailed, "Solo replay ended without a test result.");
++				{
++					if (verified.PendingResult is { } result)
++						EndTest(result.Status, result.Message);
++					else
++						EndTest(RunStatus.TestFailed, "Solo replay ended without a test result.");
++				}
+ 			}
+ 			else if (IsHeadless && OrderManager.Connection is ReplayConnection replay && !replay.CheckMultiplayerEnd &&
+ 				OrderManager.NetFrameNumber >= replay.TickCount)
+@@ -1097,6 +1102,17 @@
+ 			if (testEnded)
+ 				return;
+ 
++			// A live campaign can record more orders and sync packets while the result pages are open.
++			// Keep checking them even when the world is paused. Failures such as desync still end immediately.
++			if (OrderManager?.Connection is ReplayConnection { HasCampaignTail: true } live &&
++				OrderManager.NetFrameNumber <= live.TickCount &&
++				((status == RunStatus.Success && message?.StartsWith("campaign: won at tick ", StringComparison.Ordinal) == true) ||
++				(status == RunStatus.TestFailed && message?.StartsWith("campaign: lost at tick ", StringComparison.Ordinal) == true)))
++			{
++				live.PendingResult ??= (status, message);
++				return;
++			}
++
+ 			testEnded = true;
+ 			if (OrderManager?.Connection is ReplayConnection replay && replay.FinishSolo)
+ 			{
+diff --git a/OpenRA.Game/Network/ReplayConnection.cs b/OpenRA.Game/Network/ReplayConnection.cs
+--- a/OpenRA.Game/Network/ReplayConnection.cs
++++ b/OpenRA.Game/Network/ReplayConnection.cs
+@@ -31,6 +31,8 @@
+ 		readonly List<(int Hash, ulong Defeat)> recorded = [];
+ 		internal bool FinishSolo { get; }
+ 		internal bool CheckMultiplayerEnd { get; }
++		internal bool HasCampaignTail { get; }
++		internal (RunStatus Status, string Message)? PendingResult { get; set; }
+ 		internal WinState? RecordedOutcome { get; }
+ 		internal int Recorded => recorded.Count;
+ 		internal int LastPayload { get; private set; }
+@@ -154,14 +156,20 @@
+ 
+ 				if (FinishSolo)
+ 				{
+-					if (soloMission && info.Players[0].Outcome != WinState.Undefined)
++					HasCampaignTail = Game.VerifySoloReplay && info is { Mod: "pw", FinalGameTick: > 0, Players.Count: 1 } &&
++						LobbyInfo?.Clients.Count == 1 && LobbyInfo.GlobalSettings.EnableSingleplayer && !LobbyInfo.GlobalSettings.Dedicated &&
++						Game.ModData.MapCache[LobbyInfo.GlobalSettings.Map].Visibility.HasFlag(MapVisibility.MissionSelector) &&
++						info.Players[0] is { IsHuman: true, IsBot: false, DisconnectFrame: 0, Outcome: WinState.Won or WinState.Lost };
++					if ((soloMission || HasCampaignTail) && info.Players[0].Outcome != WinState.Undefined)
+ 						RecordedOutcome = info.Players[0].Outcome;
+ 
+ 					var clients = LobbyInfo?.Clients.Where(c => !c.IsBot).ToArray();
+ 					if (!footer || metadata?.GameInfo == null || !IsValid || clients == null ||
+ 						clients.Length != 1 || clients[0].Index != sender || LobbyInfo.GlobalSettings.NetFrameInterval <= 0 ||
+ 						Recorded == 0 || Recorded > TickCount ||
+-						(!Game.VerifySoloReplay && TickCount - Recorded > 2) ||
++						((!Game.VerifySoloReplay || HasCampaignTail) && TickCount - Recorded > 2) ||
++						(HasCampaignTail && (clients[0].IsObserver || clients[0].Index != info.Players[0].ClientIndex ||
++							info.MapUid != LobbyInfo.GlobalSettings.Map)) ||
+ 						packets.Any(p => !OrderIO.TryParseSync(p.Packet, out _)))
+ 						ValidationError = "Solo replay requires a complete recording with a single active client.";
+ 				}

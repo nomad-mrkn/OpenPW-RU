@@ -40,3 +40,4 @@ tools/patches/openra-record-solo-orders.patch eol=lf whitespace=-blank-at-eol,-s
 tools/patches/openra-record-solo-checksums.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-verify-solo-replay.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-solo-replay-outcome.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-solo-replay-tail.patch eol=lf whitespace=-blank-at-eol,-space-before-tab

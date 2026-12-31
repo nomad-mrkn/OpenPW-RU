@@ -181,7 +181,7 @@ function Apply-EngineUiPatches($directory)
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
 	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
 		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch', 'openra-language-settings.patch',
-		'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch', 'openra-notification-bounds.patch', 'openra-window-parent.patch', 'openra-load-save-filters.patch', 'openra-skirmish-lobby-locale.patch', 'openra-save-preview-locale.patch', 'openra-save-labels.patch', 'openra-save-timing.patch', 'openra-save-filter-combination.patch', 'openra-replay-player-match.patch', 'openra-convoy-wait.patch', 'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch', 'openra-verify-solo-replay.patch', 'openra-solo-replay-outcome.patch', 'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch')
+		'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch', 'openra-notification-bounds.patch', 'openra-window-parent.patch', 'openra-load-save-filters.patch', 'openra-skirmish-lobby-locale.patch', 'openra-save-preview-locale.patch', 'openra-save-labels.patch', 'openra-save-timing.patch', 'openra-save-filter-combination.patch', 'openra-replay-player-match.patch', 'openra-convoy-wait.patch', 'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch', 'openra-verify-solo-replay.patch', 'openra-solo-replay-outcome.patch', 'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch', 'openra-solo-replay-tail.patch')
 	{
 		$patch = "tools/patches/$name"
 		$applyOptions = @($patchDirectory)
@@ -220,7 +220,10 @@ function Apply-EngineUiPatches($directory)
 		if ($name -eq 'openra-verify-solo-replay.patch')
 		{
 			$outcomePatch = "tools/patches/openra-solo-replay-outcome.patch"
-			((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $outcomePatch)) |
+			$combined = (Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $outcomePatch)
+			$combined | git.exe -c core.autocrlf=input apply @applyOptions --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+			($combined + (Get-Content -Raw -LiteralPath "tools/patches/openra-solo-replay-tail.patch")) |
 				git.exe -c core.autocrlf=input apply @applyOptions --reverse --check --quiet
 			if ($LASTEXITCODE -eq 0) { continue }
 		}
