@@ -83,7 +83,8 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			lastPush = self.World.WorldTick;
-			if ((self.World.WorldTick & 1) != 0 || self.IsIdle || self.IsDead || bounds.Width == 0 ||
+			var phase = (self.CurrentActivity as MeleeAttack)?.WorkerContactPhase;
+			if (self.World.WorldTick % PwTime.TicksPerOriginal != (phase ?? 0) || self.IsIdle || self.IsDead || bounds.Width == 0 ||
 				PwHold.IsHolding(self))
 				return;
 
@@ -91,7 +92,7 @@ namespace OpenRA.Mods.Pw.Traits
 			// pathfinding in control of its cells until the attacker takes aim.
 			var engaging = mobile != null && self.CurrentActivity is IMeleeEngagement { Engaged: not null };
 			if (!attacks.Any(a => !a.IsTraitPaused && !a.IsTraitDisabled &&
-				(a.IsAiming || engaging && a.GetMaximumRange() >= WDist.FromCells(3))))
+				(a.IsAiming || phase.HasValue || engaging && a.GetMaximumRange() >= WDist.FromCells(3))))
 				return;
 
 			if (mobile != null)
@@ -115,8 +116,9 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 
 				var peer = other.TraitOrDefault<PwContactPush>();
+				// Unarmed transports participate only in scripted return spacing.
 				if (peer == null || peer.bounds.Width == 0 || (peer.aircraft == null) != (aircraft == null) ||
-					!Touching(other.CenterPosition - pos, peer.bounds))
+					peer.aircraft != null && peer.attacks.Length == 0 || !Touching(other.CenterPosition - pos, peer.bounds))
 					continue;
 
 				contact = other;

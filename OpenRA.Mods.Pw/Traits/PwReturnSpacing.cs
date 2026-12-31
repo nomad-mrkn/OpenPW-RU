@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using OpenRA.Traits;
 
@@ -24,12 +25,20 @@ namespace OpenRA.Mods.Pw.Traits
 		int returnHeading;
 		int returnFrame;
 
-		bool HasReturnSteps(Actor self) => info.ReturnIdleFrames > 0 || self.Info.HasTraitInfo<PwGroundStrideInfo>();
+		bool HasReturnSteps(Actor self) => aircraft != null || info.ReturnIdleFrames > 0 || self.Info.HasTraitInfo<PwGroundStrideInfo>();
 
-		bool CanSeparate(Actor self) =>
-			self.IsInWorld && !self.IsDead && !self.WillDispose && self.IsIdle && !PwHold.IsHolding(self) &&
-			mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused && !mobile.IsImmovable &&
-			mobile.FromCell == mobile.ToCell && self.Location.Layer == 0 && self.CenterPosition.Z == 0 && bounds.Width > 0;
+		bool CanSeparate(Actor self)
+		{
+			if (!self.IsInWorld || self.IsDead || self.WillDispose || !self.IsIdle || PwHold.IsHolding(self) || bounds.Width == 0)
+				return false;
+
+			if (aircraft != null)
+				return !aircraft.IsTraitDisabled && !aircraft.IsTraitPaused && !aircraft.ForceLanding &&
+					aircraft.AtLandAltitude && aircraft.HasInfluence() && aircraft.ReservedActor == null;
+
+			return mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused && !mobile.IsImmovable &&
+				mobile.FromCell == mobile.ToCell && self.Location.Layer == 0 && self.CenterPosition.Z == 0;
+		}
 
 		// Action 22 restores the exact position. Track only the allies sharing
 		// that cell at the time of the return, leaving existing orders alone.
@@ -44,7 +53,8 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 
 				var peer = other.TraitOrDefault<PwContactPush>();
-				if (peer == null || !peer.CanSeparate(other) || !Touching(other.CenterPosition - self.CenterPosition, peer.bounds))
+				if (peer == null || (peer.aircraft == null) != (aircraft == null) || !peer.CanSeparate(other) ||
+					!Touching(other.CenterPosition - self.CenterPosition, peer.bounds))
 					continue;
 
 				returnGroup ??= [self];
@@ -127,6 +137,63 @@ namespace OpenRA.Mods.Pw.Traits
 			return -1;
 		}
 
+		bool TryReturnStep(Actor self, int heading, WVec step)
+		{
+			var next = self.CenterPosition + step;
+			if (TryPosition(self, next))
+				return true;
+
+			// An off-centre diagonal can hit a blocked side before reaching
+			// the open corner. Advance only the component still inside this cell.
+			if (step.X == 0 || step.Y == 0 || self.Location != returnPeer.Location || !CanExit(self, heading))
+				return false;
+
+			var cell = self.World.Map.CellContaining(next);
+			if (cell.X == self.Location.X && cell.Y != self.Location.Y)
+				return TryPosition(self, self.CenterPosition + new WVec(step.X, 0, 0));
+			if (cell.Y == self.Location.Y && cell.X != self.Location.X)
+				return TryPosition(self, self.CenterPosition + new WVec(0, step.Y, 0));
+
+			return false;
+		}
+
+		// Class 3 (Pw.exe 0x45d0c1) moves one pixel each original tick,
+		// even while landed. Do not queue a flight or change target types.
+		void SeparateLanded(Actor self)
+		{
+			var heading = PwGroundStride.Heading(returnPeer.CenterPosition, self.CenterPosition);
+			if (heading < 0)
+				heading = self.World.SharedRandom.Next(8);
+
+			// Slide along a blocked landing edge instead of repeatedly trying
+			// to enter the occupied cell. Never step back towards the other craft.
+			var map = self.World.Map;
+			var distance = (self.CenterPosition - returnPeer.CenterPosition).HorizontalLengthSquared;
+			ReadOnlySpan<int> turns = [0, 1, -1, 2, -2];
+			foreach (var turn in turns)
+			{
+				var away = PwGroundStride.Direction((heading + turn + 8) % 8);
+				var next = self.CenterPosition + new WVec(away.X * Pixel, away.Y * Pixel, 0);
+				var cell = map.CellContaining(next);
+				if (!map.Contains(cell) || map.DistanceAboveTerrain(next) != aircraft.LandAltitude ||
+					(next - returnPeer.CenterPosition).HorizontalLengthSquared <= distance)
+					continue;
+
+				if (cell != self.Location)
+				{
+					if (!aircraft.CanLand(cell))
+						continue;
+
+					// SetPosition alone keeps the previous landing reservation.
+					aircraft.RemoveInfluence();
+					aircraft.AddInfluence(cell);
+				}
+
+				aircraft.SetPosition(self, next);
+				return;
+			}
+		}
+
 		void AdvanceReturn(Actor self)
 		{
 			if (!CanSeparate(self))
@@ -153,6 +220,12 @@ namespace OpenRA.Mods.Pw.Traits
 			if (self.World.WorldTick % PwTime.TicksPerOriginal != 0)
 				return;
 
+			if (aircraft != null)
+			{
+				SeparateLanded(self);
+				return;
+			}
+
 			var peer = returnPeer.Trait<PwContactPush>();
 			// Pw.exe 0x45cf94 nudges a neighbour of an active unit by one
 			// pixel before the idle/turn/walk handlers (0x45d4cb, 0x45f3a5).
@@ -160,7 +233,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (heading >= 0)
 			{
 				var away = PwGroundStride.Direction(heading);
-				TryPosition(self, self.CenterPosition + new WVec(away.X * Pixel, away.Y * Pixel, 0));
+				TryReturnStep(self, heading, new WVec(away.X * Pixel, away.Y * Pixel, 0));
 			}
 
 			var gait = self.Info.TraitInfoOrDefault<PwGroundStrideInfo>();
@@ -197,7 +270,7 @@ namespace OpenRA.Mods.Pw.Traits
 					step = new WVec(direction.X * distance, direction.Y * distance, 0);
 				}
 
-				if (!TryPosition(self, self.CenterPosition + step))
+				if (!TryReturnStep(self, returnHeading, step))
 					returnState = ReturnState.Idle;
 			}
 		}

@@ -136,7 +136,7 @@ local function CheckSharedReturn(cell, order)
     end)
 end
 
-local function CheckSingleExit(cell, exit, delayed)
+local function CheckSingleExit(cell, exit, delayed, initialExit)
     local first, second, gate
     local guards = {}
     local function Devil(location)
@@ -145,23 +145,30 @@ local function CheckSingleExit(cell, exit, delayed)
 
     At(120, function() first = Devil(cell) end)
     At(122, function() PwCampaign.SetHidden(first, true) end)
-    At(124, function()
+    At(initialExit and 126 or 124, function()
         second = Devil(cell)
         if delayed then gate = Devil(exit) end
         for dx = -1, 1 do
             for dy = -1, 1 do
                 local location = CPos.New(cell.X + dx, cell.Y + dy)
-                if location ~= cell and location ~= exit then
+                if location ~= cell and location ~= exit and location ~= initialExit then
                     guards[#guards + 1] = { actor = Devil(location), cell = location }
                 end
             end
         end
     end)
-    At(126, function() PwCampaign.SetHidden(first, false) end)
+    At(initialExit and 130 or 126, function() PwCampaign.SetHidden(first, false) end)
+    if initialExit then
+        At(153, function()
+            Check(first.CenterPosition ~= second.CenterPosition and first.Location == cell and second.Location == cell,
+                "the first gate closes after a partial step inside the return cell")
+            guards[#guards + 1] = { actor = Devil(initialExit), cell = initialExit }
+        end)
+    end
     if delayed then
         At(251, function()
             Check(first.IsInWorld and second.IsInWorld and first.Location == cell and second.Location == cell
-                and gate.IsInWorld and gate.Location == exit, "the pair stays inside the closed ring for 125 ticks")
+                and gate.IsInWorld and gate.Location == exit, "the pair stays inside the ring until the gate opens")
             PwCampaign.SetHidden(gate, true)
         end)
     end
@@ -205,6 +212,7 @@ WorldLoaded = function()
     CheckSharedReturn(CPos.New(54, 74), "return both")
     CheckSingleExit(CPos.New(54, 64), CPos.New(55, 64))
     CheckSingleExit(CPos.New(44, 64), CPos.New(45, 63), true)
+    CheckSingleExit(CPos.New(34, 64), CPos.New(33, 65), true, CPos.New(33, 63))
 
     Check(Mission.Players[1] == "Elf" and Elf.Faction == "elf"
         and Mission.Players[2] == "Tyrano" and Tyrano.Faction == "tyrano"

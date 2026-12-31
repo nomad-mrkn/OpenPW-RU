@@ -67,3 +67,10 @@ unit:
 		FacingTolerance: 512
 		OutsideRangeCursor: attackoutsiderange
 		Cursor: attack
+worker:
+	Inherits: unit
+	Targetable:
+		TargetTypes: Ground
+passive:
+	Inherits: worker
+	-Armament:

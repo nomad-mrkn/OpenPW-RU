@@ -1,5 +1,8 @@
 # OPW-56. Scripted returns, prepared hits and melee contact
 
+[OPW-57](OPW-57-hidden-and-melee.md) continues the tests with changing exits,
+landed Phantoms, group orders and moving targets.
+
 This follow-up to [OPW-48n](OPW-48n-campaign-events.md) and
 [OPW-49](OPW-49-integration.md) covers C08, C09 and the stationary direct
 orders from the melee recordings. We used two OpenRA world ticks (W) per

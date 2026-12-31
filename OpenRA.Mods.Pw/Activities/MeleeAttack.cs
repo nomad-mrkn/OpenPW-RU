@@ -72,6 +72,7 @@ namespace OpenRA.Mods.Pw.Activities
 
 		Actor IMeleeEngagement.Engaged => engaged;
 		internal WPos? ApproachPoint { get; set; }
+		internal int? WorkerContactPhase { get; private set; }
 		internal bool Pursuing => ChildActivity is PwRangedPursuit { Approaching: true };
 		internal bool CampaignScan => campaignScan;
 
@@ -249,10 +250,22 @@ namespace OpenRA.Mods.Pw.Activities
 				var victim = target;
 				var center = victim.CenterPosition;
 				var goal = structure ? victim.Positions.ClosestToIgnoringPath(self.CenterPosition) : center;
+				// Workers ordered onto a friendly worker turn toward the clicked pixel.
+				// Contact starts on the first full walk frame, regardless of world tick parity.
+				var workerOrder = force && target == ordered && mobileTarget && victim.Actor.Owner == self.Owner &&
+					ApproachPoint is WPos point && self.World.Map.CellContaining(point) == victim.Actor.Location &&
+					self.Info.HasTraitInfo<PwWorkerSpacingInfo>() && victim.Actor.Info.HasTraitInfo<PwWorkerSpacingInfo>();
+				if (workerOrder)
+					goal = ApproachPoint.Value;
+
 				var approach = stride.Approach(goal, a => !victim.IsValidFor(a) || victim.CenterPosition != center
 					|| IsInRange(a.CenterPosition, victim, range, contact));
 				if (approach != null)
+				{
+					if (workerOrder)
+						WorkerContactPhase = (self.World.WorldTick + 1) % PwTime.TicksPerOriginal;
 					QueueChild(approach);
+				}
 			}
 
 			if (target.Type == TargetType.Actor && range < MeleeReach && armament is not PwCenterArmament && !inRange)
@@ -288,9 +301,139 @@ namespace OpenRA.Mods.Pw.Activities
 					QueueChild(new Wait(PwTime.Ticks(2) - 1));
 			}
 
+			if (target == ordered && mobileTarget && armament == null && contact is PwRectangleArmament foot &&
+				self.TraitOrDefault<IPwApproach>() is { } walk)
+			{
+				QueueChild(new FootAttack(self, target, foot, walk, force, targetLineColor, checkInterval));
+				return;
+			}
+
 			QueueChild(armament != null
 				? new PwOrderedArmament.OrderedAttack(self, target, armament, force, targetLineColor)
 				: new Attack(self, target, true, force, targetLineColor));
+		}
+
+		// A victim can leave CHR contact while still inside the weapon's cell
+		// range. Check contact even when the player repeats the order.
+		sealed class FootAttack(Actor actor, in Target victim, PwRectangleArmament reach, IPwApproach stride, bool force, Color? color, int retryInterval)
+			: Attack(actor, victim, true, force, color)
+		{
+			enum ApproachStep { Direct, Side, Finish, Path, Exhausted }
+			ApproachStep step;
+			WPos lastGoal = victim.CenterPosition;
+			WPos corner;
+
+			public override bool Tick(Actor self)
+			{
+				// Observe changes during child moves too, including a return to the same point.
+				if (target.Type == TargetType.Actor && target.Actor.CanBeViewedByPlayer(self.Owner) && target.CenterPosition != lastGoal)
+				{
+					lastGoal = target.CenterPosition;
+					step = ApproachStep.Direct;
+				}
+
+				return base.Tick(self);
+			}
+
+			protected override void DoAttack(Actor self, AttackFrontal attack, IEnumerable<Armament> armaments)
+			{
+				if (reach.HasBounds(target) && !reach.IsInOrderedRange(self.CenterPosition, target, reach.MaxRange()))
+				{
+					if (Approach(self) is { } walk)
+						QueueChild(walk);
+					else if (reach.FireDelay == 0)
+					{
+						// Going idle here would let AutoTarget reacquire the same enemy
+						// at cell range. Retry the path unless another order is waiting.
+						if (step == ApproachStep.Exhausted && WouldReacquire(self))
+						{
+							var remaining = retryInterval;
+							step = ApproachStep.Path;
+							QueueChild(new WaitFor(() => --remaining <= 0 || step == ApproachStep.Direct ||
+								!target.IsValidFor(self) || !target.Actor.CanBeViewedByPlayer(self.Owner) || !WouldReacquire(self)));
+						}
+						else
+							Cancel(self, true);
+					}
+
+					return;
+				}
+
+				base.DoAttack(self, attack, armaments);
+			}
+
+			bool WouldReacquire(Actor self) => self.CurrentActivity.NextActivity == null &&
+				self.TraitOrDefault<AutoTarget>() is { IsTraitDisabled: false, Info.ScanOnIdle: true, Stance: >= UnitStance.Defend } &&
+				self.Owner.RelationshipWith(target.Actor.Owner) == PlayerRelationship.Enemy;
+
+			Activity Approach(Actor self)
+			{
+				var goal = target.CenterPosition;
+				bool Stop(Actor a) => !target.IsValidFor(a) || !target.Actor.CanBeViewedByPlayer(a.Owner) ||
+					reach.IsInOrderedRange(a.CenterPosition, target, reach.MaxRange());
+
+				if (step == ApproachStep.Direct)
+				{
+					// Keep walking while a moving victim stays on the same bearing.
+					var walk = stride.Approach(goal, a => Stop(a) || target.CenterPosition != goal &&
+						PwGroundStride.Heading(a.CenterPosition, goal) != PwGroundStride.Heading(a.CenterPosition, target.CenterPosition));
+
+					// StandToStrike may still be holding the previous swing.
+					if (walk != null)
+						step = ApproachStep.Side;
+					return walk;
+				}
+
+				// Take a short turn if possible. A blocked corner can still have
+				// a reachable attack cell on the far side of the target.
+				bool Changed(Actor a) => Stop(a) || target.CenterPosition != goal;
+				if (step == ApproachStep.Side && Turn(self, Changed) is { } turn)
+				{
+					step = ApproachStep.Finish;
+					return turn;
+				}
+
+				if (step == ApproachStep.Finish)
+				{
+					step = ApproachStep.Path;
+					if (stride.Approach(corner, Changed) is { } finish)
+						return finish;
+				}
+
+				if (step == ApproachStep.Exhausted)
+					return null;
+
+				step = ApproachStep.Exhausted;
+				// Attack already draws the line to the victim.
+				return new MoveToRectangle(self, target, reach, null, reach.MaxRange());
+			}
+
+			Activity Turn(Actor self, Func<Actor, bool> changed)
+			{
+				var origin = self.Location;
+				if ((origin - target.Actor.Location).LengthSquared != 1)
+					return null;
+
+				var mobile = self.Trait<Mobile>();
+				foreach (var cell in RectangleCells(self, mobile, reach.Origins(target), BlockedByActor.All))
+				{
+					var center = self.World.Map.CenterOfCell(cell);
+					if ((cell - origin).LengthSquared != 2 || (cell - target.Actor.Location).LengthSquared != 1 ||
+						!target.IsInRange(center, reach.MaxRange()))
+						continue;
+
+					var pos = self.CenterPosition;
+					var waypoint = origin.X == target.Actor.Location.X
+						? new WPos(center.X, pos.Y, pos.Z) : new WPos(pos.X, center.Y, pos.Z);
+					if (stride.Approach(waypoint, a => a.Location != origin || changed(a)) is { } turn)
+					{
+						corner = center;
+						return turn;
+					}
+				}
+
+				return null;
+			}
 		}
 
 		internal static Activity MoveToFootprint(Actor self, in Target target, WDist range, Color? color = null)
@@ -355,16 +498,19 @@ namespace OpenRA.Mods.Pw.Activities
 					&& Mobile.CanInteractWithGroundLayer(self);
 		}
 
-		sealed class MoveToRectangle(Actor actor, in Target target, PwRectangleArmament armament, Color? color)
+		sealed class MoveToRectangle(Actor actor, in Target target, PwRectangleArmament armament, Color? color, WDist? weaponRange = null)
 			: MoveAdjacentTo(actor, target, targetLineColor: color)
 		{
+			bool HasRectangle => weaponRange.HasValue ? armament.HasBounds(Target) : armament.UsesOrderedRange(Target);
+			bool InWeaponRange(WPos position) => !weaponRange.HasValue || Target.IsInRange(position, weaponRange.Value);
+
 			protected override bool ShouldStop(Actor self) =>
-				!armament.UsesOrderedRange(Target) || (PwRectangleArmament.InBounds(armament.Origins(Target), self.CenterPosition)
+				!HasRectangle || (PwRectangleArmament.InBounds(armament.Origins(Target), self.CenterPosition) && InWeaponRange(self.CenterPosition)
 					&& Mobile.CanStayInCell(self.Location) && Mobile.CanInteractWithGroundLayer(self));
 
 			protected override (bool AlreadyAtDestination, List<CPos> Path) CalculatePathToTarget(Actor self, BlockedByActor check)
 			{
-				if (!armament.UsesOrderedRange(Target))
+				if (!HasRectangle)
 					return (false, PathFinder.NoPath);
 
 				if (searchCellsTick != self.World.WorldTick)
@@ -372,6 +518,8 @@ namespace OpenRA.Mods.Pw.Activities
 					searchCellsTick = self.World.WorldTick;
 					SearchCells.Clear();
 					SearchCells.AddRange(RectangleCells(self, Mobile, armament.Origins(Target), BlockedByActor.All));
+					if (weaponRange.HasValue)
+						SearchCells.RemoveAll(c => !InWeaponRange(self.World.Map.CenterOfCell(c)));
 				}
 
 				if (SearchCells.Count == 0)

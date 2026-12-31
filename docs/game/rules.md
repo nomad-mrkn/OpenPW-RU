@@ -134,8 +134,10 @@ Damage per hit (C, `0x457cc4`):
   Neither radius reproduces the original rectangles for every pair.
   On direct orders, Buildman, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
-  32 px east and 64 px south. Powerman (including Shield of Peace) and Ranger use those rectangles
-  only during approach. A directly ordered Powerman can take a final step even inside normal weapon range.
+  32 px east and 64 px south. On direct orders against listed mobile targets, Powerman (including Shield
+  of Peace) and Ranger check both weapon range and rectangle contact before each swing. They can take a
+  final step inside weapon range or walk around a blocked side. Moving out of contact after preparation
+  does not cancel the hit. See [the pursuit checks](../re/OPW-57-hidden-and-melee.md).
   Against buildings, attackers use the footprint and some can start a swing during approach at their own
   `StructureReach`. For a House, the final step from an adjacent position also checks the attack rectangle
   relative to the top-left footprint corner. The Trap overrides the template with `2c0`. Kelpa's fire uses a

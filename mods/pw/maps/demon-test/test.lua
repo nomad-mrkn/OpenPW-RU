@@ -14,6 +14,7 @@
 --     target, and passes its friends.
 -- 11. The Insect builds but can't repair: it can't be ordered onto a damaged Tomb.
 -- 12. A wounded RiseZombie1 recovers one HP on each global 32-tick boundary.
+-- 13. Two landed Phantoms separate after a scripted return without taking off.
 WorldLoaded = function()
     me = Player.GetPlayer("Multi0")
     enemy = Player.GetPlayer("Enemy")
@@ -35,7 +36,91 @@ WorldLoaded = function()
     Later(5, NoRepair)
     -- Wait until RiseDeath has counted its summons.
     Later(120, ZombieRecovery)
+    Later(5, function()
+        PhantomReturn(17, false)
+        PhantomReturn(9, true)
+    end)
     FinishWhenDone("DEMON", 4000)
+end
+
+PhantomReturn = function(row, enclosed)
+    local cell = CPos.New(10, row)
+    local center = Map.CenterOfCell(cell)
+    local function Land()
+        local actor = Actor.Create("demon-phantom", true,
+            { Owner = me, CenterPosition = Map.CenterOfCell(CPos.New(7, row)) + WVec.New(0, 0, 16) })
+        PwTest.MoveOrder(actor, cell)
+        return actor
+    end
+    local function Grounded(actor)
+        return actor.IsInWorld and actor.IsIdle and actor.CenterPosition.Z == center.Z
+            and Contains(Split(PwTest.TargetTypes(actor), ","), "Ground")
+    end
+    local first, second = Land(), nil
+    Later(60, function()
+        Check(Grounded(first) and first.CenterPosition == center, "the first Phantom lands before hiding")
+        PwCampaign.SetHidden(first, true)
+    end)
+    Later(65, function()
+        Check(not first.IsInWorld and not first.IsDead, "the hidden Phantom frees its landing cell")
+        second = Land()
+    end)
+    if enclosed then
+        Later(120, function()
+            for x = 9, 11 do
+                for y = row - 1, row + 1 do
+                    local pos = CPos.New(x, y)
+                    if pos ~= cell then
+                        local blocker = Actor.Create("demon-devil", true, { Owner = me, Location = pos })
+                        blocker.Stance = "HoldFire"
+                    end
+                end
+            end
+        end)
+    end
+    Later(125, function()
+        Trigger.OnAddedToWorld(first, Expect("the Phantom returns in row " .. row, function()
+            Check(Grounded(first) and Grounded(second) and first.CenterPosition == center and second.CenterPosition == center,
+                "both landed Phantoms share the exact position on return")
+        end))
+        PwCampaign.SetHidden(first, false)
+    end)
+    Later(126, function()
+        local a, b = first.CenterPosition - center, second.CenterPosition - center
+        Check(Grounded(first) and Grounded(second) and a.X == -b.X and a.Y == -b.Y
+            and math.max(math.abs(a.X), math.abs(a.Y)) == 32, "each Phantom moves one pixel in the first original tick")
+    end)
+    if enclosed then
+        Later(175, function()
+            local gap = first.CenterPosition - second.CenterPosition
+            Check(Grounded(first) and Grounded(second) and first.Location == cell and second.Location == cell
+                and math.abs(gap.Y) == 31 * 32, "the enclosed pair clears contact without occupying a blocker's cell")
+        end)
+        return
+    end
+    Later(155, function()
+        local a, b = first.CenterPosition, second.CenterPosition
+        local dx, dy = math.abs(a.X - b.X), math.abs(a.Y - b.Y)
+        Check(Grounded(first) and Grounded(second) and first.Health == first.MaxHealth and second.Health == second.MaxHealth
+            and (dx == 47 * 32 or dy == 31 * 32), "the Phantoms stop at the CHR contact edge on the ground")
+        for _, actor in ipairs({ first, second }) do
+            local present = false
+            local trigger = Trigger.OnEnteredFootprint({ actor.Location }, function(unit)
+                if unit == actor then present = true end
+            end)
+            Later(2, function()
+                Trigger.RemoveFootprintTrigger(trigger)
+                Check(present, "the landed Phantom occupies its new cell")
+            end)
+        end
+        Later(5, function()
+            Check(first.CenterPosition == a and second.CenterPosition == b, "neither Phantom drifts after separation")
+            PwTest.MoveOrder(first, CPos.New(13, row))
+            WaitFor("the returned Phantom flies to a new landing site", 100, function()
+                return Grounded(first) and first.Location == CPos.New(13, row) and second.CenterPosition == b
+            end)
+        end)
+    end)
 end
 
 ZombieRecovery = function()

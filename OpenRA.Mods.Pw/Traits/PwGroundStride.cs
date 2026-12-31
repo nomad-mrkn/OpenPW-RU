@@ -274,6 +274,9 @@ namespace OpenRA.Mods.Pw.Traits
 				if (waiting)
 					return false;
 
+				if (inRange != null && self.CurrentActivity is Activities.MeleeAttack { WorkerContactPhase: not null })
+					self.TraitOrDefault<PwContactPush>()?.Push(self);
+
 				if (inRange?.Invoke(self) == true)
 					return Finish(self, false);
 

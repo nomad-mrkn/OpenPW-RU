@@ -492,5 +492,65 @@ WorldLoaded = function()
         end
     end)
 
+    -- OPW-46i 4-group, ticks 1681-1710. Both workers received the same actor and click point.
+    Later(5, function()
+        local near = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(53, 53) })
+        local target = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(54, 54) })
+        local helper = Actor.Create("primitive-buildman", true, { Owner = me, Location = At(50, 53) })
+        near.Stance, target.Stance, helper.Stance = "HoldFire", "HoldFire", "HoldFire"
+        Later(2, function()
+            local origin, destination, rear = near.CenterPosition, target.CenterPosition, helper.CenterPosition
+            local point = destination + WVec.New(0, -10 * 32, 0)
+            local start = DateTime.GameTime
+            local hit = false
+            Trigger.OnDamaged(target, function(_, attacker, damage)
+                if hit or damage <= 0 then return end
+                hit = true
+                Check(attacker == near and damage == 10 and target.Health == 90,
+                    "The nearer worker lands the first hit for 10 HP")
+                Check(SamePosition(near, origin + WVec.New(3 * 32, 3 * 32, 0)) and SamePosition(target, destination),
+                    "The nearer worker takes one diagonal step and the victim stays put")
+                local pos = helper.CenterPosition
+                Check(pos.X > rear.X and pos.X < origin.X and pos.Y == rear.Y,
+                    "The second worker is still approaching from the west at first damage")
+                Check(DateTime.GameTime - start + 1 == PwTime.Ticks(10),
+                    "The first hit takes 10 original ticks including the order update")
+            end)
+            PwTest.AttackAt(near, target, point)
+            PwTest.AttackAt(helper, target, point)
+            WaitFor("The group hits its own worker", 30, function() return hit end)
+            -- Damage occurs on W19. Sample the completed tenth original tick on W20.
+            WaitFor("The group reaches the tenth tick boundary", 12, function()
+                return DateTime.GameTime - start >= PwTime.Ticks(10)
+            end, function(ok)
+                if not ok then return end
+                Check(DateTime.GameTime - start == PwTime.Ticks(10) and target.Health == 90
+                    and SamePosition(target, destination) and SamePosition(near, origin + WVec.New(3 * 32, 3 * 32, 0))
+                    and SamePosition(helper, rear + WVec.New(50 * 32, 0, 0)),
+                    "Both workers and their victim match the recorded positions at tick 1691")
+            end)
+
+            -- Pixel offsets from each worker's start, near X/Y then helper X/Y.
+            -- The original switches orders on 1711, after four stationary samples.
+            local contact = {
+                { 4, 3, 80, 0 }, { 5, 3, 85, 0 }, { 6, 3, 89, 0 }, { 7, 3, 93, 0 },
+                { 8, 4, 97, 0 }, { 9, 5, 101, -1 }, { 9, 6, 105, -2 }, { 8, 7, 110, -3 },
+                { 7, 8, 114, -1 }, { 6, 8, 118, 1 }, { 6, 8, 122, 4 }
+            }
+            -- Delayed effects run after contact pushes. The Lua Tick observer runs before them.
+            for tick = 1692, 1710 do
+                Later(tick - 1681, function()
+                    local offsets = tick < 1697 and { 3, 3, 5 * (tick - 1681), 0 }
+                        or contact[math.min(tick - 1696, #contact)]
+                    Check(DateTime.GameTime - start == PwTime.Ticks(tick - 1681)
+                        and target.Health == 90 and SamePosition(target, destination)
+                        and SamePosition(near, origin + WVec.New(offsets[1] * 32, offsets[2] * 32, 0))
+                        and SamePosition(helper, rear + WVec.New(offsets[3] * 32, offsets[4] * 32, 0)),
+                        "Worker positions and victim health match tick " .. tick)
+                end)
+            end
+        end)
+    end)
+
     FinishWhenDone("COMBAT_PARITY", 600)
 end

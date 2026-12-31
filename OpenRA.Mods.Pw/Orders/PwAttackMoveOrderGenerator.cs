@@ -47,7 +47,8 @@ namespace OpenRA.Mods.Pw.Orders
 					&& base.GetCursor(world, cell, worldPixel, mi) is { } ground && !ground.EndsWith("-blocked", StringComparison.Ordinal))
 				{
 					var target = TargetForInput(world, cell, worldPixel, mi);
-					var unit = mi.Modifiers == Modifiers.None && target.Type == TargetType.Actor &&
+					var unit = IsOwnedCombatant(world, target, mi) ||
+						mi.Modifiers == Modifiers.None && target.Type == TargetType.Actor &&
 						target.Actor.OccupiesSpace is Mobile or Aircraft && target.Actor.CanBeViewedByPlayer(world.LocalPlayer) &&
 						world.LocalPlayer.RelationshipWith(target.Actor.Owner) == PlayerRelationship.Enemy;
 					var direct = unit || IsOwnedBuilding(world, target) ? new List<Order>() : null;
@@ -79,13 +80,20 @@ namespace OpenRA.Mods.Pw.Orders
 		static bool IsOwnedBuilding(World world, in Target target) => target.Type == TargetType.Actor
 			&& target.Actor.Owner == world.LocalPlayer && target.Actor.Info.HasTraitInfo<BuildingInfo>();
 
+		// OPW-46i records explicit Attack on a friendly Buildman, Giant and Insect.
+		// Keep unarmed units and modified ground orders out of the force-attack path.
+		static bool IsOwnedCombatant(World world, in Target target, MouseInput mi) =>
+			mi.Modifiers == Modifiers.None && target.Type == TargetType.Actor && target.Actor.Owner == world.LocalPlayer &&
+			target.Actor.OccupiesSpace is Mobile && target.Actor.Info.HasTraitInfo<AttackBaseInfo>() &&
+			target.Actor.Info.HasTraitInfo<ArmamentInfo>() && target.Actor.CanBeViewedByPlayer(world.LocalPlayer);
+
 		static string AttackCursor(World world, in Target target, MouseInput mi, IEnumerable<Actor> actors, List<Order> direct = null)
 		{
 			if (target.Type != TargetType.Actor || world.IsGameOver)
 				return null;
 
 			var modifiers = TargetModifiers.None;
-			if (mi.Modifiers.HasModifier(Modifiers.Ctrl) || IsOwnedBuilding(world, target))
+			if (mi.Modifiers.HasModifier(Modifiers.Ctrl) || IsOwnedBuilding(world, target) || IsOwnedCombatant(world, target, mi))
 				modifiers |= TargetModifiers.ForceAttack;
 			if (mi.Modifiers.HasModifier(Modifiers.Alt))
 				modifiers |= TargetModifiers.ForceMove;
@@ -95,7 +103,7 @@ namespace OpenRA.Mods.Pw.Orders
 			string attackCursor = null;
 			foreach (var actor in actors)
 			{
-				if (actor.Owner != world.LocalPlayer || actor.IsDead || !actor.IsInWorld
+				if (actor == target.Actor || actor.Owner != world.LocalPlayer || actor.IsDead || !actor.IsInWorld
 					|| !target.IsValidFor(actor) || !actor.Info.HasTraitInfo<AttackMoveInfo>())
 					continue;
 

@@ -69,7 +69,8 @@ world.SetPlayers([local, remote, neutral], local);
 using var renderer = (WorldRenderer)Activator.CreateInstance(typeof(WorldRenderer), PrivateInstance, null, [mod, world], null);
 renderer.AddPalette("fixture", new ImmutablePalette(Enumerable.Repeat(0xffffffffu, Palette.Size)));
 world.LoadComplete(renderer);
-var unit = Spawn("unit", local, new CPos(14, 15));
+var ownMobile = args.Contains("--own-mobile");
+var unit = Spawn(ownMobile ? "worker" : "unit", local, new CPos(14, 15));
 var partner = Spawn("unit", local, new CPos(14, 16));
 var bush = Spawn("bush", neutral, new CPos(16, 15));
 var enemy = Spawn("enemy", remote, new CPos(18, 15));
@@ -87,13 +88,81 @@ var bushPoint = Point(bush.CenterPosition);
 var enemyPoint = Point(enemy.CenterPosition);
 var groundPoint = Point(map.CenterOfCell(ground));
 
+if (ownMobile)
+{
+	// OPW-46i 4-group. The two workers start one and four columns west of the victim.
+	var helper = Spawn("worker", local, new CPos(11, 15));
+	var victim = Spawn("worker", local, new CPos(15, 16));
+	var opponent = Spawn("worker", remote, new CPos(15, 14));
+	var passive = Spawn("passive", local, new CPos(13, 14));
+	local.EnemyPlayersMask = remote.PlayerMask;
+	remote.EnemyPlayersMask = local.PlayerMask;
+	world.Tick();
+	world.TickRender(renderer);
+	var point = Point(victim.CenterPosition) - new int2(0, 10);
+	selection = [unit, helper];
+	world.Selection.Combine(world, selection, false, false);
+	Click(MouseButton.Right, point);
+	Check(pending.All(o => o.OrderString is not ("Attack" or "ForceAttack")), "Contextual input leaves the worker unharmed");
+	pending.Clear();
+
+	foreach (var modifiers in new[] { Modifiers.None, Modifiers.Shift, Modifiers.Ctrl, Modifiers.Ctrl | Modifiers.Shift })
+	{
+		ArmAttack();
+		Click(MouseButton.Left, modifiers == Modifiers.None ? groundPoint : point, modifiers);
+		var move = pending.Single();
+		Check(move.OrderString == (modifiers.HasModifier(Modifiers.Ctrl) ? "AssaultMove" : "AttackMove")
+			&& move.Queued == modifiers.HasModifier(Modifiers.Shift) && move.Target.Type == TargetType.Terrain
+			&& move.GroupedActors.SequenceEqual(selection), $"Grouped cell order for {modifiers}");
+		pending.Clear();
+		for (var i = 0; i < 12; i++)
+			world.Tick();
+	}
+
+	selection = [unit];
+	world.Selection.Combine(world, selection, false, false);
+	ArmAttack();
+	Click(MouseButton.Left, Point(unit.CenterPosition));
+	Check(pending.All(o => o.OrderString is not ("Attack" or "ForceAttack")), "A worker cannot attack itself");
+	pending.Clear();
+	ArmAttack();
+	Click(MouseButton.Left, Point(passive.CenterPosition));
+	Check(pending.Single().OrderString == "AttackMove", "A friendly unarmed unit keeps the movement order");
+	pending.Clear();
+	for (var i = 0; i < 12; i++)
+		world.Tick();
+
+	selection = [unit, helper];
+	world.Selection.Combine(world, selection, false, false);
+	foreach (var (target, expected) in new[] { (opponent, "Attack"), (victim, "ForceAttack") })
+	{
+		ArmAttack();
+		var aim = Point(target.CenterPosition) - new int2(0, 10);
+		var cursor = viewport.GetCursor(aim);
+		Click(MouseButton.Left, aim);
+		Check(pending.Count == 2 && pending.Select(o => o.Subject).SequenceEqual(selection)
+			&& pending.All(o => o.OrderString == expected && !o.Queued && o.Target.Type == TargetType.Actor
+				&& o.Target.Actor == target && o.ExtraLocation == new CPos(0, -10, 2)),
+			$"Expected two {expected} orders with click offsets, got {string.Join(", ", pending.Select(o => o.OrderString))}");
+		Check(cursor.StartsWith("pw-attack-", StringComparison.Ordinal), $"Attack cursor on worker, got {cursor}");
+		pending.Clear();
+		world.Tick();
+		Check(world.Effects.Count() == 1, "One target confirmation for the group");
+		for (var i = 0; i < 11; i++)
+			world.Tick();
+	}
+	Console.WriteLine("OWN_MOBILE PASS");
+	Log.Dispose();
+	return;
+}
+
 foreach (var style in new[] { MouseControlStyle.Modern, MouseControlStyle.Classic })
 {
 	Game.Settings.Game.MouseControlStyle = style;
 	var contextual = style == MouseControlStyle.Modern ? MouseButton.Right : MouseButton.Left;
 	world.Selection.Combine(world, selection, false, false);
 	Check(viewport.GetCursor(bushPoint) == "harvest", "Berry hover uses the harvest cursor");
-	var contextualAttackCursor = viewport.GetCursor(enemyPoint);
+	var contextualAttackCursor = AttackCursor(enemyPoint, "pw-attack-");
 	Check(contextualAttackCursor == "attackoutsiderange", $"Contextual attack keeps the range cursor, got {contextualAttackCursor}");
 	Check(pending.Count == 0 && !world.Effects.Any(), "Hover is presentation only");
 
@@ -105,8 +174,8 @@ foreach (var style in new[] { MouseControlStyle.Modern, MouseControlStyle.Classi
 	AssertPulses(enemy, Color.FromArgb(255, 102, 72));
 
 	ArmAttack();
-	Check(viewport.GetCursor(enemyPoint) == "attackoutsiderange", "Armed attack branches to the actor cursor");
-	Check(viewport.GetCursor(groundPoint) == "attackmove", "Armed attack keeps its ground cursor");
+	Check(AttackCursor(enemyPoint, "pw-attack-") == "attackoutsiderange", "Armed attack branches to the actor cursor");
+	Check(AttackCursor(groundPoint, "pw-attackmove-") == "attackmove", "Armed attack keeps its ground cursor");
 	Click(MouseButton.Right, enemyPoint);
 	world.Tick();
 	Check(pending.Count == 0 && !world.Effects.Any() && world.OrderGenerator is PwUnitOrderGenerator,
@@ -150,13 +219,13 @@ foreach (var style in new[] { MouseControlStyle.Modern, MouseControlStyle.Classi
 var third = Spawn("unit", local, new CPos(13, 16));
 var west = ground + new CVec(-1, 0);
 var north = ground + new CVec(0, -1);
-var northWest = ground + new CVec(-1, -1);
-AssertMoveSlots([partner, unit, third], [north, northWest, ground]);
-AssertMoveSlots([third, unit, partner], [ground, northWest, north], Modifiers.Shift);
+AssertMoveSlots([partner, unit, third], [ground, north, west]);
+AssertMoveSlots([third, unit, partner], [west, north, ground], Modifiers.Shift);
 AssertMoveSlots([unit], [ground]);
 Spawn("unit", local, west);
 world.Tick();
-AssertMoveSlots([partner, unit], [ground, west]);
+AssertMoveSlots([partner, unit], [ground, north]);
+AssertMoveSlots([partner, unit, third], [ground + new CVec(1, 0), north, ground]);
 Actor[] workers = [unit, partner, third, Spawn("unit", local, new CPos(13, 15)), Spawn("unit", local, new CPos(12, 15))];
 world.Tick();
 world.TickRender(renderer);
@@ -221,6 +290,7 @@ void AssertMoveSlots(Actor[] subjects, CPos[] expected, Modifiers modifiers = Mo
 	Check(pending[0].OrderString == "CreateGroup" && pending[0].ExtraActors.SequenceEqual(subjects)
 		&& moves.Select(o => o.Subject).SequenceEqual(subjects)
 		&& moves.All(o => o.OrderString == "Move" && o.Queued == modifiers.HasModifier(Modifiers.Shift))
+		&& moves.All(o => o.ExtraData == (subjects.Length > 1 ? PwGroupMove.OwnSpot : 0))
 		&& moves.Select(o => map.CellContaining(o.Target.CenterPosition)).SequenceEqual(expected),
 		"Ground orders reserve reachable cells in stable slots and preserve the queue flag");
 	pending.Clear();
@@ -229,7 +299,7 @@ void AssertMoveSlots(Actor[] subjects, CPos[] expected, Modifiers modifiers = Mo
 local.Shroud.RemoveSource("recon");
 world.Tick();
 ArmAttack();
-Check(viewport.GetCursor(enemyPoint) == "attackmove", "An actor under fog doesn't reveal itself through the cursor");
+Check(AttackCursor(enemyPoint, "pw-attackmove-") == "attackmove", "An actor under fog doesn't reveal itself through the cursor");
 Click(MouseButton.Left, enemyPoint);
 world.Tick();
 Check(pending.Single().OrderString == "AttackMove" && !world.Effects.Any(), "An actor under fog doesn't flash");
@@ -239,6 +309,13 @@ Console.WriteLine("OPW41_TARGET_FEEDBACK_FOCUSED PASS");
 Player Player(string name, bool nonCombatant = false) =>
 	new(world, null, new PlayerReference { Name = name, Faction = "primitive", Color = Color.White, NonCombatant = nonCombatant }, world.SharedRandom);
 Actor Spawn(string type, Player owner, CPos cell) => world.CreateActor(type, new TypeDictionary { new OwnerInit(owner), new LocationInit(cell) });
+string AttackCursor(int2 point, string prefix)
+{
+	var frame = viewport.GetCursor(point);
+	Check(Enumerable.Range(0, 8).Any(i => frame == prefix + i), $"Unexpected animated cursor {frame}");
+	return (string)typeof(PwWorldInteractionControllerWidget).GetField("previousCursor", PrivateInstance).GetValue(viewport);
+}
+
 int2 Point(WPos position) => renderer.Viewport.WorldToViewPx(renderer.ScreenPxPosition(position));
 void ArmAttack() => Sync.RunUnsynced(world, () => world.OrderGenerator = new PwAttackMoveOrderGenerator(world, selection));
 

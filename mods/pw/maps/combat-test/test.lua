@@ -194,6 +194,115 @@ do
             Contact(51, power, builder, 38, 60, 0, -1, 0, 7, 25)
             Contact(54, power, builder, 46, 60, -1, -1, 8, 8, 25)
 
+            -- Target minus source in pixels. Double Powerman's bounds, then subtract
+            -- Buildman's opposite edges: [-20 - 13, 32 + 7] on X and [-24 - 14, 24 + 2] on Y.
+            -- The attacker sees the target's position from the previous world tick.
+            local function Pursue(x, delay, prepared, route)
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(x, 49) })
+                local target = Actor.Create(builder, true, { Owner = foe, Location = At(x, 50) })
+                source.Stance = "HoldFire"
+                target.Stance = "HoldFire"
+                local label = "Powerman in column " .. x .. " chasing Buildman from tick " .. delay
+                local hits, starts, reloading = 0, 0, false
+                local previous = target.CenterPosition
+                local stopAt = route and previous.Y + (route == "step" and 5 or 15) * 32
+                local function Sample()
+                    if hits >= 2 or source.IsDead or target.IsDead then return end
+                    local active = PwTest.IsReloading(source)
+                    if active and not reloading then
+                        starts = starts + 1
+                        local dx = (previous.X - source.CenterPosition.X) / 32
+                        local dy = (previous.Y - source.CenterPosition.Y) / 32
+                        Check(dx >= -33 and dx <= 39 and dy >= -38 and dy <= 26,
+                            label .. " starts swing " .. starts .. " within contact (gap " .. dx .. "," .. dy .. " px)")
+                        if starts == 2 and (route == "detour" or route == "reopen") then
+                            Check(source.Location == At(x, 51), label .. " reaches the only free approach from the south")
+                        end
+                    end
+                    if stopAt and target.CenterPosition.Y >= stopAt then
+                        target.Stop()
+                        stopAt = nil
+                    end
+                    previous = target.CenterPosition
+                    reloading = active
+                    Trigger.AfterDelay(1, Sample)
+                end
+                Trigger.OnDamaged(target, function(_, attacker)
+                    if attacker ~= source then return end
+                    hits = hits + 1
+                    if hits == 1 then
+                        local gap = (target.CenterPosition.Y - source.CenterPosition.Y) / 32
+                        Check((gap > 26) == prepared, label .. (prepared and " lands the prepared hit beyond contact" or " closes before hitting"))
+                    end
+                end)
+                Later(1, function() PwTest.OrderOn(source, "Attack", target) end)
+                Later(delay, function() PwTest.MoveOrder(target, At(x, 51)) end)
+                Sample()
+                if route == "reopen" or route == "blocked" then
+                    Later(12, function() source.Stance = "AttackAnything" end)
+                end
+                if route == "blocked" then
+                    Later(45, function()
+                        Check(starts == 1 and hits == 1, label .. " cannot reacquire through the blockers")
+                        source.Stance = "HoldFire"
+                        PwTest.OrderOn(source, "Attack", target)
+                    end)
+                    Later(80, function()
+                        Check(starts == 1 and hits == 1, label .. " cannot strike through the blockers on a fresh order")
+                        PwTest.MoveOrder(source, At(x, 47))
+                    end)
+                    WaitFor(label .. " accepts a move away from a blocked target", 110, function() return source.Location == At(x, 47) end)
+                    return
+                end
+                WaitFor(label .. " prepares and lands two hits", 125, function() return hits >= 2 and starts == 2 end)
+            end
+            Pursue(60, 1, false)
+            Pursue(66, 3, true)
+            Pursue(78, 3, true, "step")
+
+            -- Stop the worker three steps into its move. Neutral blockers keep
+            -- their positions instead of yielding to an allied path request.
+            local function Block(x, y)
+                local actor = Actor.Create(power, true, { Owner = Player.GetPlayer("Neutral"), Location = At(x, y) })
+                actor.Stance = "HoldFire"
+                return actor
+            end
+            local function Corner(x, route)
+                local rear = Block(x, 51)
+                Pursue(x, 3, true, route)
+                if route == "side" then return end
+                if route == "detour" then Later(7, function() rear.Destroy() end) end
+                if route == "reopen" then Later(48, function() rear.Destroy() end) end
+                Later(8, function()
+                    for y = 49, 51 do
+                        Block(x - 1, y)
+                        Block(x + 1, y)
+                    end
+                end)
+            end
+            Corner(36, "reopen")
+            Corner(42, "side")
+            Corner(48, "detour")
+            Corner(54, "blocked")
+
+            -- A native Move advances every world tick. Restarting the stride on each
+            -- position change would let the slower Buildman finish the whole route.
+            local chaser = Actor.Create(power, true, { Owner = melee, Location = At(15, 9) })
+            local walker = Actor.Create(builder, true, { Owner = foe, Location = At(15, 10) })
+            chaser.Stance = "HoldFire"
+            walker.Stance = "HoldFire"
+            local startY, travel = walker.CenterPosition.Y, nil
+            Trigger.OnDamaged(walker, function(_, attacker)
+                if attacker == chaser and not travel then travel = (walker.CenterPosition.Y - startY) / 32 end
+            end)
+            Later(1, function()
+                PwTest.OrderOn(chaser, "Attack", walker)
+                walker.Move(At(15, 15))
+            end)
+            WaitFor("Powerman catches a continuously moving Buildman", 80, function() return travel ~= nil end, function(ok)
+                if ok then Check(travel > 32 and travel < 160, "first hit during the five-cell walk (travel " .. travel .. " px)") end
+            end)
+
             -- A fixed shot takes aim after the wind-up. The Powerman moves one
             -- cell before release and takes the same 94 as a stationary target.
             local bow = Actor.Create("primitive-bowmachine", true, { Owner = me, Location = At(5, 72) })

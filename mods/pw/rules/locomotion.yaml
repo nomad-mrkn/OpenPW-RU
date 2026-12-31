@@ -167,3 +167,8 @@ demon-devil:
 ^AirAttack:
 	PwContactPush:
 		BoundsSource: tyrano-tyranos
+
+# A landed transport keeps its air movement class during scripted returns.
+demon-phantom:
+	PwContactPush:
+		BoundsSource: tyrano-tyranos

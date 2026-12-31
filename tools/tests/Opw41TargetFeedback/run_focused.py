@@ -31,6 +31,7 @@ def main():
     parser.add_argument("--dotnet", type=Path, required=True)
     parser.add_argument("--compile-recipe", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--own-mobile", action="store_true", help="Check explicit Attack orders on friendly units")
     args = parser.parse_args()
     here = Path(__file__).resolve().parent
     root = here.parents[2]
@@ -125,9 +126,11 @@ def main():
         shaders.mkdir()
         for name in ("combined.vert", "combined.frag"):
             (shaders / name).touch()
+    options = ["--own-mobile"] if args.own_mobile else []
     result = run("focused", binary / "Opw41TargetFeedback.dll",
-                 engine_dir, mods, output / "support")
-    if MARKER not in result.splitlines():
+                 engine_dir, mods, output / "support", *options)
+    marker = "OWN_MOBILE PASS" if args.own_mobile else MARKER
+    if marker not in result.splitlines():
         raise SystemExit("The focused probe exited without its PASS marker")
 
 
