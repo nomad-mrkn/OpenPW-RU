@@ -3,8 +3,11 @@ using System.IO;
 using OpenRA;
 using OpenRA.Mods.Pw;
 
-if (args.Length != 1 || args[0] is not ("first" or "retry" or "read" or "merge" or "duplicate" or "unknown" or "ambiguous"))
-	throw new ArgumentException("Run each case in its own process: first, retry, read, merge, duplicate, unknown, ambiguous.");
+if (args is ["writer", var directory, var race])
+	return ConcurrentProgress.Write(directory, race);
+
+if (args.Length != 1 || args[0] is not ("first" or "retry" or "read" or "merge" or "duplicate" or "unknown" or "ambiguous" or "concurrent"))
+	throw new ArgumentException("Run each case in its own process: first, retry, read, merge, duplicate, unknown, ambiguous, concurrent.");
 
 var root = Directory.CreateTempSubdirectory("pw-test-");
 var file = Path.Combine(root.FullName, "pw-campaign.yaml");
@@ -15,7 +18,9 @@ try
 {
 	Platform.OverrideSupportDir(root.FullName);
 	Log.AddChannel("debug", null);
-	if (args[0] == "first")
+	if (args[0] == "concurrent")
+		ConcurrentProgress.Check(file);
+	else if (args[0] == "first")
 	{
 		PwCampaignProgress.MarkWon(First);
 		Check(File.ReadAllText(file).Trim() == "Won: " + First, "first save");

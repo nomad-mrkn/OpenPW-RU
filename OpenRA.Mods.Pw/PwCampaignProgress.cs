@@ -13,6 +13,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 
 namespace OpenRA.Mods.Pw
 {
@@ -29,7 +32,9 @@ namespace OpenRA.Mods.Pw
 		{
 			try
 			{
-				var node = MiniYaml.FromFile(FilePath).Single();
+				// A concurrent initial read must not prevent another instance replacing the file on Windows.
+				using var stream = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+				var node = MiniYaml.FromStream(stream, FilePath).Single();
 				if (node.Key != "Won" || string.IsNullOrWhiteSpace(node.Value.Value) || node.Value.Nodes.Length != 0)
 					throw new InvalidDataException("Expected a single Won list.");
 
@@ -75,6 +80,15 @@ namespace OpenRA.Mods.Pw
 
 		public static string Folder(string race, int number) => $"{race}-{number:00}";
 
+		static string SaveMutexName()
+		{
+			var path = Path.GetFullPath(FilePath);
+			if (OperatingSystem.IsWindows())
+				path = path.ToUpperInvariant();
+
+			return "OpenPW-Campaign-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)));
+		}
+
 		public static void MarkWon(string folder)
 		{
 			if (!Won.Add(folder) && !pendingSave)
@@ -84,23 +98,47 @@ namespace OpenRA.Mods.Pw
 			pendingSave = true;
 			try
 			{
-				MergeSavedWins();
-				var yaml = new MiniYamlNode("Won", FieldSaver.FormatValue(Won.OrderBy(f => f, StringComparer.Ordinal).ToArray()));
-				var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+				// Serialize the entire merge and replace across game instances sharing this profile.
+				using var mutex = new Mutex(false, SaveMutexName());
 				try
 				{
-					File.WriteAllLines(temp, new[] { yaml }.ToLines());
-					File.Move(temp, FilePath, true);
-					pendingSave = false;
+					if (!mutex.WaitOne(TimeSpan.FromSeconds(2)))
+						throw new TimeoutException("Another instance is saving campaign progress.");
+				}
+				catch (AbandonedMutexException)
+				{
+					// We own the mutex now. The previous writer only published complete files.
+				}
+
+				try
+				{
+					Save();
 				}
 				finally
 				{
-					File.Delete(temp);
+					mutex.ReleaseMutex();
 				}
 			}
 			catch (Exception e)
 			{
 				Log.Write("debug", $"Campaign progress {FilePath} could not be saved: {e.Message}");
+			}
+		}
+
+		static void Save()
+		{
+			MergeSavedWins();
+			var yaml = new MiniYamlNode("Won", FieldSaver.FormatValue(Won.OrderBy(f => f, StringComparer.Ordinal).ToArray()));
+			var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+			try
+			{
+				File.WriteAllLines(temp, new[] { yaml }.ToLines());
+				File.Move(temp, FilePath, true);
+				pendingSave = false;
+			}
+			finally
+			{
+				File.Delete(temp);
 			}
 		}
 	}
