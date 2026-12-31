@@ -137,6 +137,19 @@ def test_campaign_and_wizard_sound_routes():
         assert pcm(member(ru, index)[1]) == pcm(member(en, index)[1])
 
 
+def test_victory_suppresses_combat_and_attack_alerts_during_narration():
+    music = (ROOT / "OpenRA.Mods.Pw/Traits/World/PwRaceMusic.cs").read_text()
+    end_battle = music.split("internal void EndBattle()", 1)[1].split("\n\t\t}", 1)[0]
+    assert "battle = [];" in end_battle
+    assert "Game.Sound.DisableWorldSounds = true;" in end_battle
+    assert "DisableAllSounds" not in end_battle
+    alerts = (ROOT / "OpenRA.Mods.Pw/Traits/Sound/PwEventAnnouncements.cs").read_text()
+    damaged = alerts.split("void INotifyDamage.Damaged", 1)[1]
+    assert damaged.index("Game.Sound.DisableWorldSounds") < damaged.index(
+        'Game.Sound.PlayNotification(world.Map.Rules, owner, "Speech", "BaseAttack"'
+    )
+
+
 def test_reference_global_clips():
     ru = archive("OPW29_RU_SOURCE", "Jw2_05.trc")
     en = archive("OPW29_EN_SOURCE", "Jw2_05.trc")

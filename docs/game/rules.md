@@ -456,6 +456,7 @@ tracks, and the victory or defeat tune at the end. The battle tracks and track 1
 others are hidden. Observers hear the plain playlist. During a campaign briefing the player hears the race's
 start tune and the map narration together. If the tune ends before the player dismisses the briefing, the
 first battle track waits until the player continues. The victory cue plays before the ending narration.
+Campaign victory silences new combat sounds and attack warnings while the story plays.
 The current faction tune can finish under the victory cue or ending narration. The next track starts on the
 score screen. In a stock Elf 01 run the opening tune finished just before the narration and the score screen
 started track 7.

@@ -100,7 +100,14 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// The current tune may finish under the victory cue or the story.
 		// Stock waits for the score screen before starting another one.
-		internal void EndBattle() => battle = [];
+		internal void EndBattle()
+		{
+			battle = [];
+
+			// The simulation continues during the story. Keep new combat sounds out of
+			// the mix. MusicPlaylist restores world sounds when disposing this world.
+			Game.Sound.DisableWorldSounds = true;
+		}
 
 		// Stock keeps playing the faction's music under both narration tracks.
 		internal static ISound PlayNarration(World world, MusicInfo track)
