@@ -186,13 +186,17 @@ unprovoked acquisition require separate observations.
 
 ## Meat and healing
 
-- A wild creature (owner 8, type kind 1) killed leaves meat worth its cost (`.chr` 0x190), with a random part, as a
-  ground item of type 1-4 (Food small, middle, large, big: below 500, 1000, 2500 and above) (C, `FUN_00462ea6`).
-- A unit on the meat's cell takes all of it into its carried store (unit +0x2c) (C, `FUN_004630b3`); idle units look
-  for items within 192 px (C, `FUN_004631f6`).
-- A hurt unit that can heal (`.chr` 0x1c8) eats 1 meat per tick for 1 HP. Without meat, units with 0x1cc = 0 (the wild
-  creatures) heal 1 HP every 32 ticks; living Primitive units (0x1cc = 1) only by eating; machines don't heal
-  (C, `FUN_0046089a`).
+- A wild creature (owner 8, type kind 1) killed leaves meat worth its cost (`.chr` 0x190) plus a random part in
+  0..cost/4−1, as a ground item of type 1-4 (Food small, middle, large, big: at most 500, 1000, 2500 and above)
+  (C, `0x462ea6`, `0x4694d0`). It drops on the first free walkable cell of an expanding square up to radius 14 cells
+  (`0x462b64`); the drop is never deleted.
+- A unit on the meat's cell takes all of it into its carried store (unit +0x2c) (C, `FUN_004630b3`); an idle unit
+  with Hunt on looks for items within 192 px on the larger axis, newest first (C, `FUN_004631f6`, called from the
+  Hunt branch at `0x45d522`).
+- A hurt unit that can heal (`.chr` 0x1c8 = 1) eats one portion per 8 ticks for 1 HP (C, `0x46089a`, called on the
+  global `tick & 7 == 0` pulse from `0x45d293`). Without meat, units with 0x1cc = 0 heal 1 HP every 32 ticks (the
+  wild creatures and the other 0x1cc = 0 units); living Primitive and other 0x1cc = 1 units only by eating; units
+  with 0x1c8 = 0, such as machines, don't heal. Buildings with 0x1c8 = 1 heal 1 HP every 64 ticks (`0x456c51`).
 - Items on the ground count down every 32 ticks from a per-type period (table `0x5675fc`): Food 1, so meat loses 1
   per 32 ticks until gone; the other items 400 (C, `FUN_00462a30`). The mod keeps the other items until picked up.
 - Dead wild creatures come back, as in the original (C, `Pw.exe` 0x460b2a-0x460c5f, 2026-11-22): once a wild
@@ -208,12 +212,11 @@ A unit that dies goes to a list of dead units (C, `FUN_00462061`) and plays its 
 frame a tick (C, `0x460ac0`). A ground unit then lies on the animation's last frame for its type's `.chr` 0x13d0
 ticks (C, `0x460b10` → `0x461faa`): 320 for most ground units, 480 for the Tyranosaurus and PicaTyrano, 0 for every
 flyer, the hovering Rhamphos and ManaSpread, the BowMachine and the Wizard, which vanish once they have fallen. Then
-the body is no longer drawn (unit 0x6c = 1, `FUN_004597ca`) and the unit leaves the list. A Fake copy (unit flag 0x10)
-leaves no body. While a unit falls or lies, Resurrect can raise it. The mod draws it with `PwBody` (on `^Unit`)
-and doubles every body's time (640 and 960 ticks: about 45 seconds for most at the default speed). Mod change: the
-flyers (flying machines too), the Rhamphos, the ManaSpread and the Wizard, whose art leaves nothing lying, leave a
-mark for 640 ticks that Resurrect can raise, drawn as a grey dot only for a player who owns an AngelElf;
-the BowMachine still leaves nothing.
+the body is no longer drawn (unit 0x6c = 1, `FUN_004597ca`) and the unit leaves the list. The body fades over its
+whole `.chr` 0x13d0 time in 32 alpha levels (`0x45a2da`). A Fake copy (unit flag 0x10) leaves no body and no grave.
+While a unit falls or lies, Resurrect can raise it; a flyer, the Rhamphos, the ManaSpread or the Wizard vanishes
+once it has fallen and can no longer be raised. `PwBody` (on `^Unit`) draws the fall and body and records it in
+`PwGraveyard` with the type's `.chr` 0x360 collision rectangle.
 
 ## Repairs
 
@@ -221,8 +224,10 @@ A Buildman, Dinos or Wizard can repair a finished, damaged friendly building. On
 worker in range spends 2 berries to restore up to 5 HP, including the last partial step. Workers stop once the owner
 cannot pay or the building reaches full health. A Sanctuary missing 70 HP takes 14 steps and 28 berries.
 
-Insects cannot repair a DemonDen. A finished DemonDen or Tyrano Nest restores 1 HP every 64 original ticks at
-no cost. A wounded Velocis or Dilophos restores 1 HP every 32 original ticks. While the unit carries meat, it
+Insects cannot repair a DemonDen. Every building with `.chr` 0x1c8 = 1 (for example DemonDen, Tomb, Tyrano Nest,
+DeathDen and the other Demon buildings, and the rooted plants) restores 1 HP every 64 original ticks at no cost
+(0x456c51). Every unit with 0x1c8 = 1 and 0x1cc = 0 (the wild creatures, most Tyrano units, AngelElf, DeathEye,
+Phantom, Warlock and the raised zombies) restores 1 HP every 32 original ticks. While the unit carries meat, it
 eats one portion every 8 original ticks for 1 HP in place of that slower healing. Campaign units keep the meat
 recorded in the mission's OBC record at offset `0x2c`.
 
@@ -390,10 +395,11 @@ are the mod's). Magic.trt holds 16 icons (records 0-15): Cure, record 18, takes 
 
 **Resurrect** (record 10, the AngelElf; target type 4, a fallen unit; 80 mana) raises one body (C, `Pw.exe`,
 2026-11-22). The target is the dead unit under the cursor (C, `FUN_00475104`): any unit type (not a building) that
-is dead, still in the dead list and seen by the player, whoever owned it. The cast (C, `0x479397`) gives the unit to
-the caster's player and stands it up with 0x1e8 (50) percent of its most health and 0x1ec (50) percent of its most
-mana. The mod raises the nearest body within 20 px of the click (`PwSpell`, `PwGraveyard`), a new unit of the same
-type (its levels are not kept); with no body there the spell is not cast.
+is dead, still in the dead list and seen by the player, whoever owned it; the click is hit-tested against the type's
+`.chr` 0x360 collision rectangle, newest dead unit first. The cast (C, `0x479397`) returns the same dead unit to the
+active list for the caster's player, keeping its type, position, facing, level and experience, with 0x1e8 (50)
+percent of its most health and 0x1ec (50) percent of its most mana. With no body under the click the spell is not
+cast.
 
 **Cure** (record 18, the Unicorn) is cast on its own, as a passive (C, `Pw.exe`, 2026-11-22):
 
@@ -460,5 +466,5 @@ others are hidden. Observers hear the plain playlist.
 None of these affect the races' play:
 
 - where petrification (Stone curse) ends, and Jump portal's landing place;
-- `.chr` 0x13d0 and 0x2410;
+- `.chr` 0x2410;
 - the two unused upgrade stat blocks.

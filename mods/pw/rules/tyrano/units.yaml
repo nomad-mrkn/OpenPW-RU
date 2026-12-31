@@ -6,6 +6,7 @@
 
 tyrano-dinos:
 	Inherits: ^Worker
+	PwRegenerates:
 	BerryGatherer:
 		WorkSoundStep: 21
 	Inherits@move: ^FootMovement
@@ -57,6 +58,7 @@ tyrano-dinos:
 
 tyrano-masos:
 	Inherits: ^Dinosaur
+	PwRegenerates:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
@@ -166,6 +168,7 @@ tyrano-velocis:
 
 tyrano-twinvelocis:
 	Inherits: ^Dinosaur
+	PwRegenerates:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
@@ -267,6 +270,7 @@ tyrano-dilophos:
 
 tyrano-trices:
 	Inherits: ^Dinosaur
+	PwRegenerates:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
@@ -322,6 +326,8 @@ tyrano-trices:
 
 tyrano-eggthrower:
 	Inherits: ^Dinosaur
+	# .chr 0x1c8 = 0: cannot heal or eat meat.
+	-PwMeatEater:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
@@ -431,10 +437,10 @@ tyrano-rhamphos:
 	Inherits@disguise: ^DisguisableArmedHoverer
 	PwHunter:
 		Radius: 9c0
-	# Its art leaves no body (.chr 0x13d0 = 0): an unseen mark where it fell, which Resurrect can raise, shown as a
-	# grey dot only to a player with an AngelElf (mod change).
+	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
+	PwRegenerates:
 	PwBody:
-		Marker: true
+		Ticks: 0
 	PwLevels:
 		XpPerLevel: 14
 		AttackGain: 27
@@ -486,6 +492,7 @@ tyrano-rhamphos:
 # ^Invisible), seeing invisible units over its sight. It doesn't gain levels (.chr 0x1f4).
 tyrano-twinrhamphos:
 	Inherits: ^LivingFlyer
+	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@disguise: ^DisguisableFlyer
 	-PwAttackVoice:
@@ -530,6 +537,7 @@ tyrano-twinrhamphos:
 
 tyrano-pteras:
 	Inherits: ^LivingFlyer
+	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
 	Inherits@disguise: ^DisguisableArmedFlyer
@@ -585,6 +593,7 @@ tyrano-pteras:
 # The Dsunguri carries 12 (.chr 0x188 on a transport), landed to load. It doesn't gain levels.
 tyrano-dsunguri:
 	Inherits: ^LivingFlyer
+	PwRegenerates:
 	Inherits@race: ^Tyrano
 	UsesPopulation:
 		Amount: 2
@@ -632,6 +641,7 @@ tyrano-dsunguri:
 # Made of a Dilophos, a Pteras and a Trices, once Mutant Morphosis is researched; "as powerful as Tyranos".
 tyrano-mutant:
 	Inherits: ^LivingFlyer
+	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
 	PwHunter:

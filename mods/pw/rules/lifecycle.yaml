@@ -1,0 +1,298 @@
+# Generated from OPW-47i db/types.json collision (Jw2_09 type record 0x360..0x36c, left/top/width/height in pixels).
+# Used by PwBodyInfo.Collision for Resurrect click hit testing (Pw.exe 0x475104).
+
+demon-darkbat:
+	PwBody:
+		Collision: -23, -16, 46, 31
+
+demon-deatheye:
+	PwBody:
+		Collision: -10, -19, 25, 27
+
+demon-devil:
+	PwBody:
+		Collision: -21, -79, 49, 104
+
+demon-gargoyle:
+	PwBody:
+		Collision: -18, -38, 41, 52
+
+demon-imp:
+	PwBody:
+		Collision: -11, -31, 25, 43
+
+demon-insect:
+	PwBody:
+		Collision: -16, -6, 36, 17
+
+demon-kelpa:
+	PwBody:
+		Collision: -21, -61, 48, 84
+
+demon-kingdemon:
+	PwBody:
+		Collision: -22, -66, 47, 82
+
+demon-mudman:
+	PwBody:
+		Collision: -15, -39, 33, 55
+
+demon-phantom:
+	PwBody:
+		Collision: -36, -26, 70, 40
+
+demon-risezombie1:
+	PwBody:
+		Collision: -7, -23, 16, 31
+
+demon-risezombie2:
+	PwBody:
+		Collision: -9, -24, 19, 33
+
+demon-skeleton:
+	PwBody:
+		Collision: -11, -35, 25, 49
+
+demon-warlock:
+	PwBody:
+		Collision: -11, -41, 29, 51
+
+elf-angelelf:
+	PwBody:
+		Collision: -16, -42, 34, 46
+
+elf-blueelf:
+	PwBody:
+		Collision: -16, -43, 36, 62
+
+elf-dragon:
+	PwBody:
+		Collision: -34, -38, 68, 43
+
+elf-elfring:
+	PwBody:
+		Collision: -21, -44, 40, 55
+
+elf-manaspread:
+	PwBody:
+		Collision: -25, -46, 49, 51
+
+elf-phoenix:
+	PwBody:
+		Collision: -24, -22, 50, 25
+
+elf-pixie:
+	PwBody:
+		Collision: -8, -33, 14, 37
+
+elf-ranger:
+	PwBody:
+		Collision: -10, -31, 18, 41
+
+elf-redelf:
+	PwBody:
+		Collision: -12, -33, 28, 49
+
+elf-unicorn:
+	PwBody:
+		Collision: -16, -37, 32, 52
+
+elf-whiteelf:
+	PwBody:
+		Collision: -9, -36, 20, 48
+
+elf-wizard:
+	PwBody:
+		Collision: -8, -23, 19, 36
+
+primitive-bowmachine:
+	PwBody:
+		Collision: -30, -37, 58, 58
+
+primitive-buildman:
+	PwBody:
+		Collision: -9, -20, 23, 34
+
+primitive-chief:
+	PwBody:
+		Collision: -19, -66, 42, 80
+
+primitive-flattop:
+	PwBody:
+		Collision: -41, -64, 80, 80
+
+primitive-giant:
+	PwBody:
+		Collision: -17, -52, 37, 70
+
+primitive-knight:
+	PwBody:
+		Collision: -14, -53, 33, 65
+
+primitive-knight-spear-of-justice:
+	PwBody:
+		Collision: -14, -53, 33, 65
+
+primitive-powerman:
+	PwBody:
+		Collision: -11, -33, 25, 41
+
+primitive-powerman-shield-of-peace:
+	PwBody:
+		Collision: -11, -33, 25, 41
+
+primitive-revolver:
+	PwBody:
+		Collision: -33, -44, 65, 54
+
+primitive-soldier:
+	PwBody:
+		Collision: -12, -33, 24, 45
+
+primitive-soldier-fire-arrow:
+	PwBody:
+		Collision: -14, -44, 28, 59
+
+primitive-soldier-venom-arrow:
+	PwBody:
+		Collision: -14, -44, 28, 59
+
+primitive-squadron:
+	PwBody:
+		Collision: -16, -16, 35, 26
+
+tyrano-dilophos:
+	PwBody:
+		Collision: -14, -35, 26, 42
+
+tyrano-dinos:
+	PwBody:
+		Collision: -11, -21, 21, 30
+
+tyrano-dsunguri:
+	PwBody:
+		Collision: -27, -33, 51, 71
+
+tyrano-eggthrower:
+	PwBody:
+		Collision: -35, -19, 69, 54
+
+tyrano-masos:
+	PwBody:
+		Collision: -10, -22, 19, 33
+
+tyrano-mutant:
+	PwBody:
+		Collision: -31, -90, 61, 97
+
+tyrano-pteras:
+	PwBody:
+		Collision: -23, -46, 47, 47
+
+tyrano-rhamphos:
+	PwBody:
+		Collision: -10, -33, 23, 35
+
+tyrano-trices:
+	PwBody:
+		Collision: -16, -55, 35, 71
+
+tyrano-twinrhamphos:
+	PwBody:
+		Collision: -18, -24, 36, 36
+
+tyrano-twinvelocis:
+	PwBody:
+		Collision: -14, -39, 29, 54
+
+tyrano-tyranos:
+	PwBody:
+		Collision: -50, -118, 100, 158
+
+tyrano-velocis:
+	PwBody:
+		Collision: -13, -25, 26, 37
+
+wild-alien1:
+	PwBody:
+		Collision: -19, -20, 39, 38
+
+wild-alien2:
+	PwBody:
+		Collision: -34, -23, 70, 59
+
+wild-alien3:
+	PwBody:
+		Collision: -32, -12, 66, 58
+
+wild-brachiosaurus:
+	PwBody:
+		Collision: -54, -87, 107, 127
+
+wild-ceratosaurus:
+	PwBody:
+		Collision: -24, -49, 49, 66
+
+wild-dilophosaurus:
+	PwBody:
+		Collision: -18, -35, 30, 46
+
+wild-galimimus:
+	PwBody:
+		Collision: -13, -27, 26, 46
+
+wild-pachycephalosaurus:
+	PwBody:
+		Collision: -23, -58, 44, 69
+
+wild-parasaurolophus:
+	PwBody:
+		Collision: -23, -54, 45, 70
+
+wild-peleneustes:
+	PwBody:
+		Collision: -15, -14, 30, 24
+
+wild-picatyrano:
+	PwBody:
+		Collision: -47, -101, 88, 134
+
+wild-plesiosaurs:
+	PwBody:
+		Collision: -16, -27, 37, 52
+
+wild-protoceratops:
+	PwBody:
+		Collision: -18, -30, 34, 45
+
+wild-psittacosaurus:
+	PwBody:
+		Collision: -15, -23, 30, 35
+
+wild-pteranodon:
+	PwBody:
+		Collision: -23, -18, 48, 28
+
+wild-rhamphorhynchus:
+	PwBody:
+		Collision: -21, -18, 42, 24
+
+wild-saltasaurus:
+	PwBody:
+		Collision: -23, -42, 44, 57
+
+wild-stegosaurus:
+	PwBody:
+		Collision: -37, -47, 75, 78
+
+wild-triceratops:
+	PwBody:
+		Collision: -38, -66, 76, 89
+
+wild-tyranosaurus:
+	PwBody:
+		Collision: -47, -101, 88, 134
+
+wild-velociraptor:
+	PwBody:
+		Collision: -20, -36, 37, 52

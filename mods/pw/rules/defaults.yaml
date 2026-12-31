@@ -91,9 +91,9 @@
 		StandSequences: stand
 		MoveSequence: walk
 		DefaultAttackSequence: attack
-	# Dead, it falls (its die animation, facing the way it fell) and its body lies for 640 ticks, about 45 seconds
-	# (mod change: twice the original's 320, .chr 0x13d0), while Resurrect can raise it (Pw.exe 0x460ac0). Flyers and
-	# the Wizard leave an unseen mark instead, the BowMachine nothing, a Fake copy nothing.
+	# Dead, it falls (its die animation, facing the way it fell) and its body lies for its type's .chr 0x13d0 ticks
+	# (320 for most, 480 for the big Tyranosaurs, 0 for flyers and machines, which vanish once fallen), fading over
+	# that time (Pw.exe 0x460ac0, 0x45a2da). Resurrect can raise it while it falls or lies; a Fake copy leaves none.
 	PwBody:
 		RequiresCondition: !illusion
 	WithDeathAnimation@ILLUSION:
@@ -214,8 +214,10 @@
 	-Guard:
 	# Hit, a plant-eater runs off and sometimes roars (predators fight back instead).
 	PwFleeWhenHit:
-	# Heals 1 HP every 32 ticks, leaves meat when killed (its amount is set per creature) and comes back long after.
+	# Heals 1 HP every 32 ticks (.chr 0x1c8 = 1, 0x1cc = 0), carries and eats meat (0x46089a), leaves meat when
+	# killed (its amount is set per creature) and comes back long after.
 	PwRegenerates:
+	PwMeatEater:
 	PwDropsMeat:
 	PwRespawns:
 	Wanders:
@@ -246,10 +248,9 @@
 ^WildFlyer:
 	Inherits: ^Wild
 	PwTakeOff:
-	# Its art leaves no body (.chr 0x13d0 = 0): an unseen mark where it fell, which Resurrect can raise, shown as a
-	# grey dot only to a player with an AngelElf (mod change).
+	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
 	PwBody:
-		Marker: true
+		Ticks: 0
 	# The flight loops all the time, standing or moving, with no idle animation: hovering, an aircraft is idle and
 	# busy on alternate ticks, and each idle tick restarted the loop (the wings froze on the first frame).
 	-PwInfantryBody:
@@ -324,6 +325,9 @@
 	Building:
 		TerrainTypes: Clear, Ramp
 		RequiresBaseProvider: false
+	# Types 160-163 have .chr 0x1c8 = 1: every building type with that flag heals 1 HP every 64 ticks (0x456c51).
+	PwRegenerates:
+		Interval: 128
 	Health:
 	PwArmor:
 	RevealsShroud:
@@ -369,6 +373,9 @@
 	Inherits@move: ^AirMovement
 	PwMeatEater:
 	PwLiving:
+	# Every flyer type has .chr 0x13d0 = 0: no body after the die animation.
+	PwBody:
+		Ticks: 0
 	-PwInfantryBody:
 	PwTakeOff:
 	PwInfantryBody@FLIGHT:
@@ -459,10 +466,9 @@
 # that reach it (arrows, stones) hit them; landed they count as ground units. Units using it inherit ^Unit directly
 # (not ^Machine), since these targetables replace the ground one.
 ^AirMovement:
-	# Its art leaves no body (.chr 0x13d0 = 0 for every flyer): an unseen mark where it fell, which Resurrect can
-	# raise, shown as a grey dot only to a player with an AngelElf (mod change).
+	# Every flying machine has .chr 0x13d0 = 0: no body after the die animation.
 	PwBody:
-		Marker: true
+		Ticks: 0
 	Targetable@AIR:
 		TargetTypes: Air, Machine
 		RequiresCondition: airborne

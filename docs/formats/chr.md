@@ -62,7 +62,7 @@ Confidence: **C** confirmed in the reference program's code (static analysis of 
 | 0x038c–0x03c8 | `(i32, i32)[8]` | Muzzle offsets in pixels, clockwise from north | C | `0x47ac0c`, `0x47ac13`, `0x47ac1a` |
 | 0x03cc + 0x200·(f−1) | `(i32, i32)[64]` | Walk step displacement in pixels for facing *f* = 1…8, one pair per walk frame | D | see [Movement](#movement) |
 | 0x13cc | `i32` | Attack delay (Soldier 11, Buildman 19); `Level.lvt` row 0 reduces it by a % per level | C/D | `FUN_004594d2` |
-| 0x13d0 | `i32` | Unknown (320 for ground units, 0 for Rhamphos) | | |
+| 0x13d0 | `i32` | Body time in ticks after the die animation: 320 for most ground units, 480 for Tyranosaurus and PicaTyrano, 0 for flyers, hovering Rhamphos/ManaSpread/BowMachine and Wizard (they vanish once fallen) | C | `0x460b10` → `0x461faa`, `0x45a2da` |
 | 0x13d4 + 4·g | `i32[14]` | Length of the frame sequence of group *g* | D | matches every sequence |
 | 0x140c + 0x100·g | `i32[64]` | Frame sequence of group *g*: frame (within the direction block) shown at each step | C | `0x459e79` |
 | 0x2210 | `i32` | Total frame count | D | sum of 0x2214 |

@@ -40,6 +40,7 @@ Rules:
 	pw|rules/player.yaml
 	pw|rules/ai.yaml
 	pw|rules/world.yaml
+	pw|rules/lifecycle.yaml
 
 Sequences:
 	pw|sequences/placeholder.yaml

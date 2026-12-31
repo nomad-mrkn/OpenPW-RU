@@ -17,6 +17,7 @@ using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Effects;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -310,9 +311,10 @@ namespace OpenRA.Mods.Pw.Traits
 		// Called by CastSpell once the caster is in range, facing the target.
 		public void Release(Actor self, Target target) => Cast(self, target, ordered: true);
 
-		// Resurrect's body at the place, the one the caster's owner sees there.
+		// Resurrect's body at the place, the one the caster's owner sees there: the dead unit's .chr 0x360
+		// collision rectangle containing the click (Pw.exe 0x475104).
 		public PwGraveyard.Grave FindBody(Actor self, WPos pos) =>
-			self.World.WorldActor.TraitOrDefault<PwGraveyard>()?.Find(self.World, self.Owner, pos, Info.Radius);
+			self.World.WorldActor.TraitOrDefault<PwGraveyard>()?.Find(self.World, self.Owner, pos);
 
 		void Cast(Actor self, Target target, bool ordered)
 		{
@@ -583,27 +585,27 @@ namespace OpenRA.Mods.Pw.Traits
 				?.GrantCondition(copy, self);
 		}
 
-		// The body rises where it lay, the caster's own (the original hands the dead unit to the caster's player,
-		// 0x4793bf), with part of its health and mana. A wild creature raised doesn't also come back wild later.
+		// The same dead unit record returns to the active list (0x4793c5): same type, position and facing, the
+		// caster's player, level and experience kept; current health and mana are the spell's share of the most
+		// (0x4793cb..0x4793f7). A wild creature raised doesn't also come back wild later.
 		void RaiseDead(Actor self, PwGraveyard.Grave grave, World w)
 		{
 			w.WorldActor.TraitOrDefault<PwRespawner>()?.Cancel(grave.ActorID);
 
-			var mobile = w.Map.Rules.Actors[grave.Type].TraitInfoOrDefault<MobileInfo>();
-			var cell = w.Map.FindTilesInCircle(grave.Cell, 3)
-				.Where(c => mobile == null || mobile.CanEnterCell(w, null, c))
-				.Select(c => (CPos?)c)
-				.FirstOrDefault();
-			if (cell == null)
-				return;
-
-			var risen = w.CreateActor(grave.Type,
-			[
-				new LocationInit(cell.Value),
+			var inits = new TypeDictionary
+			{
+				new LocationInit(grave.Cell),
+				new CenterPositionInit(grave.Position),
 				new OwnerInit(self.Owner),
 				new FacingInit(grave.Facing),
 				new HealthInit(Info.ResurrectHealth),
-			]);
+			};
+			if (grave.Level > 0)
+				inits.Add(new PwLevelInit(grave.Level));
+			if (grave.Experience > 0)
+				inits.Add(new PwExperienceInit(grave.Experience));
+
+			var risen = w.CreateActor(grave.Type, inits);
 			risen.TraitOrDefault<PwMana>()?.SetShare(Info.ResurrectMana);
 		}
 
@@ -701,8 +703,8 @@ namespace OpenRA.Mods.Pw.Traits
 	[Desc("Attach to the world: the dead units whose bodies still lie (PwBody), which Resurrect (PwSpell) raises.")]
 	public class PwGraveyardInfo : TraitInfo
 	{
-		[Desc("Bodies kept at most, the oldest forgotten first.")]
-		public readonly int Capacity = 200;
+		[Desc("Bodies kept at most, the oldest forgotten first. The original's OBC pool has 2,048 slots.")]
+		public readonly int Capacity = 2048;
 
 		public override object Create(ActorInitializer init) { return new PwGraveyard(this); }
 	}
@@ -719,9 +721,12 @@ namespace OpenRA.Mods.Pw.Traits
 			public readonly WAngle Facing;
 			public readonly int Tick;
 			public readonly int Expires;
+			public readonly int[] Collision;
+			public readonly int Level;
+			public readonly int Experience;
 			public bool Taken { get; private set; }
 
-			public Grave(Actor dead, int lifetime)
+			public Grave(Actor dead, int lifetime, int[] collision)
 			{
 				Type = dead.Info.Name;
 				ActorID = dead.ActorID;
@@ -730,6 +735,10 @@ namespace OpenRA.Mods.Pw.Traits
 				Facing = dead.TraitOrDefault<IFacing>()?.Facing ?? WAngle.Zero;
 				Tick = dead.World.WorldTick;
 				Expires = Tick + lifetime;
+				Collision = collision;
+				var levels = dead.TraitOrDefault<PwLevels>();
+				Level = levels?.Level ?? 0;
+				Experience = levels?.Experience ?? 0;
 			}
 
 			public bool IsOpen(int now) => !Taken && now < Expires;
@@ -750,11 +759,11 @@ namespace OpenRA.Mods.Pw.Traits
 			this.info = info;
 		}
 
-		public Grave Bury(Actor dead, int lifetime)
+		public Grave Bury(Actor dead, int lifetime, int[] collision)
 		{
 			var now = dead.World.WorldTick;
 			graves.RemoveAll(g => !g.IsOpen(now));
-			var grave = new Grave(dead, lifetime);
+			var grave = new Grave(dead, lifetime, collision);
 			graves.Add(grave);
 			if (graves.Count > info.Capacity)
 				graves.RemoveAt(0);
@@ -766,12 +775,32 @@ namespace OpenRA.Mods.Pw.Traits
 		public IEnumerable<Grave> Open(World world, Player viewer) =>
 			graves.Where(g => g.IsOpen(world.WorldTick) && (viewer == null || viewer.Shroud.IsVisible(g.Position)));
 
-		// The body under the place (within the radius, the nearest), if the player sees it: Resurrect's target, one
-		// body as the original's (FUN_00475104: the dead unit under the cursor, seen by the player).
-		public Grave Find(World world, Player viewer, WPos pos, WDist radius) =>
-			Open(world, viewer)
-				.Where(g => (g.Position - pos).HorizontalLengthSquared <= radius.LengthSquared)
-				.MinByOrDefault(g => (g.Position - pos).HorizontalLengthSquared);
+		// The dead unit under the click, seen by the player: Pw.exe 0x475104 walks the dead list newest first and
+		// hit-tests the click point against the type's collision rectangle (.chr 0x360..0x36c, pixels).
+		public Grave Find(World world, Player viewer, WPos pos)
+		{
+			for (var i = graves.Count - 1; i >= 0; i--)
+			{
+				var grave = graves[i];
+				if (!grave.IsOpen(world.WorldTick) || (viewer != null && !viewer.Shroud.IsVisible(grave.Position)))
+					continue;
+
+				var collision = grave.Collision;
+				if (collision == null || collision.Length < 4)
+					continue;
+
+				var left = grave.Position.X + collision[0] * 32L;
+				var top = grave.Position.Y + collision[1] * 32L;
+				var right = left + collision[2] * 32L;
+				var bottom = top + collision[3] * 32L;
+				if (pos.X < left || pos.X > right || pos.Y < top || pos.Y > bottom)
+					continue;
+
+				return grave;
+			}
+
+			return null;
+		}
 
 		// The player owns a unit with Resurrect (an AngelElf): the marks of the dead that leave no body are shown to it.
 		public bool CanRaise(World world, Player player)

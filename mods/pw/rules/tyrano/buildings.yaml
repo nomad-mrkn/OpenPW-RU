@@ -331,6 +331,8 @@ tyrano-skynisdos:
 # record's own stats). It sees invisible units (a detector from the start).
 tyrano-ascomoid:
 	Inherits: ^Defense
+	PwRegenerates:
+		Interval: 128
 	Inherits@race: ^Tyrano
 	UnderConstruction:
 		Duration: 1120

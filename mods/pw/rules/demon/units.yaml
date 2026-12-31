@@ -341,7 +341,8 @@ demon-devil:
 	Inherits@attack: ^Melee
 	-Buildable:
 	-PwLiving:
-	-PwMeatEater:
+	# .chr 0x1c8 = 1, 0x1cc = 0: carries/eats meat and heals 1 HP every 32 ticks.
+	PwRegenerates:
 	Passenger:
 		Weight: 1
 	Tooltip:
@@ -361,7 +362,6 @@ demon-devil:
 
 demon-risezombie1:
 	Inherits: ^Zombie
-	PwRegenerates:
 	PwHunter:
 		Radius: 7c0
 	-PwAttackVoice:
@@ -432,6 +432,7 @@ demon-imp:
 # over its sight, which Learn DeathEye Sight widens by 128 px. It doesn't gain levels.
 demon-deatheye:
 	Inherits: ^FlyingFiend
+	PwRegenerates:
 	Inherits@race: ^Demon
 	Inherits@stealth: ^Invisible
 	-PwKillPoints:
@@ -480,6 +481,7 @@ demon-deatheye:
 # The Phantom carries 12 (.chr 0x188 on a transport), landed to load. It doesn't gain levels.
 demon-phantom:
 	Inherits: ^FlyingFiend
+	PwRegenerates:
 	Inherits@race: ^Demon
 	UsesPopulation:
 		Amount: 2
@@ -615,6 +617,7 @@ demon-gargoyle:
 # levels 1 and 2).
 demon-warlock:
 	Inherits: ^HoveringFiend
+	PwRegenerates:
 	Inherits@race: ^Demon
 	PwLevels:
 		XpPerLevel: 18
