@@ -71,7 +71,7 @@ def check(case, log, code):
     return errors
 
 
-def run(case, root, content, output):
+def run(case, root, content, output, *, mods=None, max_ticks=6000, validate=check):
     mission = case["mission"]
     engine = root / "engine"
     folder = output / mission
@@ -84,10 +84,10 @@ def run(case, root, content, output):
     command = [
         str(Path(env["DOTNET_ROOT"]) / "dotnet.exe"), str(engine / "bin/OpenRA.dll"),
         "Game.Mod=pw", f"Engine.EngineDir={engine}", f"Engine.SupportDir={support}",
-        f"Engine.ModSearchPaths={root / 'mods'},{engine / 'mods'}",
+        f"Engine.ModSearchPaths={mods or root / 'mods'},{engine / 'mods'}",
         f"Engine.LogDir={folder / 'logs'}", f"Engine.ReplayDir={folder / 'replays'}",
         f"Launch.Map={mission}", "Launch.Seed=45", "Game.Platform=Null", "Launch.Uncapped=true",
-        "Launch.MaxTicks=6000", "Graphics.Mode=Windowed", "Graphics.WindowedSize=800,600",
+        f"Launch.MaxTicks={max_ticks}", "Graphics.Mode=Windowed", "Graphics.WindowedSize=800,600",
         "Game.FetchNews=false", "Game.EnableDiscordService=false", "Debug.CheckVersion=false",
         "Server.AdvertiseOnline=false", "Server.AdvertiseOnLocalNetwork=false",
         "Server.DiscoverNatDevices=false", "Server.EnableGeoIP=false",
@@ -104,7 +104,7 @@ def run(case, root, content, output):
         with path.open("wb") as stream:
             result = subprocess.run(command, cwd=engine, env=env, stdout=stream,
                                     stderr=subprocess.STDOUT, timeout=480)
-        return check(case, path.read_text(encoding="ascii", errors="replace"), result.returncode)
+        return validate(case, path.read_text(encoding="ascii", errors="replace"), result.returncode)
     except (OSError, subprocess.SubprocessError) as exc:
         return [str(exc)]
     finally:

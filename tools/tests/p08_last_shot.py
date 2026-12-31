@@ -1,0 +1,61 @@
+"""Run with Python 3.12+ on Windows after make.cmd all and installing Primitive 08.
+
+Set DOTNET_ROOT to the SDK directory. Logs and private mod copies go under test-results.
+"""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import tempfile
+
+from trigger_pairs import ROOT, run
+
+
+def validate(case, log, code):
+    expected = ["P08 stranded"]
+    mode = case["mode"]
+    if mode != "stranded":
+        expected.append("P08 late arrow hit")
+    if mode == "lethal":
+        expected += ["P08 chief returned", "campaign: won at tick "]
+    else:
+        expected.append(f"campaign: lost at tick {1001 if mode == 'stranded' else 1021}\n")
+    errors = [] if code == (0 if mode == "lethal" else 1) else [f"unexpected exit {code}"]
+    if any(message in log.lower() for message in ("fatal lua", "unhandled exception", "out of sync")):
+        errors.append("unexpected runtime error")
+    for marker in expected:
+        if marker not in log:
+            errors.append(f"missing {marker.strip()}")
+    return errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-root", type=Path, default=ROOT)
+    parser.add_argument("--content", type=Path, default=Path(os.environ["APPDATA"]) / "OpenRA/Content")
+    args = parser.parse_args()
+    root, content = args.build_root.resolve(), args.content.resolve()
+    if not (content / "pw/maps/primitive-08/mission.lua").is_file():
+        parser.error("Install the converted primitive-08 mission first")
+    results = ROOT / "test-results"
+    results.mkdir(exist_ok=True)
+    output = Path(tempfile.mkdtemp(prefix="p08-", dir=results))
+    print(f"Logs: {output}", flush=True)
+    fixture = Path(__file__).with_suffix(".lua").read_text(encoding="utf-8")
+    failed = False
+    for mode in ("stranded", "lethal", "nonlethal"):
+        folder = output / mode
+        mods = folder / "mods"
+        shutil.copytree(root / "mods/pw", mods / "pw")
+        with (mods / "pw/scripts/campaign.lua").open("a", encoding="utf-8") as script:
+            script.write(f'\nlocal lastShot = "{mode}"\n{fixture}')
+        errors = run({"mission": "primitive-08", "mode": mode}, root, content, folder,
+                     mods=mods, max_ticks=12000 if mode == "lethal" else 3000, validate=validate)
+        print(folder.name, "FAIL" if errors else "PASS", *errors, flush=True)
+        failed |= bool(errors)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

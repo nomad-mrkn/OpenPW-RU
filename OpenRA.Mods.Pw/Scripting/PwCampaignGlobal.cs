@@ -14,6 +14,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using OpenRA.Effects;
+using OpenRA.GameRules;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Mods.Pw.Widgets;
@@ -81,6 +82,9 @@ namespace OpenRA.Mods.Pw.Scripting
 		[Desc("Whether a player still has a living required actor hidden by a scene.")]
 		public bool HasHiddenRequiredUnits(Player player) =>
 			hidden.Any(a => a.Owner == player && !a.IsDead && a.Info.HasTraitInfo<MustBeDestroyedInfo>());
+
+		[Desc("Whether a projectile is still in flight, including shots from actors that have died.")]
+		public bool HasProjectiles() => Context.World.Effects.Any(effect => effect is IProjectile);
 
 		[Desc("Center a scripted shot in the visible play area above the interface bar.")]
 		public void CenterView(WPos point)
