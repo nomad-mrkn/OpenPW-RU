@@ -84,12 +84,13 @@ local function Member(name)
 	return Replaced[name] or Map.NamedActor(name)
 end
 
--- The living members of a team (the original drops the dead ones every tick).
-local function Team(index)
+-- Boarding removes a living passenger from the map. Only survival checks
+-- include off-map members. Locations and orders still require a map position.
+local function Team(index, includeOffMap)
 	local members = { }
 	for _, name in ipairs(Mission.Teams[index] or { }) do
 		local actor = Member(name)
-		if actor and not actor.IsDead and actor.IsInWorld then
+		if actor and not actor.IsDead and (includeOffMap or actor.IsInWorld) then
 			members[#members + 1] = actor
 		end
 	end
@@ -249,8 +250,8 @@ local Conditions = {
 
 		return count >= a[1]
 	end,
-	[17] = function(a) return #Team(a[1]) == 0 end,
-	[18] = function(a) return #Team(a[2]) <= a[1] end,
+	[17] = function(a) return #Team(a[1], true) == 0 end,
+	[18] = function(a) return #Team(a[2], true) <= a[1] end,
 	[19] = function() return VictoryPending end,
 	[20] = function(a) return Done[a[1]] == true and Now - (FiredAt[a[1]] or 0) >= a[2] end,
 	[21] = function(a) return Counter == a[1] end,
