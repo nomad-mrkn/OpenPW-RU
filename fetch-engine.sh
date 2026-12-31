@@ -3,11 +3,19 @@
 # This should not be called manually
 
 command -v curl >/dev/null 2>&1 || command -v wget > /dev/null 2>&1 || { echo >&2 "The OpenRA mod SDK requires curl or wget."; exit 1; }
-if command -v python3 >/dev/null 2>&1; then
+# A Windows app execution alias can exist without a working interpreter.
+can_run_python3() {
+	python_major=$("$1" -c 'import sys; sys.stdout.write(str(sys.version_info[0]))' 2>/dev/null) &&
+		[ "$python_major" = 3 ]
+}
+
+if can_run_python3 python3; then
 	PYTHON="python3"
-else
-	command -v python >/dev/null 2>&1 || { echo >&2 "The OpenRA mod SDK requires python."; exit 1; }
+elif can_run_python3 python; then
 	PYTHON="python"
+else
+	echo >&2 "The OpenRA mod SDK requires Python 3."
+	exit 1
 fi
 
 require_variables() {
@@ -16,8 +24,8 @@ require_variables() {
 		eval check="\$$i"
 		[ -z "${check}" ] && missing="${missing}   ${i}\n"
 	done
-	if [ ! -z "${missing}" ]; then
-		echo "Required mod.config variables are missing:\n${missing}Repair your mod.config (or user.config) and try again."
+	if [ -n "${missing}" ]; then
+		printf 'Required mod.config variables are missing:\n%bRepair your mod.config (or user.config) and try again.\n' "${missing}"
 		exit 1
 	fi
 }
@@ -35,13 +43,31 @@ fi
 
 require_variables "MOD_ID" "ENGINE_VERSION" "ENGINE_DIRECTORY"
 
-CURRENT_ENGINE_VERSION=$(cat "${ENGINE_DIRECTORY}/VERSION" 2> /dev/null)
+# Windows PowerShell writes VERSION as UTF-16 with a BOM. Ignore only the
+# encoding marker and one line ending, and stop before replacing an unreadable engine.
+CURRENT_ENGINE_VERSION=$("${PYTHON}" -c '
+import codecs, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+try:
+    data = path.read_bytes()
+except FileNotFoundError:
+    if path.is_symlink():
+        raise
+    sys.exit(0)
+encoding = "utf-16" if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
+version = data.decode(encoding)
+if version.endswith("\n"):
+    version = version[:-2] if version.endswith("\r\n") else version[:-1]
+if not version or any(c in version for c in "\r\n\0"):
+    sys.exit("Invalid engine VERSION file")
+sys.stdout.buffer.write(version.encode("utf-8"))
+' "${ENGINE_DIRECTORY}/VERSION") || exit 3
 
 apply_engine_ui_patches() {
 	engine_patch_dir="--directory=$1"
 	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch openra-ru-ui-polish.patch \
 		openra-high-resolution-world-rendering.patch openra-sprite-texture-scale.patch openra-language-settings.patch \
-		openra-local-campaign-ack-drain.patch openra-key-event-modifiers.patch openra-notification-bounds.patch openra-window-parent.patch openra-load-save-filters.patch openra-skirmish-lobby-locale.patch openra-save-preview-locale.patch openra-save-labels.patch openra-save-timing.patch openra-save-filter-combination.patch openra-replay-player-match.patch openra-convoy-wait.patch openra-campaign-menu.patch openra-verify-solo-replay.patch openra-record-solo-orders.patch openra-record-solo-checksums.patch; do
+		openra-local-campaign-ack-drain.patch openra-key-event-modifiers.patch openra-notification-bounds.patch openra-window-parent.patch openra-load-save-filters.patch openra-skirmish-lobby-locale.patch openra-save-preview-locale.patch openra-save-labels.patch openra-save-timing.patch openra-save-filter-combination.patch openra-replay-player-match.patch openra-convoy-wait.patch openra-campaign-menu.patch openra-campaign-menu-aliases.patch openra-verify-solo-replay.patch openra-solo-replay-outcome.patch openra-record-solo-orders.patch openra-record-solo-checksums.patch; do
 		set -- "$engine_patch_dir"
 		# Existing Windows checkouts may still have CRLF copies of these patches.
 		if [ "$patch" = openra-high-resolution-world-rendering.patch ] || [ "$patch" = openra-key-event-modifiers.patch ]; then
@@ -55,9 +81,17 @@ apply_engine_ui_patches() {
 				git apply "$@" --ignore-space-change --reverse --check --quiet; then
 			continue
 		fi
-		# Check both patches in one input so Git can reverse the overlapping menu edits in memory.
-		if [ "$patch" = openra-ru-ui-polish.patch ] &&
-			cat "$patch_path" "${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu.patch" |
+		# Reverse the overlapping menu edits together, with or without aliases.
+		menu_patch="${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu.patch"
+		aliases_patch="${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu-aliases.patch"
+		if [ "$patch" = openra-ru-ui-polish.patch ]; then
+			cat "$patch_path" "$menu_patch" | git apply "$@" --reverse --check --quiet && continue
+			cat "$patch_path" "$menu_patch" "$aliases_patch" | git apply "$@" --reverse --check --quiet && continue
+		elif [ "$patch_path" = "$menu_patch" ]; then
+			cat "$menu_patch" "$aliases_patch" | git apply "$@" --reverse --check --quiet && continue
+		fi
+		if [ "$patch" = openra-verify-solo-replay.patch ] &&
+			cat "$patch_path" "$TEMPLATE_ROOT/tools/patches/openra-solo-replay-outcome.patch" |
 				git apply "$@" --reverse --check --quiet; then
 			continue
 		fi
@@ -116,7 +150,7 @@ if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 
 	# HACK: Remove bogus lint check that the Example mod can't possibly pass
 	# because to do so it would need to define a lot of excess things surrounding resources.
-	rm ${ENGINE_DIRECTORY}/OpenRA.Mods.Common/Lint/CheckFluentReferences.cs
+	rm "${ENGINE_DIRECTORY}/OpenRA.Mods.Common/Lint/CheckFluentReferences.cs"
 
 	echo "Compiling engine..."
 	cd "${ENGINE_DIRECTORY}" || exit 1

@@ -87,7 +87,10 @@ Step 'Checking the Windows engine patches'
 $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] -replace '^\./', '')")
 foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
         'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
-		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch')) {
+		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch',
+		'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch',
+		'openra-verify-solo-replay.patch', 'openra-solo-replay-outcome.patch',
+		'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
 	$applyOptions = $patchArgs
 	if ($patchName -eq 'openra-key-event-modifiers.patch') { $applyOptions += '--ignore-space-change' }
@@ -97,13 +100,21 @@ foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-l
 	$companion = @{
 		'openra-campaign-settings-ui.patch' = 'openra-language-settings.patch'
 		'openra-ru-ui-polish.patch' = 'openra-campaign-menu.patch'
+		'openra-campaign-menu.patch' = 'openra-campaign-menu-aliases.patch'
+		'openra-verify-solo-replay.patch' = 'openra-solo-replay-outcome.patch'
 	}[$patchName]
 	if ($companion) {
 		# Check both patches together so Git can reverse overlapping edits in memory.
 		$pairedPatch = Join-Path $root "tools\patches\$companion"
-		((Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $pairedPatch)) |
-			& git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
+		$combined = (Get-Content -Raw -LiteralPath $patch) + (Get-Content -Raw -LiteralPath $pairedPatch)
+		$combined | & git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
 		if ($LASTEXITCODE -eq 0) { continue }
+		if ($patchName -eq 'openra-ru-ui-polish.patch') {
+			$aliases = Join-Path $root "tools\patches\openra-campaign-menu-aliases.patch"
+			($combined + (Get-Content -Raw -LiteralPath $aliases)) |
+				& git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+		}
 	}
 
 	Invoke-Checked git.exe ($applyOptions + @($patch))
@@ -247,12 +258,9 @@ Settings, replays and logs are kept in game\Support too, so deleting this folder
 If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 If the game crashes, please report it with the newest files from game\Support\Logs.
 
-Known Russian UI gaps from the OPW-10 operator review:
-- The first-run conversion dialog and its Browse, Install and Quit buttons are in English.
-- The mission browser shows Primitive Campaign and mission codes P01 through P12.
-- The P01 briefing shows literal \n and Title/Objective placeholders. The in-game campaign and objective rows also show codes.
-- Skirmish Game, Random, Easy AI, Conquest and map titles such as (4) Jurassic Legend v2.0 can appear in English.
-- Advanced settings shows the configuration key Debug.DisplayDeveloperSettings.
+Some map titles and tooltips keep the language of the source files.
+When upgrading, back up game\Support before converting your maps again. Older conversions can lack briefing pictures
+and campaign result artwork.
 "@
 
 # Entries written one by one: Compress-Archive and ZipFile.CreateFromDirectory both store backslashes in the paths

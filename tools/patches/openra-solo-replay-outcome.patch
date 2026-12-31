@@ -1,0 +1,40 @@
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -1103,19 +1103,28 @@
+ 				// A local result can precede one empty pacing packet. Never skip an order with a payload.
+ 				var consumed = Math.Max(0, OrderManager.NetFrameNumber - 1);
+ 				Console.WriteLine($"Solo replay: orders {consumed}/{replay.TickCount}, last payload {replay.LastPayload}, checksums {replay.Verified}/{replay.Recorded}.");
+-				var won = status == RunStatus.Success;
++				var passed = status == RunStatus.Success;
+ 				var lost = status == RunStatus.TestFailed && message?.StartsWith("campaign: lost at tick ", StringComparison.Ordinal) == true;
+-				if ((won || lost) && (consumed < replay.LastPayload || consumed > replay.TickCount ||
++				if ((passed || lost) && (consumed < replay.LastPayload || consumed > replay.TickCount ||
+ 					replay.TickCount - consumed > 1 || replay.Verified != replay.Recorded))
+ 				{
+ 					status = RunStatus.TestFailed;
+-					message = won ? "Solo replay reported success with unverified input." : "Solo replay reported defeat with unverified input.";
+-				}
+-				else if ((won || lost) && replay.RecordedOutcome is WinState outcome && outcome != (won ? WinState.Won : WinState.Lost))
+-				{
+-					status = RunStatus.TestFailed;
+-					message = "Solo replay result differs from the recorded outcome.";
++					message = passed ? "Solo replay reported success with unverified input." : "Solo replay reported defeat with unverified input.";
++				}
++				else if ((passed || lost) && replay.RecordedOutcome is WinState outcome)
++				{
++					// Replays have no World.LocalPlayer. A passing test can intentionally end in defeat.
++					var client = OrderManager.LobbyInfo.Clients.FirstOrDefault(c => !c.IsBot && !c.IsObserver);
++					var player = OrderManager.World?.Players.FirstOrDefault(p => client != null && p.ClientIndex == client.Index &&
++						p.InternalName == client.Slot && p.Playable && !p.NonCombatant && !p.IsBot);
++					var simulated = player?.WinState ?? WinState.Undefined;
++					var expected = simulated == WinState.Undefined ? (passed ? WinState.Won : WinState.Lost) : simulated;
++					if (outcome != expected || (lost && outcome != WinState.Lost))
++					{
++						status = RunStatus.TestFailed;
++						message = "Solo replay result differs from the recorded outcome.";
++					}
+ 				}
+ 			}
+ 
+ 			if (!string.IsNullOrEmpty(message))

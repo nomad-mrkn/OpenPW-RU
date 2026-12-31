@@ -1,0 +1,15 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+@@ -158,7 +158,10 @@
+ 			var mission = Path.GetFileName(map.Package.Name.TrimEnd('/', '\\'));
+ 			var key = $"pw-briefing-{mission}";
+ 			var mod = MapCache.UnknownMap;
+-			if (!mod.TryGetMessage(key + ".map-id", out var uid) || uid != map.Uid ||
++			if (string.IsNullOrWhiteSpace(map.Uid) || !mod.TryGetMessage(key + ".map-id", out var uid) ||
++				string.IsNullOrWhiteSpace(uid) || (uid != map.Uid &&
++					(!mod.TryGetMessage(key + ".alternate-map-ids", out var aliases) ||
++						!aliases.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(map.Uid, StringComparer.Ordinal))) ||
+ 				!mod.TryGetMessage(key + ".menu-title", out var title) || string.IsNullOrWhiteSpace(title) ||
+ 				!mod.TryGetMessage(key + "-objective", out var objective) || string.IsNullOrWhiteSpace(objective) ||
+ 				!mod.TryGetMessage(key, out var translated) || string.IsNullOrWhiteSpace(translated))
