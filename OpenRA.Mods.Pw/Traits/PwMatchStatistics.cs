@@ -16,7 +16,7 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
-	[Desc("Records completed units, buildings and berry deliveries for skirmish results.")]
+	[Desc("Records completed units, buildings and berry deliveries for campaign and skirmish results.")]
 	public sealed class PwMatchStatisticsInfo : TraitInfo<PwMatchStatistics> { }
 
 	public sealed class PwMatchStatistics : INotifyCreated, IWorldLoaded, INotifyKilled
@@ -33,7 +33,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IWorldLoaded.WorldLoaded(World world, WorldRenderer wr)
 		{
-			if (player.NonCombatant || !world.Map.Visibility.HasFlag(MapVisibility.Lobby))
+			if (player.NonCombatant || !(world.Map.Visibility.HasFlag(MapVisibility.Lobby) || PwCampaignProgress.IsCampaign(world.Map)))
 				return;
 
 			// Starting forces precede the player actors' WorldLoaded callbacks.

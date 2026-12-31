@@ -62,6 +62,11 @@ namespace OpenRA.Mods.Pw
 			}
 		}
 
+		// Test fixtures can use MissionSelector and list both Campaign and Test.
+		internal static bool IsCampaign(Map map) =>
+			map.RequiresMod == "pw" && map.Visibility == MapVisibility.MissionSelector &&
+			map.Categories.Length == 1 && map.Categories[0] == "Campaign";
+
 		public static bool HasWon(string folder) => Won.Contains(folder);
 
 		// The mission's folder is <race>-<nn>: the first is open, and any whose previous one was won (or which was won).

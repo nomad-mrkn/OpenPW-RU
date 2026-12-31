@@ -62,8 +62,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		internal static (string Speaker, string Text) LocalizeTransmission(World world, string speaker, string text)
 		{
 			var map = world.Map;
-			if (map.RequiresMod != "pw" || map.Visibility != MapVisibility.MissionSelector ||
-				map.Categories.Length != 1 || map.Categories[0] != "Campaign" || map.Package == null)
+			if (!PwCampaignProgress.IsCampaign(map) || map.Package == null)
 				return (speaker, text);
 
 			var mission = Path.GetFileName(map.Package.Name.TrimEnd('/', '\\'));

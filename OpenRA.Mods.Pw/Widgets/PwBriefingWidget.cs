@@ -62,8 +62,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			var mission = Path.GetFileName(world.Map.Package?.Name.TrimEnd('/', '\\'));
 			var map = world.Map;
 			var singlePage = pages.Count == 1 && info.PageList.First().Picture == "briefing-0.png";
-			var campaign = map.RequiresMod == "pw" && map.Visibility == MapVisibility.MissionSelector &&
-				map.Categories.Length == 1 && map.Categories[0] == "Campaign";
+			var campaign = PwCampaignProgress.IsCampaign(map);
 			if (singlePage && campaign && header.Contains("Title:", StringComparison.Ordinal))
 			{
 				var (picture, text) = pages[0];

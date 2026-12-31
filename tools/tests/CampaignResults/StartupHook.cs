@@ -1,0 +1,138 @@
+// Copyright (c) The OpenPW Developers and Contributors
+// This file is distributed under the GNU General Public License, version 3 or later. See COPYING.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using OpenRA;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Pw;
+using OpenRA.Mods.Pw.Traits;
+using OpenRA.Mods.Pw.Widgets;
+using OpenRA.Traits;
+using OpenRA.Widgets;
+
+#pragma warning disable CA1050 // .NET startup hooks require a type in the global namespace.
+// Run on converted campaign missions and test fixtures with Game.Platform=Null.
+public static class StartupHook
+{
+	const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+
+	public static void Initialize() => Game.AfterGameStart += Probe;
+
+	static void Probe()
+	{
+		var renderer = (WorldRenderer)typeof(Game).GetField("worldRenderer", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		var world = renderer.World;
+		if (world.Type != WorldType.Regular)
+			return;
+
+		if (!Game.IsHeadless || world.WorldTick != 0 || world.LocalPlayer == null)
+			throw new InvalidOperationException("Expected a local headless mission at tick 0.");
+
+		var map = Path.GetFileName(world.Map.Package.Name);
+		var campaign = !world.Map.Categories.Contains("Test");
+		var locale = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale;
+		var sheets = 0;
+		var players = world.Players.Where(p => !p.NonCombatant).ToArray();
+		if (map == "demon-01" && players.Length != 4)
+			throw new InvalidOperationException("Expected the human and three campaign opponents.");
+
+		// The Null platform may have no in-game chrome. Observe the normal menu action on close.
+		if (Ui.Root.GetOrNull("MENU_ROOT") == null)
+			Ui.Root.AddChild(new ContainerWidget { Id = "MENU_ROOT" });
+		if (Ui.Root.GetOrNull("OPTIONS_BUTTON") == null)
+			Ui.Root.AddChild(new MenuButtonWidget(Game.ModData, world) { Id = "OPTIONS_BUTTON" });
+
+		var button = Ui.Root.Get<MenuButtonWidget>("OPTIONS_BUTTON");
+		var menu = Ui.Root.Get("MENU_ROOT");
+		var originalClick = button.OnClick;
+		var local = world.LocalPlayer;
+		var originalState = local.WinState;
+		var stats = local.PlayerActor.Trait<PlayerStatistics>();
+		var initial = (stats.UnitsKilled, stats.UnitsDead, stats.BuildingsDead, stats.BuildingsKilled);
+		try
+		{
+			foreach (var outcome in new[] { WinState.Won, WinState.Lost })
+			{
+				local.WinState = outcome;
+				// Distinct values catch swapped columns that would all read zero at tick 0.
+				if (outcome == WinState.Lost)
+					(stats.UnitsKilled, stats.UnitsDead, stats.BuildingsDead, stats.BuildingsKilled) = (2, 3, 5, 7);
+
+				var collection = outcome == WinState.Won ? $"end-{local.Faction.InternalName}" : "end-defeat";
+				var widget = new PwEndScreenWidget(world, collection, 0);
+				Ui.Root.AddChild(widget);
+				var rows = ((string Name, Sprite Race, long[] Values)[])typeof(PwEndScreenWidget)
+					.GetField("scores", Hidden).GetValue(widget);
+				if (campaign ? rows?.Length != players.Length : rows != null)
+					throw new InvalidOperationException($"{map} {outcome}: unexpected results ({rows?.Length ?? 0} rows).");
+
+				if (campaign)
+				{
+					var key = outcome == WinState.Won ? "options-winstate.victory" : "options-winstate.defeat";
+					if ((string)typeof(PwEndScreenWidget).GetField("result", Hidden).GetValue(widget) != FluentProvider.GetMessage(key))
+						throw new InvalidOperationException("The outcome label does not match the local player.");
+
+					var suffix = outcome == WinState.Won ? "win" : "def";
+					var file = $"content|chrome/result-{local.Faction.InternalName}-{suffix}.png";
+					var hasSheet = typeof(PwEndScreenWidget).GetField("resultSheet", Hidden).GetValue(widget) != null;
+					// A failed TryOpen can leave an empty entry in the file system index.
+					var expectedSheet = Game.ModData.DefaultFileSystem.TryGetPackageContaining(file, out var package, out var path) &&
+						package.Contains(path);
+					if (hasSheet != expectedSheet)
+						throw new InvalidOperationException($"Unexpected outcome sheet selection for {file}.");
+					if (hasSheet)
+						sheets++;
+
+					foreach (var player in players)
+					{
+						var row = rows.Single(r => r.Name == player.ResolvedPlayerName);
+						var actors = world.Actors.Where(a => a.Owner == player && a.Info.HasTraitInfo<UpdatesPlayerStatisticsInfo>()).ToArray();
+						var buildings = actors.Where(a => a.Info.HasTraitInfo<BuildingInfo>() &&
+							a.TraitOrDefault<UnderConstruction>()?.IsComplete != false).ToArray();
+						var units = actors.Where(a => !a.Info.HasTraitInfo<BuildingInfo>() && a.Info.HasTraitInfo<IPositionableInfo>()).ToArray();
+						var total = buildings.Concat(units).Sum(a => (long)(a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0));
+						var counts = player.PlayerActor.Trait<PlayerStatistics>();
+						long[] expected = [units.Length, counts.UnitsKilled, counts.UnitsDead, buildings.Length,
+							counts.BuildingsDead, counts.BuildingsKilled, 0, total];
+						if (row.Race == null || !row.Values.SequenceEqual(expected))
+							throw new InvalidOperationException($"{map} {row.Name}: got {string.Join(",", row.Values)}, expected {string.Join(",", expected)}.");
+					}
+
+					if (outcome == WinState.Won && rows[0].Name != local.ResolvedPlayerName)
+						throw new InvalidOperationException("The winner must lead the table.");
+				}
+
+				Game.Renderer.BeginUI();
+				widget.Draw();
+				Game.Renderer.EndFrame(null);
+
+				// The engine can open the game-over menu before the player dismisses the table.
+				var open = outcome == WinState.Lost ? new ContainerWidget() : null;
+				if (open != null)
+					menu.AddChild(open);
+				var clicks = 0;
+				button.OnClick = () => clicks++;
+				typeof(PwEndScreenWidget).GetMethod("Close", Hidden).Invoke(widget, null);
+				if (Ui.Root.Children.Contains(widget) || !Game.IsCurrentWorld(world) ||
+					(open == null ? clicks != 1 : clicks != 0 || !menu.Children.Contains(open)))
+					throw new InvalidOperationException("Closing the screen must return to the in-game mission menu.");
+				if (open != null)
+					menu.RemoveChild(open);
+			}
+		}
+		finally
+		{
+			local.WinState = originalState;
+			(stats.UnitsKilled, stats.UnitsDead, stats.BuildingsDead, stats.BuildingsKilled) = initial;
+			button.OnClick = originalClick;
+		}
+
+		Console.WriteLine($"Campaign results passed for {map} ({locale}): victory and defeat, rows={(campaign ? players.Length : 0)}, sheets={sheets}.");
+		Game.Exit();
+	}
+}

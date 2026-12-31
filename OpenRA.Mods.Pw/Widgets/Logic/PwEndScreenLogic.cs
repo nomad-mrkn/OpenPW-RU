@@ -17,8 +17,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 {
 	// Shows the victory or defeat screen (PwEndScreenWidget) when the local player wins or loses, after the objectives'
 	// GameOverDelay (when the engine swaps the interface bar for the observer widgets). The screen goes on the UI root,
-	// above the menus, so it outlives the player widgets this logic belongs to. Victory shows the race's picture
-	// (chrome collection end-<race>), defeat the plain one (end-defeat).
+	// above the menus, so it outlives the player widgets this logic belongs to. The collection supplies the
+	// background for the results table and the fallback picture for games without scores.
 	public class PwEndScreenLogic : ChromeLogic
 	{
 		readonly World world;

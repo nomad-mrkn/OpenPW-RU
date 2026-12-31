@@ -26,7 +26,7 @@ namespace OpenRA.Mods.Pw.Widgets
 	// The victory or defeat screen over the whole window (Mod change; PwEndScreenLogic adds it to the UI root): the
 	// collection's picture fitted to the window, its blurred copy filling the margins, fading in. The picture carries
 	// the message panel with its title (tools/end_screens.py); the widget writes the elapsed time and "Click to
-	// continue" in the panel's lower part. Private skirmishes show the results table and return to map selection.
+	// continue" in the panel's lower part. Campaigns and private skirmishes show the results table.
 	public class PwEndScreenWidget : Widget
 	{
 		// The picture's size and its panel in picture pixels: tools/end_screens.py PANEL (centre 1010, 416; 426 x 212).
@@ -47,6 +47,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly string elapsed;
 		readonly string next;
 		readonly long shownAt;
+		readonly bool quitOnClose;
 		readonly (string Name, Sprite Race, long[] Values)[] scores;
 		readonly string[] headings;
 		readonly string result;
@@ -72,7 +73,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			var time = seconds >= 3600 ? $"{seconds / 3600}:{seconds / 60 % 60:D2}:{seconds % 60:D2}" : $"{seconds / 60}:{seconds % 60:D2}";
 			elapsed = FluentProvider.GetMessage("label-end-elapsed", "time", time);
 			next = FluentProvider.GetMessage("label-end-continue");
-			if (!world.IsReplay && world.Map.Visibility.HasFlag(MapVisibility.Lobby) && PwPrivateCheatSession.IsPrivateGame(world))
+			var campaign = PwCampaignProgress.IsCampaign(world.Map);
+			quitOnClose = !world.IsReplay && world.Map.Visibility.HasFlag(MapVisibility.Lobby) && PwPrivateCheatSession.IsPrivateGame(world);
+			if (quitOnClose || (campaign && !world.IsReplay))
 			{
 				result = FluentProvider.GetMessage(world.LocalPlayer.WinState == WinState.Won ? "options-winstate.victory" : "options-winstate.defeat");
 				next = FluentProvider.GetMessage("pw-score-continue");
@@ -94,7 +97,8 @@ namespace OpenRA.Mods.Pw.Widgets
 				}
 
 				var atlas = resultSheet == null ? new PwCampaignAtlas(files, "campaign-select") : null;
-				scores = world.Players.Where(p => !p.NonCombatant && p.PlayerReference.Playable)
+				// Campaign opponents occupy fixed, non-playable slots.
+				scores = world.Players.Where(p => !p.NonCombatant && (campaign || p.PlayerReference.Playable))
 					.OrderByDescending(p => p.WinState == WinState.Won)
 					.ThenByDescending(p => p.PlayerActor.Trait<PwMatchStatistics>().Total)
 					.Select(p =>
@@ -329,7 +333,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			YieldKeyboardFocus();
 			Parent?.RemoveChild(this);
 
-			if (scores != null)
+			if (quitOnClose)
 			{
 				IngameMenuLogic.OnQuit(world);
 				return;
