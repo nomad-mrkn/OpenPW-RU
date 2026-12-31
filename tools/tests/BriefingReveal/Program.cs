@@ -38,6 +38,28 @@ foreach (var (elapsed, expected) in samples)
 	if (PwBriefingCrawl.Travel(elapsed, 13) != expected)
 		throw new InvalidOperationException($"Unexpected crawl offset at {elapsed} ms.");
 
+// The widget draws only rows whose top is inside or above the inclusive bottom edge.
+var recapSamples = new (long Time, int FirstTop)[]
+{
+	(0, 481), (79, 481), (80, 480), (1279, 466), (1280, 465), (1360, 464),
+	(2000, 456), (12000, 331), (17839, 259), (17840, 258), (90000, 258)
+};
+foreach (var (elapsed, expected) in recapSamples)
+{
+	var firstTop = PwBriefingCrawl.EntryRow - 2 - PwBriefingCrawl.Travel(elapsed, 3, 7);
+	if (firstTop != expected || (firstTop <= PwBriefingCrawl.EntryRow) != (elapsed >= 1280))
+		throw new InvalidOperationException($"Unexpected recap position at {elapsed} ms.");
+}
+
+// Include the lower boundary and the original P01, D01 and E01 epilogues.
+foreach (var (blanks, top) in new[] { (0, 465), (1, 442), (5, 350), (7, 304), (8, 281), (16, 97) })
+{
+	const int Lines = 13;
+	var distance = PwBriefingCrawl.Travel(90000, Lines, blanks);
+	if (PwBriefingCrawl.EntryRow - 2 + (Lines - 1) * PwBriefingCrawl.LinePitch - distance != top)
+		throw new InvalidOperationException($"Unexpected recap stop for {blanks} trailing lines.");
+}
+
 const string Glyphs = "АКПЯадимощуеё ";
 int?[] advances = [9, 8, 9, 10, 8, 7, 7, 10, 7, 12, 8, 7, 12, 12];
 if (!Glyphs.Select(PwBriefingCrawl.ReferenceAdvance).SequenceEqual(advances))

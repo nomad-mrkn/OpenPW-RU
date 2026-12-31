@@ -16,6 +16,7 @@ using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Pw.ServerTraits;
+using OpenRA.Mods.Pw.Traits;
 using OpenRA.Network;
 using OpenRA.Traits;
 using OpenRA.Widgets;
@@ -50,6 +51,17 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				files.Exists(root + "terrain.bin") && files.Exists(root + "mission.lua");
 		}
 
+		// Stock increments the zero-based active selector on victory only, then looks up a movie
+		// on both outcomes. A loss in VII therefore plays the VI movie before the retry.
+		static (string Destination, string Movie) Route(World world, string race, int number)
+		{
+			var active = world.WorldActor.Info.TraitInfoOrDefault<PwBriefingInfo>()?.ActiveStage ?? 0;
+			var stage = active is >= 1 and <= 12 ? active : number;
+			var selector = world.LocalPlayer.WinState == WinState.Won ? stage : stage - 1;
+			return (selector == 12 ? null : PwCampaignProgress.Folder(race, selector + 1),
+				selector is 6 or 12 ? PwCampaignProgress.Folder(race, selector) : null);
+		}
+
 		internal static bool TryContinue(World world)
 		{
 			if (world == null || Pending(world) || world.Type != WorldType.Regular || !world.IsGameOver ||
@@ -72,29 +84,28 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				return false;
 
 			var retry = player.WinState == WinState.Lost;
+			if (!retry && !PwCampaignProgress.HasWon(folder))
+				return false;
+
+			var (destination, movie) = Route(world, parts[0], number);
+			var restart = destination == folder;
 			MapPreview next = null;
 			var orders = new List<Order>();
-			if (!retry)
+			if (!restart && destination != null)
 			{
-				if (!PwCampaignProgress.HasWon(folder))
+				var target = path[..^folder.Length] + destination;
+				next = maps.FirstOrDefault(m => m.Status == MapStatus.Available && m.Path?.TrimEnd('/', '\\') == target);
+				if (next == null || !Available(next) || next.PlayerActorInfo == null || next.WorldActorInfo == null)
 					return false;
 
-				if (number < 12)
-				{
-					var target = path[..^folder.Length] + PwCampaignProgress.Folder(parts[0], number + 1);
-					next = maps.FirstOrDefault(m => m.Status == MapStatus.Available && m.Path?.TrimEnd('/', '\\') == target);
-					if (next == null || !Available(next) || next.PlayerActorInfo == null || next.WorldActorInfo == null)
-						return false;
+				// Carry only choices that the destination mission exposes and accepts.
+				var options = next.PlayerActorInfo.TraitInfos<ILobbyOptions>().Concat(next.WorldActorInfo.TraitInfos<ILobbyOptions>());
+				foreach (var option in options.SelectMany(t => t.LobbyOptions(next)))
+					if (option.IsVisible && !option.IsLocked && world.LobbyInfo.GlobalSettings.LobbyOptions.TryGetValue(option.Id, out var old)
+						&& old.Value != null && option.Values.ContainsKey(old.Value))
+						orders.Add(Order.Command($"option {option.Id} {old.Value}"));
 
-					// Carry only choices that the destination mission exposes and accepts.
-					var options = next.PlayerActorInfo.TraitInfos<ILobbyOptions>().Concat(next.WorldActorInfo.TraitInfos<ILobbyOptions>());
-					foreach (var option in options.SelectMany(t => t.LobbyOptions(next)))
-						if (option.IsVisible && !option.IsLocked && world.LobbyInfo.GlobalSettings.LobbyOptions.TryGetValue(option.Id, out var old)
-							&& old.Value != null && option.Values.ContainsKey(old.Value))
-							orders.Add(Order.Command($"option {option.Id} {old.Value}"));
-
-					orders.Add(Order.Command($"state {Session.ClientState.Ready}"));
-				}
+				orders.Add(Order.Command($"state {Session.ClientState.Ready}"));
 			}
 
 			bool CanLeave()
@@ -114,7 +125,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			void Leave()
 			{
 				pending = null;
-				if (retry)
+				if (restart)
 				{
 					Game.RestartGame();
 					return;
@@ -123,7 +134,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				Game.Disconnect();
 				Ui.ResetAll();
 				if (next == null)
+				{
 					Game.LoadShellMap();
+					Ui.Root.GetOrNull<ButtonWidget>("SINGLEPLAYER_BUTTON")?.OnClick();
+				}
 				else
 					Game.CreateAndStartLocalServer(next.Uid, orders);
 			}
@@ -146,7 +160,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				playlist.SetBackgroundMusic(null);
 				playlist.Stop();
 				Game.Sound.StopAudio();
-				if (retry || !PwIntroWidget.TryPlayCampaign(folder, AfterMovie))
+				if (movie == null || !PwIntroWidget.TryPlayCampaign(movie, AfterMovie))
 					Leave();
 			});
 

@@ -64,14 +64,17 @@ static class BriefingLocale
 		map.RequiresMod = "pw";
 		map.Categories = ["Campaign"];
 		map.Visibility = MapVisibility.MissionSelector;
-		void Rules(string body, string header = Header, bool extra = false, string index = "0")
+		void Rules(string body, string header = Header, bool extra = false, string index = "0", string activeStage = null)
 		{
 			var items = new List<MiniYamlNode> { new(index, body.Replace("\n", "\\n")) };
 			if (extra)
 				items.Add(new MiniYamlNode("1", "briefing-1.png|Extra"));
-			var trait = new MiniYamlNode("PwBriefing", null, [
+			var fields = new List<MiniYamlNode> {
 				new MiniYamlNode("Header", header.Replace("\n", "\\n")),
-				new MiniYamlNode("Pages", null, items)]);
+				new MiniYamlNode("Pages", null, items) };
+			if (activeStage != null)
+				fields.Add(new MiniYamlNode("ActiveStage", activeStage));
+			var trait = new MiniYamlNode("PwBriefing", null, fields);
 			map.RuleDefinitions = new MiniYaml(null, [new MiniYamlNode("world", null, [trait])]);
 		}
 
@@ -169,6 +172,26 @@ static class BriefingLocale
 			Rules(Intro + page);
 			Set("mapFluentBundle", "en", messages + "objective = Edited\n");
 			Check("menu-edited-objective", null, Menu());
+			// The introductory task and the playable stage can differ. The map cannot
+			// authorize its own translation, even if it repeats the introductory task.
+			const string Task = "Defend";
+			var taskHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Task)));
+			var active = $".active-objective-12 = Protect\n    .active-objective-12-sha256 = {taskHash}\n    ";
+			var pinned = fixture.Replace(".map-id = " + uid, active + ".map-id = " + uid);
+			Set("mapFluentBundle", "en", messages + "objective = " + Task + "\n" + key + " = Spoof\n    " + active);
+			Rules(Intro + page, activeStage: "12");
+			Check("menu-active-map-cannot-pin", null, Menu());
+			Set("modFluentBundle", "ru", pinned);
+			Check("menu-active-story", expected, Menu());
+			Check("menu-active-task", "Protect", CampaignText(map).Objective);
+			Rules(Intro + page, activeStage: "11");
+			Check("menu-active-wrong-stage", null, Menu());
+			Rules(Intro + page, activeStage: "12");
+			Set("mapFluentBundle", "en", messages + "objective = Hold\n");
+			Check("menu-active-replaced-task", null, Menu());
+			Set("mapFluentBundle", "en", messages + "objective = Defend!\n");
+			Check("menu-active-edited-task", null, Menu());
+			Rules(Intro + page);
 			Set("mapFluentBundle", "en", messages + "objective = Hold\n" + key + " = Spoof\n    .story-sha256 = " + digest + "\n    .story = Spoof\n");
 			Set("modFluentBundle", "ru", russian.Replace(".story-sha256", ".unused-digest"));
 			Check("menu-map-cannot-pin", original, Menu());
@@ -496,8 +519,10 @@ static class BriefingLocale
 						var menu = CampaignText(map);
 						typeof(FluentProvider).GetField("mapFluentBundle", PrivateStatic).SetValue(null, null);
 						string menuTitle = null, objective = null;
+						var taskKey = mission == "elf-09" && info.NodeWithKeyOrDefault("ActiveStage")?.Value.Value == "12"
+							? "pw-briefing-elf-12" : key;
 						if (locale == "ru" && (!MapCache.UnknownMap.TryGetMessage(key + ".menu-title", out menuTitle) ||
-							!MapCache.UnknownMap.TryGetMessage(key + "-objective", out objective)))
+							!MapCache.UnknownMap.TryGetMessage(taskKey + "-objective", out objective)))
 							throw new InvalidDataException(key);
 
 						Check(label + "-menu-title", menuTitle, menu.Title);

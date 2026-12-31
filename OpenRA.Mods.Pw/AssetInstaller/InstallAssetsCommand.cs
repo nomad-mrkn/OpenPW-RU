@@ -17,7 +17,7 @@ using System.Linq;
 
 namespace OpenRA.Mods.Pw.AssetInstaller
 {
-	// utility.cmd pw --install-assets [GAME_FOLDER] [--out FOLDER] [--only STAGE,...] [--write-yaml] [--list]
+	// utility.cmd pw --install-assets [GAME_FOLDER] [--recap-source FOLDER] [--out FOLDER] [--only STAGE,...] [--write-yaml] [--list]
 	// Converts an original Primitive Wars installation into the mod's content. GAME_FOLDER defaults to a "Primitive Wars"
 	// folder next to the repository; the output goes to the player's content folder unless --out is given. The original
 	// files are only read.
@@ -27,7 +27,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		bool IUtilityCommand.ValidateArguments(string[] args) => true;
 
-		[Desc("[GAME_FOLDER]", "[--out FOLDER] [--only STAGE,...] [--write-yaml] [--list]",
+		[Desc("[GAME_FOLDER]", "[--recap-source FOLDER] [--out FOLDER] [--only STAGE,...] [--write-yaml] [--list]",
 			"Convert an original Primitive Wars installation into the mod's content.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
@@ -42,6 +42,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			var output = TakeValue(options, "--out") ?? PwContent.Folder;
+			var recapSource = TakeValue(options, "--recap-source");
 			var only = TakeValue(options, "--only")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 			var writeYaml = options.Remove("--write-yaml");
 			var gamePath = options.FirstOrDefault(o => !o.StartsWith("--", StringComparison.Ordinal))
@@ -72,7 +73,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 						Report();
 						running = stage.Name;
 						watch.Restart();
-					});
+					}, recapSource: recapSource);
 			}
 			catch (AudioDecodeReport.ValidationException e)
 			{

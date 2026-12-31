@@ -35,7 +35,10 @@ public static class StartupHook
 		public string Name => source.Name;
 		public IEnumerable<string> Contents => source.Contents.Where(Allowed);
 		public bool Opened { get; private set; }
-		bool Allowed(string path) => !path.StartsWith("chrome/result-", StringComparison.Ordinal) || path == expected;
+		public bool OpenedButton { get; private set; }
+		bool Allowed(string path) => !path.StartsWith("chrome/result-", StringComparison.Ordinal) || path == expected ||
+			path == "chrome/result-continue.png" ||
+			path == $"chrome/result-labels-{((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale}.png";
 		public bool Contains(string path) => Allowed(path) && source.Contains(path);
 		public Stream GetStream(string path)
 		{
@@ -44,6 +47,7 @@ public static class StartupHook
 
 			var stream = source.GetStream(path);
 			Opened |= path == expected && stream != null;
+			OpenedButton |= path == "chrome/result-continue.png" && stream != null;
 			return stream;
 		}
 
@@ -64,6 +68,10 @@ public static class StartupHook
 			hasSheet = typeof(PwEndScreenWidget).GetField("resultSheet", Hidden).GetValue(widget) != null;
 			if (filter.Opened != source.Contains(path) || hasSheet != filter.Opened)
 				throw new InvalidOperationException($"Unexpected outcome sheet selection for {path}.");
+			var native = (bool)typeof(PwEndScreenWidget).GetField("nativeLabels", Hidden).GetValue(widget);
+			var paired = typeof(PwEndScreenWidget).GetField("outcomeSheet", Hidden).GetValue(widget) != null;
+			if (filter.OpenedButton != (hasSheet && native && !paired && source.Contains("chrome/result-continue.png")))
+				throw new InvalidOperationException("Unexpected result button source.");
 
 			return widget;
 		}
@@ -115,6 +123,33 @@ public static class StartupHook
 
 		var phantom = Actors(demon, "demon-phantom").Single();
 		var giant = Actors(primitive, "primitive-giant").Single();
+		// Run the spell allocation paths directly, without mana or prerequisite checks.
+		var rise = world.Map.Rules.Actors["demon-devil"].TraitInfos<PwSpellInfo>().Single(s => s.SummonCount > 0);
+		var fake = new PwSpell(world.Map.Rules.Actors["elf-unicorn"].TraitInfos<PwSpellInfo>().Single(s => s.Illusion));
+		if (fake.CanTarget(phantom, sanctuary) || !fake.CanTarget(phantom, giant))
+			throw new InvalidOperationException("Expected Fake to allow the giant and reject the sanctuary.");
+
+		int Zombies() => rise.Summon.Sum(name => Actors(demon, name).Length);
+		var zombiesBefore = Zombies();
+		typeof(PwSpell).GetMethod("Raise", Hidden).Invoke(new PwSpell(rise), [phantom, world]);
+		var makeIllusion = typeof(PwSpell).GetMethod("MakeIllusion", Hidden);
+		makeIllusion.Invoke(fake, [phantom, giant, world]);
+		if (Zombies() != zombiesBefore + 3 || Actors(demon, giant.Info.Name).Length != 1)
+			throw new InvalidOperationException("Expected three summoned zombies and one copy owned by the caster.");
+
+		var expired = Actors(demon, giant.Info.Name).Single();
+		var demonStats = demon.PlayerActor.Trait<PlayerStatistics>();
+		var initialDeaths = demonStats.UnitsDead;
+		expired.Kill(expired);
+		if (!expired.IsDead || demonStats.UnitsDead != initialDeaths)
+			throw new InvalidOperationException("Expected the engine to omit the expired copy from raw deaths.");
+
+		makeIllusion.Invoke(fake, [phantom, giant, world]);
+		var slain = Actors(demon, giant.Info.Name).Single(a => !a.IsDead);
+		slain.Kill(giant);
+		if (!slain.IsDead || demonStats.UnitsDead != initialDeaths + 1)
+			throw new InvalidOperationException("Expected one raw death for the copy killed in combat.");
+
 		var creeps = world.Players.Single(p => p.NonCombatant && p.InternalName == "Creeps");
 		var grazer = Actors(creeps, "wild-galimimus").First();
 		var rawKills = demon.PlayerActor.Trait<PlayerStatistics>().UnitsKilled;
@@ -124,8 +159,17 @@ public static class StartupHook
 			demon.PlayerActor.Trait<PlayerStatistics>().UnitsKilled != rawKills || Cost(phantom) <= 0)
 			throw new InvalidOperationException("Expected one wildlife death without a base engine kill.");
 
-		foreach (var victim in Actors(primitive, "primitive-powerman").Take(4).Concat(Actors(primitive, "primitive-house").Take(3)))
+		var soldiers = Actors(primitive, "primitive-powerman").Take(4).ToArray();
+		foreach (var victim in soldiers.Concat(Actors(primitive, "primitive-house").Take(3)))
 			victim.Kill(phantom);
+
+		// Resurrect reuses a dead record in Pw.exe. Its new owner gets no production credit.
+		var resurrect = world.Map.Rules.Actors["elf-angelelf"].TraitInfos<PwSpellInfo>().Single(s => s.Resurrect);
+		var grave = new PwGraveyard.Grave(soldiers[0], 1, []);
+		typeof(PwSpell).GetMethod("RaiseDead", Hidden).Invoke(new PwSpell(resurrect), [phantom, grave, world]);
+		if (!Actors(demon, grave.Type).Any(a => a.Location == grave.Cell && !a.IsDead))
+			throw new InvalidOperationException("Expected the resurrected soldier to join the caster.");
+
 		foreach (var victim in Actors(demon, "demon-skeleton").Take(2))
 			victim.Kill(giant);
 		if (tomb.Trait<UnderConstruction>().IsComplete)
@@ -140,8 +184,8 @@ public static class StartupHook
 				values[i] += delta[i];
 		}
 
-		Add(primitive, [1, 2, 4, 0, 3, 1, berries, Cost(worker) + 3L * Cost(giant) + berries]);
-		Add(demon, [0, 5, 2, 1, 0, 3, 0, Cost(tomb) + 8L * Cost(phantom)]);
+		Add(primitive, [1, 3, 4, 0, 3, 1, berries, Cost(worker) + 4L * Cost(giant) + berries]);
+		Add(demon, [5, 5, 4, 1, 0, 3, 0, Cost(tomb) + 8L * Cost(phantom) + 2L * Cost(giant)]);
 	}
 
 	static Dictionary<string, long[]> ReadCampaignScores(World world)
@@ -181,6 +225,9 @@ public static class StartupHook
 
 	static void CheckCampaignFlow(PwEndScreenWidget widget, World world, bool hasSheet)
 	{
+		var info = world.WorldActor.Info.TraitInfoOrDefault<PwBriefingInfo>();
+		var locale = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale;
+		var mixed = info is { UseBitmapFont: true } && info.EnglishBitmapFont != (locale == "en");
 		var type = typeof(PwEndScreenWidget);
 		var show = type.GetMethod("ShowCampaignOutcome", Hidden) ??
 			throw new InvalidOperationException("The campaign skips the outcome prompt.");
@@ -208,46 +255,79 @@ public static class StartupHook
 			var point = new int2(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
 			void Mouse(MouseInputEvent action) => Ui.HandleInput(new MouseInput(action, MouseButton.Left, point, default, Modifiers.None, 1));
 			void Key(Keycode key, bool repeat = false) => Ui.HandleKeyPress(new KeyInput { Key = key, Event = KeyInputEvent.Down, IsRepeat = repeat });
-			age.SetValue(widget, Game.RunTime - 799);
-			Mouse(MouseInputEvent.Down);
-			age.SetValue(widget, Game.RunTime - 800);
+			age.SetValue(widget, Game.RunTime);
 			Mouse(MouseInputEvent.Up);
 			Key(Keycode.RETURN, true);
 			Draw("Outcome");
-			Mouse(MouseInputEvent.Down);
-			Mouse(MouseInputEvent.Up);
-			Key(Keycode.SPACE);
+			if (world.LocalPlayer.WinState == WinState.Lost)
+			{
+				Key(Keycode.RETURN);
+				var pressed = type.GetField("shortcutPressedAt", Hidden);
+				if (pressed.GetValue(widget) == null)
+					throw new InvalidOperationException("Return did not press Continue on the first frame.");
+				pressed.SetValue(widget, Game.RunTime - 200);
+				Key(Keycode.ESCAPE);
+				Draw("Outcome");
+				pressed.SetValue(widget, Game.RunTime - 201);
+				widget.Tick();
+			}
+			else
+			{
+				Mouse(MouseInputEvent.Down);
+				Mouse(MouseInputEvent.Up);
+			}
+
 			if (world.LocalPlayer.WinState == WinState.Won && Game.ModData.MapCache[world.Map.Uid].TryGetMessage("ending", out var story)
 				&& !string.IsNullOrWhiteSpace(story))
 			{
+				age.SetValue(widget, Game.RunTime - 79);
+				Key(Keycode.ESCAPE);
 				Draw("Story");
 				var preview = Game.ModData.MapCache[world.Map.Uid];
 				if (preview.TryGetMessage("pw-recap-header", out var header))
 				{
 					var recap = (PwBriefingWidget)type.GetField("recap", Hidden).GetValue(widget);
 					var localized = (bool)typeof(PwBriefingWidget).GetField("translatedHeader", Hidden).GetValue(recap);
-					if (!localized && (string)typeof(PwBriefingWidget).GetField("header", Hidden).GetValue(recap) != header)
+					var storyKey = "pw-recap-story";
+					if (mixed && preview.TryGetMessage($"pw-recap-header-{locale}", out var title) && !string.IsNullOrWhiteSpace(title) &&
+						preview.TryGetMessage($"pw-recap-story-{locale}", out var text) && !string.IsNullOrWhiteSpace(text))
+					{
+						if ((bool)typeof(PwBriefingWidget).GetField("englishBitmapFont", Hidden).GetValue(recap) != (locale == "en"))
+							throw new InvalidOperationException("The recap did not select the second edition's header and font.");
+						header = title;
+						storyKey += "-" + locale;
+					}
+
+					if (localized || (string)typeof(PwBriefingWidget).GetField("header", Hidden).GetValue(recap) != header)
 						throw new InvalidOperationException("The recap lost the scenario header.");
 					var pages = (List<(Sprite Picture, string Text)>)typeof(PwBriefingWidget).GetField("pages", Hidden).GetValue(recap);
-					if (!preview.TryGetMessage("pw-recap-story", out var body) || string.IsNullOrWhiteSpace(body) ||
+					if (!preview.TryGetMessage(storyKey, out var body) || string.IsNullOrWhiteSpace(body) ||
 						pages.Count != 1 || pages[0].Text != body)
 						throw new InvalidOperationException("The recap lost the ending text.");
 					Console.WriteLine($"Recap layout: {header.Split('\n').Length} header lines, {body.Split('\n').Length} story lines.");
 				}
 
-				age.SetValue(widget, Game.RunTime - 800);
+				age.SetValue(widget, Game.RunTime - 80);
 				Key(Keycode.ESCAPE, true);
 				Draw("Story");
-				Key(Keycode.ESCAPE);
+				Key(Keycode.C);
+				var pressed = type.GetField("shortcutPressedAt", Hidden);
+				if (pressed.GetValue(widget) == null)
+					throw new InvalidOperationException("C did not press Continue at 80 ms.");
+				pressed.SetValue(widget, Game.RunTime - 200);
+				Draw("Story");
+				pressed.SetValue(widget, Game.RunTime - 201);
+				widget.Tick();
 			}
 
 			Draw("Scores");
-			var info = world.WorldActor.Info.TraitInfoOrDefault<PwBriefingInfo>();
-			var english = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale == "en";
-			if (hasSheet && info is { UseBitmapFont: true } && info.EnglishBitmapFont == english)
+			var paired = Game.ModData.DefaultFileSystem.TryOpen($"content|chrome/result-labels-{locale}.png", out var labels);
+			labels?.Dispose();
+			var useFluent = mixed && !paired;
+			if (hasSheet && info is { UseBitmapFont: true })
 				foreach (var name in new[] { "title", "captions", "button" })
-					if (type.GetField(name, Hidden).GetValue(widget) == null)
-						throw new InvalidOperationException($"Missing native result {name}.");
+					if ((type.GetField(name, Hidden).GetValue(widget) != null) == useFluent)
+						throw new InvalidOperationException($"Wrong result {name} for {locale}.");
 			Console.WriteLine($"Campaign outcome flow passed: {world.LocalPlayer.WinState}.");
 		}
 		finally
@@ -286,24 +366,22 @@ public static class StartupHook
 		}
 
 		Check(true, "Initial focus");
-		// Freeze the engine clock so even a slow host can exercise the exact 799/800 ms boundary.
+		// The campaign score table accepts fresh input on its first frame.
 		var clock = (Stopwatch)typeof(Game).GetField("Stopwatch", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
 		var shownAt = typeof(PwEndScreenWidget).GetField("shownAt", Hidden);
 		clock.Stop();
 		try
 		{
 			void Age(int ms) => shownAt.SetValue(widget, Game.RunTime - ms);
-			Age(799);
+			Age(table ? 0 : 1000);
 			if (closeKey is Keycode key)
 			{
 				bool Send(KeyInputEvent type, bool repeat = false) =>
 					Ui.HandleKeyPress(new KeyInput { Key = key, Event = type, IsRepeat = repeat });
-				Check(Send(KeyInputEvent.Down), $"Premature {key}");
-				Age(800);
 				Check(Send(KeyInputEvent.Down, true), $"Repeated {key}");
 				Check(Send(KeyInputEvent.Up), $"Released {key}");
 				Check(Send(KeyInputEvent.Down), $"Fresh {key}", true);
-				Console.WriteLine($"Input passed: {key}, 799 ms press, 800 ms repeat, release and fresh press, menuOpen={menuOpen}.");
+				Console.WriteLine($"Input passed: {key}, repeat, release and fresh press, menuOpen={menuOpen}.");
 				return;
 			}
 
@@ -315,9 +393,6 @@ public static class StartupHook
 
 			if (table)
 			{
-				Mouse(MouseInputEvent.Down, inside);
-				Age(800);
-				Mouse(MouseInputEvent.Up, inside);
 				Mouse(MouseInputEvent.Up, inside);
 				Mouse(MouseInputEvent.Down, outside);
 				Mouse(MouseInputEvent.Up, inside);
@@ -334,7 +409,6 @@ public static class StartupHook
 				}
 			}
 
-			Age(800);
 			Mouse(MouseInputEvent.Down, inside);
 			Mouse(MouseInputEvent.Up, inside, closed: true);
 			Console.WriteLine($"Input passed: {(table ? "Continue" : "click anywhere")}, menuOpen={menuOpen}.");
@@ -361,6 +435,9 @@ public static class StartupHook
 		var ticker = Ui.Root.Get("SIDEBAR_TICKER");
 		var phase = typeof(PwEndScreenWidget).GetField("phase", Hidden);
 		bool MenuVisible() => game.IsVisible() && menu.IsVisible() && menu.Children.Count == 1;
+		var match = player.PlayerActor.Trait<PwMatchStatistics>();
+		long Counter(string name) => (long)typeof(PwMatchStatistics).GetProperty(name, Hidden).GetValue(match);
+		long berries = 0, total = 0;
 
 		void Open()
 		{
@@ -375,10 +452,20 @@ public static class StartupHook
 			if (!MenuVisible() || root.IsVisible() || objectives.Objectives.Count != 1 || player.WinState != WinState.Undefined)
 				throw new InvalidOperationException("Expected a single objective with the options menu open.");
 
+			// A delivery after the last trigger used to leak into the table during
+			// the victory cue or the delay between a failed objective and GameOver.
+			berries = Counter("Berries");
+			total = Counter("Total");
 			if (won)
+			{
+				player.PlayerActor.Trait<PwCampaignOutro>().Arm(player, 0);
+				typeof(PwMatchStatistics).GetMethod("Harvest", Hidden).Invoke(match, [37]);
 				objectives.MarkCompleted(player, 0);
+			}
 			else
 				objectives.MarkFailed(player, 0);
+
+			typeof(PwMatchStatistics).GetMethod("Harvest", Hidden).Invoke(match, [37]);
 		}
 
 		world.GameOver += () => Game.RunAfterDelay(1800, () =>
@@ -388,6 +475,11 @@ public static class StartupHook
 			if (result == null || !root.IsVisible() || !game.Get("PLAYER_WIDGETS").Get("INTERFACE_BAR").IsVisible() ||
 				player.WinState != (won ? WinState.Won : WinState.Lost))
 				throw new InvalidOperationException("GameOver did not restore the HUD and show the result.");
+
+			var rows = ((string Name, Sprite Race, long[] Values)[])typeof(PwEndScreenWidget).GetField("scores", Hidden).GetValue(result);
+			var values = rows.Single(row => row.Name == player.ResolvedPlayerName).Values;
+			if (Counter("Berries") <= berries || values[6] != berries || values[7] != total)
+				throw new InvalidOperationException("An after-result delivery affected the campaign score.");
 
 			void Escape(string expected)
 			{
@@ -465,7 +557,24 @@ public static class StartupHook
 		var expectActors = Environment.GetEnvironmentVariable("OPENPW_TEST_EXPECT_ACTOR_SCORES") == "1";
 		var saved = campaign && !expectActors ? ReadCampaignScores(world) : null;
 		var ledger = players.ToDictionary(player => player, player => StartingValues(world, player, saved));
-		var visible = players.Where(p => ledger[p][0] > 0).ToArray();
+		var ordered = saved != null && world.Map.Package.Contains("campaign-order.txt") &&
+			Environment.GetEnvironmentVariable("OPENPW_TEST_EXPECT_ORDER_FALLBACK") != "1";
+		// P_SCENA +4 limits the table even when players outside the range own live units.
+		var included = !ordered ? players : map switch
+		{
+			"demon-01" => players.Where(p => p.InternalName is "Primitive" or "Primitive2").ToArray(),
+			"demon-12" => players.Where(p => p.InternalName is "Tyrano" or "Tyrano1").ToArray(),
+			"primitive-04" => players.Where(p => p.InternalName is "Elf" or "Primitive" or "Demon").ToArray(),
+			_ => players
+		};
+		var visible = included.Where(p => ledger[p][0] > 0).ToArray();
+		if (ordered && map is "demon-01" or "demon-02" or "demon-12" or "primitive-04")
+		{
+			var slots = (Array)typeof(PwMatchStatistics).GetField("campaignSlots", Hidden).GetValue(local.PlayerActor.Trait<PwMatchStatistics>());
+			var count = map switch { "demon-12" => 2, "primitive-04" => 3, _ => 4 };
+			if (slots?.Length != count || visible.Length != (map is "demon-01" or "demon-12" ? 2 : 3))
+				throw new InvalidOperationException($"{map}: unexpected scenario bounds.");
+		}
 		try
 		{
 			foreach (var outcome in new[] { WinState.Won, WinState.Lost })
@@ -476,6 +585,20 @@ public static class StartupHook
 					local.WinState = originalState;
 					ExerciseStatistics(world, ledger);
 				}
+
+				if (events)
+					foreach (var player in players)
+					{
+						var match = player.PlayerActor.Trait<PwMatchStatistics>();
+						var raw = player.PlayerActor.Trait<PlayerStatistics>();
+						long Read(string key) => Convert.ToInt64(typeof(PwMatchStatistics).GetProperty(key, Hidden).GetValue(match),
+							System.Globalization.CultureInfo.InvariantCulture);
+						long[] values = [Read("Produced"), raw.UnitsKilled + Read("WildlifeKilled"), raw.UnitsDead + Read("UncreditedUnitDeaths"),
+							Read("Built"), raw.BuildingsDead - Read("UnfinishedBuildingsLost"), raw.BuildingsKilled + Read("WildBuildingsDestroyed"),
+							Read("Berries"), Read("Total")];
+						if (!values.SequenceEqual(ledger[player]))
+							throw new InvalidOperationException($"{map} {player.InternalName}: unexpected counters before filtering {string.Join(",", values)}.");
+					}
 
 				local.WinState = outcome;
 				// Distinct values catch swapped columns that would all read zero at tick 0.
@@ -510,15 +633,21 @@ public static class StartupHook
 					CheckCampaignFlow(widget, world, hasSheet);
 
 					var maxima = (long[])typeof(PwEndScreenWidget).GetField("columnMaxima", Hidden)?.GetValue(widget);
-					var expectedMaxima = Enumerable.Range(0, 7).Select(i => ledger.Values.Max(v => v[i])).ToArray();
+					var expectedMaxima = Enumerable.Range(0, 7).Select(i => included.Max(p => ledger[p][i])).ToArray();
 					if (maxima == null || !maxima.SequenceEqual(expectedMaxima))
 						throw new InvalidOperationException($"{map}: expected maxima across all slots ({string.Join(",", expectedMaxima)}).");
 					if (map == "elf-05" && saved != null && (maxima[3] != 16 || ledger[local][3] != 1))
 						throw new InvalidOperationException("Elf V must scale one visible building against 16 in a hidden slot.");
 
+					var labels = (Dictionary<int, string>)typeof(PwEndScreenWidget).GetField("raceLabels", Hidden).GetValue(widget);
+					var native = (bool)typeof(PwEndScreenWidget).GetField("nativeLabels", Hidden).GetValue(widget);
 					foreach (var player in visible)
 					{
 						var row = rows.Single(r => r.Name == player.ResolvedPlayerName);
+						var hasLabel = labels.TryGetValue(Array.IndexOf(rows, row), out var label);
+						if (hasLabel == native || (hasLabel && label != FluentProvider.GetMessage("button-campaign-" + player.Faction.InternalName)))
+							throw new InvalidOperationException($"{map} {row.Name}: wrong race label for {locale}.");
+
 						var expected = ledger[player];
 						if (row.Race == null || !row.Values.SequenceEqual(expected))
 							throw new InvalidOperationException($"{map} {row.Name}: got {string.Join(",", row.Values)}, expected {string.Join(",", expected)}.");
@@ -537,17 +666,31 @@ public static class StartupHook
 					if (!rows.Select(r => ranks[r.Name]).SequenceEqual(ranks.Values.OrderDescending()))
 						throw new InvalidOperationException($"{map} {outcome}: unexpected team or score order.");
 
+					// Demon VII slots 3 and 4 tie at 700. Removing slots 5 and 6 before sorting
+					// reverses the pair on victory. A stable sort gets defeat wrong instead.
+					if (map == "demon-07" && saved != null)
+					{
+						var order = rows.Select(r => visible.Single(p => p.ResolvedPlayerName == r.Name).InternalName);
+						string[] expectedOrder = outcome == WinState.Won
+							? ["Demon7", "Elf", "Demon1", "Elf3", "Demon4"]
+							: ordered ? ["Elf", "Demon1", "Demon4", "Elf3", "Demon7"] : ["Elf", "Demon1", "Elf3", "Demon4", "Demon7"];
+						if (!order.SequenceEqual(expectedOrder))
+							throw new InvalidOperationException($"{map} {outcome}: unexpected slot order {string.Join(",", order)}.");
+					}
+
 					if (events)
 					{
-						var kills = stats.UnitsKilled;
-						stats.UnitsKilled++;
+						var frozen = visible[0];
+						var frozenStats = frozen.PlayerActor.Trait<PlayerStatistics>();
+						var kills = frozenStats.UnitsKilled;
+						frozenStats.UnitsKilled++;
 						widget.Tick();
 						Game.Renderer.BeginUI();
 						widget.Draw();
 						Game.Renderer.EndFrame(null);
-						if (!Scores().Single(r => r.Name == local.ResolvedPlayerName).Values.SequenceEqual(ledger[local]))
+						if (!Scores().Single(r => r.Name == frozen.ResolvedPlayerName).Values.SequenceEqual(ledger[frozen]))
 							throw new InvalidOperationException("The open result table changed after a later kill.");
-						stats.UnitsKilled = kills;
+						frozenStats.UnitsKilled = kills;
 						Console.WriteLine($"Frozen results passed: {outcome}, {file}, loaded={hasSheet}.");
 					}
 				}
@@ -557,7 +700,7 @@ public static class StartupHook
 				if (open != null)
 					menu.AddChild(open);
 				if (events)
-					foreach (var closeKey in new[] { Keycode.RETURN, Keycode.SPACE, Keycode.ESCAPE })
+					foreach (var closeKey in new[] { Keycode.RETURN, Keycode.SPACE, Keycode.ESCAPE, Keycode.C })
 					{
 						CheckInput(widget, campaign, closeKey, button, open != null);
 						widget = new PwEndScreenWidget(world, collection, 0);

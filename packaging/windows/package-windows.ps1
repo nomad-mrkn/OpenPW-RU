@@ -88,7 +88,7 @@ $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] 
 foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
         'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
 		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch',
-		'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch',
+		'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch', 'openra-campaign-menu-active-stage.patch',
 		'openra-verify-solo-replay.patch', 'openra-solo-replay-outcome.patch',
 		'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch', 'openra-solo-replay-tail.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"
@@ -111,7 +111,13 @@ foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-l
 		if ($LASTEXITCODE -eq 0) { continue }
 		if ($patchName -eq 'openra-ru-ui-polish.patch') {
 			$aliases = Join-Path $root "tools\patches\openra-campaign-menu-aliases.patch"
-			($combined + (Get-Content -Raw -LiteralPath $aliases)) |
+			$combined += Get-Content -Raw -LiteralPath $aliases
+			$combined | & git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
+			if ($LASTEXITCODE -eq 0) { continue }
+		}
+		if ($patchName -in 'openra-ru-ui-polish.patch', 'openra-campaign-menu.patch') {
+			$activeStage = Join-Path $root "tools\patches\openra-campaign-menu-active-stage.patch"
+			($combined + (Get-Content -Raw -LiteralPath $activeStage)) |
 				& git.exe -c core.autocrlf=input @patchArgs --reverse --check --quiet
 			if ($LASTEXITCODE -eq 0) { continue }
 		}

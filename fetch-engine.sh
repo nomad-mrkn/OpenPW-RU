@@ -67,7 +67,7 @@ apply_engine_ui_patches() {
 	engine_patch_dir="--directory=$1"
 	for patch in openra-campaign-settings-ui.patch openra-singleplayer-messages.patch openra-ru-ui-polish.patch \
 		openra-high-resolution-world-rendering.patch openra-sprite-texture-scale.patch openra-language-settings.patch \
-		openra-local-campaign-ack-drain.patch openra-key-event-modifiers.patch openra-notification-bounds.patch openra-window-parent.patch openra-load-save-filters.patch openra-skirmish-lobby-locale.patch openra-save-preview-locale.patch openra-save-labels.patch openra-save-timing.patch openra-save-filter-combination.patch openra-replay-player-match.patch openra-convoy-wait.patch openra-campaign-menu.patch openra-campaign-menu-aliases.patch openra-verify-solo-replay.patch openra-solo-replay-outcome.patch openra-record-solo-orders.patch openra-record-solo-checksums.patch openra-solo-replay-tail.patch; do
+		openra-local-campaign-ack-drain.patch openra-key-event-modifiers.patch openra-notification-bounds.patch openra-window-parent.patch openra-load-save-filters.patch openra-skirmish-lobby-locale.patch openra-save-preview-locale.patch openra-save-labels.patch openra-save-timing.patch openra-save-filter-combination.patch openra-replay-player-match.patch openra-convoy-wait.patch openra-campaign-menu.patch openra-campaign-menu-aliases.patch openra-campaign-menu-active-stage.patch openra-verify-solo-replay.patch openra-solo-replay-outcome.patch openra-record-solo-orders.patch openra-record-solo-checksums.patch openra-solo-replay-tail.patch; do
 		set -- "$engine_patch_dir"
 		# Existing Windows checkouts may still have CRLF copies of these patches.
 		if [ "$patch" = openra-high-resolution-world-rendering.patch ] || [ "$patch" = openra-key-event-modifiers.patch ]; then
@@ -81,14 +81,17 @@ apply_engine_ui_patches() {
 				git apply "$@" --ignore-space-change --reverse --check --quiet; then
 			continue
 		fi
-		# Reverse the overlapping menu edits together, with or without aliases.
+		# Reverse the overlapping menu edits together, including earlier versions of the chain.
 		menu_patch="${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu.patch"
 		aliases_patch="${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu-aliases.patch"
+		active_patch="${TEMPLATE_ROOT}/tools/patches/openra-campaign-menu-active-stage.patch"
 		if [ "$patch" = openra-ru-ui-polish.patch ]; then
 			cat "$patch_path" "$menu_patch" | git apply "$@" --reverse --check --quiet && continue
 			cat "$patch_path" "$menu_patch" "$aliases_patch" | git apply "$@" --reverse --check --quiet && continue
+			cat "$patch_path" "$menu_patch" "$aliases_patch" "$active_patch" | git apply "$@" --reverse --check --quiet && continue
 		elif [ "$patch_path" = "$menu_patch" ]; then
 			cat "$menu_patch" "$aliases_patch" | git apply "$@" --reverse --check --quiet && continue
+			cat "$menu_patch" "$aliases_patch" "$active_patch" | git apply "$@" --reverse --check --quiet && continue
 		fi
 		if [ "$patch" = openra-verify-solo-replay.patch ] &&
 			cat "$patch_path" "$TEMPLATE_ROOT/tools/patches/openra-solo-replay-outcome.patch" |

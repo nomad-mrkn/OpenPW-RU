@@ -48,7 +48,7 @@ def write_trc(path, sections):
     header = struct.pack("<4sIII16x", b"TRC\x1a", count, count, data_offset)
     directory = bytearray()
     payload = bytearray()
-    for name, data in sections.items():
+    for name, data in sections.items() if isinstance(sections, dict) else sections:
         size = len(data)
         directory.extend(
             struct.pack(
@@ -88,6 +88,7 @@ def make_campaign(
     p_map = bytearray(0x16C)
     struct.pack_into("<III", p_map, 0x160, 0, 1, 1)
     scenario = bytearray(0x2808)
+    struct.pack_into("<I", scenario, 4, 8)
     header = f"{title_field}: {title}\r\n".encode(encoding)
     if objective is not None:
         header += f"{objective_field}: {objective}\r\n".encode(encoding)
@@ -127,28 +128,27 @@ def make_campaign(
         paragraphs = "\r\n\r\n".join("\r\n".join(p.split("\n")) for p in story)
         raw = f"#1\r\n{paragraphs}\r\n".encode(encoding)
         scenario[0x808 : 0x808 + len(raw)] = raw
-    write_trc(
-        source / "Jw2_06.trc",
-        {
-            "P01_S.MP3": intro,
-            "P_MAP": p_map,
-            "P_SCENA": scenario,
-            "P01_0.JPG": b"",
-            "P01_1.JPG": b"",
-            "P_PLAYE": playe,
-            "P_UB": bytes(8 * 170),
-            "P_SCRIP": script,
-            "OBC": b"",
-            "JW2": jw2,
-            "MAP1": bytes(4),
-            "MAP2": bytes(4),
-            "MAP3": bytes(4),
-            "P01_E.MP3": outro,
-        },
-    )
+    sections = {
+        "P01_S.MP3": intro,
+        "P_MAP": p_map,
+        "P_SCENA": scenario,
+        "P01_0.JPG": b"",
+        "P01_1.JPG": b"",
+        "P_PLAYE": playe,
+        "P_UB": bytes(8 * 170),
+        "P_SCRIP": script,
+        "OBC": b"",
+        "JW2": jw2,
+        "MAP1": bytes(4),
+        "MAP2": bytes(4),
+        "MAP3": bytes(4),
+        "P01_E.MP3": outro,
+    }
+    write_trc(source / "Jw2_06.trc", sections)
+    return sections
 
 
-def convert_campaign(source, output, ui_locale="en"):
+def convert_campaign(source, output, ui_locale="en", recap_source=None):
     root = Path(os.environ["OPENPW_CAMPAIGN_CONVERTER_ROOT"]).resolve()
     engine = root / "engine"
     dotnet = Path(os.environ["DOTNET_ROOT"]) / (
@@ -165,6 +165,7 @@ def convert_campaign(source, output, ui_locale="en"):
             "campaign",
             "--out",
             output,
+            *(["--recap-source", recap_source] if recap_source else []),
         ],
         cwd=engine,
         env=os.environ
@@ -179,6 +180,127 @@ def convert_campaign(source, output, ui_locale="en"):
         timeout=45,
         check=False,
     )
+
+
+def test_active_stage_selects_map_script_score_and_recap_after_briefing(tmp_path):
+    source, output = tmp_path / "source", tmp_path / "out"
+    request = make_campaign(source, "cp949", "Title", "Scout", "Request.", title="Nine")
+    active = make_campaign(tmp_path / "other", "cp949", "Title", "Mage", "Active.",
+                           title="Twelve", starting_score=(2, 1, 3, 4, 5, 6))
+    struct.pack_into("<I", active["P_SCENA"], 4, 2)
+    records = []
+    for prefix, sections in [("E09", request), ("E12", active)]:
+        struct.pack_into("<I", sections["P_SCENA"], 0, 11)
+        records.extend((key.replace("P01", prefix), data) for key, data in sections.items())
+    write_trc(source / "Jw2_06.trc", records)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    nine, twelve = (output / "maps" / name for name in ("elf-09", "elf-12"))
+    config = (nine / "map.yaml").read_text(encoding="utf-8")
+    assert "ActiveStage: 12" in config and "Title: Nine" in config and "Request." in config
+    assert "ActiveStage:" not in (twelve / "map.yaml").read_text(encoding="utf-8")
+    assert (nine / "campaign-order.txt").read_text(encoding="utf-8").splitlines()[0] == "2"
+    for name in ("mission.lua", "campaign-score.txt", "campaign-order.txt", "map.bin", "terrain.bin"):
+        assert (nine / name).read_bytes() == (twelve / name).read_bytes()
+    text = (nine / "map.ftl").read_text(encoding="utf-8")
+    assert "pw-recap-header =\n    Title: Twelve" in text
+    assert "pw-recap-story =\n    Active." in text
+    assert "objective =\n    Twelve" in text
+
+
+def test_campaign_requires_active_scenario_data(tmp_path):
+    source, output = tmp_path / "source", tmp_path / "out"
+    request = make_campaign(source, "cp949", "Title", "Scout", "Request.")
+    struct.pack_into("<I", request["P_SCENA"], 0, 11)
+    write_trc(source / "Jw2_06.trc", request)
+    result = convert_campaign(source, output)
+    assert result.returncode != 0
+    assert "missing active scenario P12" in result.stdout + result.stderr
+    assert not (output / "install-manifest.txt").exists()
+
+
+@pytest.mark.parametrize("mismatch", ["same-language", "other-stage", "empty-story"])
+def test_recap_source_rejects_mismatched_records(tmp_path, mismatch):
+    source, alternate, output = tmp_path / "source", tmp_path / "other", tmp_path / "out"
+    make_campaign(source, "cp949", "Title", "Scout", "Primary.")
+    if mismatch == "same-language":
+        make_campaign(alternate, "cp949", "Title", "Scout", "Secondary.")
+    else:
+        records = make_campaign(alternate, "cp1251", "Название", "Дозор", "Вперёд.",
+                                recap="" if mismatch == "empty-story" else None)
+        if mismatch == "other-stage":
+            struct.pack_into("<I", records["P_SCENA"], 0, 1)
+            write_trc(alternate / "Jw2_06.trc", records)
+    result = convert_campaign(source, output, recap_source=alternate)
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = (output / "maps/primitive-01/map.ftl").read_text(encoding="utf-8")
+    assert "pw-recap-story =\n    Primary." in text
+    assert "pw-recap-header-" not in text and "pw-recap-story-" not in text
+
+
+@pytest.mark.parametrize("tail,blanks", [
+    ("\r\n@", 0),
+    ("\r\n \r\n\r\n  @\r\nIgnored", 2),
+    ("\n\n#marker\n\n\n@\n", 3),
+    ("\r\n", None),
+])
+def test_recap_trailing_lines_stop_at_terminator(tmp_path, tail, blanks):
+    source, output = tmp_path / "source", tmp_path / "out"
+    make_campaign(source, "cp949", "Title", "Scout", "Start.",
+                  recap="#-----#\r\nFirst.\r\n\r\nLast." + tail)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = (output / "maps/primitive-01/map.ftl").read_text(encoding="utf-8")
+    assert "pw-recap-story =\n    First.\n    \n    Last.\n\n" in text
+    assert "Ignored" not in text
+    if blanks is None:
+        assert "pw-recap-trailing-lines" not in text
+    else:
+        assert f"pw-recap-trailing-lines =\n    {blanks}\n\n" in text
+
+
+@pytest.mark.parametrize("locale", ["en", "ru"])
+def test_second_edition_supplies_only_localized_recap_and_font(tmp_path, locale):
+    sources = {lang: tmp_path / lang for lang in ("en", "ru")}
+    tails = {"en": 7, "ru": 16}
+    make_campaign(sources["en"], "cp949", "Title", "Scout", "March.", title="Gate",
+                  recap="March.\r\n" + "\r\n" * tails["en"] + "@")
+    make_campaign(sources["ru"], "cp1251", "Название", "Дозор", "Вперёд.", title="Ворота",
+                  recap="Вперёд.\r\n" + "\r\n" * tails["ru"] + "@")
+    other = "ru" if locale == "en" else "en"
+    alternate = sources[other]
+    font = bytes([17]) * (256 * (1 + 12 * 18))
+    palette = bytes([23]) * 1024
+    write_trc(alternate / "Jw2_01.trc", {"Fe1218rd.fnt": font, "Font.pnt": palette})
+    output = tmp_path / "output"
+    result = convert_campaign(sources[locale], output, locale, alternate)
+    assert result.returncode == 0, result.stdout + result.stderr
+    mission = output / "maps/primitive-01"
+    yaml = (mission / "map.yaml").read_text(encoding="utf-8")
+    assert ("EnglishBitmapFont: True" in yaml) == (locale == "en")
+    text = (mission / "map.ftl").read_text(encoding="utf-8")
+    header, story = ("Title: Gate", "March.") if other == "en" else ("Название: Ворота", "Вперёд.")
+    assert f"pw-recap-header-{other} =\n    {header}" in text
+    assert f"pw-recap-story-{other} =\n    {story}" in text
+    assert f"pw-recap-trailing-lines =\n    {tails[locale]}\n" in text
+    assert f"pw-recap-trailing-lines-{other} =\n    {tails[other]}\n" in text
+    assert f"pw-recap-story-{locale}" not in text
+    font_name = "briefing-cp1251" if other == "ru" else "briefing-cp1252"
+    assert (output / "fonts" / (font_name + ".fnt")).read_bytes() == font
+    assert (output / "fonts" / (font_name + ".pnt")).read_bytes() == palette
+    before = {p: p.read_bytes() for p in mission.iterdir() if p.name != "map.ftl"}
+    result = convert_campaign(sources[locale], output, locale)
+    assert result.returncode == 0, result.stdout + result.stderr
+    unpaired = (mission / "map.ftl").read_text(encoding="utf-8")
+    assert f"pw-recap-header-{other}" not in unpaired
+    assert f"pw-recap-trailing-lines-{other}" not in unpaired
+    assert f"pw-recap-trailing-lines =\n    {tails[locale]}\n" in unpaired
+    assert all(p.read_bytes() == old for p, old in before.items())
+    manifest = (output / "install-manifest.txt").read_text(encoding="utf-8").splitlines()
+    for ext in (".fnt", ".pnt"):
+        relative = f"fonts/{font_name}{ext}"
+        assert not (output / relative).exists()
+        assert relative not in manifest
 
 
 def test_briefing_pictures_preserve_map_identity_on_reinstall(tmp_path):
@@ -226,6 +348,7 @@ def test_campaign_text_uses_source_edition(
     assert f"transmission-0 =\n    {message}\n" in ftl
     assert f"ending =\n    {message}\n    \n    {speaker}\n" in ftl
     assert not (mission / "campaign-score.txt").exists()
+    assert not (mission / "campaign-order.txt").exists()
     assert speaker not in script
     assert message not in script
     assert f"    {speaker}\n\n    {message}\n" in ftl.split("objective =", 1)[0]
@@ -234,15 +357,55 @@ def test_campaign_text_uses_source_edition(
 
 def test_campaign_reinstall_removes_stale_starting_scores(tmp_path):
     output = tmp_path / "output"
-    score = "maps/primitive-01/campaign-score.txt"
     for index, values in enumerate(((3, 2, 100, 200, 30, 40), None)):
         source = tmp_path / f"source-{index}"
         make_campaign(source, "cp949", "Title", "Scout", "March.", starting_score=values)
         result = convert_campaign(source, output)
         assert result.returncode == 0, result.stdout + result.stderr
         manifest = (output / "install-manifest.txt").read_text(encoding="utf-8").splitlines()
-        assert (output / score).exists() == (values is not None)
-        assert (score in manifest) == (values is not None)
+        for name in ("campaign-score.txt", "campaign-order.txt"):
+            score = f"maps/primitive-01/{name}"
+            assert (output / score).exists() == (values is not None)
+            assert (score in manifest) == (values is not None)
+
+
+def test_campaign_order_keeps_unassigned_slots_and_alliance_masks(tmp_path):
+    source, output = tmp_path / "source", tmp_path / "out"
+    sections = make_campaign(source, "cp949", "Title", "Scout", "March.",
+                             starting_score=(3, 2, 100, 200, 30, 40))
+    struct.pack_into("<I", sections["JW2"], 0x15F4 + 4 * 2, 700)
+    struct.pack_into("<I", sections["JW2"], 0x1674 + 4 * 2, 100)
+    struct.pack_into("<I", sections["P_PLAYE"], 0x234 + 4 * 2, 5)
+    struct.pack_into("<I", sections["P_PLAYE"], 0x234 + 4 * 7, 128)
+    struct.pack_into("<I", sections["P_SCENA"], 4, 4)
+    write_trc(source / "Jw2_06.trc", sections)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    mission = output / "maps/primitive-01"
+    assert (mission / "campaign-score.txt").read_text(encoding="utf-8") == "Primitive 3 2 370 5\n"
+    assert (mission / "campaign-order.txt").read_text(encoding="utf-8").splitlines() == [
+        "4",
+        "Primitive 370 5", "- 0 0", "- 800 5", "- 0 0", "- 0 0", "- 0 0", "- 0 0", "- 0 128",
+    ]
+
+
+@pytest.mark.parametrize("count", [0, 9])
+def test_invalid_scoreboard_count_clears_only_order_on_reinstall(tmp_path, count):
+    source, output = tmp_path / "source", tmp_path / "out"
+    sections = make_campaign(source, "cp949", "Title", "Scout", "March.",
+                             starting_score=(3, 2, 100, 200, 30, 40))
+    mission = output / "maps/primitive-01"
+    order = mission / "campaign-order.txt"
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert order.exists()
+    struct.pack_into("<I", sections["P_SCENA"], 4, count)
+    write_trc(source / "Jw2_06.trc", sections)
+    result = convert_campaign(source, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not order.exists()
+    assert "maps/primitive-01/campaign-order.txt" not in (output / "install-manifest.txt").read_text(encoding="utf-8")
+    assert (mission / "campaign-score.txt").read_text(encoding="utf-8") == "Primitive 3 2 370 5\n"
 
 
 def test_campaign_recap_keeps_layout_and_starting_scores(tmp_path):

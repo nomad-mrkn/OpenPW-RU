@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.ServerTraits;
@@ -49,6 +50,11 @@ namespace OpenRA.Mods.Pw.Traits
 			if (objective >= 0 && objective < objectives.Count && objectives[objective].State == ObjectiveState.Incomplete)
 			{
 				pendingObjective = objective;
+				// An optional cue or a remaining primary objective does not settle the match.
+				var current = objectives[objective];
+				if (current.Required && objectives.All(o => !o.Required || o == current || o.State == ObjectiveState.Completed))
+					player.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.FreezeCampaign(WinState.Won);
+
 				// campaign.lua starts the 4.86 s victory cue at Arm and allows five seconds before speech.
 				// This timestamp only schedules local sound. It never controls an order or an objective.
 				NarrationReadyAt = Game.RunTime + 5000;

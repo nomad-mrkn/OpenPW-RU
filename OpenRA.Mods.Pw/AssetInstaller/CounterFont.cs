@@ -23,9 +23,26 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		const int Height = 11;
 		const int FontBytes = PwBitmapFontData.GlyphCount * (1 + Width * Height);
 
-		public static bool Export(InstallContext context)
+		public static bool Export(InstallContext context) => Export(context, context.Game, Face);
+
+		public static void ExportPaired(InstallContext context, string locale)
 		{
-			var archive = context.Game.Archive("Jw2_01.trc");
+			foreach (var language in new[] { "en", "ru" })
+			{
+				var face = Face + "-" + language;
+				if (language == locale && Export(context, context.RecapSource, face))
+					continue;
+
+				context.RemoveGenerated(face + ".fnt");
+				context.RemoveGenerated(face + ".pnt");
+				if (language == locale)
+					context.Warnings.Add("chrome: invalid secondary score digits, using the primary font");
+			}
+		}
+
+		static bool Export(InstallContext context, GameFolder source, string face)
+		{
+			var archive = source.Archive("Jw2_01.trc");
 			if (!archive.Contains(FontMember) || !archive.Contains(PaletteMember))
 				return false;
 
@@ -34,16 +51,17 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			if (font.Length != FontBytes || palette.Length != PwBitmapFontData.PaletteBytes)
 				return false;
 
-			context.WriteFile(Face + ".fnt", font);
-			context.WriteFile(Face + ".pnt", palette);
+			context.WriteFile(face + ".fnt", font);
+			context.WriteFile(face + ".pnt", palette);
 			return true;
 		}
 
-		public static PwBitmapFontData Load(IReadOnlyFileSystem files)
-		{
-			return PwBitmapFontData.Decode(Read(files, Face + ".fnt", FontBytes),
-				Read(files, Face + ".pnt", PwBitmapFontData.PaletteBytes), Width, Height, 1252);
-		}
+		public static PwBitmapFontData Load(IReadOnlyFileSystem files, string locale = null) =>
+			locale is "en" or "ru" ? LoadFace(files, Face + "-" + locale) ?? LoadFace(files, Face) : LoadFace(files, Face);
+
+		static PwBitmapFontData LoadFace(IReadOnlyFileSystem files, string face) =>
+			PwBitmapFontData.Decode(Read(files, face + ".fnt", FontBytes),
+				Read(files, face + ".pnt", PwBitmapFontData.PaletteBytes), Width, Height, 1252);
 
 		static byte[] Read(IReadOnlyFileSystem files, string path, int size)
 		{

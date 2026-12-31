@@ -1,0 +1,28 @@
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameInfoLogic.cs
+@@ -172,10 +172,23 @@
+ 				.NodeWithKeyOrDefault("PwBriefing")?.Value;
+ 			var header = info?.NodeWithKeyOrDefault("Header")?.Value.Value?.Replace("\\n", "\n");
+ 			if (header == null || !FluentProvider.TryGetMessage("objective", out var source) ||
+-				!header.EndsWith("\nObjective: " + source, StringComparison.Ordinal) ||
+ 				!FluentProvider.TryGetMessage("pw-campaign-briefing", out var briefing) ||
+ 				(briefing != header && !briefing.StartsWith(header + "\n\n", StringComparison.Ordinal)))
+ 				return default;
+ 
++			// Redirected stages retain the original introduction. Their playable
++			// objective lives in map.ftl, outside the UID, so pin its exact text.
++			var stage = info.NodeWithKeyOrDefault("ActiveStage")?.Value.Value;
++			if (stage != null)
++			{
++				var task = $"{key}.active-objective-{stage}";
++				if (!mod.TryGetMessage(task + "-sha256", out var digest) ||
++					digest != Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source))) ||
++					!mod.TryGetMessage(task, out objective) || string.IsNullOrWhiteSpace(objective))
++					return default;
++			}
++			else if (!header.EndsWith("\nObjective: " + source, StringComparison.Ordinal))
++				return default;
++
+ 			var suffix = briefing[header.Length..];
+ 			var pages = info.NodeWithKeyOrDefault("Pages")?.Value;

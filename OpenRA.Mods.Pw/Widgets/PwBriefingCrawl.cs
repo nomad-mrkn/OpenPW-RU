@@ -52,8 +52,17 @@ namespace OpenRA.Mods.Pw.Widgets
 			_ => null
 		};
 
-		public static int? Travel(long elapsedMs, int lineCount)
+		public static int? Travel(long elapsedMs, int lineCount, int? trailingLines = null)
 		{
+			if (trailingLines is int blanks)
+			{
+				// The recap starts 16 pixels below row 465. Its last line stops one pitch
+				// above that row for each blank before @. The widget measures travel from row 463.
+				const int StartBelow = 16;
+				var limit = StartBelow + (lineCount - 1 + blanks) * LinePitch;
+				return (int)Math.Min(elapsedMs / PixelIntervalMs, limit) - StartBelow - 2;
+			}
+
 			if (elapsedMs < EntryDelayMs)
 				return null;
 

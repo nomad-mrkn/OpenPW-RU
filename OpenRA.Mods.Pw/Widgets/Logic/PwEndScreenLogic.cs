@@ -63,6 +63,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (shown || player == null || player.WinState == WinState.Undefined)
 				return;
 
+			// Campaign Continue needs a finished world. WinState precedes EndGame by the objective delay.
+			if (restorePlayerUi != null && !world.IsGameOver)
+				return;
+
 			shown = true;
 			var won = player.WinState == WinState.Won;
 			var race = player.Faction.InternalName;

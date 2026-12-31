@@ -125,7 +125,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			var image = Maps.ImageNames(c);
 			var scenarios = Scenarios(archive);
 			Encoding textEncoding = null;
-			var useBitmapFont = false;
+			Dictionary<string, byte[]> alternate = null;
 			var russian = false;
 			foreach (var (prefix, folder) in Missions)
 			{
@@ -135,32 +135,72 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					continue;
 				}
 
-				byte[] Section(string name)
-				{
-					var entry = entries.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
-					if (entry.Name == null && name == $"{prefix}_1.JPG")
-						return [];
+				var scenario = ReadSection(archive, entries, prefix, "P_SCENA");
+				var act = BitConverter.ToInt32(scenario, 0);
+				if (act < 0 || act >= 12)
+					throw new InvalidDataException($"campaign {folder}: invalid narration act {act}");
 
-					if (entry.Name == null)
-						throw new FileNotFoundException($"campaign {prefix}: no {name} section");
+				// The request supplies the briefing. Its selector then chooses the physical
+				// map, script and recap. In both retail editions Elf IX loads Elf XII.
+				var active = $"{prefix[0]}{act + 1:D2}";
+				if (!scenarios.TryGetValue(active, out var physical))
+					throw new InvalidDataException($"campaign {folder}: missing active scenario {active}");
 
-					return archive.Read(entry.Index);
-				}
-
-				var scenario = Section("P_SCENA");
+				byte[] Section(string name) => ReadSection(archive, physical, active, name);
 				if (textEncoding == null)
 				{
 					textEncoding = CampaignTextEncoding(scenario);
 					russian = textEncoding.CodePage == 1251;
-					useBitmapFont = BriefingFont.Export(c, russian);
+					if (!BriefingFont.Export(c, russian))
+						BriefingFont.RemoveGenerated(c, russian);
+
+					alternate = AlternateRecaps(c, russian);
+					if (alternate == null || alternate.Count == 0 || !BriefingFont.Export(c, !russian, c.RecapSource))
+						BriefingFont.RemoveGenerated(c, !russian);
 				}
 
-				ExportMission(c, prefix, folder, Section, image, scenario, textEncoding, useBitmapFont);
-				ExportNarration(c, archive, folder, prefix, scenario);
+				ExportMission(c, prefix, active, folder, Section, image, scenario, textEncoding,
+					alternate?.GetValueOrDefault(active));
+				ExportNarration(c, archive, folder, active);
 			}
 
 			// The mission browser's campaign group, under the race's name in the source edition's own words.
 			c.WriteText("missions/pw.yaml", MissionsYaml(russian));
+		}
+
+		static byte[] ReadSection(TrcArchive archive, List<TrcArchive.Entry> entries, string prefix, string name)
+		{
+			var entry = entries.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+			if (entry.Name == null && name == $"{prefix}_1.JPG")
+				return [];
+
+			if (entry.Name == null)
+				throw new FileNotFoundException($"campaign {prefix}: no {name} section");
+
+			return archive.Read(entry.Index);
+		}
+
+		static Dictionary<string, byte[]> AlternateRecaps(InstallContext c, bool russian)
+		{
+			if (c.RecapSource == null)
+				return null;
+
+			var archive = c.RecapSource.Archive("Jw2_06.trc");
+			var recaps = new Dictionary<string, byte[]>();
+			foreach (var (key, entries) in Scenarios(archive))
+			{
+				var record = ReadSection(archive, entries, key, "P_SCENA");
+				if (record.Length < 0x2808 || (CampaignTextEncoding(record).CodePage == 1251) == russian ||
+					BitConverter.ToInt32(record, 0) + 1 != int.Parse(key[1..], CultureInfo.InvariantCulture))
+					continue;
+
+				recaps[key] = record;
+			}
+
+			if (recaps.Count == 0)
+				c.Warnings.Add("campaign: no matching recaps in the other language");
+
+			return recaps;
 		}
 
 		// The archive holds the scenarios one after another, each starting with its <prefix>_S.MP3 narration.
@@ -215,15 +255,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			return offset == 0 ? data : mp3.ToArray();
 		}
 
-		static void ExportNarration(InstallContext c, TrcArchive archive, string folder, string prefix, byte[] scenario)
+		static void ExportNarration(InstallContext c, TrcArchive archive, string folder, string activePrefix)
 		{
-			// Pw.exe reads the active act from P_SCENA before selecting narration. The Elf IX request selects act XII.
-			var act = BitConverter.ToInt32(scenario, 0);
-			if (act < 0 || act >= 12)
-				throw new InvalidDataException($"campaign {folder}: invalid narration act {act}");
-
-			// The selected entries are named for the active act and the requested race in both source editions.
-			var activePrefix = $"{prefix[0]}{act + 1:D2}";
 			var introName = $"{activePrefix}_S.MP3";
 			var outroName = $"{activePrefix}_E.MP3";
 			var intro = NormalizeNarration(archive.Read(introName), introName);
@@ -234,28 +267,69 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		// Pw.exe loads the saved scoreboard, including points for actors no longer on the map.
 		// All 48 stock missions start with zero losses, kills, razings and berries.
-		internal static string StartingScores(byte[] header, byte[] playe, Dictionary<int, string> names)
+		static void ExportStartingScores(InstallContext c, string folder, byte[] header, byte[] playe, Dictionary<int, string> names, int count)
 		{
+			var scorePath = $"maps/{folder}/campaign-score.txt";
+			var orderPath = $"maps/{folder}/campaign-order.txt";
 			if (header.Length < 0x1674 + 4 * Players || playe.Length < 0x234 + 4 * Players)
-				return null;
+			{
+				// A shorter JW2 must not inherit another installation's starting scores.
+				c.RemoveGenerated(scorePath);
+				c.RemoveGenerated(orderPath);
+				return;
+			}
 
 			var scores = new StringBuilder();
-			foreach (var (slot, name) in names)
+			var order = new StringBuilder();
+			order.Append(CultureInfo.InvariantCulture, $"{count}\n");
+			for (var slot = 0; slot < Players; slot++)
 			{
-				if (slot >= Players)
-					continue;
-
 				uint Field(int offset) => BitConverter.ToUInt32(header, offset + 4 * slot);
 				var points = (long)Field(0x15d4) + Field(0x15f4) + Field(0x1654) + Field(0x1674);
 				var alliance = BitConverter.ToUInt32(playe, 0x234 + 4 * slot);
-				scores.Append(CultureInfo.InvariantCulture, $"{name} {Field(0x1454)} {Field(0x1474)} {points} {alliance}\n");
+				if (names.TryGetValue(slot, out var name))
+					scores.Append(CultureInfo.InvariantCulture, $"{name} {Field(0x1454)} {Field(0x1474)} {points} {alliance}\n");
+
+				// Preserve all eight slots for validation. Empty slots inside the scenario limit can break a tie.
+				order.Append(CultureInfo.InvariantCulture, $"{name ?? "-"} {points} {alliance}\n");
 			}
 
-			return scores.ToString();
+			c.WriteText(scorePath, scores.ToString());
+			if (count is >= 1 and <= Players)
+				c.WriteText(orderPath, order.ToString());
+			else
+			{
+				c.Warnings.Add($"campaign {folder}: invalid scoreboard slot count {count}, using player order");
+				c.RemoveGenerated(orderPath);
+			}
 		}
 
-		static void ExportMission(InstallContext c, string prefix, string folder, Func<string, byte[]> section, Func<int, string> image,
-			byte[] scenario, Encoding textEncoding, bool useBitmapFont)
+		static (string Text, int? TrailingLines) Recap(string text)
+		{
+			var lines = text.Replace("\r\n", "\n").Split('\n')
+				.Where(line => !line.TrimStart().StartsWith('#')).ToArray();
+			var end = Array.FindIndex(lines, line => line.Trim() == "@");
+			if (end < 0)
+				return (string.Join('\n', lines).TrimEnd(), null);
+
+			// Fluent discards empty lines at the end. The recap uses them to stop the crawl.
+			var count = end;
+			while (count > 0 && string.IsNullOrWhiteSpace(lines[count - 1]))
+				count--;
+
+			return (string.Join('\n', lines, 0, count).TrimEnd(), end - count);
+		}
+
+		static void AppendRecap(StringBuilder messages, string suffix, string header, (string Text, int? TrailingLines) recap)
+		{
+			AppendMessage(messages, "pw-recap-header" + suffix, header.TrimEnd());
+			AppendMessage(messages, "pw-recap-story" + suffix, recap.Text);
+			if (recap.TrailingLines is int lines)
+				AppendMessage(messages, "pw-recap-trailing-lines" + suffix, lines.ToString(CultureInfo.InvariantCulture));
+		}
+
+		static void ExportMission(InstallContext c, string prefix, string active, string folder, Func<string, byte[]> section,
+			Func<int, string> image, byte[] scenario, Encoding textEncoding, byte[] alternate)
 		{
 			var map = Maps.Read(section);
 			var playe = section("P_PLAYE");
@@ -292,15 +366,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			}
 
 			names[Wildlife] = "Creeps";
-			var scorePath = $"maps/{folder}/campaign-score.txt";
-			if (StartingScores(headerData, playe, names) is string scores)
-				c.WriteText(scorePath, scores);
-			else
-			{
-				// A shorter JW2 must not inherit another installation's starting scores.
-				File.Delete(c.OutputPath(scorePath));
-				c.Written.Remove(scorePath);
-			}
+			var physical = active == prefix ? scenario : section("P_SCENA");
+			ExportStartingScores(c, folder, headerData, playe, names, BitConverter.ToInt32(physical, 4));
 
 			// Alliances: P_PLAYE 0x234, a bit mask per player.
 			bool Allied(int a, int b) => a != b && (BitConverter.ToInt32(playe, 0x234 + 4 * a) & (1 << b)) != 0;
@@ -318,8 +385,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				: char.ToUpperInvariant(race[0]) + race[1..];
 			var introText = Text(scenario, 0x808, 0x1000, textEncoding);
 			var briefingHeader = $"{Lines(header).FirstOrDefault()}\n{titleLabel ?? "Title"}: {title}\n{objectiveLabel ?? "Objective"}: {objective}".TrimStart('\n');
-			var endingText = Text(scenario, 0x1808, 0x1000, textEncoding);
-			var ending = Story(endingText);
+			var recapHeader = Text(physical, 8, 0x800, textEncoding);
+			var recap = Recap(Text(physical, 0x1808, 0x1000, textEncoding));
+			var ending = Story(recap.Text);
 
 			var s = new StringBuilder(Maps.Header(map, $"{raceTitle} {number}: {title}", "Wizard Soft", "MissionSelector", "Campaign"));
 
@@ -333,11 +401,16 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// objectives panel and the script's paragraph-oriented fallback omit.
 			if (ending.Length > 0)
 			{
-				AppendMessage(messages, "pw-recap-header", header.TrimEnd());
-				var lines = endingText.Replace("\r\n", "\n").Split('\n')
-					.Where(line => !line.TrimStart().StartsWith('#') && line.Trim() != "@");
-				AppendMessage(messages, "pw-recap-story", string.Join('\n', lines).TrimEnd());
+				AppendRecap(messages, "", recapHeader, recap);
+				if (alternate != null)
+				{
+					var encoding = CampaignTextEncoding(alternate);
+					var other = Recap(Text(alternate, 0x1808, 0x1000, encoding));
+					if (Story(other.Text).Length > 0)
+						AppendRecap(messages, encoding.CodePage == 1251 ? "-ru" : "-en", Text(alternate, 8, 0x800, encoding), other);
+				}
 			}
+
 			s.Append("Players:\n");
 			s.Append("\tPlayerReference@Neutral:\n\t\tName: Neutral\n\t\tOwnsWorld: True\n\t\tNonCombatant: True\n\t\tFaction: Random\n");
 			s.Append("\tPlayerReference@Creeps:\n\t\tName: Creeps\n\t\tNonCombatant: True\n\t\tFaction: Random\n");
@@ -396,7 +469,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			// (E01_2.txt).
 			var scripts = c.Game.Archive("Jw2_16.trc");
 			string ScriptName(int player) =>
-				scripts.Contains($"{prefix}_{player:00}.txt") ? $"{prefix}_{player:00}.txt" : $"{prefix}_{player}.txt";
+				scripts.Contains($"{active}_{player:00}.txt") ? $"{active}_{player:00}.txt" : $"{active}_{player}.txt";
 			var ai = owners.Where(o => o != human).ToDictionary(o => names[o], o => AiScript(scripts, ScriptName(o), races[o], image));
 
 			s.Append("\nRules: pw|rules/campaign-ai.yaml, pw|rules/campaign.yaml\n");
@@ -436,7 +509,11 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append(CultureInfo.InvariantCulture,
 				$"\t\tPwBriefing:\n\t\t\tHeader: {YamlLine(briefingHeader)}\n");
 			s.Append("\t\t\tUseBitmapFont: True\n");
-			if (useBitmapFont && textEncoding.CodePage != 1251)
+			if (active != prefix)
+				s.Append(CultureInfo.InvariantCulture, $"\t\t\tActiveStage: {int.Parse(active[1..], CultureInfo.InvariantCulture)}\n");
+
+			// The briefing also uses this flag to select translations when the source font is missing.
+			if (textEncoding.CodePage != 1251)
 				s.Append("\t\t\tEnglishBitmapFont: True\n");
 
 			// Keep picture markers separate from the flattened crawl. Changing map.yaml
@@ -451,7 +528,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				s.Append(CultureInfo.InvariantCulture, $"\t\t\t\t0: briefing-{story[0].Picture}.png|{YamlLine(text)}\n");
 				foreach (var index in new[] { story[0].Picture, 1 }.Distinct())
 				{
-					var jpg = section($"{prefix}_{index}.JPG");
+					var jpg = section($"{active}_{index}.JPG");
 					if (jpg.Length <= 1)
 						continue;
 
@@ -480,7 +557,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			c.WriteText($"maps/{folder}/map.yaml", s.ToString());
 
 			var placed = units.Select(u => u.Slot).ToHashSet();
-			c.WriteText($"maps/{folder}/mission.lua", MissionLua(prefix, script, names, human, owners, playe, objective, ending,
+			if (active != prefix)
+				objective = Field(recapHeader, "Objective", "Цель", "Цели").Value ?? Field(recapHeader, "Title", "Название").Value ?? active;
+
+			c.WriteText($"maps/{folder}/mission.lua", MissionLua(active, script, names, human, owners, playe, objective, ending,
 				camera, placed, image, textEncoding, messages));
 			c.WriteText($"maps/{folder}/map.ftl", messages.ToString());
 		}
@@ -754,6 +834,9 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			s.Append("\t},\n}\n");
 			return s.ToString();
 		}
+
+		internal static string SourceLocale(GameFolder game) =>
+			CampaignTextEncoding(game.Archive("Jw2_06.trc").Read("P_SCENA")).CodePage == 1251 ? "ru" : "en";
 
 		// The Russian edition localizes the title field label in P_SCENA.
 		static Encoding CampaignTextEncoding(byte[] scenario)

@@ -583,6 +583,8 @@ namespace OpenRA.Mods.Pw.Traits
 				new OwnerInit(self.Owner),
 				new FacingInit(original.TraitOrDefault<IFacing>()?.Facing ?? WAngle.Zero),
 			]);
+			// Pw.exe 0x4792b2 allocates the target's type for the caster before marking the illusion.
+			copy.Owner.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.Trained(copy.Info);
 			copy.TraitsImplementing<ExternalCondition>()
 				.FirstOrDefault(c => c.Info.Condition == Info.IllusionCondition && c.CanGrantCondition(self))
 				?.GrantCondition(copy, self);
@@ -631,12 +633,15 @@ namespace OpenRA.Mods.Pw.Traits
 					return;
 
 				taken.Add(cell.Value);
-				w.CreateActor(type,
+				var summoned = w.CreateActor(type,
 				[
 					new LocationInit(cell.Value),
 					new OwnerInit(self.Owner),
 					new FacingInit(self.TraitOrDefault<IFacing>()?.Facing ?? WAngle.Zero),
 				]);
+
+				// Pw.exe 0x478fe8 credits each successful allocation, even for zero-cost zombies.
+				summoned.Owner.PlayerActor.TraitOrDefault<PwMatchStatistics>()?.Trained(summoned.Info);
 			}
 		}
 	}

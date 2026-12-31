@@ -95,16 +95,33 @@ header). Names as stored (12 bytes, masked ones all `0xCC`); sizes in bytes.
 | 14 | `T_12.bik` | 56,562,260 | Tyrano, mission 12 |
 | 15 | `D_12.bik` | 79,359,468 | Demon, mission 12 |
 
-In the 16-entry edition, the post-result call at `Pw.exe` address `0x456b94` reaches `0x467441`.
-The lookup at `0x58de30` uses the incremented selector times four plus the race index. Entries 24 to 27
-select members 8 to 11 after mission VI. Entries 48 to 51 select members 12 to 15 after XII.
+### Campaign result lookup
+
+In both English and Russian executables, the ordinary result path at `0x466680` increments the zero-based
+active stage on victory and keeps it on defeat. After the scores, the call at `0x456b94` reaches `0x467441`.
+For the 16-entry disc, read table `0x58de30` at index `4 * selector + tribe`. Number the tribes from 0 to 3
+in Primitive, Elf, Tyrano, Demon order.
+
+| Result | Selector | Table index | Disc member | Next screen |
+| --- | ---: | ---: | ---: | --- |
+| VI win or VII loss | 6 | 24–27 | 8–11 | VII |
+| Elf IX loss | 11 | 45 | None | Elf XII |
+| Elf IX win | 12 | 49 | 13 | Single Player |
+| XII win | 12 | 48–51 | 12–15 | Single Player |
+
+The request and active stage can differ. In both sampled installations, request member
+`4 + 128 * request + 32 * tribe` in `Jw2_06.trc` uses zero-based indices. Only Elf IX redirects among
+the 48 requests per edition. Member 1060 supplies the IX introduction and selector 11. The game reads
+the two XII pictures from members 1462 and 1463 and the active scenario from 1444. A defeat therefore
+requests XII. A victory ends the campaign while the profile still credits the IX request.
+
 The separate entry path at `0x467503` handles the opening of a campaign. A second result table at
 `0x58df30` refers to another disc layout. The converter accepts only the 16-entry layout above.
 
 Use [the local conversion commands](../re/skirmish-and-intro.md#local-import) to decode members 0 to 2 or 8 to 15
 with FFmpeg. Each result clip has 640 × 320 pixels at 15 frames per second. The converter writes raw BGRA frames
 and signed little-endian stereo PCM at 22,050 Hz, 16 bits per sample. OpenPW streams the frames from the local
-profile. It can advance without the optional movie files. See [the route checks](../re/OPW-54-campaign-results.md).
+profile. It can advance without the optional movie files. See [the route checks](../../tools/tests/CampaignRoutes/README.md).
 
 ## Confirmed by
 

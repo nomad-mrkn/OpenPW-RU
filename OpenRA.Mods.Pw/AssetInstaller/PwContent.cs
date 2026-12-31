@@ -26,9 +26,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		public static string Folder => Path.Combine(Platform.SupportDir, "Content", "pw");
 
 		public static IReadOnlyList<string> Run(string gamePath, string output, string modFolder, IEnumerable<Stage> stages,
-			bool writeYaml, bool mergeManifest, Action<Stage> progress = null, bool testMaps = true)
+			bool writeYaml, bool mergeManifest, Action<Stage> progress = null, bool testMaps = true, string recapSource = null)
 		{
-			var context = new InstallContext(new GameFolder(gamePath), output, modFolder, writeYaml, testMaps);
+			var context = new InstallContext(new GameFolder(gamePath), output, modFolder, writeYaml, testMaps,
+				recapSource == null ? null : new GameFolder(recapSource));
 			context.BeginInstall(mergeManifest);
 			foreach (var stage in stages)
 			{

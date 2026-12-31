@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -46,6 +47,7 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly bool englishBitmapFont;
 		readonly bool translatedHeader, translatedStory;
 		readonly bool recapHeader;
+		readonly int? recapTrailingLines;
 		string[] translatedLines;
 		SpriteFont translatedFont;
 		int translatedWidth;
@@ -84,29 +86,53 @@ namespace OpenRA.Mods.Pw.Widgets
 				translatedHeader = true;
 			}
 
+			englishBitmapFont = info.EnglishBitmapFont;
 			if (ending != null)
 			{
 				var preview = Game.ModData.MapCache[map.Uid];
-				if (!translatedHeader && preview.TryGetMessage("pw-recap-header", out var title) && !string.IsNullOrWhiteSpace(title))
+				var locale = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale;
+				var suffix = "";
+				// A second edition supplies a complete recap. Never pair its title with a different story.
+				if (englishBitmapFont != (locale == "en") &&
+					preview.TryGetMessage($"pw-recap-header-{locale}", out var title) && !string.IsNullOrWhiteSpace(title) &&
+					preview.TryGetMessage($"pw-recap-story-{locale}", out var story) && !string.IsNullOrWhiteSpace(story))
+				{
+					englishBitmapFont = locale == "en";
+					suffix = "-" + locale;
+				}
+				else
+				{
+					if (!preview.TryGetMessage("pw-recap-header", out title))
+						title = null;
+					if (!preview.TryGetMessage("pw-recap-story", out story))
+						story = null;
+				}
+
+				// A recap can describe a different scenario than the opening briefing (Elf IX).
+				if (!string.IsNullOrWhiteSpace(title))
 				{
 					header = title;
+					translatedHeader = false;
 					recapHeader = true;
 					headerArea = new Rectangle(180, 85, 620, 125);
 				}
 
-				if (preview.TryGetMessage("pw-recap-story", out var story) && !string.IsNullOrWhiteSpace(story))
+				if (!string.IsNullOrWhiteSpace(story))
 				{
 					pages[0] = (null, story);
+					if (preview.TryGetMessage($"pw-recap-trailing-lines{suffix}", out var value) &&
+						int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var lines) && lines <= 0x1000)
+						recapTrailingLines = lines;
+
 					crawlArea = new Rectangle(180, PwBriefingCrawl.ClipTop, 620, PwBriefingCrawl.EntryRow - PwBriefingCrawl.ClipTop + 1);
 				}
 			}
 
 			continueLabel = labels.Continue;
-			englishBitmapFont = info.EnglishBitmapFont;
 			if (singlePage && UseIllustration(map.Package))
 				illustration = LoadPicture("briefing-1.png");
 
-			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, info.EnglishBitmapFont) is { } data)
+			if (info.UseBitmapFont && BriefingFont.Load(Game.ModData.DefaultFileSystem, englishBitmapFont) is { } data)
 				bitmapFont = new PwBitmapFont(data, clipToAdvance: ending != null);
 		}
 
@@ -414,7 +440,7 @@ namespace OpenRA.Mods.Pw.Widgets
 				storyLines ??= Layout(font, text, area.Width);
 
 			var count = translatedLines?.Length ?? storyLines.Length;
-			if (PwBriefingCrawl.Travel(elapsed, count) is not int travel)
+			if (PwBriefingCrawl.Travel(elapsed, count, recapTrailingLines) is not int travel)
 				return;
 
 			var (scale, _, screenY) = Screen();
@@ -507,6 +533,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			if (e.Event != KeyInputEvent.Down)
 				return false;
+
+			// A key held through the score table or movie must not skip the new briefing.
+			if (e.IsRepeat)
+				return e.Key is Keycode.RETURN or Keycode.SPACE or Keycode.ESCAPE;
 
 			if (e.Key == Keycode.RETURN || e.Key == Keycode.SPACE)
 				Next();

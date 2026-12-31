@@ -21,7 +21,8 @@ Each scenario's entries, in order (C):
 
 ## Players
 
-- `P_PLAYE` +0: the local (human) player, 0 in every scenario. +0xa4: each player's race (0 Primitive, 1 Elf,
+- `P_PLAYE` +0 stores the local player's zero-based slot as a little-endian 32-bit integer. In each edition,
+  20 of 48 physical scenarios use slot 0 and the other 28 use slots 1–7 (C). +0xa4: each player's race (0 Primitive, 1 Elf,
   2 Tyrano, 3 Demon). This array is authoritative; the converter takes each included player's faction from it. A
   player addressed by a trigger (for example E02's action 19 hand-over to player 2) is included even when it starts
   without placed units. +0xf4: 1 for a computer player (its AI runs). +0x144: starting berries per player (P01: 1000
@@ -35,13 +36,33 @@ Each scenario's entries, in order (C):
 
 ## Text: `P_SCENA`
 
-CP949, English in every scenario (C).
+The converter reads the first two fields as little-endian 32-bit integers. It decodes the NUL-terminated
+text as Windows-1251 when it finds the Russian title label `Название` in the header and uses CP949 for
+the English edition.
 
 | Offset | Content |
 |---|---|
+| 0x0000 | Zero-based act selector within the race (0–11). The requested record supplies the briefing. The selector chooses the map, script and recap. In both editions E09 stores 11 and loads E12 after the briefing. |
+| 0x0004 | Number of slots to consider for result ordering, starting at slot 0 of the active scenario. D01 and D02 use 4, P04 uses 3, D12 uses 2 and the other 44 physical records use 8 in each edition (C). |
 | 0x0008 | Header: "The Primitives Stage 1", `Title : …`, `Objective : …` (continued on the next lines) |
 | 0x0808 | Intro story (hand-wrapped lines, blank lines between paragraphs): its parts, each starting with a `#<n>` line naming a picture; `@` ends it. Every scenario has two, `#0` and `#1`. Before the mission the original shows one screen (`Brief.mnt`): picture 0, the map, with the story, while `<prefix>_S.MP3` is read out; CONTINUE starts the mission (seen in the original, P01). Picture 1 is not shown there |
-| 0x1808 | Ending story, the same way |
+| 0x1808 | Ending story. A picture marker introduces the text. Empty lines before the terminating `@` count toward the scroll distance. |
+
+## Campaign result order
+
+The converter writes `campaign-order.txt` in the generated map directory. The first line gives the
+active scenario's slot count (1–8). Eight lines follow in slot order (0–7), each with three fields
+separated by single spaces: `player startingPoints allianceMask`. The player field holds the internal
+name or `-` for an unnamed slot. The two numbers use decimal notation. Starting points sum the four
+32-bit values at `JW2` offsets 0x15d4, 0x15f4, 0x1654 and 0x1674, each plus four times the slot index.
+The mask comes from `P_PLAYE` at 0x234 plus four times the slot index.
+
+The reader validates all eight slots and ranks the first `count`. Slots with the local player's exact
+alliance mask gain 100,000,000 for a win or lose that amount for a defeat for ordering only.
+For each index `i` in ascending order, the game visits every index `j` from zero and swaps the rows
+if the current ranking score at `i` exceeds the one at `j`. Equal scores can change relative order
+through swaps with other rows. The port drops unnamed rows after sorting. Without valid order data,
+it keeps player order for ties. See [campaign results](../re/OPW-55-campaign-results.md).
 
 ## The scenario script: `P_SCRIP`
 

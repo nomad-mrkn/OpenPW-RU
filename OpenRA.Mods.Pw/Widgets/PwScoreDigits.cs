@@ -13,12 +13,46 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly PwBitmapFont counter;
 		readonly PwBitmapFont total;
 
-		public PwScoreDigits(IReadOnlyFileSystem files, bool english)
+		public bool? EnglishCounters { get; }
+
+		public PwScoreDigits(IReadOnlyFileSystem files, bool? english, string pairedLocale = null)
 		{
-			if (CounterFont.Load(files) is { } small)
+			if (CounterFont.Load(files, pairedLocale) is { } small)
+			{
 				counter = new PwBitmapFont(small);
-			if ((BriefingFont.Load(files, english) ?? BriefingFont.Load(files, !english)) is { } large)
+				EnglishCounters = DetectEnglishCounters(small);
+			}
+
+			var useEnglish = pairedLocale != null ? pairedLocale == "en" : english ?? EnglishCounters ?? false;
+			if ((BriefingFont.Load(files, useEnglish) ?? BriefingFont.Load(files, !useEnglish)) is { } large)
 				total = new PwBitmapFont(large, clipToAdvance: true);
+		}
+
+		// Only English HUD numerals have black shadows. Skirmish maps lack campaign locale metadata.
+		static bool? DetectEnglishCounters(PwBitmapFontData font)
+		{
+			bool? english = null;
+			for (var c = '0'; c <= '9'; c++)
+			{
+				if (font.GlyphIndex(c) is not int index)
+					return null;
+
+				var ink = false;
+				var shadow = false;
+				for (var y = 0; y < font.Height; y++)
+					for (var x = 0; x < font.Width; x++)
+					{
+						ink |= font.IsInk(index, x, y);
+						shadow |= font.IsShadow(index, x, y);
+					}
+
+				if (!ink || (english.HasValue && english.Value != shadow))
+					return null;
+
+				english = shadow;
+			}
+
+			return english;
 		}
 
 		public bool TryDraw(string number, bool isTotal, float x, float y, float scale)

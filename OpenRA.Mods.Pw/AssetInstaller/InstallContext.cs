@@ -23,6 +23,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 	public sealed class InstallContext
 	{
 		public readonly GameFolder Game;
+		public readonly GameFolder RecapSource;
 		public readonly string Output;
 		public readonly string ModFolder;
 		public readonly bool WriteYaml;
@@ -34,9 +35,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		readonly HashSet<string> pending = new(StringComparer.Ordinal);
 		string PendingManifest => Path.Combine(Output, PwContent.ManifestFile + ".pending");
 
-		public InstallContext(GameFolder game, string output, string modFolder, bool writeYaml, bool testMaps = true)
+		public InstallContext(GameFolder game, string output, string modFolder, bool writeYaml, bool testMaps = true, GameFolder recapSource = null)
 		{
 			Game = game;
+			RecapSource = recapSource;
 			Output = Path.GetFullPath(output);
 			ModFolder = Path.GetFullPath(modFolder);
 			WriteYaml = writeYaml;
@@ -53,6 +55,15 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		{
 			TrackWrite(relative);
 			File.WriteAllText(OutputPath(relative), text.Replace("\r\n", "\n"));
+		}
+
+		// Only retire files inventoried by an earlier install, including interrupted installs.
+		internal void RemoveGenerated(string relative)
+		{
+			if (pending.Contains(relative))
+				File.Delete(OutputPath(relative));
+
+			Written.Remove(relative);
 		}
 
 		void TrackWrite(string relative)

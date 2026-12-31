@@ -23,9 +23,16 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		const int Height = 18;
 		const int FontBytes = PwBitmapFontData.GlyphCount * (1 + Width * Height);
 
-		public static bool Export(InstallContext context, bool russian)
+		internal static void RemoveGenerated(InstallContext context, bool russian)
 		{
-			var archive = context.Game.Archive("Jw2_01.trc");
+			var face = russian ? RussianFace : EnglishFace;
+			context.RemoveGenerated(face + ".fnt");
+			context.RemoveGenerated(face + ".pnt");
+		}
+
+		public static bool Export(InstallContext context, bool russian, GameFolder source = null)
+		{
+			var archive = (source ?? context.Game).Archive("Jw2_01.trc");
 			if (!archive.Contains(FontMember) || !archive.Contains(PaletteMember))
 				return false;
 

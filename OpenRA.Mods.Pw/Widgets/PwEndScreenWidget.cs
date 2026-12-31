@@ -14,7 +14,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using OpenRA.Graphics;
-using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.Common.Widgets.Logic;
 using OpenRA.Mods.Pw.ServerTraits;
@@ -36,8 +35,9 @@ namespace OpenRA.Mods.Pw.Widgets
 		const int PictureHeight = 832;
 		const int FadeMilliseconds = 600;
 
-		// Clicks this soon after it appears don't close it (a click meant for the battle).
-		const int IgnoreInputMilliseconds = 800;
+		const int SkirmishInputDelay = 800;
+		const int RecapPollMilliseconds = 80;
+		const int ShortcutFeedbackMilliseconds = 200;
 
 		static readonly Rectangle Panel = new(1010 - 213, 416 - 106, 426, 212);
 
@@ -49,15 +49,18 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly string elapsed;
 		readonly string next;
 		long shownAt;
+		long? shortcutPressedAt;
 		bool closed;
 		readonly bool campaign;
 		readonly bool nativeLabels;
 		readonly bool quitOnClose;
 		readonly (string Name, Sprite Race, long[] Values)[] scores;
+		readonly Dictionary<int, string> raceLabels = [];
 		readonly long[] columnMaxima;
 		readonly string[] headings;
 		readonly string result;
 		readonly Sheet resultSheet;
+		readonly Sheet scoreButtonSheet;
 		readonly PwScoreDigits digits;
 		readonly Sprite background;
 		readonly Sprite title;
@@ -90,20 +93,47 @@ namespace OpenRA.Mods.Pw.Widgets
 					.Select(key => FluentProvider.GetMessage("pw-score-" + key)).ToArray();
 				var files = Game.ModData.DefaultFileSystem;
 				var briefing = world.WorldActor.Info.TraitInfoOrDefault<PwBriefingInfo>();
-				var english = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale == "en";
+				var locale = ((PwFileSystemLoader)Game.ModData.FileSystemLoader).UiLocale;
+				var english = locale == "en";
 				nativeLabels = briefing is { UseBitmapFont: true } ? briefing.EnglishBitmapFont == english : english;
 				var outcome = world.LocalPlayer.WinState == WinState.Won ? "win" : "def";
+				var labelTop = 600;
+				Sprite Label(int x, int y, int width, int height) =>
+					new(outcomeSheet ?? resultSheet, new Rectangle(x, labelTop + y, width, height), TextureChannel.RGBA);
 				if (files.TryOpen($"content|chrome/result-{world.LocalPlayer.Faction.InternalName}-{outcome}.png", out var stream))
 				{
 					using (stream)
 						resultSheet = new Sheet(SheetType.BGRA, stream);
 					background = Region(0, 0, 800, 600);
-					digits = new PwScoreDigits(files, briefing?.EnglishBitmapFont ?? english);
+					// The paired sheet contains two 128-pixel label strips and the outcome plaque below them.
+					if ((!campaign || !nativeLabels) && files.TryOpen($"content|chrome/result-labels-{locale}.png", out var labels))
+					{
+						using (labels)
+							outcomeSheet = new Sheet(SheetType.BGRA, labels);
+						labelTop = outcome == "win" ? 0 : 128;
+						nativeLabels = true;
+					}
+
+					digits = new PwScoreDigits(files, campaign ? briefing?.EnglishBitmapFont : null, outcomeSheet == null ? null : locale);
+					if (!campaign && outcomeSheet == null)
+						nativeLabels = digits.EnglishCounters == english;
+
 					if (nativeLabels)
 					{
-						title = Region(0, 600, 800, 64);
-						captions = Region(0, 664, 800, 16);
-						button = ChromeProvider.GetImage("briefing", "continue");
+						title = Label(0, 0, 800, 64);
+						captions = Label(0, 64, 800, 16);
+						if (outcomeSheet != null)
+							button = new Sprite(outcomeSheet, new Rectangle(512, 256, 130, 36), TextureChannel.RGBA);
+						else if (files.TryOpen("content|chrome/result-continue.png", out var image)
+							|| files.TryOpen("content|chrome/briefing.png", out image))
+						{
+							// Keep the same nearest-neighbour sampling as the paired sheet and the rest of the table.
+							using (image)
+								scoreButtonSheet = new Sheet(SheetType.BGRA, image);
+							button = new Sprite(scoreButtonSheet, new Rectangle(0, 0, 130, 36), TextureChannel.RGBA);
+						}
+						else
+							button = ChromeProvider.GetImage("briefing", "continue");
 					}
 				}
 
@@ -111,24 +141,20 @@ namespace OpenRA.Mods.Pw.Widgets
 				var rows = new List<(string Name, Sprite Race, long[] Values)>();
 				columnMaxima = new long[headings.Length - 1];
 				// Campaign opponents occupy fixed, non-playable slots.
-				foreach (var p in world.Players.Where(p => !p.NonCombatant && (campaign || p.PlayerReference.Playable))
-					.OrderByDescending(p => p.PlayerActor.Trait<PwMatchStatistics>().Ranking(world.LocalPlayer)))
+				foreach (var (p, values) in PwMatchStatistics.ResultRows(world, campaign))
 				{
-					var stats = p.PlayerActor.Trait<PlayerStatistics>();
-					var match = p.PlayerActor.Trait<PwMatchStatistics>();
-					long[] values = [match.Produced, stats.UnitsKilled + match.WildlifeKilled, stats.UnitsDead,
-						match.Built, stats.BuildingsDead - match.UnfinishedBuildingsLost,
-						stats.BuildingsKilled + match.WildBuildingsDestroyed, match.Berries, match.Total];
-
 					// Pw.exe 0x412b39 scales the bars before 0x413270 skips rows with no units.
 					for (var i = 0; i < columnMaxima.Length; i++)
 						columnMaxima[i] = Math.Max(columnMaxima[i], values[i]);
-					if (campaign && match.Produced == 0)
+					if (campaign && values[0] == 0)
 						continue;
 
 					var race = p.Faction.InternalName switch { "primitive" => "pri", "tyrano" => "tyr", var r => r };
 					var index = race switch { "pri" => 0, "elf" => 1, "tyr" => 2, "demon" => 3, _ => -1 };
-					var icon = index < 0 ? null : atlas?.GetImage(race) ?? Region(128 * index, 700, 108, 24);
+					var icon = index < 0 ? null : atlas?.GetImage(race) ?? Label(128 * index, 100, 108, 24);
+					if (!nativeLabels && index >= 0)
+						raceLabels.Add(rows.Count, FluentProvider.GetMessage("button-campaign-" + p.Faction.InternalName));
+
 					rows.Add((p.ResolvedPlayerName, icon, values));
 				}
 
@@ -150,6 +176,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			RestorePlayerUi?.Invoke();
 			outcomeSheet?.Dispose();
 			digits?.Dispose();
+			scoreButtonSheet?.Dispose();
 			resultSheet?.Dispose();
 			base.Removed();
 		}
@@ -171,6 +198,12 @@ namespace OpenRA.Mods.Pw.Widgets
 			FitWindow();
 			if (!HasKeyboardFocus)
 				TakeKeyboardFocus();
+
+			if (shortcutPressedAt is long pressed && Game.RunTime - pressed > ShortcutFeedbackMilliseconds)
+			{
+				shortcutPressedAt = null;
+				Advance(true);
+			}
 		}
 
 		public override void Draw()
@@ -265,7 +298,12 @@ namespace OpenRA.Mods.Pw.Widgets
 				if (!campaign || name == world.LocalPlayer.ResolvedPlayerName)
 					body.DrawTextWithContrast(WidgetUtils.TruncateText(name, (int)(140 * scale), body),
 						new Vector2(left, top + (y - 17) * scale), Color.White, Color.Black, 1);
-				if (race != null)
+				if (raceLabels.TryGetValue(row, out var label))
+				{
+					var face = PwScoreFonts.Button(Game.Renderer.Fonts, label, scale);
+					DrawCentred(face, label, left + 67 * scale, top + (y + 10) * scale, Color.Lime);
+				}
+				else if (race != null)
 					Image(race, 10, y);
 
 				for (var i = 0; i < columns.Length; i++)
@@ -336,7 +374,9 @@ namespace OpenRA.Mods.Pw.Widgets
 				var y = header + 19 + row * step;
 				WidgetUtils.FillRectWithColor(new Rectangle(left, y, width, step - 2), ink);
 				DrawCentred(body, WidgetUtils.TruncateText(name, playerWidth - 10, body), left + playerWidth / 2, y + step / 4, Color.White);
-				if (race != null)
+				if (raceLabels.TryGetValue(row, out var label))
+					DrawCentred(body, WidgetUtils.TruncateText(label, playerWidth - 10, body), left + playerWidth / 2, y + step * 3 / 4, gold);
+				else if (race != null)
 				{
 					var s = Math.Min((playerWidth - 14) / race.Size.X, (step / 2f - 4) / race.Size.Y);
 					Game.Renderer.RgbaSpriteRenderer.DrawSprite(race, new Vector3(left + (playerWidth - race.Size.X * s) / 2, y + step / 2, 0), s);
@@ -364,11 +404,11 @@ namespace OpenRA.Mods.Pw.Widgets
 			font.DrawTextWithContrast(text, new Vector2(centreX - measure.X / 2f, centreY - measure.Y / 2f), color, Color.Black, 2);
 		}
 
-		bool Ready => Game.RunTime - shownAt >= IgnoreInputMilliseconds;
+		bool Ready => Game.RunTime - shownAt >= (campaign ? phase == Phase.Story ? RecapPollMilliseconds : 0 : SkirmishInputDelay);
 
 		public override bool HandleMouseInput(MouseInput mi)
 		{
-			if (closed)
+			if (closed || shortcutPressedAt != null)
 				return true;
 
 			// Everything under it is out of reach while it shows.
@@ -400,11 +440,22 @@ namespace OpenRA.Mods.Pw.Widgets
 
 		public override bool HandleKeyPress(KeyInput e)
 		{
-			if (e.Key is not (Keycode.ESCAPE or Keycode.RETURN or Keycode.SPACE))
+			if (e.Key is not (Keycode.ESCAPE or Keycode.RETURN or Keycode.SPACE) && !(campaign && e.Key == Keycode.C))
 				return false;
 
-			if (e.Event == KeyInputEvent.Down && !e.IsRepeat && Ready && !closed)
-				Advance(e.Key != Keycode.ESCAPE);
+			if (e.Event == KeyInputEvent.Down && !e.IsRepeat && Ready && !closed && shortcutPressedAt == null)
+			{
+				// Stock holds the pressed Continue image on a bound shortcut, never on Escape or the score table.
+				if (phase != Phase.Scores && e.Key is Keycode.RETURN or Keycode.C)
+				{
+					if (HasMouseFocus)
+						YieldMouseFocus(default);
+
+					shortcutPressedAt = Game.RunTime;
+				}
+				else
+					Advance(e.Key != Keycode.ESCAPE);
+			}
 
 			return true;
 		}

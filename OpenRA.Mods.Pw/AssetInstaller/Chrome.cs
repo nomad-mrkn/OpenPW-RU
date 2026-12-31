@@ -160,13 +160,35 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			ExportResults(c);
 		}
 
+		static void DrawResultFrame(byte[] rgba, int stride, int left, int top, ChrFile.Frame frame,
+			byte[] palette, int paletteOffset = 0, bool opaque = false, byte shadowAlpha = 150)
+		{
+			if (left + frame.Width > stride || top + frame.Height > rgba.Length / (4 * stride))
+				throw new InvalidOperationException("Outcome art exceeds its sheet.");
+
+			for (var i = 0; i < frame.Pixels.Length; i++)
+			{
+				var index = frame.Pixels[i];
+				if (!opaque && index == 0)
+					continue;
+
+				var o = 4 * ((top + i / frame.Width) * stride + left + i % frame.Width);
+				var color = paletteOffset + 4 * index;
+				if (!opaque && palette[color] == 255 && palette[color + 1] == 0 && palette[color + 2] == 255)
+				{
+					rgba[o + 3] = shadowAlpha;
+					continue;
+				}
+
+				Array.Copy(palette, color, rgba, o, 3);
+				rgba[o + 3] = 255;
+			}
+		}
+
 		// Result_bg, Win, Defeat and the two Continue states for the battlefield and the recap.
 		// These slots share Outcome.pnt. Result_cont and Outcome_cont have duplicate names.
-		static void ExportCampaignOutcome(InstallContext c, TrcArchive archive, byte[] palette)
+		static void DrawCampaignOutcome(TrcArchive archive, byte[] palette, byte[] rgba, int stride, int y)
 		{
-			const int Width = 512;
-			const int Height = 256;
-			var rgba = new byte[4 * Width * Height];
 			void Place(int entry, int left, int top, int width, int height)
 			{
 				var at = 0;
@@ -174,22 +196,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				if (frame.Width != width || frame.Height != height)
 					throw new InvalidOperationException($"Jw2_02.trc member {entry}: expected a {width}x{height} outcome frame");
 
-				for (var i = 0; i < frame.Pixels.Length; i++)
-				{
-					var index = frame.Pixels[i];
-					if (index == 0)
-						continue;
-
-					var o = 4 * ((top + i / width) * Width + left + i % width);
-					if (palette[4 * index] == 255 && palette[4 * index + 1] == 0 && palette[4 * index + 2] == 255)
-					{
-						rgba[o + 3] = 150;
-						continue;
-					}
-
-					Array.Copy(palette, 4 * index, rgba, o, 3);
-					rgba[o + 3] = 255;
-				}
+				DrawResultFrame(rgba, stride, left, y + top, frame, palette);
 			}
 
 			Place(53, 0, 0, 293, 175);
@@ -199,7 +206,72 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			Place(57, 300, 36, 128, 33);
 			Place(76, 0, 212, 103, 35);
 			Place(77, 104, 212, 103, 35);
-			c.WriteFile("chrome/campaign-outcome.png", new Png(rgba, SpriteFrameType.Rgba32, Width, Height).Save());
+		}
+
+		static void DrawResultLabels(TrcArchive archive, byte[] palette, byte[] rgba, int y, bool defeated)
+		{
+			void Place(int entry, int left, int top)
+			{
+				var at = 0;
+				var frame = ChrFile.ReadFrame(archive.Read(entry), ref at);
+				if (left + frame.Width > 800 || top + frame.Height > 128)
+					throw new InvalidOperationException("Result caption exceeds its region.");
+
+				// Scoreboard shadows halve the underlying RGB565 channels.
+				DrawResultFrame(rgba, 1024, left, y + top, frame, palette, shadowAlpha: 128);
+			}
+
+			Place(defeated ? 57 : 56, 0, 0);
+			Place(64, 150, 40);
+			Place(65, 305, 40);
+			Place(66, 500, 40);
+			Place(75, 610, 40);
+			var columns = new[] { 150, 210, 255, 305, 355, 405, 510 };
+			for (var i = 0; i < columns.Length; i++)
+				Place(67 + i, columns[i], 64);
+			for (var i = 0; i < 4; i++)
+				Place(60 + i, 128 * i, 100);
+		}
+
+		// The editions share the eight full-screen backgrounds. Only the captions,
+		// panel and Continue button need a second copy when the UI language changes.
+		static void ExportPairedResults(InstallContext c)
+		{
+			var locale = c.RecapSource == null ? null : Campaign.SourceLocale(c.RecapSource);
+			if (locale != null && locale == Campaign.SourceLocale(c.Game))
+				locale = null;
+
+			CounterFont.ExportPaired(c, locale);
+			foreach (var language in new[] { "en", "ru" })
+				if (language != locale)
+					c.RemoveGenerated($"chrome/result-labels-{language}.png");
+
+			if (locale == null)
+				return;
+
+			var archive = c.RecapSource.Archive("Jw2_02.trc");
+			var palette = archive.Read(52);
+			var rgba = new byte[4 * 1024 * 512];
+			DrawResultLabels(archive, palette, rgba, 0, false);
+			DrawResultLabels(archive, palette, rgba, 128, true);
+			DrawCampaignOutcome(archive, palette, rgba, 1024, 256);
+
+			DrawResultButton(archive, rgba, 1024, 512, 256);
+			c.WriteFile($"chrome/result-labels-{locale}.png", new Png(rgba, SpriteFrameType.Rgba32, 1024, 512).Save());
+		}
+
+		static void DrawResultButton(TrcArchive archive, byte[] rgba, int stride, int x, int y)
+		{
+			// The Russian result and briefing buttons use different edge pixels.
+			var name = archive.Contains("Continue.mnt") ? "Continue.mnt" : "Brief.mnt";
+			var data = archive.Read(name);
+			var blocks = MenuBlocks(data);
+			var at = blocks.First(b => b.Type == 2).At;
+			var button = ChrFile.ReadFrame(data, ref at);
+			if (button.Width != 130 || button.Height != 36)
+				throw new InvalidOperationException($"{name}: expected a 130x36 Continue button");
+
+			DrawResultFrame(rgba, stride, x, y, button, data, blocks.First(b => b.Type == 1).At, opaque: true);
 		}
 
 		// The play screen is 800 x 600. Keep the outcome labels and race names below
@@ -208,7 +280,13 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 		{
 			var archive = c.Game.Archive("Jw2_02.trc");
 			var palette = archive.Read(52);
-			ExportCampaignOutcome(c, archive, palette);
+			var panel = new byte[4 * 512 * 256];
+			DrawCampaignOutcome(archive, palette, panel, 512, 0);
+			c.WriteFile("chrome/campaign-outcome.png", new Png(panel, SpriteFrameType.Rgba32, 512, 256).Save());
+			var button = new byte[4 * 256 * 64];
+			DrawResultButton(archive, button, 256, 0, 0);
+			c.WriteFile("chrome/result-continue.png", new Png(button, SpriteFrameType.Rgba32, 256, 64).Save());
+			ExportPairedResults(c);
 			foreach (var race in Races)
 			foreach (var outcome in new[] { "def", "win" })
 			{
@@ -223,48 +301,14 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 				const int Size = 1024;
 				var rgba = new byte[Size * Size * 4];
-				void Pixel(int x, int y, byte[] p, int index)
+				for (var i = 0; i < screen.Length; i++)
 				{
-					var at = (Size * y + x) * 4;
-					Array.Copy(p, index * 4, rgba, at, 3);
+					var at = (Size * (i / 800) + i % 800) * 4;
+					Array.Copy(colors, screen[i] * 4, rgba, at, 3);
 					rgba[at + 3] = 255;
 				}
 
-				for (var i = 0; i < screen.Length; i++)
-					Pixel(i % 800, i / 800, colors, screen[i]);
-
-				void Place(int entry, int left, int top)
-				{
-					var at = 0;
-					var frame = ChrFile.ReadFrame(archive.Read(entry), ref at);
-					if (left + frame.Width > Size || top + frame.Height > Size)
-						throw new InvalidOperationException("Outcome art exceeds its sheet.");
-
-					for (var i = 0; i < frame.Pixels.Length; i++)
-					{
-						var index = frame.Pixels[i];
-						if (index == 0)
-							continue;
-
-						var x = left + i % frame.Width;
-						var y = top + i / frame.Width;
-						if (palette[4 * index] == 255 && palette[4 * index + 1] == 0 && palette[4 * index + 2] == 255)
-							rgba[4 * (y * Size + x) + 3] = 150;
-						else
-							Pixel(x, y, palette, index);
-					}
-				}
-
-				Place(outcome == "def" ? 57 : 56, 0, 600);
-				Place(64, 150, 640);
-				Place(65, 305, 640);
-				Place(66, 500, 640);
-				Place(75, 610, 640);
-				var columns = new[] { 150, 210, 255, 305, 355, 405, 510 };
-				for (var i = 0; i < columns.Length; i++)
-					Place(67 + i, columns[i], 664);
-				for (var i = 0; i < 4; i++)
-					Place(60 + i, 128 * i, 700);
+				DrawResultLabels(archive, palette, rgba, 600, outcome == "def");
 
 				c.WriteFile($"chrome/result-{race}-{outcome}.png", new Png(rgba, SpriteFrameType.Rgba32, Size, Size).Save());
 			}
@@ -364,18 +408,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			for (var f = 0; f < frames.Length; f++)
 			{
 				var frame = frames[f];
-				for (var y = 0; y < frame.Height; y++)
-				{
-					for (var x = 0; x < frame.Width; x++)
-					{
-						var index = frame.Pixels[y * frame.Width + x];
-						var o = 4 * (y * width + left + x);
-						rgba[o] = data[palette + 4 * index];
-						rgba[o + 1] = data[palette + 4 * index + 1];
-						rgba[o + 2] = data[palette + 4 * index + 2];
-						rgba[o + 3] = 255;
-					}
-				}
+				DrawResultFrame(rgba, width, left, 0, frame, data, palette, opaque: true);
 
 				yaml.Append(CultureInfo.InvariantCulture, $"\t\t{(f == 0 ? "continue" : "continue-hover")}: {left}, 0, {frame.Width}, {frame.Height}\n");
 				left += frame.Width + 1;

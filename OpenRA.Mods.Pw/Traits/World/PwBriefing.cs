@@ -29,6 +29,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("The lines at the top: the stage, title and objective (\\n between lines).")]
 		public readonly string Header = "";
 
+		[Desc("One-based stage loaded after this briefing, or zero to use the requested mission number.")]
+		public readonly int ActiveStage = 0;
+
 		[Desc("Use the installed campaign's bitmap font when available.")]
 		public readonly bool UseBitmapFont = false;
 

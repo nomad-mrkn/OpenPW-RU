@@ -35,6 +35,7 @@ tools/patches/openra-save-timing.patch eol=lf whitespace=-blank-at-eol,-space-be
 tools/patches/openra-convoy-wait.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-campaign-menu.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-campaign-menu-aliases.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-campaign-menu-active-stage.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-local-campaign-ack-drain.patch eol=lf whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
 tools/patches/openra-record-solo-orders.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-record-solo-checksums.patch eol=lf whitespace=-blank-at-eol,-space-before-tab

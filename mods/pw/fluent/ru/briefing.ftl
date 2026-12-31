@@ -496,7 +496,9 @@ pw-briefing-elf-09 =
     Название: { pw-briefing-elf-09-title }
     Цель: { pw-briefing-elf-09-objective }
     .map-id = 2064535a9b238fa7cb07553f0d7ac28ce531acb3
-    .alternate-map-ids = 0e32edbc9f009eeb910cbe108eb603edc5ec7f49 b5d2947c2e82a25d371bb1e212c2209a6ff2b914
+    .alternate-map-ids = 0e32edbc9f009eeb910cbe108eb603edc5ec7f49 b5d2947c2e82a25d371bb1e212c2209a6ff2b914 31164272878de321536f716eaa7c62d9b513ca95
+    .active-objective-12 = { pw-briefing-elf-12-objective }
+    .active-objective-12-sha256 = e4965613fc3493d06becbb5400d10ab61e9ecc1720700e6d4ba573e9b29fd9e6
     .legacy-map-id = b917980d65eb8924487ef8476a873ca3ed074f3d
     .flat-map-id = 6e6bc60eaf2b2ded1c73e946520c0dcc6b2c2114
     .flat-story-sha256 = 2c42f0dce3b88fdb127baea9c2f3a952b8e86c50c553565f78fe246506668ba0

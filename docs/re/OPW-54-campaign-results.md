@@ -1,5 +1,9 @@
 # OPW-54 campaign endings and statistics
 
+For the subsequent corrections to routing, input, recap rendering and score
+accounting, see [OPW-55](OPW-55-campaign-results.md). This report records the
+earlier build.
+
 On 2026-12-31 we compared the local English and Russian editions with OpenPW on
 `candidate-075`. This work follows [the INC-033 checks at OPW-49](OPW-49-integration.md#mission-results-and-inc-033).
 The earlier port went from a battle message to the table and opened the options

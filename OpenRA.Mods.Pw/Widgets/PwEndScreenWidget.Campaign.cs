@@ -40,12 +40,17 @@ namespace OpenRA.Mods.Pw.Widgets
 
 			var won = world.LocalPlayer.WinState == WinState.Won;
 			var files = Game.ModData.DefaultFileSystem;
-			if (files.TryOpen("content|chrome/campaign-outcome.png", out var stream))
+			var plaqueTop = outcomeSheet == null ? 0 : 256;
+			if (outcomeSheet == null && files.TryOpen("content|chrome/campaign-outcome.png", out var stream))
 			{
 				using (stream)
 					outcomeSheet = new Sheet(SheetType.BGRA, stream);
+			}
+
+			if (outcomeSheet != null)
+			{
 				Sprite Cut(int x, int y, int width, int height) =>
-					new(outcomeSheet, new Rectangle(x, y, width, height), TextureChannel.RGBA);
+					new(outcomeSheet, new Rectangle(x, plaqueTop + y, width, height), TextureChannel.RGBA);
 				plaque = Cut(0, 0, 293, 175);
 				if (nativeLabels)
 				{
@@ -164,7 +169,8 @@ namespace OpenRA.Mods.Pw.Widgets
 			var x = story ? 354 : 348;
 			var y = story ? 550 : 333;
 			continueButton = Box(x, y, 103, 35);
-			var image = story ? HasMouseFocus ? recapPressed : recapButton : HasMouseFocus ? outcomePressed : outcomeButton;
+			var pressed = HasMouseFocus || shortcutPressedAt != null;
+			var image = story ? pressed ? recapPressed : recapButton : pressed ? outcomePressed : outcomeButton;
 			if (image != null)
 				Image(image, x, y);
 			else
