@@ -184,21 +184,38 @@ def test_portable_archive_excludes_local_content(portable, tmp_path):
         })
 
 
+def check_campaign_text(campaign, edition):
+    yaml = (campaign / "map.yaml").read_text(encoding="utf-8")
+    messages = (campaign / "map.ftl").read_text(encoding="utf-8")
+    script = (campaign / "mission.lua").read_text(encoding="ascii")
+    assert "FluentMessages: map.ftl\n" in yaml
+    assert "Briefing: pw-campaign-briefing\n" in yaml
+    assert "Mission = {" in script
+    assert 'Objective = "objective"' in script and 'Ending = "ending"' in script
+
+    # The Lua script references Fluent keys. Check each localized value separately.
+    title = re.search(r"^Title: (.+)$", yaml, re.MULTILINE)
+    assert title, campaign
+    values = {"title": title[1]}
+    for key in ("pw-campaign-briefing", "objective", "ending"):
+        message = re.search(rf"^{key} =\n    (.+)$", messages, re.MULTILINE)
+        assert message, (campaign, key)
+        values[key] = message[1]
+    for key, value in values.items():
+        assert re.search(r"[a-zA-Z\u0400-\u04ff]", value), (campaign, key)
+        assert bool(re.search(r"[\u0400-\u04ff]", value)) == (edition == "RU"), (campaign, key, edition)
+
+
 def check_maps(content, edition):
     maps = content / "maps"
     checked = []
     for number in range(1, 13):
         campaign = maps / f"primitive-{number:02}"
-        for name in ("map.yaml", "map.bin", "terrain.bin", "mission.lua", "intro.mp3", "outro.mp3"):
+        for name in ("map.yaml", "map.ftl", "map.bin", "terrain.bin", "mission.lua", "intro.mp3", "outro.mp3"):
             path = campaign / name
             assert path.stat().st_size > 0, path
             checked.append(path)
-    first = maps / "primitive-01"
-    for filename in ("map.yaml", "mission.lua"):
-        text = (first / filename).read_text(encoding="utf-8")
-        assert bool(re.search(r"[\u0400-\u04ff]", text)) == (edition == "RU")
-    assert "Briefing: " in (first / "map.yaml").read_text(encoding="utf-8")
-    assert "Mission = {" in (first / "mission.lua").read_text(encoding="utf-8")
+        check_campaign_text(campaign, edition)
 
     library = (ROOT / "mods/pw/maps/economy-test/testlib.lua").read_bytes()
     for name, base in TEST_MAPS.items():
