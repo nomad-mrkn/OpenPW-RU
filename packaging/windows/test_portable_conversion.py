@@ -57,7 +57,8 @@ def portable():
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows portable updater")
-def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path):
+@pytest.mark.parametrize("suffix", ["", "\\", "/"], ids=["plain", "backslash", "slash"])
+def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path, suffix):
     destination = tmp_path / "portable"
     support = destination / "game/Support"
     uid = "0123456789abcdef0123456789abcdef"
@@ -67,6 +68,9 @@ def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path):
         f"pw-campaign.yaml.{uid}.tmp",
         f"pw-campaign.yaml.{uid}.pending.tmp",
         f"pw-campaign.yaml.{uid}.pending.{uid}.tmp",
+        "Logs/debug.log",
+        "Replays/test.orarep",
+        "ModMetadata/test.yaml",
     ]
     kept = ["settings.yaml", "Content/pw/install-manifest.txt", "Content/pw/pw-campaign.yaml"]
     for name in local + kept:
@@ -84,13 +88,14 @@ def test_update_pack_preserves_local_progress_without_exporting_it(tmp_path):
 
     subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-         str(ROOT / "packaging/windows/update-portable.ps1"), "-Destination", str(destination),
+         str(ROOT / "packaging/windows/update-portable.ps1"), "-Destination", str(destination) + suffix,
          "-Zip", str(release), "-Tag", "test", "-Content", str(tmp_path / "unused"), "-SkipContent", "-Pack"],
         env={**os.environ, "TEMP": str(tmp_path), "TMP": str(tmp_path)}, cwd=tmp_path, check=True, timeout=60,
     )
     for name in local + kept:
         assert (support / name).read_bytes() == name.encode()
     with ZipFile(tmp_path / "portable-test.zip") as archive:
+        assert "OpenPW/game/OpenPW.exe" in archive.namelist()
         prefix = ARCHIVE_GAME + "Support/"
         assert {name.removeprefix(prefix) for name in archive.namelist() if name.startswith(prefix)} == set(kept)
 

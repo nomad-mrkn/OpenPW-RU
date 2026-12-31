@@ -140,12 +140,13 @@ if ($Pack) {
 	$archive = Join-Path (Split-Path $Destination) "$(Split-Path -Leaf $Destination)-$Tag.zip"
 	Step "Packing $archive"
 	if (Test-Path $archive) { Remove-Item $archive }
-	# Entries written one by one, with forward slashes (see package-windows.ps1); without the folder's logs and replays.
+	# GetFullPath retains a trailing separator. Strip exactly one directory prefix before filtering private files.
+	$prefixLength = $Destination.TrimEnd('\').Length + 1
 	Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 	$zipFile = [IO.Compression.ZipFile]::Open($archive, [IO.Compression.ZipArchiveMode]::Create)
 	try {
-		foreach ($file in Get-ChildItem -Recurse -File $Destination) {
-			$name = $file.FullName.Substring($Destination.Length + 1).Replace('\', '/')
+		foreach ($file in Get-ChildItem -LiteralPath $Destination -Recurse -File) {
+			$name = $file.FullName.Substring($prefixLength).Replace('\', '/')
 			if ($name -match '^game/Support/(Logs|Replays|ModMetadata)/') { continue }
 			if ($name -match '^game/Support/pw-campaign\.yaml(?:\.(?:[^/]+\.)?(?:pending|tmp))?$') { continue }
 			[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipFile, $file.FullName, "OpenPW/$name",
