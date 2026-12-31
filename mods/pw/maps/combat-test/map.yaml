@@ -62,6 +62,12 @@ Players:
 		Enemies: Melee
 
 Actors:
+	OffsetEgg: tyrano-eggthrower
+		Owner: MeleeFoe
+		Location: 44,24
+		Stance: HoldFire
+		PwStats:
+			Pixel: 31,29
 	PlacedPowerMan: primitive-powerman
 		Owner: Neutral
 		Location: 85,85

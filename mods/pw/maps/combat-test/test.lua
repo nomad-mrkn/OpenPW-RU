@@ -252,6 +252,13 @@ do
 
             -- Target minus source in pixels. Double Powerman's bounds, then subtract
             -- Buildman's opposite edges: [-20 - 13, 32 + 7] on X and [-24 - 14, 24 + 2] on Y.
+            local function CheckContact(origin, position, label)
+                local dx = (position.X - origin.X) / 32
+                local dy = (position.Y - origin.Y) / 32
+                Check(dx >= -33 and dx <= 39 and dy >= -38 and dy <= 26 and dx * dx + dy * dy <= 48 * 48,
+                    label .. " within contact (gap " .. dx .. "," .. dy .. " px)")
+            end
+
             -- The attacker sees the target's position from the previous world tick.
             local function Pursue(x, delay, prepared, route)
                 local source = Actor.Create(power, true, { Owner = melee, Location = At(x, 49) })
@@ -267,10 +274,7 @@ do
                     local active = PwTest.IsReloading(source)
                     if active and not reloading then
                         starts = starts + 1
-                        local dx = (previous.X - source.CenterPosition.X) / 32
-                        local dy = (previous.Y - source.CenterPosition.Y) / 32
-                        Check(dx >= -33 and dx <= 39 and dy >= -38 and dy <= 26,
-                            label .. " starts swing " .. starts .. " within contact (gap " .. dx .. "," .. dy .. " px)")
+                        CheckContact(source.CenterPosition, previous, label .. " starts swing " .. starts)
                         if starts == 2 and (route == "detour" or route == "reopen") then
                             Check(source.Location == At(x, 51), label .. " reaches the only free approach from the south")
                         end
@@ -291,13 +295,26 @@ do
                         Check((gap > 26) == prepared, label .. (prepared and " lands the prepared hit beyond contact" or " closes before hitting"))
                     end
                 end)
-                if route == "auto" then
-                    -- No explicit attack. The Powerman must find the worker after its move.
+                local indirect = route == "auto" or route == "attackMove"
+                if indirect then
+                    if route == "attackMove" then
+                        Later(18, function()
+                            source.Stance = "AttackAnything"
+                            PwTest.AttackMove(source, At(x, 52))
+                        end)
+                        -- A cancelled stride can resume at the slower cell-move
+                        -- speed. Wait for both steps to finish before reissuing.
+                        Later(56, function()
+                            Check(source.Location == At(x, 47) and source.IsIdle, label .. " accepts a move away during attack-move")
+                            source.Stance = "AttackAnything"
+                            PwTest.AttackMove(source, At(x, 52))
+                        end)
+                    end
                     Later(35, function()
                         PwTest.MoveOrder(source, At(x, 47))
-                        source.Stance = "AttackAnything"
+                        source.Stance = route == "auto" and "AttackAnything" or "HoldFire"
                     end)
-                    Later(62, function()
+                    Later(route == "attackMove" and 80 or 62, function()
                         Check(source.Location == At(x, 49) and target.CenterPosition.Y == Map.CenterOfCell(At(x, 50)).Y + 15 * 32,
                             label .. " returns to the blocked approach on its own")
                         Check(starts == 0 and hits == 0, label .. " cannot start an automatic attack through the blockers")
@@ -310,7 +327,7 @@ do
                 if route == "reopen" or route == "blocked" then
                     Later(12, function() source.Stance = "AttackAnything" end)
                 end
-                if route == "auto" then
+                if indirect then
                     WaitFor(label .. " attacks after the southwest exit opens", 144, function()
                         return hits == 1 and starts == 1 and source.Location.Y == 51
                     end)
@@ -343,14 +360,16 @@ do
             end
             local function Corner(x, route)
                 local rear = Block(x, 51)
-                Pursue(x, 3, route ~= "auto", route)
+                Pursue(x, 3, route ~= "auto" and route ~= "attackMove", route)
                 if route == "side" then return end
                 if route == "detour" then Later(7, function() rear.Destroy() end) end
                 if route == "reopen" then Later(48, function() rear.Destroy() end) end
                 Later(8, function()
                     for y = 49, 51 do
                         local west = Block(x - 1, y)
-                        if route == "auto" and y == 51 then Later(55, function() west.Destroy() end) end
+                        if (route == "auto" or route == "attackMove") and y == 51 then
+                            Later(route == "attackMove" and 73 or 55, function() west.Destroy() end)
+                        end
                         Block(x + 1, y)
                     end
                 end)
@@ -360,6 +379,7 @@ do
             Corner(48, "detour")
             Corner(54, "blocked")
             Corner(72, "auto")
+            Corner(84, "attackMove")
 
             -- The closer worker is six pixels outside contact. The other is
             -- farther from the attacker's center but within both CHR bounds.
@@ -397,6 +417,171 @@ do
             Stationary(64, "Defend")
             Stationary(72, "PwHold")
             Stationary(80, "ReturnFire")
+
+            -- The side cell is one pixel too far from the worker. The shield
+            -- bearer must finish the detour even if it crosses contact en route.
+            local function ShieldAttack(x, y, force)
+                local source = Actor.Create("primitive-powerman-shield-of-peace", true, { Owner = melee, Location = At(x, y) })
+                local target = Actor.Create(builder, true, { Owner = foe, Location = At(x, y + 1) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    if force then
+                        PwTest.AttackAt(source, target, target.CenterPosition)
+                    else
+                        PwTest.OrderOn(source, "Attack", target)
+                    end
+                    WaitFor("shield bearer completes the approach in column " .. x, 80, function()
+                        return target.Health < target.MaxHealth
+                    end, function(ok)
+                        if ok then
+                            Check(source.Location == At(x, y + 2) and target.Health == target.MaxHealth - 25,
+                                "shield bearer hits from the far side in column " .. x)
+                        end
+                    end)
+                end)
+            end
+            ShieldAttack(12, 23, false)
+            ShieldAttack(44, 35, true)
+
+            -- The western cell is inside the attack rectangle, but its center
+            -- is (47, 13) pixels from the Eggthrower, beyond a 48 px weapon.
+            local shield = Actor.Create("primitive-powerman-shield-of-peace", true, { Owner = melee, Location = At(44, 23) })
+            shield.Stance = "HoldFire"
+            Block(45, 24)
+            Later(1, function()
+                local position = Map.CenterOfCell(At(44, 24)) + WVec.New(15 * 32, 13 * 32, 0)
+                Check(OffsetEgg.Stance == "HoldFire" and OffsetEgg.CenterPosition == position,
+                    "the Eggthrower keeps its map offset")
+                PwTest.OrderOn(shield, "Attack", OffsetEgg)
+                WaitFor("the shield bearer reaches the offset Eggthrower", 80, function()
+                    return OffsetEgg.Health < OffsetEgg.MaxHealth
+                end, function(ok)
+                    if ok then
+                        Check(shield.Location == At(44, 25) and OffsetEgg.Health == OffsetEgg.MaxHealth - 25,
+                            "the shield bearer lands one hit from the far side")
+                    end
+                end)
+            end)
+
+            local function FixedAttack(x, contact, retreat)
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(x, 28) })
+                local target = Actor.Create(builder, true, { Owner = foe, Location = At(x, contact and 27 or 29) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                local label = "Lua Attack without movement in column " .. x
+                Later(1, function()
+                    local origin, started, moved = source.CenterPosition, false, false
+                    Check(not PwTest.IsReloading(source), label .. " starts with a ready weapon")
+                    source.Attack(target, false)
+                    local function Sample(t)
+                        moved = moved or source.CenterPosition ~= origin
+                        if not started and PwTest.IsReloading(source) then
+                            started = true
+                            if retreat then PwTest.MoveOrder(target, At(x, 24)) end
+                        end
+                        if t < 45 then
+                            Trigger.AfterDelay(1, function() Sample(t + 1) end)
+                            return
+                        end
+                        Check(not moved and started == contact, label .. " stays put and swings only in contact")
+                        Check(target.Health == target.MaxHealth - (contact and 25 or 0), label .. " resolves only a prepared hit")
+                        if retreat then Check(target.Location.Y < 27, label .. " lets the worker leave contact") end
+                        PwTest.MoveOrder(source, At(x + 2, 28))
+                        Later(44, function() Check(source.Location == At(x + 2, 28), label .. " yields to Move") end)
+                    end
+                    Sample(0)
+                end)
+            end
+            FixedAttack(64, false, false)
+            FixedAttack(72, true, false)
+            FixedAttack(80, true, true)
+
+            -- Switching to a new member of the group must recheck its own rectangle.
+            local function Retarget(x, attackMove)
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(x, 35) })
+                local first = Actor.Create(builder, true, { Owner = foe, Location = At(x, 34) })
+                source.Stance, first.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    source.Stance = "AttackAnything"
+                    if attackMove then PwTest.AttackMove(source, At(x, 38)) end
+                end)
+                Later(16, function()
+                    Check(first.Health == first.MaxHealth - 25, "the first worker takes a hit before the switch in column " .. x)
+                    local nextWorker = Actor.Create(builder, true, { Owner = foe, Location = At(x, 36) })
+                    nextWorker.Stance = "HoldFire"
+                    first.Destroy()
+                    -- Back-to-back swings keep IsReloading true. Look up the start
+                    -- of the five-tick wind-up from the first hit on the new target.
+                    local positions = { }
+                    WaitFor("the next worker takes a hit in column " .. x, 60, function()
+                        positions[DateTime.GameTime] = source.CenterPosition
+                        return nextWorker.Health == nextWorker.MaxHealth - 25
+                    end, function(ok)
+                        if not ok then return end
+                        local start = positions[DateTime.GameTime - PwTime.Ticks(5) + 1]
+                        CheckContact(start, nextWorker.CenterPosition, "the new swing in column " .. x .. " starts")
+                    end)
+                end)
+            end
+            Retarget(20, false)
+            Retarget(32, true)
+
+            -- A blocked order can temporarily redirect the attacker to a nearby worker.
+            local function Intercept(x, attackMove)
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(x, 23) })
+                local target = Actor.Create(builder, true, { Owner = foe, Location = At(x + 3, 24) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                local ring = { }
+                for i = x + 2, x + 4 do
+                    for j = 23, 25 do
+                        if i ~= x + 3 or j ~= 24 then ring[#ring + 1] = Block(i, j) end
+                    end
+                end
+                Later(1, function()
+                    if attackMove then
+                        source.Stance = "AttackAnything"
+                        PwTest.AttackMove(source, target.Location)
+                    else
+                        source.Attack(target)
+                    end
+                end)
+                Later(5, function()
+                    local worker = Actor.Create(builder, true, { Owner = foe, Location = At(x, 24) })
+                    worker.Stance = "HoldFire"
+                    local label = " in column " .. x
+                    WaitFor("the interceptor draws a swing" .. label, 90, function()
+                        return PwTest.IsReloading(source)
+                    end, function(ok)
+                        if ok then CheckContact(source.CenterPosition, worker.CenterPosition, "the temporary swing" .. label .. " starts") end
+                    end)
+                    WaitFor("the interceptor takes damage" .. label, 105, function()
+                        return worker.Health < worker.MaxHealth
+                    end, function()
+                        worker.Destroy()
+                        for _, unit in ipairs(ring) do unit.Destroy() end
+                    end)
+                    WaitFor("the original target takes damage after the ring opens" .. label, 180, function()
+                        return target.Health < target.MaxHealth
+                    end)
+                end)
+            end
+            Intercept(20, false)
+            Intercept(32, true)
+
+            -- A scan without pursuit must let the attack-move and queued move finish.
+            local passing = Actor.Create(power, true, { Owner = melee, Location = At(52, 35) })
+            local missed = Actor.Create(builder, true, { Owner = foe, Location = At(52, 36) })
+            local reached = false
+            passing.Stance, missed.Stance = "HoldFire", "HoldFire"
+            Later(1, function()
+                PwTest.AttackMove(passing, At(52, 32))
+                passing.CallFunc(function() reached = passing.Location == At(52, 32) end)
+                passing.Move(At(52, 30))
+            end)
+            Later(45, function()
+                Check(missed.Health == missed.MaxHealth and not PwTest.IsReloading(passing),
+                    "attack-move without pursuit skips the worker beyond contact")
+                Check(reached and passing.Location == At(52, 30) and passing.IsIdle, "attack-move and the queued move finish in order")
+            end)
 
             -- A native Move advances every world tick. Restarting the stride on each
             -- position change would let the slower Buildman finish the whole route.

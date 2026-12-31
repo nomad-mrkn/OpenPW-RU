@@ -81,8 +81,8 @@ movement, a short turn, a detour, a delayed opening and a blocked target
 with a repeated order. In the long chase the victim had walked 40 of
 160 pixels at first damage. Both southern detours started the next swing
 at offset (0,-17). A closed route cannot grant another swing. A new or
-queued move can interrupt the wait. A temporary interceptor keeps its
-previous reach. We have no live original trace of these pursuits.
+queued move can interrupt the wait. At `e46049d` a temporary interceptor
+kept its previous reach. We have no live original trace of these pursuits.
 
 In 28 private cases we hid or transferred an actor during an attack.
 Hiding an attacker before preparation prevented the swing. Hiding it
@@ -189,7 +189,7 @@ at W = `2i - 1`. The recording cannot locate an event within that
 two-W window. The previous build differed at eight samples in rows
 0 and 24.
 
-## Autonomous attacks and holding position
+## Autonomous attacks and holding position at `6d724b5`
 
 In the original idle handler the calls at `0x45d56e` and `0x45d60b`
 check contact through `0x457ac3` after the target search. The routine
@@ -206,8 +206,8 @@ With no path it checks for a better target at the retry interval
 (30 W by default). In a private test it rejected a switch at W1719,
 found a better target at W1749 and damaged it at W1763. The first
 target took no damage. The normal ranking can still prefer a closer
-blocked target. Group replacements, temporary interceptors, campaign
-scans, AttackMove and Hunt keep their previous rules.
+blocked target. At this revision group replacements, temporary interceptors,
+campaign scans, AttackMove and Hunt kept their previous rules.
 
 For an idle defender or a unit holding position we filter out a
 Buildman at (0,+32) before ranking the reachable one at (+32,-32).
@@ -270,3 +270,43 @@ that kept it visible all 428 checks passed. Solo playback of the
 full map on both builds stopped at W13 with no `SELECTION_PANEL`.
 Playback uses the observer layout. We left the interface checks
 intact and do not count either full-map experiment as a pass.
+
+## Interrupted groups and changes of target in v0.7.5-RU
+
+When a script hides one of two overlapping Devils in adjacent cells,
+the pair can resume separating after the return. A third ally can rejoin
+if it belongs to the same interrupted group and keeps its identity,
+generation, owner, position and idle state. We exercised 121 interruptions
+on 32 seeds and checked 38 cases with a replacement for the third actor.
+
+Powerman, Shield of Peace and Ranger now check the current mobile victim
+for rectangle contact and weapon range. This covers temporary interceptors
+on direct orders, as well as group replacements and attack-move outside
+campaigns. We kept the campaign auto-target and hunting rules. In the
+pond case a shield bearer strikes a hovering Warlock from the west bank.
+The detour checks the centre of its destination cell so that passing
+through contact does not end the approach on an unusable cell.
+
+In crowd-test on seeds 1, 45 and 48 we sampled Powerman against Powerman
+at the start of swings that caused damage. We counted 26 starts outside
+contact in 1,360 hits before the change and none in 1,345 afterward.
+The winning side changed on seed 1. These simulations test the contact
+rule. We have no matched recording of the same fights in the original.
+
+We passed 30 English test maps on seed 45 and repeated seven maps on
+English seeds 1 and 48 and Russian seed 45. On seed 48 the grazer's
+first flee attempt ended in the same cell. The old test reported a
+failure before trying again. The revised fixture allows an idle retry
+and still fails after four attempts without movement. Removing the flee
+trait in a private copy produced that failure. Both languages finished
+the corrected case at W4177 with sync hash `465609697`.
+
+We checked the following private saves and solo replays on seed 45.
+Each comparison matched through the final tick. The melee case isolates
+the combat section from the player widgets described above.
+
+| Case | Save W | Final W | Checksums per replay | Final sync hash |
+|---|---|---:|---:|---:|
+| Ground pair and trio | 936, 1288 | 6866 | 2289/2289 | -21239365 |
+| Landed Phantoms | 428, 430 | 920 | 307/307 | 1287114 |
+| Melee pursuit | 50, 136 | 258 | 86/86 | -1258591654 |

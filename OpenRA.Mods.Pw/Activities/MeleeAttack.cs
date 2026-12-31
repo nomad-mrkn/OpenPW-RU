@@ -53,7 +53,6 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly Mobile mobile;
 		readonly PwOrderedArmament orderedArmament;
 		readonly bool onActor;
-		readonly Target initialAutoTarget;
 		bool newWorkerOrder;
 		Target ordered;
 		WPos lastTargetPosition;
@@ -84,7 +83,7 @@ namespace OpenRA.Mods.Pw.Activities
 		WPos IMeleeEngagement.StructureContact(WPos origin) => structureContact ??= origin;
 
 		public MeleeAttack(Actor self, AttackFrontal attack, in Target target, bool forceAttack, Color? targetLineColor, int searchRadius, int checkInterval,
-			bool groupWise, bool hunting = false, bool automatic = false)
+			bool groupWise, bool hunting = false)
 		{
 			this.attack = attack;
 			ordered = target;
@@ -119,8 +118,6 @@ namespace OpenRA.Mods.Pw.Activities
 					&& attack.GetMaximumRangeVersusTarget(target) < MeleeReach)
 					ChildHasPriority = false;
 			}
-			else if (automatic && !forceAttack && onActor)
-				initialAutoTarget = target;
 		}
 
 		internal bool ReachesBlockedTarget(CPos cell, WPos position)
@@ -241,7 +238,7 @@ namespace OpenRA.Mods.Pw.Activities
 			var inRange = IsInRange(self.CenterPosition, target, range, armament);
 			var mobileTarget = target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>();
 			var structure = contact is PwRectangleArmament && target.Actor.Info.HasTraitInfo<BuildingInfo>();
-			// A temporary enemy intercepting a blocked order keeps the usual weapon range.
+			// Only the ordered target gets the direct-order stride.
 			var closeGap = target == ordered && contact is PwRectangleArmament && inRange
 				&& !IsInRange(self.CenterPosition, target, range, contact);
 			// Test contact after each original walk frame. The cell path remains
@@ -314,16 +311,17 @@ namespace OpenRA.Mods.Pw.Activities
 					!stationary.CurrentMovementTypes.HasMovementType(MovementType.Horizontal)))
 				QueueChild(new Wait(PwTime.TicksPerOriginal - 1));
 
-			// Check the original auto-target, leaving group substitutions and
-			// temporary interceptors on their own approach rules.
-			var automatic = mobileTarget && target == initialAutoTarget;
-			if (automatic && self.TraitOrDefault<PwRectangleArmament>() is { } rectangleReach && rectangleReach.HasApproachBounds(target))
-				contact = rectangleReach;
+			// Check the current victim, including group replacements and temporary
+			// interceptors. Keep the original order while fighting a substitute.
+			var foot = target == ordered ? contact as PwRectangleArmament : null;
+			if (mobileTarget && !campaignScan && !hunting && (groupWise && !forceAttack || target != ordered) &&
+				self.TraitOrDefault<PwRectangleArmament>() is { } reachBounds && reachBounds.HasApproachBounds(target))
+				foot = reachBounds;
 
-			if (target == ordered && mobileTarget && armament == null && contact is PwRectangleArmament foot &&
+			if (mobileTarget && armament == null && foot != null &&
 				self.TraitOrDefault<IPwApproach>() is { } walk)
 			{
-				QueueChild(new FootAttack(self, target, foot, walk, force, targetLineColor, checkInterval, automatic));
+				QueueChild(new FootAttack(self, target, foot, walk, force, targetLineColor, this));
 				return;
 			}
 
@@ -335,7 +333,7 @@ namespace OpenRA.Mods.Pw.Activities
 		// A victim can leave CHR contact while still inside the weapon's cell
 		// range. Check contact even when the player repeats the order.
 		sealed class FootAttack(Actor actor, in Target victim, PwRectangleArmament reach, IPwApproach stride,
-			bool force, Color? color, int retryInterval, bool automatic)
+			bool force, Color? color, MeleeAttack order)
 			: Attack(actor, victim, true, force, color)
 		{
 			enum ApproachStep { Direct, Side, Finish, Path, Exhausted }
@@ -365,9 +363,15 @@ namespace OpenRA.Mods.Pw.Activities
 					{
 						// Retry the path without repeatedly going idle and acquiring
 						// the same enemy. Let a better auto-target interrupt the wait.
-						if (step == ApproachStep.Exhausted && WouldReacquire(self) && !BetterTarget(self))
+						if (step == ApproachStep.Exhausted && target != order.ordered)
 						{
-							var remaining = retryInterval;
+							// Reconsider the original target after a blocked interception.
+							order.ticksToCheck = order.checkInterval;
+							Cancel(self, true);
+						}
+						else if (step == ApproachStep.Exhausted && WouldReacquire(self) && !BetterTarget(self))
+						{
+							var remaining = order.checkInterval;
 							step = ApproachStep.Path;
 							QueueChild(new WaitFor(() => --remaining <= 0 || step == ApproachStep.Direct ||
 								!target.IsValidFor(self) || !target.Actor.CanBeViewedByPlayer(self.Owner) || !WouldReacquire(self)));
@@ -384,7 +388,7 @@ namespace OpenRA.Mods.Pw.Activities
 
 			bool BetterTarget(Actor self)
 			{
-				if (!automatic)
+				if (!order.groupWise)
 					return false;
 
 				var scanner = self.Trait<AutoTarget>();
@@ -392,7 +396,10 @@ namespace OpenRA.Mods.Pw.Activities
 				return next.Type == TargetType.Actor && next.Actor != target.Actor;
 			}
 
-			bool WouldReacquire(Actor self) => self.CurrentActivity.NextActivity == null &&
+			// AttackMove rescans as soon as its child ends, even inside Patrol
+			// or Hunt. Only a root attack can yield directly to the queued order.
+			bool WouldReacquire(Actor self) =>
+				(self.CurrentActivity.NextActivity == null || order.groupWise && self.CurrentActivity != order) &&
 				self.TraitOrDefault<AutoTarget>() is { IsTraitDisabled: false, Info.ScanOnIdle: true, Stance: >= UnitStance.Defend } &&
 				self.Owner.RelationshipWith(target.Actor.Owner) == PlayerRelationship.Enemy;
 
@@ -409,9 +416,14 @@ namespace OpenRA.Mods.Pw.Activities
 						PwGroundStride.Heading(a.CenterPosition, goal) != PwGroundStride.Heading(a.CenterPosition, target.CenterPosition));
 
 					// StandToStrike may still be holding the previous swing.
+					if (walk == null && reach.FireDelay != 0)
+						return null;
+
+					// A hovering target can stand on water. Even without a direct
+					// stride to its cell, a bank can be within striking distance.
+					step = ApproachStep.Side;
 					if (walk != null)
-						step = ApproachStep.Side;
-					return walk;
+						return walk;
 				}
 
 				// Take a short turn if possible. A blocked corner can still have
@@ -534,9 +546,18 @@ namespace OpenRA.Mods.Pw.Activities
 			bool HasRectangle => weaponRange.HasValue ? armament.HasBounds(Target) : armament.UsesOrderedRange(Target);
 			bool InWeaponRange(WPos position) => !weaponRange.HasValue || Target.IsInRange(position, weaponRange.Value);
 
-			protected override bool ShouldStop(Actor self) =>
-				!HasRectangle || (PwRectangleArmament.InBounds(armament.Origins(Target), self.CenterPosition) && InWeaponRange(self.CenterPosition)
-					&& Mobile.CanStayInCell(self.Location) && Mobile.CanInteractWithGroundLayer(self));
+			protected override bool ShouldStop(Actor self)
+			{
+				if (!HasRectangle)
+					return true;
+
+				// A cancelled cell move still finishes its current step. Passing through
+				// contact on the way to an unusable side cell must not end the detour.
+				var area = armament.Origins(Target);
+				bool InReach(WPos position) => PwRectangleArmament.InBounds(area, position) && InWeaponRange(position);
+				return InReach(self.CenterPosition) && (!weaponRange.HasValue || InReach(self.World.Map.CenterOfCell(Mobile.ToCell)))
+					&& Mobile.CanStayInCell(self.Location) && Mobile.CanInteractWithGroundLayer(self);
+			}
 
 			protected override (bool AlreadyAtDestination, List<CPos> Path) CalculatePathToTarget(Actor self, BlockedByActor check)
 			{

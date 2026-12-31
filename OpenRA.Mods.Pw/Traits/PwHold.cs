@@ -39,10 +39,11 @@ namespace OpenRA.Mods.Pw.Traits
 
 		public static bool IsHolding(Actor actor) => actor.TraitOrDefault<PwHold>()?.Holding ?? false;
 
-		// Exclude unreachable targets before Defend ranks them by center distance.
+		// A scan without pursuit must skip targets outside contact. Otherwise
+		// AttackMove can select the same unreachable actor again on every tick.
 		bool IDisableEnemyAutoTarget.DisableEnemyAutoTarget(Actor self, Actor attacker)
 		{
-			if (!attacker.IsIdle || attacker.TraitOrDefault<AutoTarget>() is not { IsTraitDisabled: false, Stance: UnitStance.Defend } ||
+			if (attacker.TraitOrDefault<AutoTarget>() is not { IsTraitDisabled: false, AllowMove: false } ||
 				attacker.TraitOrDefault<PwMeleeAttack>() == null)
 				return false;
 

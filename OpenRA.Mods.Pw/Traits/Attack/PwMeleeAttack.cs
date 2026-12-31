@@ -96,13 +96,13 @@ namespace OpenRA.Mods.Pw.Traits
 		public override Activity GetAttackActivity(
 			Actor self, AttackSource source, in Target newTarget, bool allowMove, bool forceAttack, Color? targetLineColor = null)
 		{
-			if (!allowMove && source == AttackSource.AutoTarget && !forceAttack && StationaryReach(self, newTarget) is { } reach)
+			if (!allowMove && !forceAttack && StationaryReach(self, newTarget) is { } reach)
 			{
 				var stationary = new StationaryAttack(self, newTarget, reach, targetLineColor);
 
 				// ReturnFire reacts only while idle. A missed contact must not
 				// prevent retaliation against a second attacker on the same tick.
-				if (self.IsIdle && self.TraitOrDefault<AutoTarget>()?.Stance == UnitStance.ReturnFire &&
+				if (source == AttackSource.AutoTarget && self.IsIdle && self.TraitOrDefault<AutoTarget>()?.Stance == UnitStance.ReturnFire &&
 					!reach.IsInOrderedRange(self.CenterPosition, newTarget, reach.MaxRange()))
 					stationary.Cancel(self);
 
@@ -120,8 +120,7 @@ namespace OpenRA.Mods.Pw.Traits
 				&& target.Actor.Info.HasTraitInfo<BuildingInfo>() && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>())
 				target = NearestFootprint(self, target);
 
-			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval,
-				groupWise, automatic: source == AttackSource.AutoTarget);
+			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, groupWise);
 		}
 
 		// Keep the chosen owner and building type. For adjacent copies, measure the

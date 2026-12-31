@@ -106,6 +106,80 @@ local function CheckIdleReturn()
     end)
 end
 
+local function CheckInterruptedReturn()
+    local cell = CPos.New(24, 64)
+    local first, second
+    At(430, function() first = Actor.Create("demon-devil", true, { Owner = Human, Location = cell }) end)
+    At(432, function() PwCampaign.SetHidden(first, true) end)
+    At(434, function() second = Actor.Create("demon-devil", true, { Owner = Human, Location = cell }) end)
+    At(436, function()
+        PwCampaign.SetHidden(first, false)
+        WaitFor("the Devils cross a cell edge while still touching", 60, function()
+            return first.IsInWorld and first.Location ~= second.Location and not DevilsClear(first, second)
+        end, function(ok)
+            if not ok then return end
+            PwCampaign.SetHidden(first, true)
+            Trigger.AfterDelay(4, function()
+                Check(not first.IsInWorld and second.IsInWorld, "only the returning Devil leaves again")
+                PwCampaign.SetHidden(first, false)
+            end)
+            Trigger.AfterDelay(150, function()
+                Check(first.IsInWorld and second.IsInWorld and first.IsIdle and second.IsIdle and DevilsClear(first, second),
+                    "the idle Devils finish separating after a second return across the cell edge")
+            end)
+        end)
+    end)
+end
+
+local function CheckInterruptedTriple()
+    local interrupted, resumed = 0, 0
+    -- Stagger the idle phases to exercise different separation headings.
+    for i = 1, 4 do
+        local cell = CPos.New(4 + 10 * i, 54)
+        local group = { }
+        local function Devil()
+            return Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
+        end
+
+        At(600, function() group[1] = Devil() end)
+        At(602, function() PwCampaign.SetHidden(group[1], true) end)
+        At(602 + 2 * i, function() group[2] = Devil() end)
+        At(616, function() PwCampaign.SetHidden(group[2], true) end)
+        At(618 + i, function() group[3] = Devil() end)
+        At(630, function()
+            PwCampaign.SetHidden(group[1], false)
+            PwCampaign.SetHidden(group[2], false)
+        end)
+
+        -- Interrupt on the first world tick with just one overlapping pair.
+        local function Interrupt()
+            if DateTime.GameTime > PwTime.Ticks(720) then return end
+            for j, a in ipairs(group) do
+                local b, c = group[j % 3 + 1], group[(j + 1) % 3 + 1]
+                if a.Location ~= b.Location and not DevilsClear(a, b) and DevilsClear(a, c) and DevilsClear(b, c) then
+                    interrupted = interrupted + 1
+                    PwCampaign.SetHidden(a, true)
+                    Trigger.AfterDelay(4, function() PwCampaign.SetHidden(a, false) end)
+                    Trigger.AfterDelay(300, function()
+                        if a.IsInWorld and b.IsInWorld and c.IsInWorld and a.IsIdle and b.IsIdle and c.IsIdle
+                            and DevilsClear(a, b) and DevilsClear(a, c) and DevilsClear(b, c) then
+                            resumed = resumed + 1
+                        end
+                    end)
+                    return
+                end
+            end
+            Trigger.AfterDelay(1, Interrupt)
+        end
+        At(632, Interrupt)
+    end
+
+    At(900, function()
+        Check(interrupted > 0, "one pair in a returning trio still touches across a cell edge")
+        Check(resumed == interrupted, "all three Devils finish separating after interrupting the last touching pair")
+    end)
+end
+
 local function CheckSharedReturn(cell, order)
     local function Devil()
         return Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
@@ -207,6 +281,8 @@ WorldLoaded = function()
     Human = Player.GetPlayer("Primitive")
     Primitive, Elf, Tyrano, Demon = Human, Player.GetPlayer("Elf"), Player.GetPlayer("Tyrano"), Player.GetPlayer("Demon")
     CheckIdleReturn()
+    CheckInterruptedReturn()
+    CheckInterruptedTriple()
     CheckSharedReturn(CPos.New(64, 74), "hide then return")
     CheckSharedReturn(CPos.New(74, 74), "return then hide")
     CheckSharedReturn(CPos.New(54, 74), "return both")

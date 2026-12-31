@@ -23,6 +23,7 @@ namespace OpenRA.Mods.Pw.Traits
 		List<Actor> returnGroup;
 		Actor returnPeer;
 		(uint Id, int Generation)? interruptedPeer;
+		(uint Id, int Generation, WPos Position)[] interruptedGroup;
 		ReturnState returnState;
 		int returnHeading;
 		int returnFrame;
@@ -49,7 +50,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (!CanSeparate(self) || !HasReturnSteps(self))
 				return;
 
-			// A second hide can interrupt a landed pair just across a cell edge.
+			// A second hide can interrupt an idle pair just across a cell edge.
 			var candidates = self.World.ActorMap.GetActorsAt(self.Location);
 			if (interruptedPeer is { } saved && self.World.GetActorById(saved.Id) is { } previous &&
 				previous.Generation == saved.Generation && previous.Location != self.Location &&
@@ -74,8 +75,9 @@ namespace OpenRA.Mods.Pw.Traits
 					peer.returnPeer = self;
 				}
 
-				interruptedPeer = null;
-				peer.interruptedPeer = null;
+				var former = other.Location != self.Location && peer.interruptedGroup == interruptedGroup ? interruptedGroup : null;
+				ForgetInterruption();
+				peer.ForgetInterruption();
 				returnGroup ??= [self];
 				if (peer.returnGroup == null)
 				{
@@ -90,6 +92,20 @@ namespace OpenRA.Mods.Pw.Traits
 						member.Trait<PwContactPush>().returnGroup = returnGroup;
 					}
 				}
+
+				// A step away from the interrupted pair can touch a third ally again.
+				// Only rejoin members of this separation that stayed in place.
+				if (former != null)
+					foreach (var (id, generation, position) in former)
+						if (self.World.GetActorById(id) is { } member && member.Owner == self.Owner &&
+							member.Generation == generation && member.CenterPosition == position &&
+							member.TraitOrDefault<PwContactPush>() is { returnGroup: null } sibling &&
+							sibling.interruptedGroup == former && sibling.CanSeparate(member))
+						{
+							sibling.ForgetInterruption();
+							returnGroup.Add(member);
+							sibling.returnGroup = returnGroup;
+						}
 			}
 		}
 
@@ -105,22 +121,36 @@ namespace OpenRA.Mods.Pw.Traits
 		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
 		{
 			// Both participants can be hidden. Keep the reciprocal IDs until either becomes busy.
-			if (aircraft == null || !self.IsIdle || !PwHiddenActors.IsHidden(Target.FromActor(self)))
-				interruptedPeer = null;
-			else if (returnGroup?.Count == 2 && returnPeer is { } other && other.Location != self.Location)
+			if (!self.IsIdle || !PwHiddenActors.IsHidden(Target.FromActor(self)))
+				ForgetInterruption();
+			else if (returnGroup != null && Neighbour(self) is { } other && other.Location != self.Location)
 			{
+				// The last step can clear a third ally before the next peer selection.
+				// This actor has left the world, so the peer only sees other contacts.
 				var peer = other.Trait<PwContactPush>();
-				if (peer.CanSeparate(other) && peer.returnPeer == self && Touching(other.CenterPosition - self.CenterPosition, peer.bounds))
+				if (peer.returnPeer == self || peer.Neighbour(other) == null)
 				{
 					interruptedPeer = (other.ActorID, other.Generation);
 					peer.interruptedPeer = (self.ActorID, self.Generation);
+					if (returnGroup.Count > 2)
+					{
+						var former = returnGroup.Select(a => (a.ActorID, a.Generation, a.CenterPosition)).ToArray();
+						foreach (var member in returnGroup)
+							member.Trait<PwContactPush>().interruptedGroup = former;
+					}
 				}
 			}
 
 			LeaveGroup(self);
 		}
 
-		void INotifyBecomingIdle.OnBecomingIdle(Actor self) => interruptedPeer = null;
+		void INotifyBecomingIdle.OnBecomingIdle(Actor self) => ForgetInterruption();
+
+		void ForgetInterruption()
+		{
+			interruptedPeer = null;
+			interruptedGroup = null;
+		}
 
 		Actor Neighbour(Actor self)
 		{

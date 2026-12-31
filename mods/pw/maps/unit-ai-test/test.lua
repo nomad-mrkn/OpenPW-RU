@@ -431,11 +431,14 @@ Case("flee-and-predator", function(done)
 	local grazer = Spawn("unit-ai-grazer", creeps, 20, 20)
 	local attacker = Spawn("unit-ai-target", testOwner, 24, 20)
 	local function TryFlee(before, tries)
+		-- A random flee destination can be the current cell. Retry only
+		-- after an idle no-op, without failing the test on that draw.
+		local deadline = DateTime.GameTime + PwTime.Ticks(60)
 		PwTest.Damage(grazer, 5, attacker)
-		WaitFor("a hit plant-eater runs off", 60, function()
-			return grazer.IsDead or (not Same(grazer.Location, before) and grazer.IsIdle)
+		WaitFor("the plant-eater finishes its flee attempt", 60, function()
+			return grazer.IsDead or (grazer.IsIdle and (not Same(grazer.Location, before) or DateTime.GameTime >= deadline))
 		end, function(ok)
-			if ok and not grazer.IsDead then
+			if ok and not grazer.IsDead and not Same(grazer.Location, before) then
 				Check(grazer.Location ~= before, "the plant-eater changed cell")
 				Check(MaxAxis(grazer.Location, before) <= 2, "flee stays within 2 cells (64 px) on each axis")
 				Check(grazer.Health < grazer.MaxHealth, "the hit damaged the plant-eater")
@@ -473,7 +476,7 @@ Case("flee-and-predator", function(done)
 						end)
 					end)
 				end)
-			elseif tries < 4 and not grazer.IsDead then
+			elseif ok and tries < 4 and not grazer.IsDead then
 				TryFlee(grazer.Location, tries + 1)
 			else
 				Check(false, "the plant-eater fled within the retry limit")
@@ -536,6 +539,30 @@ Case("plant-and-alien", function(done)
 					end)
 				end)
 			end)
+		end)
+	end)
+end)
+
+-- 11. The Warlock hovers over the southwest edge of the pond. A ground
+-- attacker cannot enter its cell, but can strike from the west bank.
+Case("melee-across-water", function(done)
+	local shield = Spawn("primitive-powerman-shield-of-peace", testOwner, 40, 67)
+	local warlock = Spawn("demon-warlock", foeOwner, 40, 66)
+	shield.Stance, warlock.Stance = "HoldFire", "HoldFire"
+	Later(1, function()
+		Check(Map.TerrainType(warlock.Location) == "Water" and Map.TerrainType(shield.Location) == "Clear",
+			"the Warlock hovers over water next to the shield bearer")
+		PwTest.OrderOn(shield, "Attack", warlock)
+		WaitFor("the shield bearer finds a reachable bank", 80, function()
+			return warlock.Health < warlock.MaxHealth
+		end, function(ok)
+			if ok then
+				Check(shield.Location.X == 39 and Map.TerrainType(shield.Location) == "Clear"
+					and Same(warlock.Location, CPos.New(40, 66)) and warlock.Health == warlock.MaxHealth - 25,
+					"the shield bearer strikes the hovering Warlock once from dry land")
+			end
+			Cleanup({ shield, warlock })
+			done()
 		end)
 	end)
 end)
