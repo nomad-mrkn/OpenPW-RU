@@ -30,6 +30,200 @@ local function AttackLater(delay, attacker, target)
     end)
 end
 
+local function HiddenAttack(unit, weapon, row, distance)
+    local source = Actor.Create(unit, true, { Owner = me, Location = At(60, row) })
+    local target = Actor.Create("demon-devil", true, { Owner = enemy, Location = At(60 + distance, row) })
+    source.Stance, target.Stance = "HoldFire", "HoldFire"
+    if unit == "demon-devil" then source.GrantCondition("deca") end
+    local damage = Hit(weapon, 0, target.Type)
+    local hits = 0
+    Trigger.OnDamaged(target, function(_, attacker, amount)
+        if amount <= 0 then return end
+        hits = hits + 1
+        Check(attacker == source and amount == damage, weapon .. " keeps its source and damage")
+        Check(not source.IsDead and source.IsInWorld == (hits > 1),
+            weapon .. " hits first while hidden and again after return")
+    end)
+
+    -- Remove on the order frame, before the armament starts reloading.
+    Later(2, function()
+        PwTest.OrderOn(source, "Attack", target)
+        PwCampaign.SetHidden(source, true)
+    end)
+    Later(50, function()
+        Check(not source.IsInWorld and not PwTest.IsReloading(source) and hits == 0,
+            weapon .. " does not fire when hidden before preparation")
+        PwCampaign.SetHidden(source, false)
+        Later(2, function() PwTest.OrderOn(source, "Attack", target) end)
+        WaitFor(weapon .. " starts preparing", 20, function()
+            return source.IsInWorld and PwTest.IsReloading(source)
+        end, function(ok)
+            if not ok then return end
+            Check(hits == 0, weapon .. " prepares before damage")
+            PwCampaign.SetHidden(source, true)
+            WaitFor(weapon .. " completes the prepared hit while hidden", 40, function()
+                return hits == 1 and not source.IsInWorld
+            end, function(hit)
+                if not hit then return end
+                PwCampaign.SetHidden(source, false)
+                Later(2, function() PwTest.OrderOn(source, "Attack", target) end)
+                WaitFor(weapon .. " attacks after return", 100, function() return hits >= 2 end,
+                    function() source.Stop() end)
+            end)
+        end)
+    end)
+end
+
+local function HiddenTarget(unit, weapon, row, distance, inFlight)
+    local label = weapon .. (inFlight and " in flight" or " during preparation")
+    local source = Actor.Create(unit, true, { Owner = me, Location = At(60, row) })
+    local target = Actor.Create("demon-devil", true, { Owner = enemy, Location = At(60 + distance, row) })
+    source.Stance, target.Stance = "HoldFire", "HoldFire"
+    if unit == "demon-devil" then source.GrantCondition("deca") end
+    local expected = target.Health - Hit(weapon, 0, target.Type)
+    local hits = 0
+    Trigger.OnDamaged(target, function(_, attacker, amount)
+        if amount <= 0 then return end
+        hits = hits + 1
+        Check(attacker == source and not target.IsInWorld, label .. " damages the absent target")
+    end)
+    Later(2, function() PwTest.OrderOn(source, "Attack", target) end)
+    WaitFor(label .. " starts attack", 20, function()
+        return PwTest.IsReloading(source)
+    end, function(ok)
+        if not ok then return end
+        local function Hide()
+            Check(target.IsInWorld and hits == 0, label .. " hides before impact")
+            PwCampaign.SetHidden(target, true)
+        end
+        -- At four cells the arrow hits 19 world ticks after the reload starts.
+        if inFlight then Trigger.AfterDelay(17, Hide) else Hide() end
+        local bystander
+        if weapon == "Apocalypse" then
+            Later(1, function()
+                bystander = Actor.Create("demon-devil", true, { Owner = enemy, Location = target.Location })
+                bystander.Stance = "HoldFire"
+            end)
+        end
+        Later(22, function()
+            source.Stop()
+            Check(not target.IsInWorld and not target.IsDead and hits == 1 and target.Health == expected,
+                label .. " hits the hidden target once")
+            if weapon == "Apocalypse" then
+                Check(bystander.IsInWorld and SamePosition(bystander, target.CenterPosition) and bystander.Health == bystander.MaxHealth,
+                    "Apocalypse spares the unit on the hidden target's cell")
+            end
+            PwCampaign.SetHidden(target, false)
+            Later(2, function()
+                Check(target.IsInWorld and target.Health == expected and hits == 1,
+                    label .. " preserves damage on return")
+            end)
+        end)
+    end)
+end
+
+local function LethalHiddenArrow()
+    local source = Actor.Create("demon-skeleton", true, { Owner = me, Location = At(60, 76) })
+    local target = Actor.Create("demon-devil", true, { Owner = enemy, Location = At(64, 76) })
+    source.Stance, target.Stance = "HoldFire", "HoldFire"
+    target.Health = 1
+    local kills, returned = 0, false
+    Trigger.OnKilled(target, function(self, killer)
+        kills = kills + 1
+        Check(killer == source and not PwCampaign.TeamMemberPresent(self, true),
+            "the hidden arrow victim leaves the living team on death")
+        PwCampaign.SetHidden(self, false)
+    end)
+    Later(2, function() PwTest.OrderOn(source, "Attack", target) end)
+    WaitFor("the lethal arrow starts preparing", 20, function()
+        return PwTest.IsReloading(source)
+    end, function(ok)
+        if not ok then return end
+        Trigger.OnAddedToWorld(target, function() returned = true end)
+        PwCampaign.SetHidden(target, true)
+        Later(1, function()
+            Check(not target.IsInWorld and PwCampaign.TeamMemberPresent(target, true),
+                "the hidden arrow victim counts as alive before impact")
+        end)
+        Later(22, function()
+            source.Stop()
+            Check(kills == 1 and not returned, "the arrow kills once and a scene return cannot revive the victim")
+        end)
+    end)
+end
+
+-- Both attacks prepare while the target is alive. The first kills it during
+-- the scene, before the second releases. A new occupant must not inherit the hit.
+local function HiddenFollowUp(unit, weapon, row, distance)
+    local cell = At(78, row)
+    local first = Actor.Create(unit, true, { Owner = me, Location = At(78 - distance, row) })
+    local second = Actor.Create(unit, true, { Owner = me, Location = At(78 + distance, row) })
+    -- Buildman's arrow aim point is only (2,-3) pixels from the cell center.
+    local target = Actor.Create("primitive-buildman", true, { Owner = enemy, Location = cell })
+    first.Stance, second.Stance, target.Stance = "HoldFire", "HoldFire", "HoldFire"
+    if unit == "demon-devil" then
+        first.GrantCondition("deca")
+        second.GrantCondition("deca")
+    end
+    target.Health = 1
+    local killed, replacement = false, nil
+    Trigger.OnKilled(target, function(self, killer)
+        killed = killer == first and not self.IsInWorld
+    end)
+    AttackLater(2, first, target)
+    AttackLater(8, second, target)
+    WaitFor(weapon .. " prepares both attacks before hiding", 20, function()
+        return PwTest.IsReloading(first) and PwTest.IsReloading(second)
+    end, function(ok)
+        if not ok then return end
+        PwCampaign.SetHidden(target, true)
+        Later(1, function()
+            Check(not target.IsInWorld and not target.IsDead, weapon .. " hides the living victim before both hits")
+            replacement = Actor.Create("demon-devil", true, { Owner = enemy, Location = cell })
+            replacement.Stance = "HoldFire"
+        end)
+        Later(22, function()
+            Check(killed, weapon .. " first attack kills the hidden victim")
+            Check(replacement.IsInWorld and SamePosition(replacement, Map.CenterOfCell(cell))
+                and replacement.Health == replacement.MaxHealth, weapon .. " follow-up spares the replacement")
+        end)
+    end)
+end
+
+local function DirectPoison(unit, weapon, row, mode)
+    local label = weapon .. " " .. mode
+    local source = Actor.Create(unit, true, { Owner = me, Location = At(74, row) })
+    local target = Actor.Create("demon-devil", true, { Owner = enemy, Location = At(78, row) })
+    -- Devil's aim offset (+3,-27 pixels) puts the northern neighbor inside the terrain stun radius.
+    local neighbor = Actor.Create("demon-devil", true, { Owner = enemy, Location = At(78, row - 1) })
+    source.Stance, target.Stance, neighbor.Stance = "HoldFire", "HoldFire", "HoldFire"
+    Later(2, function()
+        PwTest.OrderOn(source, "Attack", target)
+        -- Kill during the 14-world-tick windup. The other changes happen in flight.
+        Later(mode == "killed" and 4 or 9, function()
+            Check(target.Health == target.MaxHealth, label .. " before impact")
+            if mode == "killed" then target.Kill() end
+            if mode == "hidden" then PwCampaign.SetHidden(target, true) end
+            if mode == "captured" then target.Owner = me end
+        end)
+        Later(15, function()
+            source.Stop()
+            if mode == "killed" then
+                Check(target.IsDead, label .. " died before release")
+            elseif mode == "captured" then
+                Check(target.Owner == me and target.Health == target.MaxHealth and not PwTest.HasCondition(target, "stunned"),
+                    label .. " spares the new owner")
+            else
+                Check(target.IsInWorld == (mode == "visible") and target.Health == target.MaxHealth - Hit(weapon, 0, target.Type),
+                    label .. " damages the original target")
+                Check(PwTest.HasCondition(target, "stunned"), label .. " stuns the original target")
+            end
+            Check(neighbor.Health == neighbor.MaxHealth and not PwTest.HasCondition(neighbor, "stunned"),
+                label .. " spares the neighbor")
+        end)
+    end)
+end
+
 WorldLoaded = function()
     me = Player.GetPlayer("Combat")
     enemy = Player.GetPlayer("CombatFoe")
@@ -278,6 +472,23 @@ WorldLoaded = function()
             WaitFor(case.name .. " Devil records its ordered impacts", 140, function()
                 return hits >= (case.admitted and 3 or 1)
             end)
+        end
+    end)
+
+    -- 10. A campaign hide preserves a living attacker's prepared hit.
+    Later(5, function()
+        HiddenAttack("demon-devil", "Apocalypse", 52, 3)
+        HiddenAttack("demon-skeleton", "SkeletonArrow", 64, 4)
+        HiddenTarget("demon-devil", "Apocalypse", 16, 3, false)
+        HiddenTarget("demon-skeleton", "SkeletonArrow", 28, 4, false)
+        HiddenTarget("demon-skeleton", "SkeletonArrow", 40, 4, true)
+        LethalHiddenArrow()
+        HiddenFollowUp("demon-devil", "Apocalypse", 16, 3)
+        HiddenFollowUp("demon-skeleton", "SkeletonArrow", 28, 4)
+        DirectPoison("tyrano-dilophos", "PoisonSpit", 8, "killed")
+        for i, mode in ipairs({ "visible", "hidden", "captured" }) do
+            DirectPoison("tyrano-dilophos", "PoisonSpit", 30 + 8 * i, mode)
+            DirectPoison("wild-dilophosaurus", "DilophosaurusSpit", 54 + 8 * i, mode)
         end
     end)
 

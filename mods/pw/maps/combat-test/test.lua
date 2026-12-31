@@ -114,6 +114,86 @@ do
             Reach("tyrano-tyranos", "wild-pteranodon", 78, 10, 3, -1, true)
             Reach("tyrano-tyranos", "wild-pteranodon", 78, 22, 4, 0, false)
 
+            -- Static direct orders from the melee observations. Offsets are cells from the
+            -- target anchor (top left for House), travel is signed pixels, 32 world units each.
+            -- Separate owners keep other tests' roaming troops and towers out of these fights.
+            local melee, foe = Player.GetPlayer("Melee"), Player.GetPlayer("MeleeFoe")
+            local function Contact(row, kind, victim, x, y, ox, oy, dx, dy, loss)
+                local label = kind .. " vs " .. victim .. " (row " .. row .. ")"
+                local source = Actor.Create(kind, true, { Owner = melee, Location = At(x + ox, y + oy) })
+                local target = Actor.Create(victim, true, { Owner = foe, Location = At(x, y) })
+                source.Stance = "HoldFire"
+                if victim ~= "primitive-house" then target.Stance = "HoldFire" end
+                Later(1, function()
+                    local start, goal, hp = source.CenterPosition, target.CenterPosition, target.Health
+                    local hits, moved, before = 0, false, start
+                    local prepared, lastHit, lastHP
+                    local windup = kind == "primitive-buildman" and 8 or 5
+                    local interval = kind == "primitive-buildman" and 29 or 30
+                    -- The recording for row 54 ends its attack after the second hit.
+                    local recorded = row == 54 and 2 or 3
+                    local function SamplePreparation()
+                        if not prepared and PwTest.IsReloading(source) then
+                            prepared = DateTime.GameTime
+                        end
+                    end
+                    Trigger.OnDamaged(target, function(_, attacker)
+                        if hits >= recorded then return end
+                        hits = hits + 1
+                        local now = DateTime.GameTime
+                        if lastHit then
+                            Check(attacker == source and now - lastHit == PwTime.Ticks(interval),
+                                label .. " hit " .. hits .. " follows after " .. interval .. " ticks (got " .. (now - lastHit) .. " world ticks)")
+                            Check(target.CenterPosition == goal and lastHP - target.Health == loss,
+                                label .. " hit " .. hits .. " costs " .. loss .. " HP on the stationary target")
+                            lastHit, lastHP = now, target.Health
+                            return
+                        end
+                        lastHit, lastHP = now, target.Health
+                        -- Armament counts the preparation frame as the first world tick.
+                        local elapsed = prepared and now - prepared + 1
+                        Check(elapsed == PwTime.Ticks(windup),
+                            label .. " first hit after " .. windup .. " ticks of preparation (got " .. tostring(elapsed) .. " world ticks)")
+                        local p = source.CenterPosition
+                        local tx, ty = (before.X - start.X) / 32, (before.Y - start.Y) / 32
+                        Check(attacker == source and target.CenterPosition == goal, label .. " hits the stationary target")
+                        Check(hp - target.Health == loss, label .. " first hit costs " .. loss .. " HP (did " .. (hp - target.Health) .. ")")
+                        Check(moved == (dx ~= 0 or dy ~= 0) and tx == dx and ty == dy and p == before,
+                            label .. " travel before damage expected " .. dx .. "," .. dy .. " px, got " .. tx .. "," .. ty
+                            .. " px, moved=" .. tostring(moved) .. ", stable at hit=" .. tostring(p == before))
+                    end)
+                    -- Sample before the damage callback so a correction on the hit tick cannot pass.
+                    WaitFor(label .. " lands " .. recorded .. " recorded hits", 100, function()
+                        if hits == 0 then
+                            before = source.CenterPosition
+                            moved = moved or before ~= start
+                            if not prepared then Trigger.AfterDelay(1, SamplePreparation) end
+                        end
+                        return hits == recorded
+                    end)
+                    PwTest.OrderOn(source, "Attack", target)
+                    -- A stationary attacker prepares before the first waiter callback.
+                    Trigger.AfterDelay(1, SamplePreparation)
+                end)
+            end
+            local builder, house, power = "primitive-buildman", "primitive-house", "primitive-powerman"
+            Contact(0, builder, builder, 50, 82, -1, 0, 0, 0, 10)
+            Contact(2, builder, builder, 34, 80, 1, 0, -5, 0, 10)
+            Contact(3, builder, builder, 56, 82, 0, 1, 0, -15, 10)
+            Contact(4, builder, builder, 64, 82, -1, -1, 3, 3, 10)
+            Contact(6, builder, builder, 72, 82, 1, 1, -15, -15, 10)
+            Contact(11, builder, "primitive-giant", 60, 68, 0, 1, 0, -10, 5)
+            Contact(14, builder, "primitive-giant", 66, 68, 1, 1, -9, -9, 5)
+            Contact(24, builder, house, 34, 72, -1, 0, 0, 0, 10)
+            Contact(27, builder, house, 40, 72, 0, 1, 0, -5, 10)
+            Contact(30, builder, house, 46, 72, 2, 1, -6, -6, 10)
+            Contact(31, builder, house, 52, 72, -1, 1, 6, -6, 10)
+            Contact(32, builder, house, 52, 64, 1, 1, 0, -5, 10)
+            Contact(36, builder, "demon-insect", 72, 68, 1, 0, -10, 0, 10)
+            Contact(40, builder, "demon-insect", 80, 68, 1, 1, -18, -18, 10)
+            Contact(51, power, builder, 38, 60, 0, -1, 0, 7, 25)
+            Contact(54, power, builder, 46, 60, -1, -1, 8, 8, 25)
+
             -- A fixed shot takes aim after the wind-up. The Powerman moves one
             -- cell before release and takes the same 94 as a stationary target.
             local bow = Actor.Create("primitive-bowmachine", true, { Owner = me, Location = At(5, 72) })
@@ -193,7 +273,10 @@ do
         Later(1, function()
             PwTest.Select(holder)
             local slots = PwTest.CommandSlots()
-            Check(string.find(slots, "^Attack %(A%),Hunt %(off%) %(Z%),Patrol %(P%),Hold %(H%),Guard %(G%),%-|") ~= nil,
+            local message = UserInterface.GetFluentMessage
+            local orders = message("label-attack") .. " (A)," .. message("label-hunt-off") .. " (Z),"
+                .. message("label-patrol") .. " (P)," .. message("label-hold") .. " (H)," .. message("label-guard") .. " (G),-|"
+            Check(string.find(slots, orders, 1, true) == 1,
                 "the Orders group keeps its places (" .. slots .. ")")
             holder.Move(At(34, 32))
         end)
@@ -385,6 +468,36 @@ do
             other.Stance = "HoldFire"
             for _, blocker in ipairs(blockers) do blocker.Stance = "HoldFire" end
             attacker.Attack(target)
+        end)
+
+        -- A substitute in weapon range needs no direct-order contact step.
+        local function Stationary(kind, owner, x, y)
+            local unit = Actor.Create(kind, true, { Owner = owner, Location = At(x, y) })
+            unit.Stance = "HoldFire"
+            return unit
+        end
+        local worker = Stationary("primitive-buildman", me, 68, 51)
+        local nearby = Stationary("primitive-powerman", foe, 68, 50)
+        local blocked = Stationary("primitive-powerman", foe, 73, 51)
+        local neutral = Player.GetPlayer("Neutral")
+        for x = 72, 74 do
+            for y = 50, 52 do
+                if x ~= 73 or y ~= 51 then Stationary("primitive-powerman", neutral, x, y) end
+            end
+        end
+        Later(2, function()
+            local start, moved, hit = worker.CenterPosition, false, false
+            Trigger.OnDamaged(nearby, function(_, source)
+                if hit then return end
+                hit = true
+                Check(source == worker and not moved and worker.CenterPosition == start,
+                    "the blocked worker hits the nearby enemy without moving")
+            end)
+            WaitFor("the substitute takes a first hit", 100, function()
+                if not hit then moved = moved or worker.CenterPosition ~= start end
+                return hit
+            end)
+            PwTest.OrderOn(worker, "Attack", blocked)
         end)
         WaitFor("a blocked melee unit fights another enemy", 400, function() return other.Health < other.MaxHealth end, function(ok)
             if not ok then return end
@@ -871,11 +984,14 @@ do
         Later(1, function()
             PwTest.Select(man)
             local stats = PwTest.SelectionStats()
-            Check(string.find(stats, "Level 3 (", 1, true) ~= nil, "the selection panel shows data level 2 as Level 3 (" .. stats .. ")")
+            local function levelText(level, experience)
+                return UserInterface.GetFluentMessage("label-stat-level", { level = level, xp = experience, next = xp })
+            end
+            Check(string.find(stats, levelText(3, 5), 1, true) ~= nil, "the selection panel shows data level 2 as Level 3 (" .. stats .. ")")
             PwTest.GiveExperience(man, xp * maxLevel * 10)
             Check(PwTest.Level(man) == maxLevel and PwTest.Experience(man) == 0, "levels stop at " .. maxLevel .. ", with no experience left over")
             stats = PwTest.SelectionStats()
-            Check(string.find(stats, "Level " .. (maxLevel + 1) .. " (", 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
+            Check(string.find(stats, levelText(maxLevel + 1, 0), 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
         end)
 
         -- The level badge on the portraits: a new unit shows 1; a level gained while selected shows at once; the top level

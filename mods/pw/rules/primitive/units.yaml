@@ -78,7 +78,8 @@ primitive-buildman:
 		Range: 7c0
 	PwRectangleArmament:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
-		FireDelay: 14
+		# State 29 starts one tick before the first full step. OPW-56 measured 8 ticks to damage.
+		FireDelay: 16
 		Weapon: BuildManHit
 
 primitive-powerman:
@@ -123,7 +124,8 @@ primitive-powerman:
 		Range: 9c0
 	PwRectangleArmament:
 		# Strikes on step 4 of its attack animation (.chr 0x247c).
-		FireDelay: 8
+		# State 29 starts one tick before the first full step. OPW-56 measured 5 ticks to damage.
+		FireDelay: 10
 		Weapon: PowerManHit
 
 primitive-giant:

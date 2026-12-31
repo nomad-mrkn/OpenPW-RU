@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Immutable;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
@@ -17,7 +18,7 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
-	[Desc("Resolve overlapping allied CHR rectangles during an attack without interrupting the weapon.")]
+	[Desc("Resolve overlapping allied CHR rectangles during an attack or after a scripted return.")]
 	public sealed class PwContactPushInfo : TraitInfo
 	{
 		[ActorReference(typeof(PwRectangleArmamentInfo))]
@@ -25,19 +26,32 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Actor carrying the shared CHR 0x370 rectangle table.")]
 		public readonly string BoundsSource = null;
 
+		[Desc("CHR idle cycle and symmetric walk steps for returns on units without PwGroundStride.")]
+		public readonly int ReturnIdleFrames = 0;
+		public readonly ImmutableArray<int> ReturnCardinal = [];
+		public readonly ImmutableArray<int> ReturnDiagonal = [];
+
 		public override object Create(ActorInitializer init) => new PwContactPush(init.Self, this);
 	}
 
-	public sealed class PwContactPush : ITick, INotifyCreated
+	public sealed partial class PwContactPush : ITick, INotifyCreated, INotifyRemovedFromWorld
 	{
 		const int Pixel = 32;
 		readonly Rectangle bounds;
+		readonly PwContactPushInfo info;
+		readonly int created;
 		Mobile mobile;
 		Aircraft aircraft;
 		AttackBase[] attacks;
 
 		public PwContactPush(Actor self, PwContactPushInfo info)
 		{
+			this.info = info;
+			created = self.World.WorldTick;
+			if (info.ReturnIdleFrames < 0 || (info.ReturnIdleFrames == 0) != info.ReturnCardinal.IsEmpty ||
+				info.ReturnCardinal.Length != info.ReturnDiagonal.Length)
+				throw new YamlException("PwContactPush requires an idle count and matching return step sequences.");
+
 			var table = self.World.Map.Rules.Actors[info.BoundsSource].TraitInfo<PwRectangleArmamentInfo>().Bounds;
 			table.TryGetValue(self.Info.Name, out bounds);
 		}
@@ -55,7 +69,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		int lastPush = -1;
 
-		void ITick.Tick(Actor self) => Push(self);
+		void ITick.Tick(Actor self)
+		{
+			if (returnGroup != null)
+				AdvanceReturn(self);
+
+			Push(self);
+		}
 
 		internal void Push(Actor self)
 		{
@@ -107,30 +127,36 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var away = PwWorkerSpacing.Away(self, contact);
 
-			var next = pos + new WVec(away.X * Pixel, away.Y * Pixel, 0);
+			TryPosition(self, pos + new WVec(away.X * Pixel, away.Y * Pixel, 0));
+		}
+
+		SubCell AvailableSubCell(CPos cell) =>
+			mobile.CanExistInCell(cell) && mobile.CanStayInCell(cell)
+				? mobile.GetAvailableSubCell(cell, mobile.ToSubCell) : SubCell.Invalid;
+
+		bool TryPosition(Actor self, WPos next)
+		{
 			var cell = self.World.Map.CellContaining(next);
-			if (!self.World.Map.Contains(cell) || self.World.Map.DistanceAboveTerrain(next) != self.World.Map.DistanceAboveTerrain(pos))
-				return;
+			if (!self.World.Map.Contains(cell) || self.World.Map.DistanceAboveTerrain(next) != self.World.Map.DistanceAboveTerrain(self.CenterPosition))
+				return false;
 
 			if (aircraft != null)
 			{
 				aircraft.SetPosition(self, next);
-				return;
+				return true;
 			}
 
 			if (cell != self.Location)
 			{
-				if (!mobile.CanExistInCell(cell) || !mobile.CanStayInCell(cell))
-					return;
-
-				var sub = mobile.GetAvailableSubCell(cell, mobile.ToSubCell);
+				var sub = AvailableSubCell(cell);
 				if (sub == SubCell.Invalid)
-					return;
+					return false;
 
 				mobile.SetLocation(cell, sub, cell, sub);
 			}
 
 			mobile.SetCenterPosition(self, next);
+			return true;
 		}
 	}
 }

@@ -19,6 +19,10 @@ triggers and team slots to `mission.lua`. I followed the active object list
 from `JW2` through `OBC` and matched the slots to the actor classes in
 `map.yaml`. Both editions agree on the 62 events below.
 
+This table inventories physical records. The [act selector](../formats/campaign.md) routes
+the E09 briefing to the E12 map and script. With that selector, players encounter scripts
+with 34 hides and 26 returns in 26 missions. The E09 row below describes its unused script.
+
 Static checks of the English and Russian executables give these addresses
 at image base `0x400000`. The [campaign format](../formats/campaign.md)
 describes the script records.
@@ -109,6 +113,11 @@ removal still landed while the attacker was off the map. Returning two
 allied ground actors to the same cell left them overlapping until each
 received a move order. Both reached separate destinations with full health.
 The probes do not establish how the original handles these two cases.
+
+[OPW-56](OPW-56-hidden-and-melee.md) followed the original handlers for these two cases.
+The port now separates idle returning ground units from overlapping allies and preserves
+the victim of a prepared direct hit through a scripted hide. The first frame still uses
+the saved position.
 
 The original checks were static. The probes did not compare rendered frames,
 test old saves or play the campaigns to completion. The local verifier and

@@ -89,16 +89,19 @@ namespace OpenRA.Mods.Pw.Projectiles
 			this.info = info;
 			geometry = args.SourceActor.World.WorldActor.Trait<PwSplashGeometry>();
 			flightTicks = -info.LaunchDelay - ApproachTicks(info, args);
-			splash = args.Weapon.Warheads.Any(w => w is SpreadDamageWarhead s && s.Range != null);
+			splash = HasSplash(args.Weapon);
 			if (info.PixelSteps && (info.Mode == 4 || (info.Mode == 2 && !splash))
 				&& args.SourceActor.CurrentActivity is MeleeAttack { CampaignScan: true } order)
 				launchOrder = order;
 
-			if (info.Mode == 2 && args.GuidedTarget.Type == TargetType.Actor)
+			tracking = info.Mode == 2 && (args.GuidedTarget.Type == TargetType.Actor ||
+				!splash && PwHiddenActors.IsHidden(args.GuidedTarget));
+			if (tracking)
 				targetOffset = target - args.GuidedTarget.Actor.CenterPosition;
-
-			tracking = info.Mode == 2 && args.GuidedTarget.Type == TargetType.Actor;
 		}
+
+		internal static bool HasSplash(WeaponInfo weapon) =>
+			weapon.Warheads.Any(w => w is SpreadDamageWarhead s && !s.Range.IsDefaultOrEmpty);
 
 		static int ApproachTicks(PwBulletInfo info, ProjectileArgs args)
 		{
@@ -143,6 +146,8 @@ namespace OpenRA.Mods.Pw.Projectiles
 				}
 
 				var aim = args.GuidedTarget.Type == TargetType.Actor ? args.GuidedTarget.CenterPosition : args.PassiveTarget;
+				if (info.Mode == 2 && PwHiddenActors.IsHidden(args.GuidedTarget) && !HasSplash(args.Weapon))
+					aim = args.GuidedTarget.Actor.CenterPosition;
 				var center = info.Mode == 4
 					? geometry.PiercingCenter(args.GuidedTarget.Actor, aim)
 					: geometry.Center(args.GuidedTarget.Actor, aim);
@@ -319,7 +324,7 @@ namespace OpenRA.Mods.Pw.Projectiles
 				return;
 			}
 
-			if (tracking && !splash)
+			if (tracking && !splash && (pos != target || !PwHiddenActors.IsHidden(Args.GuidedTarget)))
 			{
 				world.AddFrameEndTask(w => w.Remove(this));
 				ImpactEffects(pos);
@@ -348,7 +353,7 @@ namespace OpenRA.Mods.Pw.Projectiles
 			};
 
 			foreach (var warhead in Args.Weapon.Warheads)
-				if (warhead is not DamageWarhead)
+				if (warhead is not DamageWarhead and not GrantExternalConditionWarhead)
 					warhead.DoImpact(Target.FromPos(at), warheadArgs);
 		}
 

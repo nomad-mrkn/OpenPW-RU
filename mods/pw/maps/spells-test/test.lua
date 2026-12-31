@@ -915,6 +915,23 @@ local function PauseAndPoisonTest()
         end)
     end)
 
+    -- Hide 18 world ticks after spawning, while the shot is in flight.
+    local launcher = Actor.Create("elf-bubble", true, { Owner = me, Location = At(74, 46) })
+    local hidden = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(82, 46) })
+    Hold(hidden)
+    Later(2, function() PwTest.OrderOn(launcher, "Attack", hidden) end)
+    Later(9, function() PwCampaign.SetHidden(hidden, true) end)
+    WaitFor("BubbleShot traps a target hidden after launch", 25, function()
+        return not hidden.IsInWorld and PwTest.HasCondition(hidden, "bubbled")
+    end, function(ok)
+        if not ok then return end
+        PwCampaign.SetHidden(hidden, false)
+        Later(2, function()
+            Check(hidden.IsInWorld and hidden.Health == hidden.MaxHealth and PwTest.HasCondition(hidden, "bubbled")
+                and not hidden.IsMobile, "the returning target stays trapped without losing HP")
+        end)
+    end)
+
     -- Bubble tower on an armoured target: twice attack-after-armour in original ticks.
     local tower = Actor.Create("elf-bubble", true, { Owner = me, Location = At(72, 34) })
     local trapped = Actor.Create("primitive-powerman", true, { Owner = enemy, Location = At(77, 34) })

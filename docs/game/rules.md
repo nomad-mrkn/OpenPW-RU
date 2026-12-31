@@ -135,8 +135,10 @@ Damage per hit (C, `0x457cc4`):
   On direct orders, Buildman, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
   32 px east and 64 px south. Powerman (including Shield of Peace) and Ranger use those rectangles
-  only during approach. Against buildings, attackers use the footprint and some can start a swing during
-  approach at their own `StructureReach`. The Trap overrides the template with `2c0`. Kelpa's fire uses a
+  only during approach. A directly ordered Powerman can take a final step even inside normal weapon range.
+  Against buildings, attackers use the footprint and some can start a swing during approach at their own
+  `StructureReach`. For a House, the final step from an adjacent position also checks the attack rectangle
+  relative to the top-left footprint corner. The Trap overrides the template with `2c0`. Kelpa's fire uses a
   separate `2c0` weapon and measures between hit rectangle centres on direct orders against mobile units.
 - The time between attacks is the attack delay at 0x13cc, reduced by the level bonus.
 
@@ -145,6 +147,11 @@ Damage per hit (C, `0x457cc4`):
 stuns for 10 original ticks (`^Poison`, `Duration: 20` world ticks): the unit can't move or attack, tinted green. How the original
 does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage kind, is the effect's draw style (C,
 `FUN_0047a8e0` picks the draw routine by it).
+
+**Scripted hiding.** An attacker can finish a prepared hit after leaving the map. A direct hit keeps its
+living target through a scripted hide. A replacement on the same spot receives neither that hit nor the
+direct poison stun. Bubble Shot also keeps its victim. Venom Arrow still affects an area.
+See [OPW-56](../re/OPW-56-hidden-and-melee.md) for the tested cases and the limits of the comparison.
 
 ### Observed attack timing
 
@@ -155,6 +162,8 @@ impact. Hit intervals describe the listed encounters.
 
 | Encounter | First hit (ticks) | Observed HP loss per hit | Weapon behavior |
 |---|---:|---|---|
+| Direct order, Buildman → Buildman, Giant, Insect or House | 8 | 5 against Giant, otherwise 10 | Hits repeated every 29 ticks against stationary targets. |
+| Direct order, Powerman → Buildman | 5 | 25 | Hits repeated every 30 ticks against stationary targets. |
 | Primitive 1, Jarrmyn → RiseZombie1 | 6 | 40 | Direct hit (weapon 8) |
 | Elf 1, RedElf → Galimimus | 13 | 20 | Weapon 10 flew for 5 ticks on each of the first two hits. Those impacts were 27 ticks apart. |
 | Elf 1, RedElf → Pteranodon | 10 | 20 | Weapon 10 hit the air target five times. Flights took 2–5 ticks. |

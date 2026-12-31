@@ -18,7 +18,7 @@ namespace OpenRA.Mods.Pw.Traits
 	[Desc("Checks the original attack rectangles for direct attacks on units.")]
 	public sealed class PwRectangleArmamentInfo : ArmamentInfo
 	{
-		[Desc("Attack rectangles from CHR 0x370, in pixels relative to the unit position.")]
+		[Desc("Attack rectangles from CHR 0x370, relative to the unit position or top-left building corner in pixels.")]
 		public readonly Dictionary<string, Rectangle> Bounds = [];
 
 		[Desc("Use the rectangle for stride contact but retain normal melee side occupancy.")]
@@ -42,7 +42,10 @@ namespace OpenRA.Mods.Pw.Traits
 				throw new YamlException($"Missing attack rectangle for '{self.Info.Name}'.");
 		}
 
-		internal override bool UsesOrderedRange(in Target target) => !approachOnly && HasBounds(target);
+		// Buildings retain the engine's footprint search and strike range. The
+		// rectangle only governs the final approach from an adjacent position.
+		internal override bool UsesOrderedRange(in Target target) =>
+			!approachOnly && HasBounds(target) && !target.Actor.Info.HasTraitInfo<BuildingInfo>();
 
 		internal bool HasBounds(in Target target) =>
 			source.Width > 0 && target.Type == TargetType.Actor && bounds.ContainsKey(target.Actor.Info.Name);
@@ -52,7 +55,9 @@ namespace OpenRA.Mods.Pw.Traits
 		internal Rectangle Origins(in Target target)
 		{
 			var victim = bounds[target.Actor.Info.Name];
-			var pos = target.CenterPosition;
+			var pos = target.Actor.Info.HasTraitInfo<BuildingInfo>()
+				? target.Actor.World.Map.CenterOfCell(target.Actor.Location) - new WVec(512, 512, 0)
+				: target.CenterPosition;
 			const int Pixel = PwSplashGeometry.Pixel;
 			return Rectangle.FromLTRB(
 				pos.X + (victim.Left - 2 * source.Right) * Pixel,

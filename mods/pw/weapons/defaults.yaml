@@ -38,7 +38,7 @@
 # Poison: the poison weapons of the original (JW2_12 "Poison arrows", "poison-arrow") stun the unit hit for a
 # moment, as poison does in the original: ^Unit's "stunned", no moving, no attacking. Added with Inherits@poison.
 ^Poison:
-	Warhead@Stun: GrantExternalCondition
+	Warhead@Stun: PwPoison
 		Condition: stunned
 		Duration: 20
 		Range: 0c256

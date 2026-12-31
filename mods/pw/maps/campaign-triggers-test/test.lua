@@ -22,6 +22,7 @@ local Function, Waiters, Schedules = { }, { }, { }
 local Finished = false
 local Human, Primitive, Elf, Tyrano, Demon
 local Secondary, EnemiesKilled = nil, false
+local CheckReturn
 
 local function Check(ok, message)
     Checks = Checks + 1
@@ -64,6 +65,121 @@ local function StoryItem()
     end
 end
 
+local function DevilsClear(a, b)
+    -- Devil.chr +0x370 defines a 43 by 41 pixel rectangle. Touching edges are clear.
+    local delta = a.CenterPosition - b.CenterPosition
+    return math.abs(delta.X) >= 43 * 32 or math.abs(delta.Y) >= 41 * 32
+end
+
+local function CheckIdleReturn()
+    local cell = CPos.New(64, 64)
+    local returning, blocker, alone, occupied, vacant
+    At(4, function()
+        returning = Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
+        alone = Actor.Create("demon-devil", true, { Owner = Human, Location = CPos.New(72, 64) })
+    end)
+    At(6, function()
+        occupied, vacant = returning.CenterPosition, alone.CenterPosition
+        PwCampaign.SetHidden(returning, true)
+        PwCampaign.SetHidden(alone, true)
+    end)
+    At(8, function()
+        Check(not returning.IsInWorld and not alone.IsInWorld, "both Devils leave before an ally takes one position")
+        blocker = Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
+    end)
+    At(10, function()
+        PwCampaign.SetHidden(returning, false)
+        PwCampaign.SetHidden(alone, false)
+        Trigger.AfterDelay(1, function()
+            Check(returning.IsInWorld and blocker.IsInWorld and returning.IsIdle and blocker.IsIdle
+                and returning.CenterPosition == occupied and blocker.CenterPosition == occupied,
+                "the idle pair shares the occupied position on return")
+            Check(alone.IsInWorld and alone.CenterPosition == vacant, "the unoccupied return keeps its exact position")
+        end)
+        Trigger.AfterDelay(81, function()
+            Check(returning.IsInWorld and blocker.IsInWorld and not returning.IsDead and not blocker.IsDead
+                and DevilsClear(returning, blocker),
+                "the living Devils separate without orders within 80 world ticks of return")
+            Check(alone.IsInWorld and not alone.IsDead and alone.CenterPosition == vacant,
+                "the Devil without a blocker stays at its original position")
+        end)
+    end)
+end
+
+local function CheckSharedReturn(cell, order)
+    local function Devil()
+        return Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
+    end
+
+    local first, second, blocker
+    At(2, function() first = Devil() end)
+    At(4, function() PwCampaign.SetHidden(first, true) end)
+    At(6, function() second = Devil() end)
+    At(8, function() PwCampaign.SetHidden(second, true) end)
+    At(10, function() blocker = Devil() end)
+    At(12, function() PwCampaign.SetHidden(first, false) end)
+    At(14, function()
+        Check(first.IsInWorld and not second.IsInWorld and first.CenterPosition == blocker.CenterPosition,
+            order .. " starts with an overlapping pair")
+        if order == "hide then return" then PwCampaign.SetHidden(first, true) end
+        PwCampaign.SetHidden(second, false)
+        if order == "return then hide" then PwCampaign.SetHidden(first, true) end
+    end)
+    At(110, function()
+        local clear = second.IsInWorld and blocker.IsInWorld and DevilsClear(second, blocker)
+        if order == "return both" then
+            Check(clear and first.IsInWorld and DevilsClear(first, second) and DevilsClear(first, blocker),
+                "all three Devils separate after both returns")
+        else
+            Check(clear and not first.IsInWorld, order .. " separates the new pair")
+        end
+    end)
+end
+
+local function CheckSingleExit(cell, exit, delayed)
+    local first, second, gate
+    local guards = {}
+    local function Devil(location)
+        return Actor.Create("demon-devil", true, { Owner = Human, Location = location })
+    end
+
+    At(120, function() first = Devil(cell) end)
+    At(122, function() PwCampaign.SetHidden(first, true) end)
+    At(124, function()
+        second = Devil(cell)
+        if delayed then gate = Devil(exit) end
+        for dx = -1, 1 do
+            for dy = -1, 1 do
+                local location = CPos.New(cell.X + dx, cell.Y + dy)
+                if location ~= cell and location ~= exit then
+                    guards[#guards + 1] = { actor = Devil(location), cell = location }
+                end
+            end
+        end
+    end)
+    At(126, function() PwCampaign.SetHidden(first, false) end)
+    if delayed then
+        At(251, function()
+            Check(first.IsInWorld and second.IsInWorld and first.Location == cell and second.Location == cell
+                and gate.IsInWorld and gate.Location == exit, "the pair stays inside the closed ring for 125 ticks")
+            PwCampaign.SetHidden(gate, true)
+        end)
+    end
+    At(425, function()
+        local intact = #guards == 7
+        for _, guard in ipairs(guards) do
+            local unit = guard.actor
+            intact = intact and unit.IsInWorld and unit.Health == unit.MaxHealth
+                and unit.CenterPosition == Map.CenterOfCell(guard.cell)
+                and first.Location ~= guard.cell and second.Location ~= guard.cell
+        end
+        Check(intact, "the seven allies guarding " .. tostring(exit) .. " keep their positions and health")
+        Check(first.IsInWorld and second.IsInWorld and DevilsClear(first, second)
+            and (first.Location == exit or second.Location == exit),
+            "the returning pair separates through the only exit " .. tostring(exit))
+    end)
+end
+
 local function Finish()
     if Finished then
         return
@@ -83,6 +199,12 @@ WorldLoaded = function()
     CampaignWorldLoaded()
     Human = Player.GetPlayer("Primitive")
     Primitive, Elf, Tyrano, Demon = Human, Player.GetPlayer("Elf"), Player.GetPlayer("Tyrano"), Player.GetPlayer("Demon")
+    CheckIdleReturn()
+    CheckSharedReturn(CPos.New(64, 74), "hide then return")
+    CheckSharedReturn(CPos.New(74, 74), "return then hide")
+    CheckSharedReturn(CPos.New(54, 74), "return both")
+    CheckSingleExit(CPos.New(54, 64), CPos.New(55, 64))
+    CheckSingleExit(CPos.New(44, 64), CPos.New(45, 63), true)
 
     Check(Mission.Players[1] == "Elf" and Elf.Faction == "elf"
         and Mission.Players[2] == "Tyrano" and Tyrano.Faction == "tyrano"
@@ -124,9 +246,10 @@ WorldLoaded = function()
     end)
 
     local first, speaker = Map.NamedActor("Unit1"), Map.NamedActor("Unit14")
-    local position, health
+    local position, health, origin, center, blocker
     At(24, function()
         position, health = speaker.CenterPosition, speaker.Health
+        origin, center = first.Location, first.CenterPosition
         Check(first.IsInWorld and speaker.IsInWorld, "both actors are present before the scene")
     end)
 
@@ -135,10 +258,32 @@ WorldLoaded = function()
             "action 23 removes the living team without killing it")
         Check(CameraAt(20, 26), "action 25 can frame a hidden speaker before action 22")
         Check(not Human.IsObjectiveFailed(0), "a hidden speaker does not trigger condition 17")
+        blocker = Actor.Create("primitive-soldier", true, { Owner = Human, Location = origin })
+    end)
+
+    At(31, function()
+        Check(not first.IsInWorld and blocker.IsInWorld and blocker.CenterPosition == center,
+            "an ally occupies the hidden soldier's position before action 22")
+        CheckReturn = function()
+            if not first.IsInWorld then
+                return
+            end
+
+            CheckReturn = nil
+            Check(not first.IsDead and first.CenterPosition == center
+                and blocker.IsInWorld and not blocker.IsDead and blocker.CenterPosition == center,
+                "action 22 restores the living soldier at the occupied position on the first frame")
+            local left, right = CPos.New(3, 5), CPos.New(7, 5)
+            first.Move(left)
+            blocker.Move(right)
+            WaitFor("both allies reach separate destinations after the occupied return", 80, function()
+                return first.IsInWorld and blocker.IsInWorld and first.Location == left and blocker.Location == right
+            end)
+        end
     end)
 
     At(36, function()
-        Check(first.IsInWorld and speaker.IsInWorld and speaker.CenterPosition == position and speaker.Health == health,
+        Check(first.IsInWorld and not CheckReturn and speaker.IsInWorld and speaker.CenterPosition == position and speaker.Health == health,
             "action 22 returns the same actors at their previous position and health")
         local dead = Map.NamedActor("Unit5")
         Check(not dead or dead.IsDead, "action 22 does not resurrect a dead team member")
@@ -263,6 +408,9 @@ end
 
 Tick = function()
     CampaignTick()
+    if CheckReturn then
+        CheckReturn()
+    end
     if DateTime.GameTime % PwTime.TicksPerOriginal ~= 0 then
         return
     end

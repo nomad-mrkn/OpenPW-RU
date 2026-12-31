@@ -24,7 +24,7 @@ FIELDS = {
     'Weapon.ReloadDelay': 'x', 'Weapon.BurstDelays': 'x',
     'PwBullet.Speed': '/', 'PwBullet.TrailDelay': 'x', 'PwBullet.TrailInterval': 'x', 'PwBullet.ContrailDelay': 'x',
     'PwLightningBolt.Duration': 'x',
-    '*Warhead.Delay': 'x', 'GrantExternalConditionWarhead.Duration': 'x',
+    '*Warhead.Delay': 'x', 'GrantExternalConditionWarhead.Duration': 'x', 'PwPoisonWarhead.Duration': 'x',
     # Movement.
     'Mobile.Speed': '/', 'Mobile.TurnSpeed': '/',
     'Aircraft.Speed': '/', 'Aircraft.IdleSpeed': '/', 'Aircraft.TurnSpeed': '/', 'Aircraft.AltitudeVelocity': '/',

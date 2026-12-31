@@ -52,6 +52,14 @@ Players:
 		LockFaction: True
 		Faction: primitive
 		Enemies: Creeps
+	PlayerReference@Melee:
+		Name: Melee
+		Faction: primitive
+		Enemies: MeleeFoe
+	PlayerReference@MeleeFoe:
+		Name: MeleeFoe
+		Faction: primitive
+		Enemies: Melee
 
 Actors:
 	PlacedPowerMan: primitive-powerman

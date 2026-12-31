@@ -64,6 +64,15 @@ Actors:
 		Location: 2,2
 
 Rules:
+	demon-devil:
+		ExternalCondition@STORY:
+			Condition: deca
+		Tooltip:
+			RequiresCondition: !deca
+		PwCampaignHero:
+			RequiresCondition: deca
+			Name: actor-story-deca.name
+			LabelOffset: 0,7
 	player:
 		# Fog off and the map explored: the tests check rules, not visibility.
 		Shroud:

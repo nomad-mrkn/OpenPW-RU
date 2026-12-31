@@ -84,3 +84,5 @@
 			wild-alien1: -11,-11,23,24
 			wild-alien2: -15,-11,30,32
 			wild-alien3: -16,-2,42,36
+			# Building bounds start at the top-left footprint corner (House.chr, slot 98).
+			primitive-house: -5,-5,74,44

@@ -140,6 +140,26 @@ demon-gargoyle:
 		Cardinal: 4,5, 4,5, 4,5, 4,5, 4,5, 4,5, 4,5, 4,5
 		Diagonal: 2,3, 2,3, 2,3, 2,3, 2,3, 2,3, 2,3, 2,3
 
+# CHR idle and walk cycles for a scripted return onto occupied ground.
+# Tyranos uses its eight directional sequences from PwGroundStride.
+primitive-chief:
+	PwContactPush:
+		ReturnIdleFrames: 61
+		ReturnCardinal: 8,5,5,5,5,10,10,8,5,5,5,5,5,10,10,8
+		ReturnDiagonal: 5,3,3,3,3,7,7,5,3,3,3,3,3,7,7,5
+
+elf-blueelf:
+	PwContactPush:
+		ReturnIdleFrames: 51
+		ReturnCardinal: 7,7,7,7,9,7,7,9,9,9,9,7
+		ReturnDiagonal: 4,4,4,4,6,4,4,6,6,6,6,4
+
+demon-devil:
+	PwContactPush:
+		ReturnIdleFrames: 49
+		ReturnCardinal: 6
+		ReturnDiagonal: 4
+
 ^Melee:
 	PwContactPush:
 		BoundsSource: tyrano-tyranos

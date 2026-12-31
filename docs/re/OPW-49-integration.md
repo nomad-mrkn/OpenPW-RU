@@ -46,4 +46,7 @@ The CLI converter generates nine developer maps for tests. The GUI conversion di
 
 We left shore movement, melee contact and builder approach unchanged. The probes do not identify a common correction. We reproduced overlapping returns and completion of an attack after scripted hiding in the port. Original behavior remains unverified. See Candidate `49d-shore/`, `49e-melee/`, `49f-builders/` and `49g-returns/`, each with `report.md`.
 
+The [OPW-56 follow-up](OPW-56-hidden-and-melee.md) covers occupied returns, prepared hits
+and 16 direct melee encounters. It uses the House rectangle from the original record.
+
 The missing event trace and the three missing historical AH11 replay ticks remain evidence gaps. See Candidate `49i-traces/report.md` and `49l-replay-tail/report.md`. Null cannot verify audio, pixels or the timing of picture changes in Russian Primitive 03 and Demon 08.

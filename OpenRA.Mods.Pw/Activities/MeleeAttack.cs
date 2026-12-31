@@ -230,27 +230,32 @@ namespace OpenRA.Mods.Pw.Activities
 			structureContact = null;
 			var range = attack.GetMaximumRangeVersusTarget(target);
 			var armament = OrderedArmament(target, range);
+			var contact = orderedArmament is PwRectangleArmament reach && reach.HasBounds(target) ? reach : armament;
+			var inRange = IsInRange(self.CenterPosition, target, range, armament);
+			var mobileTarget = target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>();
+			var structure = contact is PwRectangleArmament && target.Actor.Info.HasTraitInfo<BuildingInfo>();
+			// A temporary enemy intercepting a blocked order keeps the usual weapon range.
+			var closeGap = target == ordered && contact is PwRectangleArmament && inRange
+				&& !IsInRange(self.CenterPosition, target, range, contact);
 			// Test contact after each original walk frame. The cell path remains
 			// the fallback when terrain, a blocker or a moving target interrupts pursuit.
-			if (campaignScan && armament == null && range >= MeleeReach && target.Type == TargetType.Actor
-				&& target.Actor.Info.HasTraitInfo<MobileInfo>() && !target.IsInRange(self.CenterPosition, range)
+			if (campaignScan && armament == null && range >= MeleeReach && mobileTarget && !inRange
 				&& PwRangedPursuit.TryCreate(self, target, range, target.CenterPosition, force, out var pursuit))
 				QueueChild(pursuit);
-			else if ((!groupWise || campaignScan) && !hunting && target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>()
-				&& range > WDist.Zero && !IsInRange(self.CenterPosition, target, range, armament)
+			else if ((!groupWise || campaignScan) && !hunting && range > WDist.Zero
+				&& (mobileTarget && !inRange || (mobileTarget || structure) && closeGap)
 				&& self.TraitOrDefault<IPwApproach>() is { } stride)
 			{
 				var victim = target;
-				var goal = victim.CenterPosition;
-				var contact = orderedArmament is PwRectangleArmament reach && reach.HasBounds(target) ? reach : armament;
-				var approach = stride.Approach(goal, a => !victim.IsValidFor(a) || victim.CenterPosition != goal
+				var center = victim.CenterPosition;
+				var goal = structure ? victim.Positions.ClosestToIgnoringPath(self.CenterPosition) : center;
+				var approach = stride.Approach(goal, a => !victim.IsValidFor(a) || victim.CenterPosition != center
 					|| IsInRange(a.CenterPosition, victim, range, contact));
 				if (approach != null)
 					QueueChild(approach);
 			}
 
-			if (target.Type == TargetType.Actor && range < MeleeReach && armament is not PwCenterArmament
-				&& !IsInRange(self.CenterPosition, target, range, armament))
+			if (target.Type == TargetType.Actor && range < MeleeReach && armament is not PwCenterArmament && !inRange)
 			{
 				if (target.Actor.Info.HasTraitInfo<BuildingInfo>() && attack is Traits.PwMeleeAttack { HasStructureReach: true } melee)
 				{
@@ -263,7 +268,7 @@ namespace OpenRA.Mods.Pw.Activities
 					QueueChild(new MoveToRectangle(self, target, rectangle, targetLineColor));
 				// Recheck reach after a worker stride before centering for a cell move.
 				else if (campaignWorker && target.Actor.Info.HasTraitInfo<MobileInfo>() ||
-					orderedArmament is PwRectangleArmament foot && foot.HasBounds(target))
+					contact is PwRectangleArmament && !structure)
 					QueueChild(new MoveToSide(self, target, range, targetLineColor));
 				else if (!ReachesDiagonal(range) && target.Actor.Info.HasTraitInfo<BuildingInfo>())
 					QueueChild(MoveToFootprint(self, target, range, targetLineColor));

@@ -54,6 +54,11 @@ handlers. `PwBullet` implements mode 0 fixed endpoint, mode 2 tracking, mode 4
 16-entry path piercing, and the 2-pixel step accumulator; `PwLightningBolt` hits
 at once for Red Eye (record 30 has no flight frames or steps).
 
+[OPW-56](OPW-56-hidden-and-melee.md) subsequently measured the delay from attack state entry
+to the first damage. For the base Buildman and Powerman, add two world ticks to the static
+`2 × 0x247c` mapping above. Their FireDelay values are now 16 and 10. This exception does
+not apply to Shield of Peace.
+
 Fixed mismatches:
 
 | File | Fix | Source |

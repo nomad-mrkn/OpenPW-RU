@@ -135,7 +135,7 @@ namespace OpenRA.Mods.Pw.Traits
 				self.QueueActivity(false, walk);
 		}
 
-		WVec Step(int heading, int frame)
+		internal WVec Step(int heading, int frame)
 		{
 			if (steps != null)
 			{
@@ -154,6 +154,10 @@ namespace OpenRA.Mods.Pw.Traits
 			new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1)
 		];
 
+		internal static int2 Direction(int heading) => Directions[heading];
+
+		internal static int Heading(WPos from, WPos to) => Array.IndexOf(Directions, PwWorkerSpacing.Direction(from, to));
+
 		sealed class Walk(PwGroundStride stride, WPos destination, Func<Actor, bool> inRange = null) : Activity
 		{
 			static readonly int[] Alternatives = [0, 1, -1, 2, -2];
@@ -164,8 +168,6 @@ namespace OpenRA.Mods.Pw.Traits
 			int remaining;
 			int frame;
 			bool waiting;
-
-			static int Heading(WPos from, WPos to) => Array.IndexOf(Directions, PwWorkerSpacing.Direction(from, to));
 
 			bool Ground(Actor self, CPos cell) => self.World.Map.Contains(cell) && self.Owner.Shroud.IsExplored(cell) &&
 				mobile.CanExistInCell(cell) && mobile.CanStayInCell(cell) && mobile.Locomotor.MovementSpeedForCell(cell) == 100;

@@ -115,6 +115,7 @@
 
 world:
 	Inherits: ^baseworld
+	PwHiddenActors:
 	PwTargetFeedback:
 	# The player's race music (MusicPlaylist in ^baseworld).
 	PwRaceMusic:

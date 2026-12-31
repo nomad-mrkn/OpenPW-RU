@@ -13,8 +13,10 @@ using System;
 using System.Linq;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Projectiles;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Warheads;
+using OpenRA.Mods.Pw.Projectiles;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Traits;
 
@@ -26,6 +28,20 @@ namespace OpenRA.Mods.Pw.Warheads
 	{
 		public override void DoImpact(in Target target, WarheadArgs args)
 		{
+			// A prepared hit keeps the living victim through a scripted hide
+			// (Pw.exe 0x457cb4, 0x4773e5). Never pass it to the new occupant.
+			if (Range.IsDefaultOrEmpty && target.Type == TargetType.Terrain &&
+				args.WeaponTarget is { Type: TargetType.Invalid, Actor: { } original } &&
+				args.Weapon is { TargetActorCenter: true, Projectile: InstantHitInfo { Blockable: false } or PwBulletInfo { Mode: 2 } })
+			{
+				if (PwHiddenActors.IsHidden(args.WeaponTarget) && IsValidAgainst(original, args.SourceActor) &&
+					original.EnabledTargetablePositions.OfType<HitShape>()
+						.MinBy(h => h.DistanceFromEdge(original, original.CenterPosition).Length) is { } shape)
+					InflictDamage(original, args.SourceActor, shape, args);
+
+				return;
+			}
+
 			if (Range.IsDefaultOrEmpty || target.Type == TargetType.Invalid)
 			{
 				base.DoImpact(target, args);
@@ -103,6 +119,29 @@ namespace OpenRA.Mods.Pw.Warheads
 		}
 	}
 
+	[Desc("Keep direct poison on the original victim. Venom Arrow retains its splash area.")]
+	public sealed class PwPoisonWarhead : GrantExternalConditionWarhead
+	{
+		public override void DoImpact(in Target target, WarheadArgs args)
+		{
+			// A direct shot can fall back to a terrain impact if the target
+			// disappears during preparation. Do not stun its neighbours.
+			if (target.Type == TargetType.Terrain && args.WeaponTarget is { Type: TargetType.Invalid, Actor: { } victim }
+				&& args.Weapon is { Projectile: PwBulletInfo { Mode: 2 } } && !PwBullet.HasSplash(args.Weapon))
+			{
+				var source = args.SourceActor;
+				if (PwHiddenActors.IsHidden(args.WeaponTarget) && IsValidAgainst(victim, source))
+					victim.TraitsImplementing<ExternalCondition>()
+						.FirstOrDefault(c => c.Info.Condition == Condition && c.CanGrantCondition(source))
+						?.GrantCondition(victim, source, Duration);
+
+				return;
+			}
+
+			base.DoImpact(target, args);
+		}
+	}
+
 	[Desc("Use attack after armour to trap the target of a Bubble shot without removing hit points.")]
 	public sealed class PwBubbleWarhead : SubtractArmorDamageWarhead
 	{
@@ -112,12 +151,14 @@ namespace OpenRA.Mods.Pw.Warheads
 		public override void DoImpact(in Target target, WarheadArgs args)
 		{
 			var source = args.SourceActor;
-			if (target.Type != TargetType.Actor || !IsValidAgainst(target.Actor, source))
+			// WPN 39 checks death at 0x477025 before applying the timer to the tracked slot.
+			var victim = target.Type == TargetType.Actor ? target.Actor :
+				target.Type == TargetType.Terrain && PwHiddenActors.IsHidden(args.WeaponTarget) ? args.WeaponTarget.Actor : null;
+			if (victim == null || !IsValidAgainst(victim, source))
 				return;
 
 			// WPN 39 passes twice the normal hit value to the status timer (Pw.exe 0x477068-0x477076).
 			// ExternalCondition counts the expiry tick, so include the impact tick in the duration.
-			var victim = target.Actor;
 			var ticks = PwTime.Ticks(2 * AttackAfterArmor(victim, source, args));
 			victim.TraitsImplementing<ExternalCondition>()
 				.FirstOrDefault(c => c.Info.Condition == Condition && c.CanGrantCondition(source))

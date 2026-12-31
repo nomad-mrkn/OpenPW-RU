@@ -645,6 +645,10 @@ namespace OpenRA.Mods.Pw.Tests
 			ConditionCacheField?.GetValue(actor) is Dictionary<string, int> cache
 			&& cache.TryGetValue(condition, out var count) && count > 0;
 
+		[Desc("Whether an enabled weapon has started its reload, including the initial wind-up.")]
+		public bool IsReloading(Actor actor) =>
+			actor.TraitsImplementing<Armament>().Any(a => !a.IsTraitDisabled && a.IsReloading);
+
 		[Desc("Grant an external condition on a unit for the given world ticks (the trait's duration convention).")]
 		public void ApplyCondition(Actor unit, string condition, int ticks)
 		{
