@@ -84,8 +84,9 @@ jobs:
           name: OpenPW-windows
           path: dist/*
 
-      - name: Verify the four HD parts and checksum the v0.7.4-RU packages
-        if: github.ref_type == 'tag' && github.ref_name == 'v0.7.4-RU'
+      - name: Verify packages and write SHA256SUMS
+        id: packages
+        if: github.ref_type == 'tag' && github.ref_name != 'v0.7.1-RU'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,7 +98,12 @@ jobs:
             'OpenPW-v0.5-RU-HD-pack.zip.part04' = 'a1016f9ede6a967aba04bb9199c8cf3e17a65b1de6f54cc97c0592f0c4a6b65a'
             'MP3Sharp-1.0.5-opw7.1-source.zip' = 'beafa314e9b9f89a9e00e0d9372f0cf0b1c0ad2b9cb0d421945454496a6b8e17'
           }
-          foreach ($part in $pins.Keys | Where-Object { $_ -like '*.part*' }) {
+          # Only v0.7.4-RU bundles a second copy of the optional HD pack.
+          foreach ($part in @($pins.Keys | Where-Object { $_ -like '*.part*' })) {
+            if ($env:GITHUB_REF_NAME -ne 'v0.7.4-RU') {
+              $pins.Remove($part)
+              continue
+            }
             gh release download v0.5-RU --pattern $part --dir dist
             if ($LASTEXITCODE) { throw "Download failed for $part" }
           }
@@ -109,14 +115,20 @@ jobs:
             "$hash  $file"
           }
           [IO.File]::WriteAllText((Join-Path (Resolve-Path dist).Path 'SHA256SUMS'), ($sums -join "`n") + "`n")
+          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
+          if (Test-Path -LiteralPath $notes -PathType Leaf) {
+            "notes=$notes" >> $env:GITHUB_OUTPUT
+          }
 
       - name: Publish the release
         # Keep the locally verified v0.7.1-RU binaries and their published SHA256SUMS intact.
         if: github.ref_type == 'tag' && github.ref_name != 'v0.7.1-RU'
         uses: softprops/action-gh-release@v2
         with:
+          name: OpenPW-RU ${{ github.ref_name }}
           files: dist/*
-          generate_release_notes: true
+          generate_release_notes: ${{ steps.packages.outputs.notes == '' }}
+          body_path: ${{ steps.packages.outputs.notes }}
           body: |
             Windows: download the `.exe` installer (or the portable `.zip`) and run OpenPW.
             On first launch it asks for your copy of Primitive Wars (the folder holding `Pw.exe`) and converts its
