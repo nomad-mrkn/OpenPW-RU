@@ -384,9 +384,17 @@ local function HuntBehavior()
 		BaseCheck(not near.IsDead and near.Health == near.MaxHealth,
 			"Hunt priority wins at the inclusive 7-by-4 diagonal boundary")
 	end)
+	-- Each Galimimus drops 40..49. Count both pickups and allow one loss per ground piece
+	-- on each global rot pulse. Carried meat no longer rots.
+	local rotInterval = PwTest.Rule("meat-small", "PwMeat", "RotInterval")
+	local carried, pickups, decay = 0, 0, 0
 	BaseWaitFor("Hunt kills both eligible prey and carries their meat", 1400, function()
-		-- Each Galimimus costs 40 and now yields 40..49 meat (0x462f45); 80 means both bodies are picked up.
-		return preferred.IsDead and near.IsDead and PwTest.CarriedMeat(soldier) >= 80 and soldier.IsIdle
+		local amount = PwTest.CarriedMeat(soldier)
+		local kills = (preferred.IsDead and 1 or 0) + (near.IsDead and 1 or 0)
+		if DateTime.GameTime % rotInterval == 0 then decay = decay + kills - pickups end
+		if amount > carried then pickups = pickups + 1 end
+		carried = amount
+		return kills == 2 and pickups == 2 and carried >= 80 - decay and soldier.IsIdle
 	end, function(ok)
 		if not ok then return end
 		local settled = soldier.Location
