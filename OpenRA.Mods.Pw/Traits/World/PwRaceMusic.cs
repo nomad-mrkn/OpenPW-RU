@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using OpenRA.GameRules;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Pw.AudioLoaders;
 using OpenRA.Mods.Pw.Widgets.Logic;
 using OpenRA.Traits;
 
@@ -30,21 +31,25 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("The tracks played in turn after the start tune, by faction.")]
 		public readonly Dictionary<string, string[]> Battle = [];
 
-		[Desc("A track the map may define (a campaign mission's narration), played before the start tune; with a briefing",
-			"(PwBriefing) it plays while the briefing shows, and the race music waits for the briefing to end.")]
+		[Desc("The score screen tune after a victory, by faction.")]
+		public readonly Dictionary<string, string> Victory = [];
+
+		[Desc("A map narration track. During a campaign briefing it plays alongside the race music.")]
 		public readonly string Intro = "intro";
 
 		public override object Create(ActorInitializer init) { return new PwRaceMusic(this); }
 	}
 
-	public class PwRaceMusic : IPostWorldLoaded, INotifyGameLoaded
+	public class PwRaceMusic : IPostWorldLoaded, INotifyGameLoaded, INotifyActorDisposing, IGameOver
 	{
 		readonly PwRaceMusicInfo info;
 		MusicPlaylist playlist;
 		World world;
 		MusicInfo[] battle;
 		int next;
-		string waitingFaction;
+		ISound briefingVoice;
+		bool showingBriefing;
+		bool battlePending;
 
 		public PwRaceMusic(PwRaceMusicInfo info)
 		{
@@ -62,16 +67,48 @@ namespace OpenRA.Mods.Pw.Traits
 			Begin(world, false);
 		}
 
-		// The briefing is over: the narration stops and the race music starts.
+		void IGameOver.GameOver(World world)
+		{
+			var player = world.LocalPlayer;
+			if (player?.WinState == WinState.Won && info.Victory.TryGetValue(player.Faction.InternalName, out var name)
+				&& Track(name) is MusicInfo tune)
+			{
+				playlist.SetBackgroundMusic(tune);
+				if (!playlist.CurrentSongIsBackground)
+					playlist.Stop();
+			}
+		}
+
+		void INotifyActorDisposing.Disposing(Actor self)
+		{
+			battlePending = false;
+			EndBriefing();
+		}
+
 		public void EndBriefing()
 		{
-			if (waitingFaction == null)
-				return;
+			if (briefingVoice != null && !briefingVoice.Complete)
+				Game.Sound.StopSound(briefingVoice);
+			briefingVoice = null;
+			showingBriefing = false;
+			if (battlePending)
+			{
+				battlePending = false;
+				PlayNext();
+			}
+		}
 
-			var faction = waitingFaction;
-			waitingFaction = null;
-			playlist.Stop();
-			PlayStart(faction);
+		// Stock plays the briefing voice independently of the music slider. Stream it
+		// like a music track without taking over the faction playlist.
+		void PlayBriefing(MusicInfo track)
+		{
+			using var stream = world.Map.Open(track.Filename);
+			ISoundLoader loader = new PwMp3Loader();
+			if (loader.TryParseSound(stream, out var format))
+			{
+				using (format)
+					briefingVoice = Game.Sound.Play(format, Game.Sound.SoundVolume * track.VolumeModifier);
+			}
 		}
 
 		void Begin(World world, bool briefing)
@@ -88,11 +125,12 @@ namespace OpenRA.Mods.Pw.Traits
 					tracks.Add(track);
 
 			battle = tracks.ToArray();
+			showingBriefing = briefing;
 			if (briefing)
 			{
-				waitingFaction = faction;
+				PlayStart(faction);
 				if (Track(info.Intro) is MusicInfo narration)
-					playlist.Play(narration);
+					PlayBriefing(narration);
 			}
 			else if (Track(info.Intro) is MusicInfo intro)
 				playlist.Play(intro, () => PlayStart(faction));
@@ -117,6 +155,13 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			if (battle.Length == 0 || world.IsGameOver)
 				return;
+
+			// If the opening tune ends on the briefing screen, stock waits for Continue.
+			if (showingBriefing)
+			{
+				battlePending = true;
+				return;
+			}
 
 			var track = battle[next];
 			next = (next + 1) % battle.Length;

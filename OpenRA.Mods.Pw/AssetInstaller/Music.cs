@@ -12,7 +12,7 @@
 namespace OpenRA.Mods.Pw.AssetInstaller
 {
 	// The music (JW2_15, 19 MP3s, most with masked names) as music/<name>.mp3, named by the use Pw.exe makes of each
-	// entry (docs/game/rules.md, Music): 0 the menus, 3 victory, 17 defeat, 3 * race + 1 and + 2 the race's battle
+	// entry (docs/game/rules.md, Music): 0 menus, 4 * race + 3 victory, 17 defeat, 3 * race + 1 and + 2 battle
 	// tracks, 13 + race the race's start tune (race order Primitive, Elf, Tyrano, Demon). Entries 6, 9, 12 and 18
 	// are not played by the skirmish game; they keep their number. music/pw.yaml lists them all.
 	public static class Music

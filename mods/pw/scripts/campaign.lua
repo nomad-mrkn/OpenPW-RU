@@ -429,7 +429,7 @@ function WorldLoaded()
 		end
 	end
 
-	-- The intro narration is the map's "intro" music track, which PwRaceMusic plays first.
+	-- PwRaceMusic plays the map's "intro" narration over the faction opening tune.
 	local camera = CPos.New(Mission.Camera[1], Mission.Camera[2])
 	if PwCampaign.MissionId == "demon-01" then
 		local wizard, devil = Member("Unit101"), Member("Unit2")

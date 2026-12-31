@@ -40,7 +40,6 @@
 	# battle tracks in turn (PwRaceMusic on world); victory and defeat tunes at the end. The menu plays the title
 	# (maps/shellmap).
 	MusicPlaylist:
-		VictoryMusic: victory
 		DefeatMusic: defeat
 	ScreenMap:
 	PwPrimarySelection:
@@ -124,6 +123,11 @@ world:
 			elf: elf-start
 			tyrano: tyrano-start
 			demon: demon-start
+		Victory:
+			primitive: victory
+			elf: tyrano-1
+			tyrano: demon-2
+			demon: tyrano-start
 		Battle:
 			primitive: primitive-1, primitive-2
 			elf: elf-1, elf-2

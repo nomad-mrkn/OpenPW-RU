@@ -18,6 +18,7 @@ public static class StartupHook
 	static readonly string Report = Environment.GetEnvironmentVariable("OPW_BRIEFING_AUDIO_REPORT");
 	static readonly FieldInfo Renderer = typeof(Game).GetField("worldRenderer", BindingFlags.NonPublic | BindingFlags.Static);
 	static readonly FieldInfo SoundFiles = typeof(Sound).GetField("fileSystem", BindingFlags.NonPublic | BindingFlags.Instance);
+	static readonly FieldInfo BriefingVoice = typeof(PwRaceMusic).GetField("briefingVoice", BindingFlags.NonPublic | BindingFlags.Instance);
 	static bool heardBriefing;
 	static bool heardRace;
 
@@ -31,7 +32,8 @@ public static class StartupHook
 			&& music != null && !Game.Sound.DummyEngine && Game.Sound.MusicPlaying && Game.Sound.MusicSeekPosition > 0)
 		{
 			var briefingVisible = Ui.Root.Children.Any(w => w is PwBriefingWidget);
-			if (briefingVisible && !heardBriefing)
+			var voice = (ISound)BriefingVoice.GetValue(world.WorldActor.Trait<PwRaceMusic>());
+			if (briefingVisible && !heardBriefing && voice is { Complete: false, SeekPosition: > 0 })
 			{
 				Record(world, "briefing", briefingVisible);
 				heardBriefing = true;
@@ -55,10 +57,12 @@ public static class StartupHook
 	{
 		var music = Game.Sound.CurrentMusic;
 		var files = (IReadOnlyFileSystem)SoundFiles.GetValue(Game.Sound);
-		using var track = files.Open(music.Filename);
+		var voice = (ISound)BriefingVoice.GetValue(world.WorldActor.Trait<PwRaceMusic>());
 		var rules = world.Map.Rules.Music;
 		var playlist = world.WorldActor.Trait<MusicPlaylist>();
 		var info = world.WorldActor.Info.TraitInfo<PwRaceMusicInfo>();
+		var selected = briefingVisible ? rules[info.Intro] : music;
+		using var track = files.Open(selected.Filename);
 		var report = new
 		{
 			Phase = phase,
@@ -67,9 +71,11 @@ public static class StartupHook
 			Faction = world.LocalPlayer.Faction.InternalName,
 			BriefingVisible = briefingVisible,
 			Game.Sound.MusicSeekPosition,
-			Key = rules.Single(pair => ReferenceEquals(pair.Value, music)).Key,
-			music.Filename,
-			music.Hidden,
+			MusicKey = rules.Single(pair => ReferenceEquals(pair.Value, music)).Key,
+			VoiceSeekPosition = voice?.SeekPosition,
+			Key = rules.Single(pair => ReferenceEquals(pair.Value, selected)).Key,
+			selected.Filename,
+			selected.Hidden,
 			Bytes = track.Length,
 			Sha256 = Convert.ToHexStringLower(SHA256.HashData(track)),
 			PlaylistMatches = ReferenceEquals(playlist.CurrentSong(), music),
