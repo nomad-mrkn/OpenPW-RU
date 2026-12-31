@@ -181,7 +181,7 @@ function Apply-EngineUiPatches($directory)
 	$patchDirectory = "--directory=$($directory.Replace('\', '/'))"
 	foreach ($name in 'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
 		'openra-high-resolution-world-rendering.patch', 'openra-sprite-texture-scale.patch', 'openra-language-settings.patch',
-		'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch', 'openra-notification-bounds.patch', 'openra-window-parent.patch', 'openra-load-save-filters.patch', 'openra-skirmish-lobby-locale.patch', 'openra-save-preview-locale.patch', 'openra-save-labels.patch', 'openra-save-timing.patch', 'openra-save-filter-combination.patch', 'openra-replay-player-match.patch', 'openra-convoy-wait.patch', 'openra-campaign-menu.patch', 'openra-verify-solo-replay.patch', 'openra-record-solo-orders.patch')
+		'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch', 'openra-notification-bounds.patch', 'openra-window-parent.patch', 'openra-load-save-filters.patch', 'openra-skirmish-lobby-locale.patch', 'openra-save-preview-locale.patch', 'openra-save-labels.patch', 'openra-save-timing.patch', 'openra-save-filter-combination.patch', 'openra-replay-player-match.patch', 'openra-convoy-wait.patch', 'openra-campaign-menu.patch', 'openra-verify-solo-replay.patch', 'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch')
 	{
 		$patch = "tools/patches/$name"
 		$applyOptions = @($patchDirectory)

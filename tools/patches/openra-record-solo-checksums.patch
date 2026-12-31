@@ -1,0 +1,44 @@
+diff --git a/OpenRA.Game/Network/Connection.cs b/OpenRA.Game/Network/Connection.cs
+--- a/OpenRA.Game/Network/Connection.cs
++++ b/OpenRA.Game/Network/Connection.cs
+@@ -380,6 +380,16 @@
+ 			// This will mark the connection as no longer connected and the thread will terminate cleanly.
+ 			tcp?.Close();
+ 
++			// A short solo mission can finish before the next send or receive.
++			// Preserve already computed checksums in frame order before the footer.
++			if (Recorder?.HasDeferredSoloOrders == true)
++			{
++				foreach (var sync in sentSync)
++					Recorder.Receive(clientId, OrderIO.SerializeSync(sync));
++				foreach (var sync in queuedSyncPackets)
++					Recorder.Receive(clientId, OrderIO.SerializeSync(sync));
++			}
++
+ 			Recorder?.Dispose();
+ 		}
+ 	}
+diff --git a/OpenRA.Game/Network/OrderManager.cs b/OpenRA.Game/Network/OrderManager.cs
+--- a/OpenRA.Game/Network/OrderManager.cs
++++ b/OpenRA.Game/Network/OrderManager.cs
+@@ -269,6 +269,9 @@
+ 				if (frameNumber != NetFrameNumber)
+ 					throw new InvalidDataException($"Attempted to process orders from client {clientId} for frame {frameNumber} on frame {NetFrameNumber}");
+ 
++				if (recorder != null)
++					recorder.HasDeferredSoloOrders = true;
++
+ 				if (orders == ClientDisconnected)
+ 				{
+ 					processClientsToRemove.Add(clientId);
+diff --git a/OpenRA.Game/Network/ReplayRecorder.cs b/OpenRA.Game/Network/ReplayRecorder.cs
+--- a/OpenRA.Game/Network/ReplayRecorder.cs
++++ b/OpenRA.Game/Network/ReplayRecorder.cs
+@@ -22,6 +22,7 @@
+ 		const int CreateReplayFileMaxRetryCount = 128;
+ 
+ 		public ReplayMetadata Metadata;
++		internal bool HasDeferredSoloOrders { get; set; }
+ 		BinaryWriter writer;
+ 		readonly Func<string> chooseFilename;
+ 		MemoryStream preStartBuffer = new();
