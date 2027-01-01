@@ -458,7 +458,8 @@ namespace OpenRA.Mods.Pw.Traits
 			if (cash < cost)
 				return false;
 
-			var producer = producers.FirstOrDefault(q => !q.AllQueued().Any());
+			// Fresh actors enter the active list at its head (0x462009). Research takes the first idle match (0x4228be).
+			var producer = producers.LastOrDefault(q => !q.AllQueued().Any());
 			if (producer != null)
 			{
 				bot.QueueOrder(Order.StartProduction(producer.Actor, upgrade, 1));
