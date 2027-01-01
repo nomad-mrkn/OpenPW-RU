@@ -436,6 +436,18 @@ local function CheckPursuit(x, attackMove)
     WaitFor(label .. " hits the worker", 45, function() return worker.Health < worker.MaxHealth end)
 end
 
+local function Surround(x, y, radius, gate)
+    for dx = -radius, radius do
+        for dy = -radius, radius do
+            if math.max(math.abs(dx), math.abs(dy)) == radius and not (gate and dx == radius and dy == 0) then
+                local blocker = Actor.Create("primitive-powerman", true, {
+                    Owner = Player.GetPlayer("Neutral"), Location = CPos.New(x + dx, y + dy) })
+                blocker.Stance = "HoldFire"
+            end
+        end
+    end
+end
+
 local function CheckBlockedPursuit()
     local function Ranger(x, y)
         local unit = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(x, y) })
@@ -448,15 +460,7 @@ local function CheckBlockedPursuit()
     local retreat = CPos.New(55, 30)
     local callbacks = 0
     worker.Stance = "HoldFire"
-    for x = 49, 51 do
-        for y = 21, 23 do
-            if x ~= 50 or y ~= 22 then
-                local blocker = Actor.Create("primitive-powerman", true, {
-                    Owner = Player.GetPlayer("Neutral"), Location = CPos.New(x, y) })
-                blocker.Stance = "HoldFire"
-            end
-        end
-    end
+    Surround(50, 22, 1)
     At(1, function()
         fighter.Stance, scripted.Stance = "AttackAnything", "AttackAnything"
         PwTest.OrderOn(ordered, "Attack", worker)
@@ -478,6 +482,38 @@ local function CheckBlockedPursuit()
         Check(ordered.Location == CPos.New(48, 22) and not ordered.IsIdle,
             "a direct attack still waits for an opening ahead of a queued move")
     end)
+end
+
+local function CheckFallbackPath(x, gate)
+    local fighter = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(x, 10) })
+    local first = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(x, 12) })
+    local other = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(x - 4, 10) })
+    fighter.Stance, first.Stance, other.Stance = "HoldFire", "HoldFire", "HoldFire"
+    Surround(x, 12, 1)
+    -- The spare attack cells are inside this second ring.
+    Surround(x - 4, 10, 2, gate)
+    local destination = CPos.New(x + 5, 4)
+    At(1, function() fighter.Stance = "AttackAnything" end)
+    At(15, function()
+        Check(not fighter.IsIdle and other.Health == other.MaxHealth,
+            "the Ranger starts pursuit before the queued move with the gate " .. (gate and "open" or "closed"))
+        fighter.Move(destination)
+    end)
+    At(85, function()
+        if gate then
+            Check(other.Health < other.MaxHealth and first.Health == first.MaxHealth,
+                "the Ranger takes the open path to a fallback target before moving on")
+        else
+            Check(fighter.Location == destination and other.Health == other.MaxHealth and first.Health == first.MaxHealth,
+                "a free attack cell behind a closed ring does not trap a queued move")
+        end
+    end)
+    if gate then
+        At(165, function()
+            Check(fighter.Location == destination and fighter.IsIdle,
+                "the Ranger completes the queued move after the fallback target disappears")
+        end)
+    end
 end
 
 local function Finish()
@@ -505,6 +541,8 @@ WorldLoaded = function()
     CheckPursuit(64, false)
     CheckPursuit(76, true)
     CheckBlockedPursuit()
+    CheckFallbackPath(48, false)
+    CheckFallbackPath(72, true)
     CheckIdleReturn()
     CheckInterruptedReturn()
     CheckInterruptedTriple(600, 54, false)

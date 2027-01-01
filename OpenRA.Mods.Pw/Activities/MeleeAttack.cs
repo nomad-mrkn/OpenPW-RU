@@ -220,12 +220,12 @@ namespace OpenRA.Mods.Pw.Activities
 				return true;
 
 			attackedOrdered = false;
-			var other = NearestReachableEnemy(self);
+			// Only an independent scan can yield to the next order.
+			var queued = autoTarget && self.CurrentActivity == this && NextActivity != null;
+			var other = NearestReachableEnemy(self, queued);
 			if (other.Type == TargetType.Actor)
 				QueueAttack(self, other, false);
-			// Only an independent scan can yield to the next order. A move may
-			// start with a worker alignment step or a scripted callback.
-			else if (autoTarget && self.CurrentActivity == this && NextActivity != null)
+			else if (queued)
 				return true;
 			else
 				ticksToCheck = checkInterval;
@@ -672,27 +672,37 @@ namespace OpenRA.Mods.Pw.Activities
 		static Func<Actor, bool> IsEnemy(Actor self) => a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
 			&& self.Owner.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.CanBeViewedByPlayer(self.Owner);
 
-		Target NearestReachableEnemy(Actor self)
+		Target NearestReachableEnemy(Actor self, bool requirePath)
 		{
 			var position = self.CenterPosition;
 			return self.World.FindActorsInCircle(position, WDist.FromCells(searchRadius))
 				.Where(a => a != ordered.Actor && IsEnemy(self)(a))
 				.OrderBy(a => (a.CenterPosition - position).LengthSquared).ThenBy(a => a.ActorID)
 				.Select(Target.FromActor)
-				.FirstOrDefault(t => attack.ChooseArmamentsForTarget(t, false).Any() && CanFight(self, t));
+				.FirstOrDefault(t => attack.ChooseArmamentsForTarget(t, false).Any() && CanFight(self, t, requirePath));
 		}
 
 		// Already in reach of it, or a free cell in reach of it exists.
-		bool CanFight(Actor self, in Target t)
+		bool CanFight(Actor self, in Target t, bool requirePath = false)
 		{
 			var range = attack.GetMaximumRangeVersusTarget(t);
 			var armament = OrderedArmament(t, range);
 			if (IsInRange(self.CenterPosition, t, range, armament))
 				return true;
 
-			if (armament is PwRectangleArmament rectangle)
-				return RectangleCells(self, mobile, rectangle.Origins(t), BlockedByActor.All).Any();
+			var cells = armament is PwRectangleArmament rectangle
+				? RectangleCells(self, mobile, rectangle.Origins(t), BlockedByActor.All)
+				: AttackCells(self, t, range);
 
+			// A free cell inside a ring of stationary units can keep the same
+			// fallback restarting forever. Check the route before delaying an order.
+			return requirePath
+				? mobile.PathFinder.FindPathToTargetCells(self, self.Location, cells, BlockedByActor.Stationary).Count != 0
+				: cells.Any();
+		}
+
+		IEnumerable<CPos> AttackCells(Actor self, Target t, WDist range)
+		{
 			// Around each targetable position, not only the centre: a building is targetable at every cell it covers
 			// (^Building HitShape), and the cells within reach of a 6x4 main building's centre are its own but for five
 			// along one side; once those were taken, the rest of the attackers counted it as surrounded.
@@ -702,9 +712,7 @@ namespace OpenRA.Mods.Pw.Activities
 			foreach (var position in t.Positions)
 				foreach (var cell in map.FindTilesInCircle(map.CellContaining(position), radius))
 					if (seen.Add(cell) && mobile.CanStayInCell(cell) && mobile.CanEnterCell(cell) && t.IsInRange(map.CenterOfCell(cell), range))
-						return true;
-
-			return false;
+						yield return cell;
 		}
 
 		// The original checks contact in pixels, while a Mobile must finish the move to a cell centre.
