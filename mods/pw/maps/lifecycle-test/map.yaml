@@ -39,6 +39,14 @@ Players:
 		Enemies: Creeps, Multi0
 
 Actors:
+	StaticSmall: meat-small
+		Owner: Neutral
+		Location: 80,82
+		PwMeatAmount: 1
+	StaticLarge: meat-large
+		Owner: Neutral
+		Location: 82,82
+		PwMeatAmount: 1
 	Spawn0: mpspawn
 		Owner: Multi0
 		Location: 2,2

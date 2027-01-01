@@ -457,6 +457,15 @@ local function BodiesAndResurrect()
 end
 
 WorldLoaded = function()
+    -- OBI Food has one portion regardless of sprite. Disposal runs at the end of W64.
+    local small, large = Map.NamedActor("StaticSmall"), Map.NamedActor("StaticLarge")
+    WaitFor("both static Food sprites keep their portion through W63", 33, function()
+        return DateTime.GameTime == 63 and small.IsInWorld and large.IsInWorld
+            and PwTest.MeatAmount(small) == 1 and PwTest.MeatAmount(large) == 1
+    end)
+    WaitFor("the first pulse removes both static portions by W65", 34, function()
+        return DateTime.GameTime == 65 and not small.IsInWorld and not large.IsInWorld
+    end)
     Later(5, FoodAndHealing)
     Later(5, WildRespawn)
     Later(5, BodiesAndResurrect)
