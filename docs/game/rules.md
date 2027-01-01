@@ -146,6 +146,9 @@ Damage per hit (C, `0x457cc4`):
   Moving out of contact after preparation does not cancel the hit.
   A Buildman with a ready weapon waits one original tick before starting preparation for a direct attack
   from contact with a stationary target. An immediate repeat on the same target preserves that first tick.
+  When ordered to attack another of its owner's workers, a Buildman approaches the clicked pixel in the
+  target's cell. If the worker moves, the attacker keeps that heading until a turn at a cell boundary
+  or a step that would carry it past the click. It then aims for the worker's current position.
   See [the pursuit and timing checks](../re/OPW-57-hidden-and-melee.md) and
   [the campaign contact tests](../re/OPW-58-return-and-contact.md).
   Against buildings, attackers use the footprint and some can start a swing during approach at their own
@@ -167,6 +170,8 @@ Idle ground units and landed Phantoms can resume separating across a cell bounda
 scripted hide. An idle ally returning late can rejoin its original group at the saved position,
 including after another interruption. If the previous neighbour remains hidden or starts moving,
 two idle members still touching across adjacent cells can resume separating without it.
+The first member to hide saves the full group before anyone leaves, so the order of successive
+hides does not split a group of four into unrelated pairs.
 When a hovering AngelElf and a landed Phantom of the same
 owner overlap on return, the AngelElf moves aside at flight height. The Phantom keeps its landing cell.
 See [OPW-56](../re/OPW-56-hidden-and-melee.md), [OPW-57](../re/OPW-57-hidden-and-melee.md)

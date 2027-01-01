@@ -335,3 +335,71 @@ passed. EN seeds 1, 45 and 48 and RU seed 45 passed 484 combat checks
 each. Saves at W1718, W1735 and W1766 resumed at W1725, W1743 and
 W1773. Each run matched 1,876 observations and verified 626 orders and
 626 checksums. Reloads and replays skipped 14 interface checks.
+
+## Returning part of a square
+
+Four Devils returned to one cell and then moved into a two-by-two square.
+We hid A, B, C and D in sequence and returned only A and B. They still
+overlapped by 11 pixels after 1,000 original ticks. Reversing the hide
+order cleared the pair. The previous code lost members as the first
+actors left the group. At `bc45121` we save the full membership before
+detaching the first actor and still prefer a mutual pair.
+
+We counted overlaps even when the private test reported success.
+Before the change 18 of 36 immediate and 24 of 36 delayed cases retained
+an overlap. After the change both counts were zero. We have no original
+recording of this square. The permanent campaign test checks both orders.
+
+## A worker crossing the clicked position
+
+The OPW-46i driver ordered a Buildman to attack a worker owned by the
+same player. The click was ten pixels above the target's centre. The
+target had already walked west for 20 original ticks. We kept the hostile
+control and added both friendly orders to `combat-test`. On `6d08faac`
+both friendly approaches diverged at W4. Times below count from the order.
+
+| Recording | Old preparation / hit (W) | New preparation / hit (W) | Original samples matched |
+| --- | --- | --- | --- |
+| motion 3-cross0 | 33 / 48 | 8 / 23 | 51/51, ticks 548 to 598 |
+| diagonal 6-cross0 | 44 / 59 | 42 / 57 | 71/71, ticks 168 to 238 |
+
+In the diagonal case the attacker took ten steps northwest of three
+pixels on each axis, two north of five pixels and eight west of five
+pixels. It stopped at (1466,1400). The approach now turns on the
+original cell boundaries and updates its destination before stepping
+past the click. Occupancy checks still use the OpenRA grid.
+
+On seeds 1, 45 and 48 we compared both positions and target HP against
+the tick logs using the hashes in the OPW-46i receipt (SHA-256
+`4a72313ef1bfb67dd77b97d8c2018d535fcf3951580f0f9be2f29593937928cf`).
+The diagonal comparison includes 20 samples before the order. The
+permanent tests compare 51 samples from the order in both cases.
+The diagonal recording does not cover an order against an enemy.
+Separate checks covered hiding or killing the target and replacing
+the attack with Move. With one obstacle the attacker found a detour.
+With a complete ring raised during the approach the order ended at W33.
+Opening the ring at W70 required a fresh order. We lack a matching
+recording for this obstruction.
+
+We also repeated pilot 51 and 54 with friendly targets on `6d08faac`.
+The first pursuit steps matched the hostile controls at W185 and W127.
+The later paths remain unverified against equivalent movement orders.
+
+## Combined checks
+
+On DLL `400ed830153ec24aea49bd33f054f7f962c4d6377168e5fd6768ed64266ff7c0`
+we passed 30 test maps, both interface checks and YAML checks on 109 maps.
+EN seeds 1, 45 and 48 and RU seed 45 passed 488 combat and 147 campaign
+trigger checks each. Both languages passed 159 combat parity checks on
+seed 45. We compared save and load observations and verified solo replays.
+
+| Map | Save W | Resume W | Matching observations per run | Verified checksums per replay | Final hash |
+| --- | --- | --- | ---: | ---: | ---: |
+| combat-test | 1700, 1718, 1766 | 1707, 1725, 1773 | 1876/1876 | 626/626 | -1816634316 |
+| campaign-triggers-test | 3233 | 3240 | 6866/6866 | 2289/2289 | -1397837124 |
+
+The W3233 save falls between the hide at W3232 and returns at W3236.
+Combat reloads and replays ran 474 checks, skipping 14 interface checks.
+On both interfaces Tyrano 01 won at W8293 with the same 16 orders and
+15 trigger events. Primitive 09 lost at W4814 without orders and matched
+all 12 events from the previous pursuit build.

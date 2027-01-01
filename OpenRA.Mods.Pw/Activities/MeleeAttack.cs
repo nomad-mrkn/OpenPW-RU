@@ -275,11 +275,11 @@ namespace OpenRA.Mods.Pw.Activities
 						return true;
 
 					// A crossing worker can still be reached from the original destination.
-					return victim.CenterPosition != center && (!workerCycle || workerOrder
-						|| !victim.Actor.CanBeViewedByPlayer(a.Owner) || !contact.IsInOrderedRange(center, victim, range));
+					return victim.CenterPosition != center && (!workerCycle || !victim.Actor.CanBeViewedByPlayer(a.Owner)
+						|| !workerOrder && !contact.IsInOrderedRange(center, victim, range));
 				}
 
-				var approach = stride.Approach(goal, StopApproach);
+				var approach = stride.Approach(goal, StopApproach, workerOrder ? victim.Actor : null);
 				if (approach != null)
 				{
 					if (workerOrder)

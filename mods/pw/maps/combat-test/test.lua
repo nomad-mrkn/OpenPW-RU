@@ -273,39 +273,59 @@ do
             WorkerChase(20, false)
             WorkerChase(40, true)
 
-            -- OPW-46i motion/3-cross0. The target is already walking west when
-            -- the attack starts at t548. Compare both positions and HP through t598.
-            local crossing = Actor.Create(builder, true, { Owner = melee, Location = At(40, 13) })
-            local runner = Actor.Create(builder, true, { Owner = foe, Location = At(45, 12) })
-            crossing.Stance, runner.Stance = "HoldFire", "HoldFire"
-            Later(1, function()
-                local origin, center = crossing.CenterPosition, Map.CenterOfCell(At(40, 12))
-                PwTest.MoveToPosition(runner, center + WVec.New(100 * 32, 0, 0))
-                Later(20, function() PwTest.MoveToPosition(runner, center + WVec.New(-65 * 32, 0, 0)) end)
-                Later(40, function()
-                    local issued, mismatch, samples = DateTime.GameTime, nil, 0
-                    PwTest.OrderOn(crossing, "Attack", runner)
-                    local function SampleCrossing()
-                        local elapsed = DateTime.GameTime - issued
-                        if elapsed % PwTime.Ticks(1) ~= 0 then return false end
-                        local t = elapsed / PwTime.Ticks(1)
-                        local west = math.min(8, math.max(0, t - 33))
-                        local expected = origin + WVec.New(-west * 5 * 32, -math.min(3, t) * 5 * 32, 0)
-                        local hp = t < 12 and 100 or t < 50 and 90 or 80
-                        if crossing.CenterPosition ~= expected or runner.Health ~= hp
-                            or runner.CenterPosition ~= center + WVec.New(-math.min(65, 5 * t) * 32, 0, 0) then
-                            mismatch = mismatch or t
+            -- OPW-46i motion/3-cross0 and diagonal/6-cross0. Both targets start
+            -- walking west 20 ticks before a friendly attack ten pixels above centre.
+            local function Crossing(y, diagonal, friendly)
+                local label = diagonal and "6-cross0" or friendly and "3-cross0" or "3-cross0 hostile control"
+                local x = diagonal and 39 or 40
+                local source = Actor.Create(builder, true, { Owner = melee, Location = At(40, y + 1) })
+                local runner = Actor.Create(builder, true, { Owner = friendly and melee or foe, Location = At(x + 5, y) })
+                source.Stance, runner.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local origin, center = source.CenterPosition, Map.CenterOfCell(At(x, y))
+                    PwTest.MoveToPosition(runner, center + WVec.New(100 * 32, 0, 0))
+                    Later(20, function() PwTest.MoveToPosition(runner, center + WVec.New(-65 * 32, 0, 0)) end)
+                    Later(40, function()
+                        local issued, mismatch, samples = DateTime.GameTime, nil, 0
+                        if friendly then
+                            PwTest.AttackAt(source, runner, runner.CenterPosition + WVec.New(0, -10 * 32, 0))
+                        else
+                            PwTest.OrderOn(source, "Attack", runner)
                         end
-                        samples = samples + 1
-                        return t == 50
-                    end
-                    SampleCrossing()
-                    WaitFor("crossing workers complete the recorded chase", 52, SampleCrossing, function()
-                        Check(not mismatch and samples == 51, "3-cross0 positions and HP at 51 ticks (first mismatch "
-                            .. tostring(mismatch) .. ", samples " .. samples .. ")")
+                        local function SampleCrossing()
+                            local elapsed = DateTime.GameTime - issued
+                            if elapsed % PwTime.Ticks(1) ~= 0 then return false end
+                            local t = elapsed / PwTime.Ticks(1)
+                            local west, north, hp
+                            if diagonal then
+                                local nw = math.min(10, t) * 3
+                                west = nw + math.min(8, math.max(0, t - 12)) * 5
+                                north = nw + math.min(2, math.max(0, t - 10)) * 5
+                                hp = t < 29 and 100 or 90
+                            else
+                                west = math.min(8, math.max(0, t - 33)) * 5
+                                north = math.min(3, t) * 5
+                                hp = t < 12 and 100 or t < 50 and 90 or 80
+                            end
+                            if source.CenterPosition ~= origin + WVec.New(-west * 32, -north * 32, 0) or runner.Health ~= hp
+                                or runner.CenterPosition ~= center + WVec.New(-math.min(65, 5 * t) * 32, 0, 0) then
+                                mismatch = mismatch or (t .. " source " .. tostring(source.CenterPosition - origin)
+                                    .. " target " .. tostring(runner.CenterPosition - center) .. " HP " .. runner.Health)
+                            end
+                            samples = samples + 1
+                            return t == 50
+                        end
+                        SampleCrossing()
+                        WaitFor(label .. " completes the recorded chase", 52, SampleCrossing, function()
+                            Check(not mismatch and samples == 51, label .. " positions and HP at 51 ticks (first mismatch "
+                                .. tostring(mismatch) .. ", samples " .. samples .. ")")
+                        end)
                     end)
                 end)
-            end)
+            end
+            Crossing(12, false, false)
+            Crossing(30, false, true)
+            Crossing(27, true, true)
 
             -- Reissuing the order must neither skip nor restart the first walk frame.
             local worker = Actor.Create(builder, true, { Owner = melee, Location = At(79, 82) })

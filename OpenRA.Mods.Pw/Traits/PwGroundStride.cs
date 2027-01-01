@@ -27,7 +27,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public interface IPwApproach
 	{
-		Activity Approach(WPos destination, Func<Actor, bool> inRange);
+		Activity Approach(WPos destination, Func<Actor, bool> inRange, Actor clickedWorker = null);
 	}
 
 	[Desc("Move one CHR step per original animation tick, retaining the final pixel position.")]
@@ -100,13 +100,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// A direct attack uses the same steering and collision checks. Its owner
 		// re-evaluates range after each step and replans when a cell is blocked.
-		public Activity Approach(WPos destination, Func<Actor, bool> inRange)
+		public Activity Approach(WPos destination, Func<Actor, bool> inRange, Actor clickedWorker = null)
 		{
 			if (info.PursuitOnly || mobile.IsTraitDisabled || mobile.IsTraitPaused || mobile.IsImmovable || mobile.FromCell != mobile.ToCell ||
 				actor.Location.Layer != 0 || actor.CenterPosition.Z != 0 || !StandardSpeed(actor) || PwHold.IsHolding(actor))
 				return null;
 
-			var walk = new Walk(this, destination, inRange);
+			var walk = new Walk(this, destination, inRange, clickedWorker);
 			return walk.Route(actor, true) ? walk : null;
 		}
 
@@ -158,10 +158,11 @@ namespace OpenRA.Mods.Pw.Traits
 
 		internal static int Heading(WPos from, WPos to) => Array.IndexOf(Directions, PwWorkerSpacing.Direction(from, to));
 
-		sealed class Walk(PwGroundStride stride, WPos destination, Func<Actor, bool> inRange = null) : Activity
+		sealed class Walk(PwGroundStride stride, WPos destination, Func<Actor, bool> inRange = null, Actor clickedWorker = null) : Activity
 		{
 			static readonly int[] Alternatives = [0, 1, -1, 2, -2];
 			readonly Mobile mobile = stride.mobile;
+			readonly WPos? initialWorkerCenter = clickedWorker?.CenterPosition;
 			WPos waypoint;
 			WPos start;
 			int heading;
@@ -287,7 +288,35 @@ namespace OpenRA.Mods.Pw.Traits
 				var next = pos + stride.Step(heading, frame);
 				var previousFrame = frame;
 				frame = (frame + 1) % stride.info.East.Length;
-				if (PwWorkerSpacing.Distance(pos, waypoint) < PwWorkerSpacing.Distance(next, waypoint))
+				var overshoots = PwWorkerSpacing.Distance(pos, waypoint) < PwWorkerSpacing.Distance(next, waypoint);
+				if (clickedWorker != null && waypoint == destination && clickedWorker.CenterPosition != initialWorkerCenter
+					&& clickedWorker.CenterPosition != destination)
+				{
+					// OPW-46i 6-cross0 follows the click until another step would
+					// overshoot it. Refresh the goal without resetting the gait or budget.
+					if (overshoots)
+					{
+						destination = clickedWorker.CenterPosition;
+						if (!Route(self, false))
+							return Finish(self, true);
+					}
+					else
+					{
+						// Original cell edges pass through OpenRA cell centres.
+						// Use that grid for steering only. Advance checks actual occupancy.
+						var halfCell = WDist.FromCells(1).Length / 2;
+						var offset = new WVec(halfCell, halfCell, 0);
+						if (self.World.Map.CellContaining(pos - offset) != self.World.Map.CellContaining(next - offset))
+							heading = Heading(pos, waypoint);
+					}
+
+					if (heading < 0)
+						return Finish(self, false);
+
+					return !Advance(self, heading, previousFrame) && Finish(self, false);
+				}
+
+				if (overshoots)
 				{
 					// End on the last useful pixel step, even across a cell boundary.
 					if (PwWorkerSpacing.Distance(pos, destination) < 32)
