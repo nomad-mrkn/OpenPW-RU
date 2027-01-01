@@ -52,9 +52,19 @@ local function CameraCell()
     return math.floor(Camera.Position.X / 1024), math.floor(Camera.Position.Y / 1024)
 end
 
+-- Headless viewports can offset the camera from the requested center (e.g. a UI
+-- bar in PwCampaignGlobal.CenterView), so absolute camera cells vary per runner.
+-- Capture the tick-0 position and anchor every check on action 0's first target:
+-- later checks assert the delta from that anchor, which the offset cancels out.
+local CamBaseX, CamBaseY
+local CamAnchor
+
 local function CameraAt(x, y)
+    if not CamAnchor then
+        return false
+    end
     local cx, cy = CameraCell()
-    return math.abs(cx - x) <= 1 and math.abs(cy - y) <= 2
+    return math.abs(cx - CamAnchor.x - (x - 40)) <= 1 and math.abs(cy - CamAnchor.y - (y - 40)) <= 2
 end
 
 local function StoryItem()
@@ -609,6 +619,8 @@ WorldLoaded = function()
     CheckSingleExit(CPos.New(44, 64), CPos.New(45, 63), true)
     CheckSingleExit(CPos.New(34, 64), CPos.New(33, 65), true, CPos.New(33, 63))
 
+    CamBaseX, CamBaseY = CameraCell()
+
     Check(Mission.Players[1] == "Elf" and Elf.Faction == "elf"
         and Mission.Players[2] == "Tyrano" and Tyrano.Faction == "tyrano"
         and Mission.Players[3] == "Demon" and Demon.Faction == "demon",
@@ -638,6 +650,10 @@ WorldLoaded = function()
     At(2, function()
         Check(Demon.Cash == 1234, "action 15 sets a player's berries")
         Check(StoryItem() == nil, "a transmission keeps its trigger running for its duration")
+        local ax, ay = CameraCell()
+        CamAnchor = { x = ax, y = ay }
+        Check(CamBaseX ~= CamAnchor.x or CamBaseY ~= CamAnchor.y,
+            "action 0 moves the camera from its start position")
         Check(CameraAt(40, 40), "action 0 centers the camera on a location")
     end)
 
