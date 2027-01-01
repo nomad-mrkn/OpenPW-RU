@@ -118,12 +118,8 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			if (squad.AssemblyPoint == null)
 			{
-				squad.AssemblyPoint = target.Location;
-				if (PwBotUtils.IsBuilding(target.Info) && leader.TraitOrDefault<Mobile>() is Mobile mobile &&
-					PwBotUtils.BaseCenter(PwBotUtils.Owned(world, bot.Player)) is CPos home &&
-					PwGatheringPoint.Reachable(leader, mobile, target.Location, info.ReachRadius) is CPos goal &&
-					PwGatheringPoint.Reachable(leader, mobile, home, info.ReachRadius) is CPos start)
-					squad.AssemblyPoint = PwGatheringPoint.OnRoute(leader, mobile, start, goal, info.AttackMovePercent) ?? target.Location;
+				var main = PwBotUtils.Owned(world, bot.Player).FirstOrDefault(a => a.IsInWorld && PwBotUtils.IsDropOff(a.Info));
+				squad.AssemblyPoint = PwGatheringPoint.Assembly(main, target, leader, info.ReachRadius, info.AttackMovePercent);
 			}
 
 			var point = squad.AssemblyPoint.Value;

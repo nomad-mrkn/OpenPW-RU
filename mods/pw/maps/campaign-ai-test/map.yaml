@@ -340,7 +340,7 @@ Actors:
 		Location: 38,34
 	IntervalBotSkeleton: demon-skeleton
 		Owner: IntervalBot
-		Location: 45,41
+		Location: 45,43
 	GroupBotHeaven: elf-heaven
 		Owner: GroupBot
 		Location: 5,45

@@ -74,25 +74,29 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 
 				var box = new WVec(AlarmReach, AlarmReach, 0);
-				var threat = world.ActorMap.ActorsInBox(alarm.Position - box, alarm.Position + box)
+				var enemies = world.ActorMap.ActorsInBox(alarm.Position - box, alarm.Position + box)
 					.Where(a => a.IsInWorld && !a.IsDead && !PwBotUtils.IsBuilding(a.Info) && a.Info.HasTraitInfo<IPositionableInfo>()
 						&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy
-						&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) <= AlarmRadius)
-					.Sum(Strength);
+						&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) <= AlarmRadius).ToList();
+				var threat = enemies.Sum(Strength);
 				if (threat == 0)
 				{
 					alarms[i] = null;
 					continue;
 				}
 
-				alarm.Guards.RemoveAll(LostMember);
+				// State 7 (0x421752) releases guards without an eligible target.
+				bool CanEngage(Actor guard) => guard.TraitsImplementing<AttackBase>().Any(attack => !attack.IsTraitDisabled
+					&& enemies.Any(enemy => attack.HasAnyValidWeapons(OpenRA.Traits.Target.FromActor(enemy))));
+
+				alarm.Guards.RemoveAll(a => LostMember(a) || !CanEngage(a));
 				var strength = alarm.Guards.Sum(Strength);
 				// 0x41d795 skips recruitment once matched. Otherwise 0x41d920 aims for twice the threat.
 				if (strength < threat)
 					foreach (var unit in home)
 					{
 						if (!IsIdleForOrders(unit) || squad?.Contains(unit) == true || hunters?.Contains(unit) == true
-							|| unit.TraitOrDefault<PwHunter>() is { Hunting: true } || Defending(unit))
+							|| unit.TraitOrDefault<PwHunter>() is { Hunting: true } || Defending(unit) || !CanEngage(unit))
 							continue;
 
 						alarm.Guards.Add(unit);
