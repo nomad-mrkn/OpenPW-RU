@@ -193,9 +193,9 @@ namespace OpenRA.Mods.Pw.Traits
 					return self.TraitsImplementing<PwSpell>().First(s => s.Info == spell).CanTarget(self, enemy)
 						? Target.FromActor(enemy) : Target.Invalid;
 
-				// The Devil needs full HP regardless of its opponent's health (0x479e9b).
+				// 0x479ea7 skips Rise death only above max HP. IsReady checks the KP cost.
 				var health = self.Trait<IHealth>();
-				return health.HP >= health.MaxHP ? Target.FromActor(self) : Target.Invalid;
+				return health.HP <= health.MaxHP ? Target.FromActor(self) : Target.Invalid;
 			}
 
 			if (spell.Teleport)

@@ -570,12 +570,17 @@ local function RiseDeathTest()
     local devil = Actor.Create("demon-devil", true, { Owner = me, Location = At(52, 52) })
     local skeleton = Actor.Create("demon-skeleton", true, { Owner = me, Location = At(56, 56) })
     Hold(devil); Hold(skeleton)
+    local depleted = Actor.Create("demon-devil", true, { Owner = me, Location = At(48, 52) })
+    Hold(depleted)
+    depleted.Health = PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
+    PwTest.CastSelf(depleted, "rise-death")
     Later(2, function()
         PwTest.CastSelf(devil, "rise-death")
         WaitFor("Rise death raises 3 zombies", 100, function()
             return #me.GetActorsByTypes({ "demon-risezombie1", "demon-risezombie2" }) == 3
         end, function(ok)
             if not ok then return end
+            Check(not depleted.IsDead and depleted.Health == 100, "Rise death requires more KP than its cost")
             Check(devil.Health == 800, "Rise death costs 100 KP (" .. devil.Health .. ")")
             local zombie = me.GetActorsByTypes({ "demon-risezombie1", "demon-risezombie2" })[1]
             skeleton.Health = 30

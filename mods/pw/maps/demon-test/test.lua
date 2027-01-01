@@ -366,13 +366,15 @@ end
 RiseDeath = function()
     local devil = Actor.Create("demon-devil", true, { Owner = me, Location = CPos.New(4, 22) })
     devil.Stance = "HoldFire"
+    local wounded = devil.MaxHealth - 80
+    devil.Health = wounded
     PwTest.CastSelf(devil, "rise-death")
     WaitFor("a Devil raises three zombies", 100, function()
         return #me.GetActorsByTypes({ "demon-risezombie1", "demon-risezombie2" }) == 3
     end, function(ok)
         if ok then
             local cost = PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
-            Check(devil.Health == devil.MaxHealth - cost, "Rise death costs " .. cost .. " KP (" .. devil.Health .. ")")
+            Check(devil.Health == wounded - cost, "Rise death costs " .. cost .. " KP (" .. devil.Health .. ")")
         end
     end)
 end
