@@ -164,7 +164,9 @@ living target through a scripted hide. A replacement on the same spot receives n
 direct poison stun. Bubble Shot also keeps its victim. Venom Arrow still affects an area.
 Idle ground units and landed Phantoms can resume separating across a cell boundary after a second
 scripted hide. An idle ally returning late can rejoin its original group at the saved position,
-including after another interruption. When a hovering AngelElf and a landed Phantom of the same
+including after another interruption. If the previous neighbour remains hidden or starts moving,
+two idle members still touching across adjacent cells can resume separating without it.
+When a hovering AngelElf and a landed Phantom of the same
 owner overlap on return, the AngelElf moves aside at flight height. The Phantom keeps its landing cell.
 See [OPW-56](../re/OPW-56-hidden-and-melee.md), [OPW-57](../re/OPW-57-hidden-and-melee.md)
 and [OPW-58](../re/OPW-58-return-and-contact.md) for the tests and the limits of the comparison.

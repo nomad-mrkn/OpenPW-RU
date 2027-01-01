@@ -262,3 +262,37 @@ issued 16 move orders and won at mission tick 839 after 15 triggers.
 The run ended at W8293 with hash `-1300121165`. In Primitive 09 (EN)
 we issued no orders and lost at mission tick 2407 after 12 triggers.
 The result matched the pursuit build at W4814 with hash `-215510112`.
+
+## Missing or busy neighbours at `f5dd49f`
+
+We mirrored the replacement at (34,74) to (44,74). The middle Devil
+had saved the right Devil as its partner. When that partner stayed
+hidden, the left and middle Devils remained in contact on seeds 1, 45
+and 48. The replacement in the right cell kept its own identity.
+
+The first fix still failed if the saved partner was present but busy.
+We isolated this case at (5,74) after a trace revealed another group
+at our first test location. Both outer Devils returned first. We gave
+the right Devil a move order before returning the middle one. On seeds
+1 and 45 the right Devil reached its destination, but the idle pair
+failed to separate.
+
+We now prefer the saved partner among eligible members of the interrupted
+group. If that partner is unavailable, an idle neighbour in contact can
+resume the separation with the returning unit. In two mirrored controls
+with both neighbours idle, we observed the saved partner on the right
+and left respectively at W1869. Both groups were clear by W2200.
+Private checks on seeds 1, 2 and 45 also covered removing the third
+member before the return, with and without a replacement. A different
+unit in a neighbouring cell can still overlap the middle Devil. It
+does not join the old group. We have no matching original recording.
+
+We tested the private build with mod DLL SHA-256
+`70672cd543346a6926dc5b6642f1426148eacfa57062d2f7c9f2ae573a8a513d`.
+All 30 test maps passed. Both interface checks passed and the YAML check
+reported no warnings or errors across 109 maps. The campaign fixture
+passed 144 checks on EN seeds 5 and 6, and 145 on EN seeds 1 to 4, 45
+and 48 and RU seed 45. Both languages finished seed 45 at W6866 with
+hash `-425584239`. We saved at W1865 between the hide and the returns.
+The run resumed at W1872 and matched all 6,866 observations. Solo replay
+verified all 2,289 orders and 2,289 checksums.
