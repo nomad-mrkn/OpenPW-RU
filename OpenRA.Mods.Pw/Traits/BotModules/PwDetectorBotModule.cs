@@ -51,7 +51,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwDetectorBotModule(init.Self, this); }
 	}
 
-	public class PwDetectorBotModule : ConditionalTrait<PwDetectorBotModuleInfo>, IBotTick
+	public class PwDetectorBotModule : ConditionalTrait<PwDetectorBotModuleInfo>, IBotTick, ISquadBotSaveData
 	{
 		enum Role { Home, Edge, Escort }
 
@@ -61,7 +61,6 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// The unit each escort was last told to guard.
 		readonly Dictionary<Actor, Actor> guarding = [];
-		Player opponent;
 		int ticks;
 
 		public PwDetectorBotModule(Actor self, PwDetectorBotModuleInfo info)
@@ -78,24 +77,63 @@ namespace OpenRA.Mods.Pw.Traits
 		public static bool Holds(Player player, Actor actor) =>
 			player.PlayerActor.TraitsImplementing<PwDetectorBotModule>().Any(m => !m.IsTraitDisabled && m.roles.ContainsKey(actor));
 
-		// Pw.exe 0x41ca80: main buildings, other buildings, then units, plus pixel distance (0x459510).
-		static int OpponentScore(Actor actor, WPos origin)
+		string ISquadBotSaveData.SaveKey => "PwDetector";
+
+		bool Available(Actor a) => a != null && a.IsInWorld && !a.IsDead && !a.Disposed && a.Owner == player;
+
+		List<MiniYamlNode> ISquadBotSaveData.SaveSquadData()
 		{
-			var bias = PwBotUtils.IsDropOff(actor.Info) ? 0 : PwBotUtils.IsBuilding(actor.Info) ? 100000 : 200000;
-			return bias + PwHunter.OriginalDistance(actor.CenterPosition - origin);
+			if (IsTraitDisabled)
+				return null;
+
+			// Bot ticks stop during reconstruction. Both scan phase and EscortDelay depend on this counter.
+			var data = new List<MiniYamlNode> { new("Ticks", FieldSaver.FormatValue(ticks)) };
+			foreach (var (detector, role) in roles)
+			{
+				if (!Available(detector))
+					continue;
+
+				data.Add(new MiniYamlNode(role.ToString(), FieldSaver.FormatValue(detector.ActorID)));
+				if (role == Role.Escort && guarding.TryGetValue(detector, out var leader) && Available(leader))
+					data.Add(new MiniYamlNode("Leader", FieldSaver.FormatValue(leader.ActorID)));
+			}
+
+			return data;
+		}
+
+		void ISquadBotSaveData.LoadSquadData(MiniYaml data)
+		{
+			if (IsTraitDisabled)
+				return;
+
+			var nodes = data.ToDictionary();
+			if (nodes.TryGetValue("Ticks", out var elapsed))
+				ticks = FieldLoader.GetValue<int>("Ticks", elapsed.Value);
+
+			roles.Clear();
+			guarding.Clear();
+			foreach (var node in data.Nodes)
+			{
+				if (!System.Enum.TryParse<Role>(node.Key, out var role) || !System.Enum.IsDefined(role))
+					continue;
+
+				var detector = world.GetActorById(FieldLoader.GetValue<uint>(node.Key, node.Value.Value));
+				if (!Available(detector) || !IsDetector(detector.Info))
+					continue;
+
+				roles[detector] = role;
+				if (role == Role.Escort && nodes.TryGetValue("Leader", out var target))
+				{
+					var leader = world.GetActorById(FieldLoader.GetValue<uint>("Leader", target.Value));
+					if (Available(leader))
+						guarding[detector] = leader;
+				}
+			}
 		}
 
 		internal int Wanted(CPos center)
 		{
-			// 0x41cdf8 keeps the opponent while it still has a target.
-			var enemies = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
-				&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>());
-			if (opponent == null || !enemies.Any(a => a.Owner == opponent))
-			{
-				var origin = world.Map.CenterOfCell(center);
-				opponent = enemies.MinByOrDefault(a => OpponentScore(a, origin))?.Owner;
-			}
-
+			var opponent = player.PlayerActor.Trait<PwAssaultBotModule>().Opponent(player, center);
 			if (opponent == null)
 				return 0;
 
@@ -119,7 +157,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (target > 2 && ticks >= Info.EscortDelay)
 				wanted.Add(Role.Escort);
 
-			foreach (var surplus in roles.Keys.Where(a => a.IsDead || a.Disposed || a.Owner != player || !wanted.Contains(roles[a])).ToList())
+			foreach (var surplus in roles.Keys.Where(a => !Available(a) || !wanted.Contains(roles[a])).ToList())
 			{
 				roles.Remove(surplus);
 				guarding.Remove(surplus);
@@ -146,9 +184,6 @@ namespace OpenRA.Mods.Pw.Traits
 
 			foreach (var (detector, role) in roles.ToList())
 			{
-				if (!detector.IsInWorld)
-					continue;
-
 				if (role == Role.Escort && Escort(bot, detector))
 					continue;
 

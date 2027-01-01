@@ -168,6 +168,17 @@ Players:
 		LockFaction: True
 		Enemies: Sieger, Creeps
 
+	PlayerReference@TightBudget:
+		Name: TightBudget
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+	PlayerReference@FullBudget:
+		Name: FullBudget
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+
 Actors:
 	Spawn0: mpspawn
 		Owner: Neutral
@@ -224,9 +235,12 @@ Actors:
 	SiegerWizard1: elf-wizard
 		Owner: Sieger
 		Location: 47,62
-	FortMudman: demon-mudman
+	FortBase: primitive-sanctuary
 		Owner: Fort
-		Location: 78,66
+		Location: 81,62
+	ScoutTower: primitive-stonetower
+		Owner: Scout
+		Location: 58,61
 	ScoutUnit: primitive-powerman
 		Owner: Scout
 		Location: 40,80
@@ -444,12 +458,30 @@ Actors:
 	FlightDragon: elf-dragon
 		Owner: FlightBot
 		Location: 10,130
+	FlightStraggler: elf-dragon
+		Owner: FlightBot
+		Location: 10,6
+	HunterBow: primitive-bowmachine
+		Owner: FlightHunter
+		Location: 12,138
 	HunterDragon: elf-dragon
 		Owner: FlightHunter
 		Location: 10,138
 	FlightGoal: primitive-sanctuary
 		Owner: FlightTarget
 		Location: 65,130
+	TightDen: demon-demonden
+		Owner: TightBudget
+		Location: 24,69
+	TightWorker: demon-insect
+		Owner: TightBudget
+		Location: 24,82
+	FullDen: demon-demonden
+		Owner: FullBudget
+		Location: 24,100
+	FullWorker: demon-insect
+		Owner: FullBudget
+		Location: 24,113
 
 Rules: pw|rules/campaign-ai.yaml
 	player:
@@ -466,6 +498,10 @@ Rules: pw|rules/campaign-ai.yaml
 		# invisible MudMan and towers.
 		PwCampaignBotModule@campaign:
 			Train:
+				TightBudget:
+					demon-insect: 2
+				FullBudget:
+					demon-insect: 2
 				Raider:
 					demon-skeleton: 4
 				Passive:
@@ -481,6 +517,13 @@ Rules: pw|rules/campaign-ai.yaml
 					tyrano-masos: 2
 				# Counter wants nothing of its own: what it trains is the counters of Target's 4 Powermen.
 			Settings:
+				# One worker triggers a Tomb request while the second worker trains.
+				TightBudget:
+					NO_SUPPLY_BY_UNIT: 1000
+					UPGRADE_BERY: 16
+				FullBudget:
+					NO_SUPPLY_BY_UNIT: 1000
+					UPGRADE_BERY: 16
 				FlightHunter:
 					ATTACK_COUNTER: 0
 					ATTACK_WINABLE: 0

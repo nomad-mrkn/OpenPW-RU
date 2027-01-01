@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.BotModules.Squads;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -47,7 +48,14 @@ namespace OpenRA.Mods.Pw.Traits
 		readonly World world;
 		readonly Player player;
 
-		// When each attacker was last answered.
+		const int AlarmPixels = 256;
+		sealed class Alarm
+		{
+			public WPos Position;
+			public readonly List<Actor> Guards = [];
+		}
+
+		readonly Alarm[] alarms = new Alarm[4];
 		readonly Dictionary<Actor, int> answered = [];
 		int ticks;
 
@@ -65,8 +73,21 @@ namespace OpenRA.Mods.Pw.Traits
 				|| player.RelationshipWith(attacker.Owner) != PlayerRelationship.Enemy)
 				return;
 
-			if (PwBotUtils.IsWorker(self.Info) || PwBotUtils.IsBuilding(self.Info))
-				Answer(bot, attacker);
+			if (!(PwBotUtils.IsWorker(self.Info) || PwBotUtils.IsBuilding(self.Info)))
+				return;
+
+			// 0x41dde0 / 0x41de40 merge before consuming a free slot.
+			var position = attacker.CenterPosition;
+			var index = System.Array.FindIndex(alarms, a => a != null
+				&& PwHunter.OriginalDistance(a.Position - position) < AlarmPixels);
+			if (index < 0)
+				index = System.Array.IndexOf(alarms, null);
+			if (index < 0)
+				return;
+
+			var alarm = alarms[index] ??= new Alarm();
+			alarm.Position = position;
+			Answer(bot, attacker, alarm);
 		}
 
 		void IBotTick.BotTick(IBot bot)
@@ -76,6 +97,25 @@ namespace OpenRA.Mods.Pw.Traits
 
 			foreach (var gone in answered.Keys.Where(a => a.IsDead || a.Disposed).ToList())
 				answered.Remove(gone);
+
+			for (var i = 0; i < alarms.Length; i++)
+			{
+				var alarm = alarms[i];
+				if (alarm == null)
+					continue;
+
+				var box = new WVec((AlarmPixels + 1) * 32, (AlarmPixels + 1) * 32, 0);
+				var threats = world.ActorMap.ActorsInBox(alarm.Position - box, alarm.Position + box)
+					.Where(a => a.IsInWorld && !a.IsDead && !PwBotUtils.IsBuilding(a.Info)
+						&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) <= AlarmPixels
+						&& a.Info.HasTraitInfo<IPositionableInfo>() && player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy
+						&& (!a.Owner.NonCombatant || a.Info.HasTraitInfo<AttackBaseInfo>()))
+					.OrderBy(a => (a.CenterPosition - alarm.Position).HorizontalLengthSquared).ToList();
+				if (threats.Count == 0)
+					alarms[i] = null;
+				else
+					Answer(bot, threats[0], alarm, threats.Sum(PwCampaignBotModule.Strength));
+			}
 
 			// Hostile wild creatures near what the bot must keep (its buildings and workers).
 			var kept = PwBotUtils.Owned(world, player)
@@ -93,27 +133,53 @@ namespace OpenRA.Mods.Pw.Traits
 				Answer(bot, hostile);
 		}
 
-		// The armed units nearest the trouble attack the attacker (at most MaxDefenders, once per ResponseInterval).
-		void Answer(IBot bot, Actor attacker)
+		bool Reserved(Actor actor) =>
+			actor.TraitOrDefault<PwHunter>() is { Hunting: true } || PwDetectorBotModule.Holds(player, actor)
+			|| actor.Info.HasTraitInfo<CargoInfo>()
+			|| player.PlayerActor.TraitsImplementing<SquadManagerBotModule>().Where(m => !m.IsTraitDisabled)
+				.SelectMany(m => m.Squads).Any(s => (s.Type == SquadType.Assault || s.Type == SquadType.Rush)
+					&& s.IsValid && s.Units.Contains(actor));
+
+		void Answer(IBot bot, Actor attacker, Alarm alarm = null, int threat = 0)
 		{
-			if (answered.TryGetValue(attacker, out var last) && ticks - last < Info.ResponseInterval)
+			if (threat == 0 && answered.TryGetValue(attacker, out var last) && ticks - last < Info.ResponseInterval)
 				return;
 
-			var where = attacker.CenterPosition;
+			var where = alarm?.Position ?? attacker.CenterPosition;
 			var radius = WDist.FromCells(Info.DefenseRadius).Length;
+			alarm?.Guards.RemoveAll(a => a.IsDead || !a.IsInWorld || a.Owner != player || Reserved(a));
+			var strength = alarm?.Guards.Sum(PwCampaignBotModule.Strength) ?? 0;
+			if (threat == 0)
+				threat = PwCampaignBotModule.Strength(attacker);
+
+			var target = Target.FromActor(attacker);
+			bool CanAttack(Actor a) => a.TraitsImplementing<AttackBase>().Any(ab => !ab.IsTraitDisabled && ab.HasAnyValidWeapons(target));
+			if (alarm != null)
+				foreach (var guard in alarm.Guards.Where(a => a.IsIdle && CanAttack(a)))
+					bot.QueueOrder(new Order("Attack", guard, target, false));
+
+			// 0x41d795 / 0x41d920 recruit to twice the threat only when undermatched.
+			if (alarm != null && strength >= threat)
+				return;
+
 			var defenders = PwBotUtils.Owned(world, player)
-				.Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info) && (a.CenterPosition - where).Length <= radius
-					&& a.TraitsImplementing<AttackBase>().Any(ab => !ab.IsTraitDisabled && ab.HasAnyValidWeapons(Target.FromActor(attacker))))
+				.Where(a => a.IsInWorld && a.IsIdle && PwBotUtils.IsArmy(a.Info) && (a.CenterPosition - where).Length <= radius
+					&& !Reserved(a) && !alarms.Any(point => point != null && point.Guards.Contains(a)) && CanAttack(a))
 				.OrderBy(a => (a.CenterPosition - where).LengthSquared)
-				.Take(Info.MaxDefenders)
+				.Take(Info.MaxDefenders - (alarm?.Guards.Count ?? 0))
 				.ToList();
 			if (defenders.Count == 0)
 				return;
 
 			answered[attacker] = ticks;
-			AIUtils.BotDebug("{0}: {1} defenders attack {2}.", player, defenders.Count, attacker.Info.Name);
 			foreach (var d in defenders)
-				bot.QueueOrder(new Order("Attack", d, Target.FromActor(attacker), false));
+			{
+				bot.QueueOrder(new Order("Attack", d, target, false));
+				alarm?.Guards.Add(d);
+				strength += PwCampaignBotModule.Strength(d);
+				if (alarm != null && strength >= 2 * threat)
+					break;
+			}
 		}
 	}
 }

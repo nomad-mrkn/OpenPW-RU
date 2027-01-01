@@ -54,6 +54,26 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Whether the test is reconstructing a saved game from recorded orders.")]
 		public bool IsLoadingGameSave => Context.World.IsLoadingGameSave;
 
+		[Desc("Number of new offensive ground squads allocated by the active skirmish manager.")]
+		public int GroundAttacks(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).Sum(m => m.GroundAttacks);
+
+		[Desc("Requested army size for a unit type, before subtracting owned and queued units.")]
+		public int ArmyRequest(Player player, string unit)
+		{
+			var center = PwBotUtils.BaseCenter(PwBotUtils.Owned(player.World, player));
+			return player.PlayerActor.Trait<PwAssaultBotModule>().Requests(player, center, preview: true).GetValueOrDefault(unit);
+		}
+
+		[Desc("The first ground assault's current gathering cell, or the origin if none is gathering.")]
+		public CPos AssemblyPoint(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads).Where(s => s.IsValid && s.AssemblyPoint.HasValue)
+			.Select(s => s.AssemblyPoint.Value).FirstOrDefault();
+
+		[Desc("Whether an active ground assault has left its initial gathering phase.")]
+		public bool Departed(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads).Any(s => s.IsValid && s.LeftAssembly);
+
 		[Desc("Whether a cell is visible to a player.")]
 		public bool IsVisible(Player player, CPos cell) => player.Shroud.IsVisible(cell);
 
@@ -285,6 +305,10 @@ namespace OpenRA.Mods.Pw.Tests
 
 		[Desc("How many items a building's queues hold.")]
 		public int QueueLength(Actor producer) => producer.TraitsImplementing<ProductionQueue>().Sum(q => q.AllQueued().Count());
+
+		[Desc("Whether a producer currently trains the specified unit.")]
+		public bool Training(Actor producer, string unit) =>
+			producer.TraitsImplementing<ProductionQueue>().Any(q => q.CurrentItem()?.Item == unit);
 
 		[Desc("Whether the specified unit has finished its queue time and is waiting to spawn.")]
 		public bool TrainingReady(Actor producer, string unit) =>

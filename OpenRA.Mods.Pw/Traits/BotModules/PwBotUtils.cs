@@ -44,6 +44,9 @@ namespace OpenRA.Mods.Pw.Traits
 		public static bool IsArmy(ActorInfo info) =>
 			info.HasTraitInfo<AttackBaseInfo>() && !IsWorker(info) && !IsBuilding(info) && info.HasTraitInfo<IPositionableInfo>();
 
+		// 0x422223 gates AI hunt recruitment on CHR +0x1f4 mask 2, the flag for gaining levels.
+		public static bool CanRecruitHunter(ActorInfo info) => info.HasTraitInfo<PwLevelsInfo>();
+
 		public static bool IsResearch(ActorInfo info) => info.HasTraitInfo<PwUpgradeInfo>();
 
 		public static bool IsItem(ActorInfo info) => info.HasTraitInfo<PwItemInfo>();

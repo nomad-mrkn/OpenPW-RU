@@ -62,7 +62,11 @@ do
         local attacker = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(21, 36) })
         -- Within 14 cells of the attacker, outside the same radius around the worker.
         local reserve = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(8, 36) })
+        local intruder = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(31, 3) })
+        local reinforcement
         Later(1, function()
+            intruder.Stance = "HoldFire"
+            PwTest.Damage(worker, 10, intruder)
             guard.Stance = "HoldFire"
             reserve.Stance = "HoldFire"
             fighter.Stance = "HoldFire"
@@ -71,11 +75,17 @@ do
         end)
         Later(21, function()
             Check(guard.Location == At(25, 36), "damage to a fighter leaves the guard in place")
+            fighter.Destroy()
             PwTest.Damage(worker, 10, attacker)
         end)
         Later(41, function()
+            reinforcement = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(31, 14) })
+            reinforcement.Stance = "HoldFire"
             Check(guard.Location.X < At(25, 36).X, "damage to a worker sends the guard toward the attacker")
             Check(reserve.Location.X > At(8, 36).X, "the response radius centers on the attacker")
+        end)
+        Later(180, function()
+            Check(reinforcement.Location.Y < 14, "a late guard answers a persistent alarm without another hit")
         end)
 
         WaitFor("the bot's units kill the Velociraptor by its base", 2000, function() return raptor.IsDead end, function(ok)
@@ -117,6 +127,27 @@ do
                 return PwTest.CarriedMeat(knights[1]) + PwTest.CarriedMeat(knights[2]) > 0
             end, function()
                 Check(not farGrazer.IsDead, "the Galimimus far from the base is left alone")
+                -- Assemble an eight-Knight attack against a building inside the hunt radius.
+                Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("BotHuntingTarget"), Location = At(11, 2) })
+                for x = 4, 9 do
+                    knights[#knights + 1] = Actor.Create("primitive-knight", true, { Owner = raider, Location = At(x, 7) })
+                end
+                WaitFor("the Knights form a ground attack", 500, function()
+                    return PwTest.GroundAttacks(raider) == 1
+                end, function(formed)
+                    if not formed then return end
+                    Later(65, function()
+                        local nearby, hunting = 0, 0
+                        for _, knight in ipairs(knights) do
+                            local delta = knight.Location - At(4, 4)
+                            if delta.X * delta.X + delta.Y * delta.Y <= 12 * 12 then
+                                nearby = nearby + 1
+                                if PwTest.Hunting(knight) then hunting = hunting + 1 end
+                            end
+                        end
+                        Check(nearby >= 6 and hunting == 0, "attack squad members leave Hunt even inside the base radius")
+                    end)
+                end)
             end)
         end)
         FinishWhenDone("BOT HUNTING", 3000)
@@ -233,7 +264,7 @@ do
                 caster.Stance = "HoldFire"
                 victim.Health = victim.MaxHealth - 1
             end)
-            Later(300, function()
+            Later(2, function()
                 caster.Attack(victim)
             end)
             return caster
@@ -243,14 +274,16 @@ do
         local wounded = Duel("demon-devil", 29)
         PwTest.GiveLevels(kelpa, 1)
         wounded.Health = wounded.MaxHealth - 80
-        WaitFor("the Kelpa spends HP on Stone curse", 900, function()
+        -- Sample before even Medium's 150-world-tick engagement delay expires.
+        local beforeDelay = 70
+        WaitFor("the Kelpa spends HP on Stone curse", beforeDelay, function()
             return kelpa.Health == kelpa.MaxHealth - PwTest.Rule("demon-kelpa", "PwSpell@STONE-CURSE", "Cost")
         end)
-        WaitFor("the full-health Devil summons zombies against a wounded enemy", 900, function()
+        WaitFor("the full-health Devil summons zombies against a wounded enemy", beforeDelay, function()
             return devil.Health == devil.MaxHealth - PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
                 and #raider.GetActorsByType("demon-risezombie1") + #raider.GetActorsByType("demon-risezombie2") > 0
         end)
-        Later(380, function()
+        Later(beforeDelay, function()
             Check(wounded.Health >= wounded.MaxHealth - 80 and wounded.Health < wounded.MaxHealth,
                 "a wounded Devil saves its HP (" .. wounded.Health .. ")")
         end)

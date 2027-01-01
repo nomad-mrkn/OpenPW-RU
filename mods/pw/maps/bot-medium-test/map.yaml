@@ -136,6 +136,9 @@ Actors:
 	MedElfManaHall: elf-manahall
 		Owner: MedElf
 		Location: 18,56
+	MedElfLibrary: elf-elflibrary
+		Owner: MedElf
+		Location: 23,51
 	MedElfTree0: elf-elftree
 		Owner: MedElf
 		Location: 4,61
@@ -206,6 +209,11 @@ Rules:
 			ExpansionDelay: 600
 		PwDetectorBotModule@medium:
 			EscortDelay: 200
+		PwUnitBuilderBotModule@medium:
+			# Make the ordinary lottery favour a type that already exceeds the opening request.
+			UnitWeights:
+				elf-redelf: 1000
+				elf-whiteelf: 1
 	world:
 		-SpawnStartingUnits:
 		LuaScript:

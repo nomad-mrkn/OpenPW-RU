@@ -26,6 +26,18 @@ WorldLoaded = function()
     raider.Cash = 5000
     passive.Cash = 5000
 
+    -- The Insect costs 100 up front. The builder walks to the Tomb site before paying 200.
+    local tight = Player.GetPlayer("TightBudget")
+    local full = Player.GetPlayer("FullBudget")
+    tight.Cash = 200
+    full.Cash = 300
+    Later(14, function()
+        Check(tight.Cash == 100 and Map.NamedActor("TightWorker").IsIdle,
+            "a prepaid Insect leaves too little cash to dispatch the Tomb builder")
+        Check(full.Cash == 200 and not Map.NamedActor("FullWorker").IsIdle,
+            "exactly enough cash for an Insect and Tomb dispatches the builder on the same turn")
+    end)
+
     local function NearSanctuary()
         for _, skeleton in ipairs(raider.GetActorsByType("demon-skeleton")) do
             if skeleton ~= kept and (skeleton.Location - sanctuary.Location).Length <= 8 then
@@ -70,13 +82,36 @@ WorldLoaded = function()
     end)
 
     local sieger = Player.GetPlayer("Sieger")
-    -- Scout has a closer unit, but Fort owns the closest building.
+    -- Fort owns the only main building on turn one. Scout has a closer tower and adds a closer base.
     sieger.Cash = 20000
+    Later(12, function()
+        Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("Scout"), Location = CPos.New(54, 68) })
+    end)
+    Later(170, function()
+        Actor.Create("demon-mudman", true, { Owner = Player.GetPlayer("Fort"), Location = CPos.New(78, 66) })
+    end)
     WaitFor("Sieger trains a Pixie, its detector, against Fort's invisible MudMan", 9000, function()
         return Count(sieger, "elf-pixie") >= 1
     end)
     WaitFor("Sieger trains a Dragon, its siege unit, against Fort's 3 StoneTowers", 25000, function()
-        return Count(sieger, "elf-dragon") >= 1
+        -- Either queue can finish first. Keep Fort alive until both counters exist.
+        return Count(sieger, "elf-dragon") >= 1 and Count(sieger, "elf-pixie") >= 1
+    end, function(ok)
+        if not ok then return end
+        Check(Count(sieger, "elf-pixie") == 1, "Fort's single MudMan calls for one Pixie")
+        local fort = Player.GetPlayer("Fort")
+        for _, kind in ipairs({ "primitive-sanctuary", "primitive-stonetower", "demon-mudman" }) do
+            for _, actor in ipairs(fort.GetActorsByType(kind)) do actor.Destroy() end
+        end
+
+        -- Only Scout can trigger the higher detector quota after Fort loses its last target.
+        local scout = Player.GetPlayer("Scout")
+        for x = 54, 57 do
+            Actor.Create("demon-mudman", true, { Owner = scout, Location = CPos.New(x, 76) })
+        end
+        WaitFor("Sieger switches to Scout and trains a second Pixie against four MudMen", 4000, function()
+            return Count(sieger, "elf-pixie") >= 2
+        end)
     end)
 
     -- Parity fixtures (AssetInstaller/Campaign.cs and PwCampaignBotModule): training quotas for the other races,
@@ -281,15 +316,22 @@ WorldLoaded = function()
         Later(150, function()
             Check(guard.Location == start, "friendly damage and attacks on fighters do not raise a campaign alarm")
             PwTest.Damage(den, 1, enemy)
+            -- The alarm stays at (79,73). A six-cell diagonal measures 240 original pixels.
+            enemy.Teleport(CPos.New(85, 67))
         end)
         Later(330, function()
-            Check(guard.Location.Y < start.Y, "an enemy hitting a campaign building draws a home defender to the attacker")
+            Check(guard.Location.Y < start.Y, "a threat six cells diagonally from the alarm still draws a home defender")
             Check(PwTest.Hunting(Map.NamedActor("PopBotDevil2")), "a campaign alarm leaves the hunter on duty")
         end)
     end)
 
     local flyer = Map.NamedActor("FlightDragon")
+    local straggler = Map.NamedActor("FlightStraggler")
     local hunter = Map.NamedActor("HunterDragon")
+    Later(80, function()
+        local bow = Map.NamedActor("HunterBow")
+        Check(bow.IsInWorld and not bow.IsDead and not PwTest.Hunting(bow), "FlightHunter leaves a BowMachine without the hunting flag at home")
+    end)
     WaitFor("FlightHunter recruits its dragon after takeoff", 500, function()
         return not hunter.IsDead and PwTest.Hunting(hunter)
     end)
@@ -298,6 +340,10 @@ WorldLoaded = function()
     end)
     WaitFor("FlightBot sends its dragon beyond the halfway gathering point", 1500, function()
         return not flyer.IsDead and flyer.Location.X >= 55
+    end, function(ok)
+        if not ok then return end
+        Check(not straggler.IsDead and straggler.Location.Y >= 122,
+            "the leading dragon waits for the second dragon to reach the nine-cell assembly radius")
     end)
 
     FinishWhenDone("CAMPAIGN AI", 25000)

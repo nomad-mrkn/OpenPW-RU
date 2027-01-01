@@ -77,6 +77,9 @@ Actors:
 	LateSanctuary: primitive-sanctuary
 		Owner: LateHunter
 		Location: 12,112
+	LateBow: primitive-bowmachine
+		Owner: LateHunter
+		Location: 18,116
 	LateKnight: primitive-knight
 		Owner: LateHunter
 		Location: 19,114

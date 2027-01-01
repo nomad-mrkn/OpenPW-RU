@@ -37,7 +37,8 @@ class SkirmishSpellSafety(unittest.TestCase):
                     if int(value(spell, "Damage", "0")) > 0:
                         self.assertNotIn("Ally", names(value(spell, "AffectsRelationships", "Enemy, Neutral")), name)
                     self.assertNotEqual(value(spell, "KillsCaster").lower(), "true", name)
-                self.assertFalse(selected, f"Missing original AI selection evidence for {sorted(selected)}")
+                # Pw.exe 0x479aab and 0x479abb dispatch these two during an attack.
+                self.assertEqual(selected, {"stone-curse", "rise-death"})
 
 
 if __name__ == "__main__":

@@ -11,12 +11,39 @@
 
 using System;
 using System.Collections.Generic;
+using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
 	static class PwGatheringPoint
 	{
 		static readonly CVec[] Directions = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
+
+		// The cell nearest the given one that a ground unit can stand on and reach. A move ordered onto a cell it can
+		// never reach (a building's own cell, water, a cliff) searches the whole map for a path, again and again, and
+		// with a large attack that stalled the game. Null: none within ReachRadius.
+		internal static CPos? Reachable(Actor unit, Mobile mobile, CPos near, int reachRadius)
+		{
+			var world = unit.World;
+			var pathFinder = world.WorldActor.Trait<PathFinder>();
+			foreach (var cell in world.Map.FindTilesInCircle(near, reachRadius))
+				if (mobile.CanEnterCell(cell, null, BlockedByActor.Immovable)
+					&& pathFinder.PathMightExistForLocomotorBlockedByImmovable(mobile.Locomotor, unit.Location, cell))
+					return cell;
+
+			return null;
+		}
+
+		internal static CPos? OnRoute(Actor walker, Mobile mobile, CPos start, CPos goal, int percent)
+		{
+			var world = walker.World;
+			var path = world.WorldActor.Trait<PathFinder>().FindPathToTargetCell(walker, [start], goal, BlockedByActor.Immovable);
+			// Only terrain walkability (MAP1 bit 29) counts toward clearance. Buildings still block the route.
+			return Find(path, percent, cell => world.Map.Contains(cell)
+				&& mobile.CanEnterCell(cell, null, BlockedByActor.None));
+		}
 
 		// 0x41d09b: take the first highest positive score in a ten-step window. The original
 		// records steps away from home. OpenRA includes the starting cell and puts it last.

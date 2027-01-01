@@ -12,12 +12,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.BotModules.Squads;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
-	[Desc("Assign new hunters by strength at home. Stop hunting outside the base radius.")]
+	[Desc("Assign new hunters by strength at home. Stop hunting when leaving the base radius or joining a ground attack.")]
 	public class PwHuntingBotModuleInfo : ConditionalTraitInfo
 	{
 		[Desc("Ticks between checks.")]
@@ -56,8 +57,13 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			var radius = WDist.FromCells(Info.HuntRadius).Length;
+			// Assembly and attack (states 10-12) do not contribute to home or hunt strength (states 3-5).
+			var attacking = player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+				.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads)
+				.Where(s => s.IsValid && s.Type is SquadType.Assault or SquadType.Rush)
+				.SelectMany(s => s.Units).ToHashSet();
 			assigned.RemoveWhere(a => a.IsDead || !a.IsInWorld || a.Owner != player
-				|| (a.CenterPosition - main.CenterPosition).HorizontalLength > radius);
+				|| attacking.Contains(a) || (a.CenterPosition - main.CenterPosition).HorizontalLength > radius);
 			var huntingStrength = 0;
 			var homeStrength = 0;
 			var recruits = new List<Actor>();
@@ -67,7 +73,7 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 
 				var hunter = unit.TraitOrDefault<PwHunter>();
-				if ((unit.CenterPosition - main.CenterPosition).HorizontalLength > radius)
+				if (attacking.Contains(unit) || (unit.CenterPosition - main.CenterPosition).HorizontalLength > radius)
 				{
 					if (hunter is { Hunting: true, IsTraitDisabled: false })
 						bot.QueueOrder(PwHunter.Toggle(unit, false));
@@ -91,7 +97,7 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				assigned.Add(unit);
 				var strength = PwCampaignBotModule.Strength(unit);
-				if (huntingStrength * 100 / (homeStrength + 1) < Info.HuntPercent)
+				if (PwBotUtils.CanRecruitHunter(unit.Info) && huntingStrength * 100 / (homeStrength + 1) < Info.HuntPercent)
 				{
 					bot.QueueOrder(PwHunter.Toggle(unit, true));
 					huntingStrength += strength;

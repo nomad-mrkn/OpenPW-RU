@@ -35,12 +35,12 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly int ScanInterval = PwTime.Ticks(20);
 
 		[Desc("Ticks a caster waits after casting before it casts again, whatever its mana (the bot casts less than mana",
-			"allows). A teleport home to flee isn't held back.")]
+			"allows). Excludes a teleport home, Stone curse and Rise death.")]
 		public readonly int CastDelay = 0;
 
 		[Desc("Ticks a caster waits, once an enemy unit comes within reach of its spells, before it casts (it doesn't",
-			"cast the moment it meets the enemy). Starts again when no enemy is within reach. Heals and a teleport home",
-			"to flee aren't held back.")]
+			"cast the moment it meets the enemy). Starts again when no enemy is within reach. Excludes heals, a teleport",
+			"home, Stone curse and Rise death.")]
 		public readonly int EngageDelay = 0;
 
 		[Desc("How far beyond a spell's range a caster looks for a target, in cells (it walks up to cast).")]
@@ -127,7 +127,7 @@ namespace OpenRA.Mods.Pw.Traits
 						continue;
 					}
 
-					if (!spell.IsReady(self) || (waiting && !spell.Info.Teleport && !IsHeal(spell.Info)))
+					if (!spell.IsReady(self) || (waiting && !spell.Info.Teleport && !IsHeal(spell.Info) && !AttackSpell(spell.Info)))
 						continue;
 
 					var target = Choose(self, spell.Info);
@@ -137,7 +137,7 @@ namespace OpenRA.Mods.Pw.Traits
 					AIUtils.BotDebug("{0}: {1} casts {2}.", player, self.Info.Name, spell.Info.Name);
 					bot.QueueOrder(PwSpell.Cast(self, spell.Info.Name, target));
 					cast.Add(self);
-					if (Info.CastDelay > 0 && !spell.Info.Teleport)
+					if (Info.CastDelay > 0 && !spell.Info.Teleport && !AttackSpell(spell.Info))
 						nextCast[self] = now + Info.CastDelay;
 
 					break;
@@ -149,6 +149,9 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		static bool IsHeal(PwSpellInfo spell) => spell.Heal > 0 && !spell.Teleport;
+
+		// The attack dispatcher checks readiness directly, without the bot's encounter or recast timers.
+		static bool AttackSpell(PwSpellInfo spell) => spell.Name is "stone-curse" or "rise-death";
 
 		// Whether the caster has had an enemy unit within reach of its spells for EngageDelay ticks. An enemy leaving
 		// reach starts it over.
@@ -178,7 +181,7 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			var reach = spell.Range + WDist.FromCells(Info.ExtraRange);
 			// Pw.exe 0x45796d checks these two spells during an attack.
-			if (spell.Name is "stone-curse" or "rise-death")
+			if (AttackSpell(spell))
 			{
 				var enemy = self.CurrentActivity?.ActivitiesImplementing<IMeleeEngagement>().FirstOrDefault()?.Engaged;
 				if (enemy == null || enemy.IsDead || !enemy.IsInWorld || !Enemy(enemy) || !enemy.CanBeViewedByPlayer(player)

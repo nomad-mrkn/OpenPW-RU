@@ -19,8 +19,11 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	public partial class PwCampaignBotModule : IBotRespondToAttack
 	{
-		const int AlarmRadius = 8 * 1024;
-		const int GuardRadius = 4 * 1024;
+		const int AlarmRadius = 256;
+		const int GuardRadius = 128;
+		const int WorldUnitsPerOriginalPixel = 32;
+		// 0x418bf0 truncates each axis to whole pixels. Include the last fractional pixel on both axes.
+		const int AlarmReach = (AlarmRadius + 1) * WorldUnitsPerOriginalPixel - 1;
 
 		sealed class Alarm
 		{
@@ -50,7 +53,7 @@ namespace OpenRA.Mods.Pw.Traits
 					if (free < 0)
 						free = i;
 				}
-				else if ((alarms[i].Position - position).HorizontalLengthSquared < AlarmRadius * AlarmRadius)
+				else if (PwHunter.OriginalDistance(alarms[i].Position - position) < AlarmRadius)
 				{
 					alarms[i].Position = position;
 					return;
@@ -70,9 +73,11 @@ namespace OpenRA.Mods.Pw.Traits
 				if (alarm == null)
 					continue;
 
-				var threat = world.FindActorsInCircle(alarm.Position, new WDist(AlarmRadius))
+				var box = new WVec(AlarmReach, AlarmReach, 0);
+				var threat = world.ActorMap.ActorsInBox(alarm.Position - box, alarm.Position + box)
 					.Where(a => a.IsInWorld && !a.IsDead && !PwBotUtils.IsBuilding(a.Info) && a.Info.HasTraitInfo<IPositionableInfo>()
-						&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy)
+						&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy
+						&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) <= AlarmRadius)
 					.Sum(Strength);
 				if (threat == 0)
 				{
@@ -97,7 +102,7 @@ namespace OpenRA.Mods.Pw.Traits
 					}
 
 				var distant = alarm.Guards.Where(a => IsIdleForOrders(a)
-					&& (a.CenterPosition - alarm.Position).HorizontalLengthSquared > GuardRadius * GuardRadius).ToList();
+					&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) > GuardRadius).ToList();
 				if (distant.Count != 0)
 					AttackMove(bot, distant, world.Map.CellContaining(alarm.Position));
 			}

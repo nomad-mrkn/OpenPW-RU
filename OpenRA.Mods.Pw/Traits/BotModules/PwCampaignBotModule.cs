@@ -59,11 +59,6 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("By player: the wanted units after LaterAfter attacks.")]
 		public readonly Dictionary<string, Dictionary<string, int>> LaterTrain = [];
 
-		[Desc("By the AI's race (faction): for each enemy unit type, the units of its own race that counter it, each with",
-			"the percent of the enemy's count it wants (Pw.exe table 0x547b28). With UNIT_BY_ENEMY above 0 it wants, of",
-			"each counter, the enemy's count x (percent + UNIT_BY_ENEMY) / 100.")]
-		public readonly Dictionary<string, Dictionary<string, Dictionary<string, int>>> Counters = [];
-
 		[Desc("By the AI's race and enemy unit type: the third counter whose percent the attack decision (FUN_0041c470)",
 			"takes from the second counter instead of the production table's third value (Pw.exe 0x547b28). Only entries",
 			"where the two percents differ are listed.")]
@@ -136,6 +131,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		readonly World world;
 		readonly Player player;
+		Player opponent;
 		readonly HashSet<Actor> attacking = [];
 		readonly HashSet<Actor> assigned = [];
 		readonly Dictionary<string, int> added = [];
@@ -215,7 +211,7 @@ namespace OpenRA.Mods.Pw.Traits
 		List<(string Counter, int Count)> CounterWants(Player enemy)
 		{
 			var byEnemy = Setting("UNIT_BY_ENEMY");
-			if (byEnemy <= 0 || enemy == null || !Info.Counters.TryGetValue(player.Faction.InternalName, out var table))
+			if (byEnemy <= 0 || enemy == null || !player.PlayerActor.Info.TraitInfo<PwAssaultBotModuleInfo>().Counters.TryGetValue(player.Faction.InternalName, out var table))
 				return [];
 
 			var wants = new List<(string, int)>();
@@ -233,7 +229,7 @@ namespace OpenRA.Mods.Pw.Traits
 		(int Required, int Owned) CounterAttackTotals(Player enemy, List<Actor> owned)
 		{
 			var byEnemy = Setting("UNIT_BY_ENEMY");
-			if (byEnemy <= 0 || enemy == null || !Info.Counters.TryGetValue(player.Faction.InternalName, out var table))
+			if (byEnemy <= 0 || enemy == null || !player.PlayerActor.Info.TraitInfo<PwAssaultBotModuleInfo>().Counters.TryGetValue(player.Faction.InternalName, out var table))
 				return (0, 0);
 
 			Info.CounterAttackPercents.TryGetValue(player.Faction.InternalName, out var attackPercents);
@@ -334,13 +330,13 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				if (player.Faction.InternalName == "tyrano" && wanted.TryGetValue("tyrano-mutant", out var mutants))
 					wantsMorphosis |= mutants > owned.Count(a => a.Info.Name == "tyrano-mutant");
-				Train(bot, owned, wanted, reserved, cash);
+				Train(bot, owned, wanted, reserved, ref cash);
 				Build(bot, owned, wanted, cash);
 			}
 			// PostWorldLoaded already dispatched the initial hunting party.
 			var party = first ? null : SelectHunters(home);
 
-			// Attackers that have run out of orders go for the nearest enemy again.
+			// Idle attackers resume the campaign against the selected opponent.
 			var idle = attacking.Where(IsIdleForOrders).ToList();
 			if (idle.Count > 0)
 				AttackMove(bot, idle, Target(idle[0].Location));
@@ -447,7 +443,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// One unit per check from an idle queue, the type furthest below its wanted count first (counting every unit
 		// the player has of it, as the original).
-		void Train(IBot bot, List<Actor> owned, Dictionary<string, int> wanted, HashSet<Actor> reserved, int cash)
+		void Train(IBot bot, List<Actor> owned, Dictionary<string, int> wanted, HashSet<Actor> reserved, ref int cash)
 		{
 			var queues = owned.SelectMany(a => a.TraitsImplementing<ProductionQueue>().Where(q => q.Enabled && PwBotUtils.IsComplete(a)))
 				.ToList();
@@ -462,8 +458,15 @@ namespace OpenRA.Mods.Pw.Traits
 					if (item == null || reserved.Contains(queue.Actor) || queue.AllQueued().Any() || !PwPopulation.HasRoomFor(player, item))
 						continue;
 
-					if (cash >= PwBotUtils.Cost(item))
-						bot.QueueOrder(Order.StartProduction(queue.Actor, type, 1));
+					var cost = queue.GetProductionCost(item);
+					if (cash < cost)
+						return;
+
+					bot.QueueOrder(Order.StartProduction(queue.Actor, type, 1));
+					// Build runs before the order resolves. Reserve only what BeginProduction charges on entry.
+					if (queue.Info.PayUpFront || (queue.Info is PwProductionQueueInfo pw &&
+						(item.HasTraitInfo<BuilderInfo>() || item.HasTraitInfo<PwUpgradeInfo>() || pw.PrepaidUnits.Contains(type))))
+						cash -= cost;
 
 					return;
 				}
@@ -642,7 +645,8 @@ namespace OpenRA.Mods.Pw.Traits
 			foreach (var unit in recruits)
 			{
 				var strength = Strength(unit);
-				if (IsIdleForOrders(unit) && unit.TraitOrDefault<PwHunter>() is { IsTraitDisabled: false }
+				if (IsIdleForOrders(unit) && PwBotUtils.CanRecruitHunter(unit.Info)
+					&& unit.TraitOrDefault<PwHunter>() is { IsTraitDisabled: false }
 					&& huntingStrength * 100 / (homeStrength + 1) < threshold)
 				{
 					party.Add(unit);
@@ -804,19 +808,24 @@ namespace OpenRA.Mods.Pw.Traits
 				return walker.Location;
 
 			var start = Reachable(walker, mobile, center) ?? walker.Location;
-			var path = world.WorldActor.Trait<PathFinder>().FindPathToTargetCell(walker, [start], goal, BlockedByActor.Immovable);
-			// Only terrain walkability (MAP1 bit 29) counts toward clearance. Buildings still block the route.
-			return PwGatheringPoint.Find(path, percent, cell => world.Map.Contains(cell)
-				&& mobile.CanEnterCell(cell, null, BlockedByActor.None)) ?? goal;
+			return PwGatheringPoint.OnRoute(walker, mobile, start, goal, percent) ?? goal;
 		}
 
-		// FUN_004211e0 checks idle members against the radius of the whole squad.
+		// 0x421561 counts ready members within the inclusive pixel radius. 0x420eab needs the full squad.
 		void Gather(IBot bot)
 		{
-			var radius = squad.Count / 2 + 8;
 			var idle = squad.Where(IsIdleForOrders).ToList();
-			if (world.WorldTick < gatherUntil && idle.Any(a => (a.Location - gatherAt).LengthSquared > radius * radius))
-				return;
+			if (world.WorldTick < gatherUntil)
+			{
+				var radius = 32 * (squad.Count / 2 + 8);
+				var point = world.Map.CenterOfCell(gatherAt);
+				var distant = idle.Where(a => PwHunter.OriginalDistance(a.CenterPosition - point) > radius).ToList();
+				if (distant.Count > 0)
+					AttackMove(bot, distant, gatherAt);
+
+				if (idle.Count - distant.Count < squad.Count)
+					return;
+			}
 
 			Note("{0}: campaign attack {1} leaves its gathering point at original tick {2} with {3} units.", player, attacks,
 				world.WorldTick / PwTime.TicksPerOriginal, squad.Count);
@@ -825,29 +834,27 @@ namespace OpenRA.Mods.Pw.Traits
 			squad = null;
 		}
 
-		// Plan counters and launch the wave against the same enemy. Prefer buildings to units.
+		static int TargetBias(Actor actor) =>
+			PwBotUtils.IsDropOff(actor.Info) ? 0 : PwBotUtils.IsBuilding(actor.Info) ? 100000 : 200000;
+
+		// 0x41cdf8: keep the opponent and take its first main building, other building or unit.
+		// 0x41ca80 uses distance to select a new owner only when the previous one has no target.
 		Actor TargetActor(CPos from)
 		{
 			var enemies = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
 				&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>());
-			return enemies.MinByOrDefault(a => (!PwBotUtils.IsBuilding(a.Info), (a.Location - from).LengthSquared));
+			if (opponent != null && enemies.Where(a => a.Owner == opponent).MinByOrDefault(TargetBias) is Actor retained)
+				return retained;
+
+			var origin = world.Map.CenterOfCell(from);
+			opponent = enemies.MinByOrDefault(a => TargetBias(a) + PwHunter.OriginalDistance(a.CenterPosition - origin))?.Owner;
+			return opponent == null ? null : enemies.Where(a => a.Owner == opponent).MinByOrDefault(TargetBias);
 		}
 
 		CPos? Target(CPos from) => TargetActor(from) is Actor target ? world.Map.CellContaining(target.CenterPosition) : null;
 
-		// The cell nearest the given one that a ground unit can stand on and reach. A move ordered onto a cell it can
-		// never reach (a building's own cell, water, a cliff) searches the whole map for a path, again and again, and
-		// with a large attack that stalled the game. Null: none within ReachRadius.
-		CPos? Reachable(Actor unit, Mobile mobile, CPos near)
-		{
-			var pathFinder = world.WorldActor.Trait<PathFinder>();
-			foreach (var cell in world.Map.FindTilesInCircle(near, Info.ReachRadius))
-				if (mobile.CanEnterCell(cell, null, BlockedByActor.Immovable)
-					&& pathFinder.PathMightExistForLocomotorBlockedByImmovable(mobile.Locomotor, unit.Location, cell))
-					return cell;
-
-			return null;
-		}
+		CPos? Reachable(Actor unit, Mobile mobile, CPos near) =>
+			PwGatheringPoint.Reachable(unit, mobile, near, Info.ReachRadius);
 
 		// Each ground unit goes to the reachable cell nearest the target (worked out once per locomotor); a unit with
 		// none in reach gets no order. Flyers go to the target itself.

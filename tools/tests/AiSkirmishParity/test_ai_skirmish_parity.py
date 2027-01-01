@@ -96,7 +96,7 @@ def check_exports(raw, raw_prog):
     check_tables()
 
 
-def check_script(raw_prog):
+def check_script(raw_prog, raw):
     check(len(raw_prog) == 28, "28 Ai_00 instruction entries expected")
     ops = {x["op"] for x in raw_prog}
     check(len(ops) == 20, f"20 distinct Ai_00 opcodes expected, got {len(ops)}")
@@ -118,6 +118,11 @@ def check_script(raw_prog):
     check(last_args("SET_ATTACK_MOVE") == [70], "Ai_00 ATTACK_MOVE 70")
     check(last_args("SET_DEFENSE_POS") == [15], "Ai_00 DEFENSE_POS 15")
     check(last_args("SET_NEW_BASE_BERY") == [10], "Ai_00 NEW_BASE_BERY 10")
+    expansion = next(x for x in reversed(raw_prog) if x["op"] == "SET_NEW_BASE_BERY")
+    comment = raw.decode("cp949").splitlines()[expansion["line"] - 1].partition(";")[2].strip()
+    # The stock author describes preparation when 10% of berries remain.
+    check(comment == "10%\ubca0\ub9ac\uac00 \ub0a8\uc73c\uba74 \ud655\uc7a5 \uc900\ube44.",
+          "Ai_00 NEW_BASE_BERY comment specifies 10% berries remaining")
 
 
 def check_tables():
@@ -147,7 +152,7 @@ def main():
     raw, raw_prog = parse_raw_ai00(ORIG_RU / "Jw2_14/Ai_00.txt")
     check(hashlib.sha256(raw).hexdigest() == "a4719fbb08c43cac0be936b62786a1d6c0df3d3edcd27ebd9815000e02c33caa",
           "unexpected RU Ai_00 script")
-    check_script(raw_prog)
+    check_script(raw_prog, raw)
     if not args.raw_only:
         check_exports(raw, raw_prog)
 
@@ -222,7 +227,9 @@ def main():
                     candidate_spell_names.add(nm["value"])
     for s in ai_spells:
         check(s in candidate_spell_names, f"AI spell {s} has PwSpell rule")
-    check(set(["stone-curse", "suicide", "noxious-gas", "quake", "rise-death"]).isdisjoint(ai_spells), "Demon spells intentionally absent from AI list (known gap)")
+    for level in ("easy", "medium"):
+        spells = {s.strip() for s in yval(mod(level, "PwSpellBotModule"), "Spells").split(",")}
+        check({"stone-curse", "rise-death"} <= spells, f"{level} Demon spells enabled")
 
     # 7. Headless test fixtures present and cover expected checks.
     root_test = (ROOT / "mods/pw/maps/ai-parity-test/test.lua").read_text(encoding="utf-8")
@@ -240,7 +247,7 @@ def main():
         print("checks: 47i-ai-inventory=385 skirmish=1 campaign=384")
     print("raw Ai_00=28 entries / 20 opcodes")
     print("fixed: DEFENSE_TOWER=0, NO_BUILDER_BERY=250 formula, NO_SUPPLY_BY_UNIT=130 formula, ATTACK_COUNTER=8")
-    print("open: NEW_BASE_BERY formula, tier quotas, UNIT_BY_ENEMY/winable, DEFENSE_POS, hunter roster, Demon AI spells")
+    print("Ai_00 NEW_BASE_BERY: prepare expansion at 10% berries remaining (runtime formula open)")
 
 
 if __name__ == "__main__":

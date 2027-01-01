@@ -36,7 +36,15 @@ do
             Actor.Create("demon-mudman", true, { Owner = Player.GetPlayer("DemonEasyTarget"), Location = CPos.New(40, 44) })
         end)
         Later(2900, function()
-            Check(#raider.GetActorsByType("demon-deatheye") == 1, "Easy Demon bot trains one DeathEye for one enemy MudMan")
+            local eyes = raider.GetActorsByType("demon-deatheye")
+            Check(#eyes == 1, "Easy Demon bot trains one DeathEye for one enemy MudMan")
+            if #eyes ~= 1 then return end
+            eyes[1].IsInWorld = false
+            local spare = Actor.Create("demon-deatheye", true, { Owner = raider, Location = CPos.New(29, 29) })
+            Later(350, function()
+                Check(not eyes[1].IsInWorld and not eyes[1].IsDead and spare.Location.X < 15 and spare.Location.Y < 15,
+                    "a spare DeathEye covers the home post while its living detector is out of the world")
+            end)
         end)
         Later(2000, function()
             Check(#raider.GetActorsByType("demon-volcano") == 0,
@@ -105,12 +113,18 @@ end
 
 Sections[#Sections + 1] = function()
     local knight = Map.NamedActor("LateKnight")
+    local bow = Map.NamedActor("LateBow")
     -- Let two hunting scans pass with no prey before introducing the first grazer.
     Later(110, function()
         BaseCheck(not PwTest.Hunting(knight), "AiParity: the Knight waits for prey")
         Actor.Create("wild-galimimus", true, { Owner = Player.GetPlayer("Creeps"), Location = CPos.New(25, 114) })
         BaseWaitFor("AiParity: the same Knight hunts when prey appears after the first scans", 150, function()
             return PwTest.Hunting(knight)
+        end, function(ok)
+            if ok then BaseCheck(bow.IsInWorld and not bow.IsDead and not PwTest.Hunting(bow), "AiParity: Knight hunts ahead of BowMachine") end
+        end)
+        Later(120, function()
+            BaseCheck(bow.IsInWorld and not bow.IsDead and not PwTest.Hunting(bow), "AiParity: the BowMachine lacks the hunting flag")
         end)
     end)
 end

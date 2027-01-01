@@ -1,0 +1,154 @@
+--- a/OpenRA.Mods.Common/Traits/BotModules/SquadManagerBotModule.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/SquadManagerBotModule.cs
+@@ -127,6 +127,7 @@
+ 		readonly HashSet<Actor> activeUnits = [];
+ 
+ 		public List<Squad> Squads = [];
++		public int GroundAttacks { get; private set; }
+ 		readonly Stack<Squad> squadsPendingUpdate = [];
+ 		readonly ActorIndex.NamesAndTrait<BuildingInfo> constructionYardBuildings;
+ 
+@@ -322,6 +323,8 @@
+ 		{
+ 			var ret = new Squad(bot, this, type, target);
+ 			Squads.Add(ret);
++			if (type is SquadType.Assault or SquadType.Rush)
++				GroundAttacks++;
+ 			return ret;
+ 		}
+ 
+@@ -563,8 +566,9 @@
+ 			if (IsTraitDisabled)
+ 				return null;
+ 
+-			return
++			List<MiniYamlNode> result =
+ 			[
++				new("GroundAttacks", FieldSaver.FormatValue(GroundAttacks)),
+ 				new("Squads", "", Squads.ConvertAll(s => new MiniYamlNode("Squad", s.Serialize()))),
+ 				new("InitialBaseCenter", FieldSaver.FormatValue(initialBaseCenter)),
+ 				new("UnitsHangingAroundTheBase", FieldSaver.FormatValue(unitsHangingAroundTheBase
+@@ -580,6 +584,13 @@
+ 				new("AttackForceTicks", FieldSaver.FormatValue(attackForceTicks)),
+ 				new("MinAttackForceDelayTicks", FieldSaver.FormatValue(minAttackForceDelayTicks)),
+ 			];
++
++			// Keep optional squad metadata under the manager's existing save ordinal.
++			foreach (var module in self.TraitsImplementing<ISquadBotSaveData>())
++				if (module.SaveSquadData() is { } extra)
++					result.Add(new MiniYamlNode(module.SaveKey, new MiniYaml(null, extra)));
++
++			return result;
+ 		}
+ 
+ 		void IGameSaveTraitData.ResolveTraitData(Actor self, MiniYaml data)
+@@ -588,6 +599,10 @@
+ 				return;
+ 
+ 			var nodes = data.ToDictionary();
++			foreach (var module in self.TraitsImplementing<ISquadBotSaveData>())
++				if (nodes.TryGetValue(module.SaveKey, out var extra))
++					module.LoadSquadData(extra);
++
+ 
+ 			if (nodes.TryGetValue("InitialBaseCenter", out var initialBaseCenterNode))
+ 				initialBaseCenter = FieldLoader.GetValue<CPos>("InitialBaseCenter", initialBaseCenterNode.Value);
+@@ -618,6 +633,9 @@
+ 			if (nodes.TryGetValue("MinAttackForceDelayTicks", out var minAttackForceDelayTicksNode))
+ 				minAttackForceDelayTicks = FieldLoader.GetValue<int>("MinAttackForceDelayTicks", minAttackForceDelayTicksNode.Value);
+ 
++			if (nodes.TryGetValue("GroundAttacks", out var groundAttacks))
++				GroundAttacks = FieldLoader.GetValue<int>("GroundAttacks", groundAttacks.Value);
++
+ 			if (nodes.TryGetValue("Squads", out var squadsNode))
+ 			{
+ 				Squads.Clear();
+--- a/OpenRA.Mods.Common/Traits/BotModules/Squads/Squad.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/Squads/Squad.cs
+@@ -18,10 +18,25 @@
+ {
+ 	public enum SquadType { Assault, Air, Rush, Protection, Naval }
+ 
++	public interface ISquadBotSaveData
++	{
++		string SaveKey { get; }
++		List<MiniYamlNode> SaveSquadData();
++		void LoadSquadData(MiniYaml data);
++	}
++
++	public interface IBotAssaultAssembly
++	{
++		bool WaitForAssembly(IBot bot, Squad squad, Actor leader, Actor target);
++	}
++
+ 	public class Squad
+ 	{
+ 		public HashSet<Actor> Units = [];
+ 		public SquadType Type;
++		public CPos? AssemblyPoint;
++		public int AssemblyUpdates;
++		public bool LeftAssembly;
+ 
+ 		internal IBot Bot;
+ 		internal World World;
+@@ -79,6 +94,12 @@
+ 
+ 		public void SetActorToTarget((Actor Actor, WVec Offset) target)
+ 		{
++			if (TargetActor != target.Actor && AssemblyPoint.HasValue)
++			{
++				AssemblyPoint = null;
++				AssemblyUpdates = 0;
++			}
++
+ 			TargetActor = target.Actor;
+ 			if (TargetActor == null)
+ 			{
+@@ -142,6 +163,14 @@
+ 				new("Units", FieldSaver.FormatValue(Units.Select(a => a.ActorID).ToArray()))
+ 			};
+ 
++			if (LeftAssembly)
++				nodes.Add(new MiniYamlNode("LeftAssembly", FieldSaver.FormatValue(true)));
++			else if (AssemblyPoint.HasValue)
++			{
++				nodes.Add(new MiniYamlNode("AssemblyPoint", FieldSaver.FormatValue(AssemblyPoint.Value)));
++				nodes.Add(new MiniYamlNode("AssemblyUpdates", FieldSaver.FormatValue(AssemblyUpdates)));
++			}
++
+ 			if (Target.Type != TargetType.Invalid)
+ 			{
+ 				nodes.Add(new MiniYamlNode("ActorToTarget", FieldSaver.FormatValue(TargetActor.ActorID)));
+@@ -170,6 +199,13 @@
+ 			}
+ 
+ 			var squad = new Squad(bot, squadManager, type, target);
++
++			if (yaml.NodeWithKeyOrDefault("LeftAssembly") is MiniYamlNode left)
++				squad.LeftAssembly = FieldLoader.GetValue<bool>("LeftAssembly", left.Value.Value);
++			if (yaml.NodeWithKeyOrDefault("AssemblyPoint") is MiniYamlNode point)
++				squad.AssemblyPoint = FieldLoader.GetValue<CPos>("AssemblyPoint", point.Value.Value);
++			if (yaml.NodeWithKeyOrDefault("AssemblyUpdates") is MiniYamlNode updates)
++				squad.AssemblyUpdates = FieldLoader.GetValue<int>("AssemblyUpdates", updates.Value.Value);
+ 
+ 			var unitsNode = yaml.NodeWithKeyOrDefault("Units");
+ 			if (unitsNode != null)
+--- a/OpenRA.Mods.Common/Traits/BotModules/Squads/States/GroundStates.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/Squads/States/GroundStates.cs
+@@ -106,6 +106,16 @@
+ 
+ 			if (AttackOrFleeFuzzy.Default.CanAttack(owner.Units, enemyUnits))
+ 			{
++				if (!owner.LeftAssembly && (owner.Type is SquadType.Assault or SquadType.Rush))
++				{
++					var assembly = owner.Bot.Player.PlayerActor.TraitOrDefault<IBotAssaultAssembly>();
++					if (assembly != null && assembly.WaitForAssembly(owner.Bot, owner, Leader(owner), owner.TargetActor))
++						return;
++
++					owner.LeftAssembly = true;
++					owner.AssemblyPoint = null;
++				}
++
+ 				owner.Bot.QueueOrder(new Order("AttackMove", null, owner.Target, false, groupedActors: owner.Units.ToArray()));
+ 
+ 				// We have gathered sufficient units. Attack the nearest enemy unit.
