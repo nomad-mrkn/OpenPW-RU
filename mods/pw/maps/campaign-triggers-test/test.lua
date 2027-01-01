@@ -267,9 +267,7 @@ local function CheckStaggeredReturn(x, leftLast, scenario)
     end)
 end
 
--- A second interruption can happen before the last member of the original chain returns.
-local function CheckRepeatedHide(x, count)
-    local cell = CPos.New(x, 38)
+local function ScheduleReturnGroup(cell, count, position)
     local group = { }
     for i = count, 1, -1 do
         local start = 1600 + 4 * (count - i)
@@ -281,9 +279,40 @@ local function CheckRepeatedHide(x, count)
     At(1614, function()
         for i = count, 2, -1 do PwCampaign.SetHidden(group[i], false) end
         Trigger.AfterDelay(1, function()
-            for i, unit in ipairs(group) do unit.Teleport(CPos.New(x + 2 - i, 38)) end
+            for i, unit in ipairs(group) do unit.Teleport(position(i)) end
         end)
     end)
+    return group
+end
+
+-- Hiding the first member leaves three neighbours that still touch each other.
+local function CheckPartialSquare()
+    local group = ScheduleReturnGroup(CPos.New(34, 38), 4, function(i)
+        return CPos.New(34 + (4 - i) % 2, 38 + math.floor((4 - i) / 2))
+    end)
+    At(1616, function()
+        for i = 4, 1, -1 do PwCampaign.SetHidden(group[i], true) end
+    end)
+    At(1618, function()
+        PwCampaign.SetHidden(group[4], false)
+        PwCampaign.SetHidden(group[3], false)
+        Trigger.AfterDelay(1, function()
+            Check(group[4].IsInWorld and group[3].IsInWorld and group[4].Location ~= group[3].Location
+                and not DevilsClear(group[4], group[3]),
+                "the first two Devils return touching in adjacent cells")
+        end)
+    end)
+    At(1900, function()
+        Check(not group[1].IsInWorld and not group[2].IsInWorld and group[3].IsInWorld and group[4].IsInWorld
+            and group[3].IsIdle and group[4].IsIdle
+            and DevilsClear(group[3], group[4]), "the pair separates while the other two Devils remain hidden")
+    end)
+end
+
+-- A second interruption can happen before the last member of the original chain returns.
+local function CheckRepeatedHide(x, count)
+    local cell = CPos.New(x, 38)
+    local group = ScheduleReturnGroup(cell, count, function(i) return CPos.New(x + 2 - i, 38) end)
     At(1616, function()
         for i = 2, count do
             Check(not DevilsClear(group[i - 1], group[i]), "neighbours touch in the chain at " .. tostring(cell))
@@ -572,6 +601,7 @@ WorldLoaded = function()
     CheckStaggeredReturn(5, false, "move right")
     CheckRepeatedHide(14, 3)
     CheckRepeatedHide(24, 4)
+    CheckPartialSquare()
     CheckSharedReturn(CPos.New(64, 74), "hide then return")
     CheckSharedReturn(CPos.New(74, 74), "return then hide")
     CheckSharedReturn(CPos.New(54, 74), "return both")

@@ -32,6 +32,8 @@ namespace OpenRA.Mods.Pw.Traits
 		int returnHeading;
 		int returnFrame;
 
+		(uint Id, int Generation)[] OriginalGroup => resumedGroup ?? interruptedGroup;
+
 		bool HasReturnSteps(Actor self) => aircraft != null || info.ReturnIdleFrames > 0 || self.Info.HasTraitInfo<PwGroundStrideInfo>();
 
 		bool IdleForReturn(Actor self) => self.IsIdle ||
@@ -186,20 +188,21 @@ namespace OpenRA.Mods.Pw.Traits
 				{
 					interruptedPeer = (other.ActorID, other.Generation);
 					peer.interruptedPeer = (self.ActorID, self.Generation);
-					// A repeat hide may involve only part of the original group.
-					// Preserve its identity for members still waiting off the map.
-					var former = resumedGroup;
-					if (former == null || !returnGroup.TrueForAll(a => a.Trait<PwContactPush>().resumedGroup == former))
-						former = returnGroup.Count > 2 ? returnGroup.Select(a => (a.ActorID, a.Generation)).ToArray() : null;
+				}
 
-					if (former != null)
+				// Snapshot the full group even when the neighbour prefers another
+				// partner. Later removals must keep the same snapshot as hidden allies.
+				var former = OriginalGroup;
+				if (former == null || !returnGroup.TrueForAll(a => a.Trait<PwContactPush>().OriginalGroup == former))
+					former = returnGroup.Count > 2 ? returnGroup.Select(a => (a.ActorID, a.Generation)).ToArray() : null;
+
+				if (former != null)
+				{
+					foreach (var member in returnGroup)
 					{
-						foreach (var member in returnGroup)
-						{
-							var participant = member.Trait<PwContactPush>();
-							participant.interruptedGroup = former;
-							participant.interruptedPosition = member.CenterPosition;
-						}
+						var participant = member.Trait<PwContactPush>();
+						participant.interruptedGroup = former;
+						participant.interruptedPosition = member.CenterPosition;
 					}
 				}
 			}
