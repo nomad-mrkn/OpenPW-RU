@@ -21,14 +21,14 @@ namespace OpenRA.Mods.Pw.Traits
 	[TraitLocation(SystemActors.Player)]
 	[Desc("AI defence against anything that attacks it, wild creatures included (the stock squad manager is set to leave",
 		"them alone so its attacks go for the other players): when an enemy damages a building or worker,",
-		"nearby armed units attack the aggressor. Hostile wild creatures (with an AttackBase) that",
+		"available army units attack the aggressor. Hostile wild creatures (with an AttackBase) that",
 		"come near the base or its workers are attacked before they strike.")]
 	public class PwDefenseBotModuleInfo : ConditionalTraitInfo
 	{
-		[Desc("Armed units within this many cells of the attacker answer an attack.")]
+		[Desc("Radius for proactive wildlife clearing.")]
 		public readonly int DefenseRadius = 14;
 
-		[Desc("Most units sent at one attacker.")]
+		[Desc("Maximum proactive wildlife patrol size.")]
 		public readonly int MaxDefenders = 6;
 
 		[Desc("Ticks before the same attacker is answered again.")]
@@ -52,12 +52,29 @@ namespace OpenRA.Mods.Pw.Traits
 		sealed class Alarm
 		{
 			public WPos Position;
+			public PwDefenseBotModule Host;
 			public readonly List<Actor> Guards = [];
 		}
 
 		readonly Alarm[] alarms = new Alarm[4];
+		readonly HashSet<Alarm> hosted = [];
 		readonly Dictionary<Actor, int> answered = [];
 		int ticks;
+
+		internal int GuardCount(CPos cell) => alarms.FirstOrDefault(a => a != null &&
+			PwHunter.OriginalDistance(a.Position - world.Map.CenterOfCell(cell)) <= AlarmPixels)?.Guards.Count ?? 0;
+
+		internal IEnumerable<Actor> Guards => alarms.Where(a => a != null).SelectMany(a => a.Guards);
+
+		// 32 native squad slots per player. The victim retains command of its own units.
+		bool HasSlot => hosted.Count + player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).Sum(m => m.Squads.Count(s => s.IsValid)) < 32;
+
+		PwDefenseBotModule FindHost() => HasSlot ? this : world.Players
+			.Where(p => p != player && p.IsBot && !p.NonCombatant && p.WinState == WinState.Undefined
+				&& p.RelationshipWith(player) == PlayerRelationship.Ally)
+			.SelectMany(p => p.PlayerActor.TraitsImplementing<PwDefenseBotModule>())
+			.FirstOrDefault(m => !m.IsTraitDisabled && m.HasSlot);
 
 		public PwDefenseBotModule(Actor self, PwDefenseBotModuleInfo info)
 			: base(info)
@@ -87,7 +104,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var alarm = alarms[index] ??= new Alarm();
 			alarm.Position = position;
-			Answer(bot, attacker, alarm);
+			ScanAlarm(bot, index);
 		}
 
 		void IBotTick.BotTick(IBot bot)
@@ -99,23 +116,7 @@ namespace OpenRA.Mods.Pw.Traits
 				answered.Remove(gone);
 
 			for (var i = 0; i < alarms.Length; i++)
-			{
-				var alarm = alarms[i];
-				if (alarm == null)
-					continue;
-
-				var box = new WVec((AlarmPixels + 1) * 32, (AlarmPixels + 1) * 32, 0);
-				var threats = world.ActorMap.ActorsInBox(alarm.Position - box, alarm.Position + box)
-					.Where(a => a.IsInWorld && !a.IsDead && !PwBotUtils.IsBuilding(a.Info)
-						&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) <= AlarmPixels
-						&& a.Info.HasTraitInfo<IPositionableInfo>() && player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy
-						&& (!a.Owner.NonCombatant || a.Info.HasTraitInfo<AttackBaseInfo>()))
-					.OrderBy(a => (a.CenterPosition - alarm.Position).HorizontalLengthSquared).ToList();
-				if (threats.Count == 0)
-					alarms[i] = null;
-				else
-					Answer(bot, threats[0], alarm, threats.Sum(PwCampaignBotModule.Strength));
-			}
+				ScanAlarm(bot, i);
 
 			// Hostile wild creatures near what the bot must keep (its buildings and workers).
 			var kept = PwBotUtils.Owned(world, player)
@@ -133,8 +134,30 @@ namespace OpenRA.Mods.Pw.Traits
 				Answer(bot, hostile);
 		}
 
+		void ScanAlarm(IBot bot, int i)
+		{
+			var alarm = alarms[i];
+			if (alarm == null)
+				return;
+
+			var box = new WVec((AlarmPixels + 1) * 32, (AlarmPixels + 1) * 32, 0);
+			var threats = world.ActorMap.ActorsInBox(alarm.Position - box, alarm.Position + box)
+				.Where(a => a.IsInWorld && !a.IsDead && !PwBotUtils.IsBuilding(a.Info)
+					&& PwHunter.OriginalDistance(a.CenterPosition - alarm.Position) <= AlarmPixels
+					&& a.Info.HasTraitInfo<IPositionableInfo>() && player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy
+					&& (!a.Owner.NonCombatant || a.Info.HasTraitInfo<AttackBaseInfo>()))
+				.OrderBy(a => (a.CenterPosition - alarm.Position).HorizontalLengthSquared).ToList();
+			if (threats.Count == 0)
+			{
+				alarm.Host?.hosted.Remove(alarm);
+				alarms[i] = null;
+			}
+			else
+				Answer(bot, threats[0], alarm, threats.Sum(PwCampaignBotModule.Strength));
+		}
+
 		bool Reserved(Actor actor) =>
-			actor.TraitOrDefault<PwHunter>() is { Hunting: true } || PwDetectorBotModule.Holds(player, actor)
+			PwDetectorBotModule.Holds(player, actor)
 			|| actor.Info.HasTraitInfo<CargoInfo>()
 			|| player.PlayerActor.TraitsImplementing<SquadManagerBotModule>().Where(m => !m.IsTraitDisabled)
 				.SelectMany(m => m.Squads).Any(s => (s.Type == SquadType.Assault || s.Type == SquadType.Rush)
@@ -144,6 +167,15 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			if (threat == 0 && answered.TryGetValue(attacker, out var last) && ticks - last < Info.ResponseInterval)
 				return;
+
+			if (alarm != null && alarm.Host == null)
+			{
+				alarm.Host = FindHost();
+				if (alarm.Host == null)
+					return;
+
+				alarm.Host.hosted.Add(alarm);
+			}
 
 			var where = alarm?.Position ?? attacker.CenterPosition;
 			var radius = WDist.FromCells(Info.DefenseRadius).Length;
@@ -162,22 +194,27 @@ namespace OpenRA.Mods.Pw.Traits
 			if (alarm != null && strength >= threat)
 				return;
 
-			var defenders = PwBotUtils.Owned(world, player)
-				.Where(a => a.IsInWorld && a.IsIdle && PwBotUtils.IsArmy(a.Info) && (a.CenterPosition - where).Length <= radius
+			var available = PwBotUtils.Owned(world, player)
+				.Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info)
+					&& (alarm != null || (a.IsIdle && (a.CenterPosition - where).Length <= radius
+						&& a.TraitOrDefault<PwHunter>() is not { Hunting: true }))
 					&& !Reserved(a) && !alarms.Any(point => point != null && point.Guards.Contains(a)) && CanAttack(a))
-				.OrderBy(a => (a.CenterPosition - where).LengthSquared)
-				.Take(Info.MaxDefenders - (alarm?.Guards.Count ?? 0))
-				.ToList();
+				.OrderBy(a => (a.CenterPosition - where).LengthSquared);
+
+			var defenders = (alarm == null ? available.Take(Info.MaxDefenders) : available).ToList();
 			if (defenders.Count == 0)
 				return;
 
 			answered[attacker] = ticks;
 			foreach (var d in defenders)
 			{
+				if (d.TraitOrDefault<PwHunter>() is { Hunting: true })
+					bot.QueueOrder(PwHunter.Toggle(d, false));
+
 				bot.QueueOrder(new Order("Attack", d, target, false));
 				alarm?.Guards.Add(d);
 				strength += PwCampaignBotModule.Strength(d);
-				if (alarm != null && strength >= 2 * threat)
+				if (alarm != null && strength >= 2L * threat)
 					break;
 			}
 		}

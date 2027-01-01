@@ -64,6 +64,7 @@ do
         local reserve = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(8, 36) })
         local intruder = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(31, 3) })
         local reinforcement
+        local wave = { intruder }
         Later(1, function()
             intruder.Stance = "HoldFire"
             PwTest.Damage(worker, 10, intruder)
@@ -75,17 +76,35 @@ do
         end)
         Later(21, function()
             Check(guard.Location == At(25, 36), "damage to a fighter leaves the guard in place")
+            Check(PwTest.AlarmGuards(raider, At(21, 36)) == 0, "fighter damage creates no alarm")
+            Check(PwTest.AlarmGuards(raider, At(31, 3)) == 2, "one distant Powerman draws two equal guards beyond 14 cells")
             fighter.Destroy()
+        end)
+        Later(22, function()
             PwTest.Damage(worker, 10, attacker)
         end)
         Later(41, function()
+            -- Two fresh enemies make the persistent alarm stronger than its first pair.
+            for x = 32, 33 do
+                local extra = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(x, 3) })
+                extra.Stance = "HoldFire"
+                wave[#wave + 1] = extra
+            end
             reinforcement = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(31, 14) })
             reinforcement.Stance = "HoldFire"
+            local count = PwTest.AlarmGuards(raider, At(21, 36))
+            Check(count == 2, "the second alarm gets its own pair of guards, got " .. count)
             Check(guard.Location.X < At(25, 36).X, "damage to a worker sends the guard toward the attacker")
             Check(reserve.Location.X > At(8, 36).X, "the response radius centers on the attacker")
         end)
         Later(180, function()
             Check(reinforcement.Location.Y < 14, "a late guard answers a persistent alarm without another hit")
+            for _, enemy in ipairs(wave) do
+                if not enemy.IsDead then enemy.Destroy() end
+            end
+        end)
+        Later(300, function()
+            Check(PwTest.AlarmGuards(raider, At(31, 3)) == 0, "clearing the wave releases the alarm squad")
         end)
 
         WaitFor("the bot's units kill the Velociraptor by its base", 2000, function() return raptor.IsDead end, function(ok)
@@ -111,12 +130,23 @@ do
     -- 2. The hunter kills the Galimimus near the base and takes its meat.
     -- 3. The one far out is left alone.
     WorldLoaded = function()
+        Check(PwTest.BelowHuntQuota(69, 99, 70) and not PwTest.BelowHuntQuota(70, 99, 70),
+            "the hunt ratio uses home plus one and a strict threshold")
+        Check(PwTest.BelowHuntQuota(0, 0, 70), "an empty roster admits the first hunter")
         raider = Player.GetPlayer("BotHuntingRaider")
         raider.Cash = 0
         knights = { Map.NamedActor("BotHuntingKnight0"), Map.NamedActor("BotHuntingKnight1") }
         grazer = Map.NamedActor("BotHuntingGrazer")
         farGrazer = Map.NamedActor("BotHuntingFarGrazer")
 
+        local third = Actor.Create("primitive-knight", true, { Owner = raider, Location = At(30, 5) })
+        local fourth = Actor.Create("primitive-knight", true, { Owner = raider, Location = At(31, 5) })
+        Later(150, function()
+            Check(not PwTest.Hunting(third) and PwTest.Hunting(fourth),
+                "the third Knight raises home strength and the fourth hunts outside 14 cells")
+            third.Destroy()
+            fourth.Destroy()
+        end)
         Later(200, function()
             Check(PwTest.Hunting(knights[1]) and not PwTest.Hunting(knights[2]),
                 "only the first Knight hunts after repeated assignment scans")

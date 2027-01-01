@@ -12,13 +12,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
-using OpenRA.Mods.Common.Traits.BotModules.Squads;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
-	[Desc("Assign new hunters by strength at home. Stop hunting when leaving the base radius or joining a ground attack.")]
+	[Desc("Assign hunters by roster strength. Release hunters on defense or attack duty.")]
 	public class PwHuntingBotModuleInfo : ConditionalTraitInfo
 	{
 		[Desc("Ticks between checks.")]
@@ -26,9 +25,6 @@ namespace OpenRA.Mods.Pw.Traits
 
 		[Desc("Assign a hunter while hunter strength as a percentage of home strength is below this threshold.")]
 		public readonly int HuntPercent = 20;
-
-		[Desc("Consider units within this many cells of the main building.")]
-		public readonly int HuntRadius = 14;
 
 		[Desc("Workers hunt too.")]
 		public readonly bool HuntWithWorkers = false;
@@ -49,21 +45,18 @@ namespace OpenRA.Mods.Pw.Traits
 			player = self.Owner;
 		}
 
+		internal static bool BelowQuota(int hunting, int home, int percent) => 100L * hunting / (home + 1L) < percent;
+
 		protected override void Scan(IBot bot)
 		{
 			var owned = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList();
-			var main = owned.FirstOrDefault(a => PwBotUtils.IsDropOff(a.Info)) ?? owned.FirstOrDefault(a => PwBotUtils.IsBuilding(a.Info));
-			if (main == null)
-				return;
-
-			var radius = WDist.FromCells(Info.HuntRadius).Length;
-			// Assembly and attack (states 10-12) do not contribute to home or hunt strength (states 3-5).
-			var attacking = player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			var deployed = player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
 				.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads)
-				.Where(s => s.IsValid && s.Type is SquadType.Assault or SquadType.Rush)
-				.SelectMany(s => s.Units).ToHashSet();
-			assigned.RemoveWhere(a => a.IsDead || !a.IsInWorld || a.Owner != player
-				|| attacking.Contains(a) || (a.CenterPosition - main.CenterPosition).HorizontalLength > radius);
+				.Where(s => s.IsValid).SelectMany(s => s.Units).ToHashSet();
+			foreach (var defense in player.PlayerActor.TraitsImplementing<PwDefenseBotModule>().Where(m => !m.IsTraitDisabled))
+				deployed.UnionWith(defense.Guards);
+
+			assigned.RemoveWhere(a => a.IsDead || !a.IsInWorld || a.Owner != player || deployed.Contains(a));
 			var huntingStrength = 0;
 			var homeStrength = 0;
 			var recruits = new List<Actor>();
@@ -73,7 +66,7 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 
 				var hunter = unit.TraitOrDefault<PwHunter>();
-				if (attacking.Contains(unit) || (unit.CenterPosition - main.CenterPosition).HorizontalLength > radius)
+				if (deployed.Contains(unit))
 				{
 					if (hunter is { Hunting: true, IsTraitDisabled: false })
 						bot.QueueOrder(PwHunter.Toggle(unit, false));
@@ -90,14 +83,15 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			// 0x421d60 sums teams 5 and 3/4 separately. 0x4221f2 tests before adding each recruit.
-			if (recruits.Count == 0 || !world.Actors.Any(a => PwHunter.IsPrey(main, a)))
+			if (recruits.Count == 0)
 				return;
 
+			var prey = world.Actors.Any(a => PwHunter.IsPrey(player.PlayerActor, a));
 			foreach (var unit in recruits)
 			{
 				assigned.Add(unit);
 				var strength = PwCampaignBotModule.Strength(unit);
-				if (PwBotUtils.CanRecruitHunter(unit.Info) && huntingStrength * 100 / (homeStrength + 1) < Info.HuntPercent)
+				if (prey && PwBotUtils.CanRecruitHunter(unit.Info) && BelowQuota(huntingStrength, homeStrength, Info.HuntPercent))
 				{
 					bot.QueueOrder(PwHunter.Toggle(unit, true));
 					huntingStrength += strength;

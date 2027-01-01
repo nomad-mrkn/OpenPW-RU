@@ -110,31 +110,30 @@ namespace OpenRA.Mods.Pw.Traits
 			return wants;
 		}
 
+		// 0x420f87 uses an inclusive eight-turn wait.
+		internal static bool Waiting(int arrivals, int members, int updates) => arrivals < members && updates <= 8;
+
 		public bool WaitForAssembly(IBot bot, Squad squad, Actor leader, Actor target)
 		{
-			if (!PwBotUtils.IsBuilding(target.Info))
-				return false;
-
 			if (squad.AssemblyPoint == null)
 			{
-				if (leader.TraitOrDefault<Mobile>() is not Mobile mobile ||
-					PwBotUtils.BaseCenter(PwBotUtils.Owned(world, bot.Player)) is not CPos home ||
-					PwGatheringPoint.Reachable(leader, mobile, target.Location, info.ReachRadius) is not CPos goal ||
-					PwGatheringPoint.Reachable(leader, mobile, home, info.ReachRadius) is not CPos start)
-					return false;
-
-				squad.AssemblyPoint = PwGatheringPoint.OnRoute(leader, mobile, start, goal, info.AttackMovePercent);
+				squad.AssemblyPoint = target.Location;
+				if (PwBotUtils.IsBuilding(target.Info) && leader.TraitOrDefault<Mobile>() is Mobile mobile &&
+					PwBotUtils.BaseCenter(PwBotUtils.Owned(world, bot.Player)) is CPos home &&
+					PwGatheringPoint.Reachable(leader, mobile, target.Location, info.ReachRadius) is CPos goal &&
+					PwGatheringPoint.Reachable(leader, mobile, home, info.ReachRadius) is CPos start)
+					squad.AssemblyPoint = PwGatheringPoint.OnRoute(leader, mobile, start, goal, info.AttackMovePercent) ?? target.Location;
 			}
 
-			// 0x420f58 counts squad updates, not world ticks. Avoid reissuing orders to moving members.
-			if (squad.AssemblyPoint is not CPos point || ++squad.AssemblyUpdates > 8)
-				return false;
-
+			var point = squad.AssemblyPoint.Value;
 			var radius = 32 * (squad.Units.Count / 2 + 8);
 			var position = world.Map.CenterOfCell(point);
 			var distant = squad.Units.Where(a => PwHunter.OriginalDistance(a.CenterPosition - position) > radius).ToArray();
-			if (distant.Length == 0)
+			if (!Waiting(squad.Units.Count - distant.Length, squad.Units.Count, ++squad.AssemblyUpdates))
+			{
+				squad.AssemblyUpdates = 0;
 				return false;
+			}
 
 			var send = squad.AssemblyUpdates == 1 ? distant : distant.Where(a => a.IsIdle).ToArray();
 			if (send.Length > 0)

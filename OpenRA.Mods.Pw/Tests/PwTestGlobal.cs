@@ -65,6 +65,23 @@ namespace OpenRA.Mods.Pw.Tests
 			return player.PlayerActor.Trait<PwAssaultBotModule>().Requests(player, center, preview: true).GetValueOrDefault(unit);
 		}
 
+		[Desc("Guards assigned to the alarm at this cell.")]
+		public int AlarmGuards(Player player, CPos cell) => player.PlayerActor.TraitsImplementing<PwDefenseBotModule>()
+			.Where(m => !m.IsTraitDisabled).Sum(m => m.GuardCount(cell));
+
+		[Desc("Whether the roster is below the hunt threshold before recruitment.")]
+		public bool BelowHuntQuota(int hunting, int home, int percent) => PwHuntingBotModule.BelowQuota(hunting, home, percent);
+
+		[Desc("Whether the ground squad waits after this assembly update.")]
+		public bool AssemblyWaiting(int arrivals, int members, int updates) => PwAssaultBotModule.Waiting(arrivals, members, updates);
+
+		[Desc("Waypoint on a straight route with uniform clearance, or the target if no waypoint scores.")]
+		public int AssemblyStep(int steps, bool clear)
+		{
+			var path = Enumerable.Range(0, steps + 1).Select(i => new CPos(steps - i, 0)).ToArray();
+			return (PwGatheringPoint.Find(path, 70, _ => clear) ?? path[0]).X;
+		}
+
 		[Desc("The first ground assault's current gathering cell, or the origin if none is gathering.")]
 		public CPos AssemblyPoint(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
 			.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads).Where(s => s.IsValid && s.AssemblyPoint.HasValue)
