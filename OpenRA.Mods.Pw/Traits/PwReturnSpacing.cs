@@ -23,8 +23,9 @@ namespace OpenRA.Mods.Pw.Traits
 		List<Actor> returnGroup;
 		Actor returnPeer;
 		(uint Id, int Generation)? interruptedPeer;
-		(uint Id, int Generation, WPos Position)[] interruptedGroup;
-		(uint Id, int Generation, WPos Position)[] resumedGroup;
+		(uint Id, int Generation)[] interruptedGroup;
+		(uint Id, int Generation)[] resumedGroup;
+		WPos interruptedPosition;
 		ReturnState returnState;
 		int returnHeading;
 		int returnFrame;
@@ -53,8 +54,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 			// The pair may already have resumed while a third member was still hidden.
 			// Rejoin even before contact: the pair's next step can reach this member.
-			if (interruptedGroup is { } group && group.Contains((self.ActorID, self.Generation, self.CenterPosition)))
-				foreach (var (id, generation, _) in group)
+			if (interruptedGroup is { } group && interruptedPosition == self.CenterPosition && group.Contains((self.ActorID, self.Generation)))
+				foreach (var (id, generation) in group)
 					if (self.World.GetActorById(id) is { } member && member != self && member.Owner == self.Owner &&
 						member.Generation == generation && member.TraitOrDefault<PwContactPush>() is { } peer &&
 						peer.resumedGroup == group && peer.CanSeparate(member))
@@ -114,11 +115,11 @@ namespace OpenRA.Mods.Pw.Traits
 				if (former != null)
 				{
 					resumedGroup = peer.resumedGroup = former;
-					foreach (var (id, generation, position) in former)
+					foreach (var (id, generation) in former)
 						if (self.World.GetActorById(id) is { } member && member.Owner == self.Owner &&
-							member.Generation == generation && member.CenterPosition == position &&
+							member.Generation == generation &&
 							member.TraitOrDefault<PwContactPush>() is { returnGroup: null } sibling &&
-							sibling.interruptedGroup == former && sibling.CanSeparate(member))
+							sibling.interruptedGroup == former && sibling.interruptedPosition == member.CenterPosition && sibling.CanSeparate(member))
 						{
 							sibling.ForgetInterruption();
 							sibling.resumedGroup = former;
@@ -153,11 +154,20 @@ namespace OpenRA.Mods.Pw.Traits
 				{
 					interruptedPeer = (other.ActorID, other.Generation);
 					peer.interruptedPeer = (self.ActorID, self.Generation);
-					if (returnGroup.Count > 2)
+					// A repeat hide may involve only part of the original group.
+					// Preserve its identity for members still waiting off the map.
+					var former = resumedGroup;
+					if (former == null || !returnGroup.TrueForAll(a => a.Trait<PwContactPush>().resumedGroup == former))
+						former = returnGroup.Count > 2 ? returnGroup.Select(a => (a.ActorID, a.Generation)).ToArray() : null;
+
+					if (former != null)
 					{
-						var former = returnGroup.Select(a => (a.ActorID, a.Generation, a.CenterPosition)).ToArray();
 						foreach (var member in returnGroup)
-							member.Trait<PwContactPush>().interruptedGroup = former;
+						{
+							var participant = member.Trait<PwContactPush>();
+							participant.interruptedGroup = former;
+							participant.interruptedPosition = member.CenterPosition;
+						}
 					}
 				}
 			}

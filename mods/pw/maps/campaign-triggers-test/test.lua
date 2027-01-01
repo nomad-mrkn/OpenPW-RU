@@ -249,6 +249,52 @@ local function CheckStaggeredReturn(x, leftLast, replaceLeft)
     end)
 end
 
+-- A second interruption can happen before the last member of the original chain returns.
+local function CheckRepeatedHide(x, count)
+    local cell = CPos.New(x, 38)
+    local group = { }
+    for i = count, 1, -1 do
+        local start = 1600 + 4 * (count - i)
+        At(start, function()
+            group[i] = Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
+        end)
+        if i > 1 then At(start + 2, function() PwCampaign.SetHidden(group[i], true) end) end
+    end
+    At(1614, function()
+        for i = count, 2, -1 do PwCampaign.SetHidden(group[i], false) end
+        Trigger.AfterDelay(1, function()
+            for i, unit in ipairs(group) do unit.Teleport(CPos.New(x + 2 - i, 38)) end
+        end)
+    end)
+    At(1616, function()
+        for i = 2, count do
+            Check(not DevilsClear(group[i - 1], group[i]), "neighbours touch in the chain at " .. tostring(cell))
+        end
+        PwCampaign.SetHidden(group[2], true)
+        PwCampaign.SetHidden(group[1], true)
+        for i = 3, count do PwCampaign.SetHidden(group[i], true) end
+    end)
+    At(1618, function()
+        PwCampaign.SetHidden(group[2], false)
+        PwCampaign.SetHidden(group[1], false)
+        if count == 4 then Trigger.AfterDelay(1, function() PwCampaign.SetHidden(group[3], false) end) end
+        Trigger.AfterDelay(2, function()
+            Check(group[count - 1].IsInWorld and not group[count].IsInWorld and not DevilsClear(group[1], group[2]),
+                "only the last Devil is hidden before the second interruption at " .. tostring(cell))
+            PwCampaign.SetHidden(group[2], true)
+        end)
+        Trigger.AfterDelay(4, function() PwCampaign.SetHidden(group[2], false) end)
+        Trigger.AfterDelay(5, function() PwCampaign.SetHidden(group[count], false) end)
+    end)
+    At(1900, function()
+        for i, unit in ipairs(group) do
+            local clear = unit.IsInWorld and unit.IsIdle
+            for j = 1, i - 1 do clear = clear and DevilsClear(unit, group[j]) end
+            Check(clear, "Devil " .. i .. " separates after a second hide at " .. tostring(cell))
+        end
+    end)
+end
+
 local function CheckSharedReturn(cell, order)
     local function Devil()
         return Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
@@ -398,6 +444,8 @@ WorldLoaded = function()
     CheckStaggeredReturn(14, true)
     CheckStaggeredReturn(24, false)
     CheckStaggeredReturn(34, true, true)
+    CheckRepeatedHide(14, 3)
+    CheckRepeatedHide(24, 4)
     CheckSharedReturn(CPos.New(64, 74), "hide then return")
     CheckSharedReturn(CPos.New(74, 74), "return then hide")
     CheckSharedReturn(CPos.New(54, 74), "return both")
