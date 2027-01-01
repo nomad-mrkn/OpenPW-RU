@@ -436,6 +436,32 @@ local function CheckPursuit(x, attackMove)
     WaitFor(label .. " hits the worker", 45, function() return worker.Health < worker.MaxHealth end)
 end
 
+local function CheckBlockedPursuit()
+    local fighter = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(50, 20) })
+    local worker = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(50, 22) })
+    local destination = CPos.New(55, 14)
+    fighter.Stance, worker.Stance = "HoldFire", "HoldFire"
+    for x = 49, 51 do
+        for y = 21, 23 do
+            if x ~= 50 or y ~= 22 then
+                local blocker = Actor.Create("primitive-powerman", true, {
+                    Owner = Player.GetPlayer("Neutral"), Location = CPos.New(x, y) })
+                blocker.Stance = "HoldFire"
+            end
+        end
+    end
+    At(1, function() fighter.Stance = "AttackAnything" end)
+    At(15, function()
+        Check(not fighter.IsIdle, "the Ranger has acquired the surrounded worker")
+        fighter.Move(destination)
+    end)
+    -- The campaign removes the worker on tick 90. The move must start before then.
+    At(85, function()
+        Check(fighter.Location == destination and worker.Health == worker.MaxHealth,
+            "a blocked automatic attack yields to a queued move without hitting the worker")
+    end)
+end
+
 local function Finish()
     if Finished then
         return
@@ -460,6 +486,7 @@ WorldLoaded = function()
     CheckStationaryContact(80, "ReturnFire")
     CheckPursuit(64, false)
     CheckPursuit(76, true)
+    CheckBlockedPursuit()
     CheckIdleReturn()
     CheckInterruptedReturn()
     CheckInterruptedTriple(600, 54, false)

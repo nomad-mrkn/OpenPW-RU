@@ -113,13 +113,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 			// The group behaviour (spreading over the target's group, going on to it) is for the Attack command and the units'
 			// own targeting; a player's direct order on a unit (right click, source Default) is for that unit alone.
-			var groupWise = source != AttackSource.Default;
 			var target = newTarget;
 			if (source == AttackSource.AutoTarget && !forceAttack && target.Type == TargetType.Actor
 				&& target.Actor.Info.HasTraitInfo<BuildingInfo>() && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>())
 				target = NearestFootprint(self, target);
 
-			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, groupWise);
+			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, source);
 		}
 
 		// Keep the chosen owner and building type. For adjacent copies, measure the
@@ -173,6 +172,6 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		internal Activity Hunt(Actor self, in Target target) =>
-			new MeleeAttack(self, this, target, false, null, info.SearchRadius, info.CheckInterval, false, hunting: true);
+			new MeleeAttack(self, this, target, false, null, info.SearchRadius, info.CheckInterval, AttackSource.Default, hunting: true);
 	}
 }

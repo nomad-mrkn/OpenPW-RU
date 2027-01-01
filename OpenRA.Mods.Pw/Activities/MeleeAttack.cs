@@ -61,6 +61,7 @@ namespace OpenRA.Mods.Pw.Activities
 		readonly int searchRadius;
 		readonly int checkInterval;
 		readonly bool groupWise;
+		readonly bool autoTarget;
 		readonly bool hunting;
 		readonly bool campaignScan;
 		readonly bool campaignWorker;
@@ -83,7 +84,7 @@ namespace OpenRA.Mods.Pw.Activities
 		WPos IMeleeEngagement.StructureContact(WPos origin) => structureContact ??= origin;
 
 		public MeleeAttack(Actor self, AttackFrontal attack, in Target target, bool forceAttack, Color? targetLineColor, int searchRadius, int checkInterval,
-			bool groupWise, bool hunting = false)
+			AttackSource source, bool hunting = false)
 		{
 			this.attack = attack;
 			ordered = target;
@@ -95,7 +96,8 @@ namespace OpenRA.Mods.Pw.Activities
 			this.targetLineColor = targetLineColor;
 			this.searchRadius = searchRadius;
 			this.checkInterval = checkInterval;
-			this.groupWise = groupWise;
+			groupWise = source != AttackSource.Default;
+			autoTarget = source == AttackSource.AutoTarget;
 			this.hunting = hunting;
 			mobile = self.Trait<Mobile>();
 			if (!groupWise && !hunting)
@@ -221,6 +223,10 @@ namespace OpenRA.Mods.Pw.Activities
 			var other = NearestReachableEnemy(self);
 			if (other.Type == TargetType.Actor)
 				QueueAttack(self, other, false);
+			// A scan with no free attack cell must not hold a queued move forever.
+			// Explicit attacks and attack-move still wait for an opening.
+			else if (autoTarget && self.CurrentActivity == this && NextActivity is Move)
+				return true;
 			else
 				ticksToCheck = checkInterval;
 
