@@ -62,6 +62,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				selector is 6 or 12 ? PwCampaignProgress.Folder(race, selector) : null);
 		}
 
+		static void OpenSinglePlayer()
+		{
+			// Direct launches can reach the finale before first-run setup. Each prompt closes
+			// itself and opens the next prompt or resets the menu to Main in its click handler.
+			if (Ui.CurrentWindow() is { Id: "MAINMENU_INTRODUCTION_PROMPT" or "MAINMENU_SYSTEM_INFO_PROMPT" } prompt)
+				prompt.Get<ButtonWidget>("CONTINUE_BUTTON").OnClick += OpenSinglePlayer;
+			else
+				Ui.Root.GetOrNull<ButtonWidget>("SINGLEPLAYER_BUTTON")?.OnClick();
+		}
+
 		internal static bool TryContinue(World world)
 		{
 			if (world == null || Pending(world) || world.Type != WorldType.Regular || !world.IsGameOver ||
@@ -136,7 +146,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (next == null)
 				{
 					Game.LoadShellMap();
-					Ui.Root.GetOrNull<ButtonWidget>("SINGLEPLAYER_BUTTON")?.OnClick();
+					OpenSinglePlayer();
 				}
 				else
 					Game.CreateAndStartLocalServer(next.Uid, orders);

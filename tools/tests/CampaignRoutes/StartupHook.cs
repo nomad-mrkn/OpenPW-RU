@@ -9,6 +9,7 @@ using OpenRA;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Common.Widgets.Logic;
 using OpenRA.Mods.Pw;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Mods.Pw.Widgets;
@@ -44,6 +45,21 @@ public static class StartupHook
 				var ok = false;
 				if (world.Type == WorldType.Shellmap)
 				{
+					void CompletePrompt(string id)
+					{
+						var prompt = Ui.CurrentWindow();
+						if (prompt?.Id != id)
+							throw new InvalidOperationException($"Expected {id}, found {prompt?.Id}.");
+
+						Console.WriteLine($"Completing {id}.");
+						Sync.RunUnsynced(world, prompt.Get<ButtonWidget>("CONTINUE_BUTTON").OnClick);
+					}
+
+					if (IntroductionPromptLogic.ShouldShowPrompt())
+						CompletePrompt("MAINMENU_INTRODUCTION_PROMPT");
+					if (SystemInfoPromptLogic.ShouldShowPrompt())
+						CompletePrompt("MAINMENU_SYSTEM_INFO_PROMPT");
+
 					var single = Ui.Root.Get("SINGLEPLAYER_MENU");
 					var main = Ui.Root.Get("MAIN_MENU");
 					ok = destination == "single" && single.IsVisible() && !main.IsVisible();
