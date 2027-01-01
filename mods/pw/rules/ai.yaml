@@ -18,7 +18,7 @@
 #   units); the Mutant Morphosis research comes first once the bot has a part.
 # - PwDetectorBotModule: against enemy MudMen, both levels train one detector plus one per four MudMen.
 #   The first two cover home and the edge. A third can escort attacks after the delay.
-# Two levels: Easy and Medium (Easy with a second base and a Trap by the berries).
+# Two levels: Easy and Medium. Medium adds berry defenses for Primitive.
 # The stock SquadManagerBotModule attacks and defends; it takes type names, so a new faction adds its workers to
 # ExcludeFromSquadsTypes, its main building to ConstructionYardTypes, its air units to AirUnitsTypes and what it
 # defends to ProtectionTypes. The weights and limits below only tune them; types not listed use the defaults.
@@ -705,8 +705,7 @@ player:
 		AirUnitsTypes: primitive-squadron, primitive-flattop, tyrano-pteras, tyrano-mutant, demon-darkbat, demon-gargoyle, elf-phoenix, elf-dragon, elf-angelelf
 		ProtectionTypes: primitive-sanctuary, primitive-house, primitive-powerhouse, primitive-soldierhouse, primitive-skyhouse, primitive-blacksmith, primitive-landincreaser, primitive-skyincreaser, primitive-stonetower, primitive-buildman, tyrano-tyranonest, tyrano-nest, tyrano-eggnest, tyrano-landnest, tyrano-skynest, tyrano-thrownest, tyrano-upgradenest, tyrano-landnisdos, tyrano-skynisdos, tyrano-ascomoid, tyrano-dinos, demon-demonden, demon-tomb, demon-deathden, demon-flyden, demon-magicden, demon-hell, demon-dirtyportal, demon-highportal, demon-volcano, demon-insect, elf-heaven, elf-elftree, elf-redhall, elf-bluehall, elf-manahall, elf-skyhall, elf-elflibrary, elf-skylibrary, elf-manalibrary, elf-bubble, elf-wizard
 
-	# ------------------------------------------------------------------ Medium: Easy's play with a second base,
-	# a Trap by the berries (Primitive) and detectors at home and in the attack waves; a little quicker and bigger.
+	# Medium adds a Trap by the berries (Primitive) and detectors at home and in attack waves.
 
 	PwBaseBuilderBotModule@medium:
 		RequiresCondition: enable-medium-ai
@@ -716,8 +715,7 @@ player:
 		MinimumWorkers: 5
 		CashReserve: 150
 		PopulationMargin: 4
-		# A second main building by other berries after about 8 minutes (71 ms ticks).
-		ExpansionDelay: 13500
+		# Timed expansion is opt-in for custom maps. See OPW-63-expansion.
 		# One Trap by the berry bushes.
 		BushDefenses:
 			primitive-trap: 1
@@ -740,7 +738,6 @@ player:
 		RequiresCondition: enable-medium-ai
 		# Ai_00.txt sets SET_NO_BUILDER_BERY 250 (at most 15 workers, docs/formats/text.md).
 		BuilderBerryPercent: 250
-		# More workers for the second base.
 		MinimumWorkers: 7
 		# Ai_00.txt SET_NO_BUILDER_BERY 250 and docs/formats/text.md cap the worker target at 15.
 		MaximumWorkers: 15

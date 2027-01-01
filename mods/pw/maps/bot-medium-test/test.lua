@@ -1,5 +1,5 @@
--- Test: Medium AI (ai.yaml @medium). Two sections, each with its own players; the map's rules shorten the delays (a
--- second base after 300 ticks, attack escorts after 100).
+-- Test: Medium AI (ai.yaml @medium). Two sections with separate players.
+-- The map enables expansion after 600 ticks and attack escorts after 200.
 -- Top: MedPrim, a Medium Primitive AI, has a Sanctuary with two berry bushes beside it, a PowerHouse, a BlackSmith,
 -- a LandIncreaser, a SkyHouse, houses and six BuildMen, and plenty of berries; three more bushes stand ~33 cells
 -- east. Its enemy's House is far to the south-east.
