@@ -40,7 +40,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwMeleeAttack(init.Self, this); }
 	}
 
-	public class PwMeleeAttack : AttackFrontal, IRangeModifier, IAdditionalStationaryTargets
+	public class PwMeleeAttack : AttackFrontal, IRangeModifier, IAdditionalStationaryTargets, IStationaryTargetRanking
 	{
 		readonly PwMeleeAttackInfo info;
 		int approachModifier = 100;
@@ -96,6 +96,29 @@ namespace OpenRA.Mods.Pw.Traits
 				if (reach.UsesHoldContact(self, target) && reach.IsInOrderedRange(origin, target, reach.MaxRange()))
 					yield return actor;
 			}
+		}
+
+		Target IStationaryTargetRanking.ResolveStationaryTie(Actor self, in Target current, in Target candidate)
+		{
+			if (current.Type != TargetType.Actor || candidate.Type != TargetType.Actor ||
+				current.Actor.Info != candidate.Actor.Info || current.Actor.Owner != candidate.Actor.Owner ||
+				current.Actor.Info.HasTraitInfo<CloakInfo>() ||
+				StationaryReach(self, current)?.UsesHoldContact(self, current) != true)
+				return Target.Invalid;
+
+			// 0x458ceb adds the quarter left in ECX by 0x459510 a second time.
+			// At equal scores the last entry in the newest-first list wins.
+			static int Score(WVec delta)
+			{
+				var x = Math.Abs(delta.X) / PwSplashGeometry.Pixel;
+				var y = Math.Abs(delta.Y) / PwSplashGeometry.Pixel;
+				return Math.Max(x, y) + 2 * (Math.Min(x, y) / 4);
+			}
+
+			var origin = self.CenterPosition;
+			var best = Score(current.CenterPosition - origin);
+			var next = Score(candidate.CenterPosition - origin);
+			return next < best || (next == best && candidate.Actor.ActorID < current.Actor.ActorID) ? candidate : current;
 		}
 
 		internal static PwRectangleArmament StationaryReach(Actor self, in Target target)

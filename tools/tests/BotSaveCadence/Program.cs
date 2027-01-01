@@ -61,7 +61,7 @@ void Observe()
     var resources = string.Join("\n", w.Players.Select(Economy));
     Console.WriteLine($"OBS {tick} {last} {net} {w.IsLoadingGameSave} {w.Paused} {w.SyncHash()} {w.SharedRandom.Last} {actors.Length} {Digest(units)} {Digest(resources)} {w.Timestep}");
     var hunt = mode is "hunt128" or "hunt132" or "hunt135";
-    if (hunt && tick is 128 or 136 or 384 or 400 or 448)
+    if (hunt && tick is 128 or 133 or 136 or 384 or 400 or 448)
     {
         // Hunting can differ even when the world hash and actor digest match.
         var dragon = actors.Single(a => a.Owner?.InternalName == "FlightHunter" && a.Info.Name == "elf-dragon");

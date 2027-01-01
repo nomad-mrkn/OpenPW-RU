@@ -24,7 +24,7 @@ of the resulting `medium.orasav` in the second profile.
 | train | 285 | 291 | 1300 | 1307 |
 | assault | 1311 | 1317 | 1600 | 1607 |
 | campaign | 12 | 18 | 340 | 347 |
-| hunt128 | 128 | 132 fresh, 135 reload | 450 | 451 unpaused |
+| hunt128 | 128 | 132 | 450 | 457 |
 | hunt132 | 132 | 138 | 450 | 457 |
 | hunt135 | 135 | 141 | 450 | 457 |
 
@@ -40,11 +40,11 @@ the comparator. For the crowding regression, repeat the skirmish
 
 Run each hunt mode on `campaign-ai-test`, EN seed 45. Pass the same
 mode to both processes and the comparator. The probe checks the
-FlightHunter dragon's hunting flag before dispatch and at W136, W384,
-W400 and W448. W128 falls between network frames. The comparator
-checks each pause against its own preceding state and compares the
-unpaused samples by world tick. It permits a delay between W128 and
-W136. The two later checkpoints require matching pause ticks.
+FlightHunter dragon's hunting flag before dispatch and at W133, W136,
+W384, W400 and W448. W128 falls between network frames. The save
+must include the party order and the W129 pause request at frame 45.
+Playback runs through W132. Both runs pause there. All three
+checks compare every sample, including the six paused frames.
 
 Run these commands from the probe directory with the captured logs.
 

@@ -129,6 +129,33 @@ do
             -- Kelpa against Powerman reaches 68 px east, 60 west and 58 south.
             Reach("demon-kelpa", "primitive-powerman", 24, 56, 2, 1, true, melee, foe)
             Reach("demon-kelpa", "primitive-powerman", 32, 56, -2, 0, false, melee, foe)
+            -- At (4,0) and (-3,2) the original scores both targets 128. The earlier one wins.
+            -- At (-2,2) the score drops to 96 and takes precedence over creation order.
+            local function HoldChoice(x, firstX, firstY, secondX, secondY, preferFirst)
+                local function Spawn(owner, dx, dy)
+                    local unit = Actor.Create("tyrano-tyranos", true, { Owner = owner, Location = At(x + dx, 74 + dy) })
+                    unit.Stance = "HoldFire"
+                    return unit
+                end
+                local source = Spawn(melee, 0, 0)
+                local first = Spawn(foe, firstX, firstY)
+                local second = Spawn(foe, secondX, secondY)
+                local chosen = nil
+                local function Record(victim, attacker)
+                    if attacker == source and not chosen then chosen = victim end
+                end
+                Trigger.OnDamaged(first, Record)
+                Trigger.OnDamaged(second, Record)
+                Later(1, function()
+                    PwTest.OrderOn(source, "PwHold", source)
+                    Later(65, function()
+                        Check(chosen == (preferFirst and first or second), "Tyranos on Hold ranks targets at x=" .. x)
+                    end)
+                end)
+            end
+            HoldChoice(25, 4, 0, -3, 2, true)
+            HoldChoice(45, -3, 2, 4, 0, true)
+            HoldChoice(65, 4, 0, -2, 2, false)
             -- The two-cell weapon circle includes both targets, but only the eastern one touches.
             local function HoldContact(kind, victim, x, dx, dy, hits)
                 local source = Actor.Create(kind, true, { Owner = melee, Location = At(x, 64) })

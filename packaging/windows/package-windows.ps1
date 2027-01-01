@@ -88,7 +88,7 @@ $patchArgs = @('-C', $root, 'apply', "--directory=$($config['ENGINE_DIRECTORY'] 
 foreach ($patchName in @('openra-viewport-edge-scroll.patch', 'openra-skirmish-lobby-locale.patch', 'openra-settings-values-fluent.patch',
         'openra-campaign-settings-ui.patch', 'openra-singleplayer-messages.patch', 'openra-ru-ui-polish.patch',
 		'openra-language-settings.patch', 'openra-local-campaign-ack-drain.patch', 'openra-key-event-modifiers.patch',
-		'openra-assault-assembly.patch', 'openra-assault-resume.patch', 'openra-hold-contact.patch', 'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch', 'openra-campaign-menu-active-stage.patch',
+		'openra-assault-assembly.patch', 'openra-assault-resume.patch', 'openra-hunt-save.patch', 'openra-hold-contact.patch', 'openra-hold-order.patch', 'openra-campaign-menu.patch', 'openra-campaign-menu-aliases.patch', 'openra-campaign-menu-active-stage.patch',
 		'openra-verify-solo-replay.patch', 'openra-solo-replay-outcome.patch',
 		'openra-record-solo-orders.patch', 'openra-record-solo-checksums.patch', 'openra-solo-replay-tail.patch')) {
 	$patch = Join-Path $root "tools\patches\$patchName"

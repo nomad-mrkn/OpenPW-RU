@@ -11,7 +11,7 @@ CHECKPOINTS = {
     'assault': (1311, 438, 1600, 537),
 }
 
-HUNT_SAMPLES = ['HUNT 128 False', 'HUNT 136 True', 'HUNT 384 True',
+HUNT_SAMPLES = ['HUNT 128 False', 'HUNT 133 True', 'HUNT 136 True', 'HUNT 384 True',
                 'HUNT 400 True', 'HUNT 448 True']
 
 
@@ -25,9 +25,9 @@ def timeline(path, second_load, mode):
         checkpoint, net, end, end_net = CHECKPOINTS[mode]
         resume, resume_net = checkpoint + 6, net + 3
         if mode == 'hunt128':
-            # W128 falls between network frames. Frame 44 covers playback through W129.
-            checkpoint_end = 129
-            resume, resume_net = (135, 47) if second_load else (132, 46)
+            # Frame 45 includes the party and the W129 pause request.
+            checkpoint_end = 132
+            resume, resume_net = 132, 46
         else:
             checkpoint_end = checkpoint
         controls = [f'SAVE {checkpoint} {net}', f'RESUME {resume} {resume_net}']
@@ -73,12 +73,8 @@ def timeline(path, second_load, mode):
 def compare(held, reloaded, mode='hold'):
     control = timeline(held, False, mode)
     replay = timeline(reloaded, True, mode)
-    if mode == 'hunt128':
-        # The two six-frame pauses occur at different world ticks.
-        control = [row for row in control if row[3] == 'False']
-        replay = [row for row in replay if row[3] == 'False']
     for x, y in zip(control, replay, strict=True):
-        if x != y and (mode != 'hunt128' or x[0] != y[0] or x[4:] != y[4:]):
+        if x != y:
             raise ValueError(f'Diverged at world {x[0]}, local {x[1]}, net {x[2]}')
     print(f'Matched {len(control)} samples through W{control[-1][0]}')
 

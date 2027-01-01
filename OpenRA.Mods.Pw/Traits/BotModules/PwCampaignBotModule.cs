@@ -380,7 +380,8 @@ namespace OpenRA.Mods.Pw.Traits
 				if (party.Count != 0)
 				{
 					pendingHunters.AddRange(party);
-					SendHunters(bot.QueueOrder, party, owned);
+					// Resolve recruitment and both route legs together, including during save playback.
+					bot.QueueOrder(new Order("PwHuntStart", player.PlayerActor, false, party.ToArray()));
 				}
 			}
 
