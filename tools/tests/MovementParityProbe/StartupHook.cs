@@ -40,7 +40,6 @@ public static class StartupHook
 
 		Game.AfterGameStart += Start;
 
-		File.WriteAllText(Path.Combine(outDir, "init.txt"), "Initialize entered\n");
 		var watchdogSeconds = int.TryParse(Environment.GetEnvironmentVariable("PW_MOV_WATCHDOG"), out var ws) ? ws : 240;
 		watchdogTimer = new System.Threading.Timer(_ =>
 		{
@@ -78,7 +77,6 @@ public static class StartupHook
 			return;
 
 		started = true;
-		File.AppendAllText(Path.Combine(outDir, "init.txt"), $"Start regular world {world.Map.Package?.Name} at worldTick {world.WorldTick} paused {world.Paused}\n");
 		Game.AfterGameStart -= Start;
 		spec = JsonDocument.Parse(File.ReadAllText(specPath)).RootElement.Clone();
 		scenario = spec.GetProperty("scenario").GetString();

@@ -621,8 +621,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--skip-build", action="store_true")
+    parser.add_argument("--probe-dll", type=Path, help="existing probe DLL to use with --skip-build")
     args = parser.parse_args()
-    args.stock_data = None
 
     args.root = args.root.resolve()
     args.out = args.out.resolve()
@@ -636,7 +636,9 @@ def main():
 
     engine_bin = args.root / "engine/bin"
     probe_build = args.out / "hook"
-    probe_dll = probe_build / "MovementParityProbe.dll"
+    probe_dll = args.probe_dll.resolve() if args.probe_dll else probe_build / "MovementParityProbe.dll"
+    if args.skip_build and not probe_dll.is_file():
+        parser.error(f"--skip-build given but probe DLL missing: {probe_dll} (pass --probe-dll or omit --skip-build)")
     if not args.skip_build:
         cmd = [
             str(Path(os.environ.get("DOTNET_ROOT", r"D:\PW\.tools\dotnet")) / "dotnet.exe"),
@@ -720,7 +722,11 @@ def main():
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {args.out / 'summary.json'} ({len(results)} runs)")
     bad = [r for r in results if r["exit_code"] != 0 or "error" in r]
-    sys.exit(1 if bad else 0)
+    unstable = [name for name, pair in det.items()
+                if not pair["sync_hash_equal"] or not pair["trace_sha256_equal"]]
+    if unstable:
+        print("Non-deterministic repeats:", ", ".join(unstable), file=sys.stderr)
+    sys.exit(1 if bad or unstable else 0)
 
 
 if __name__ == "__main__":
