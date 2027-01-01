@@ -158,6 +158,12 @@ WorldLoaded = function()
             PwTest.QueueLength(Map.NamedActor("PrimTrainSoldierHouse")) == 0 and primTrain.Cash == 799,
             "a one-berry research shortfall blocks ordinary production")
         primTrain.Cash = 5000
+        local newer = Actor.Create("primitive-sanctuary", true, { Owner = primTrain, Location = CPos.New(43, 8) })
+        Later(150, function()
+            local gathering = "primitive-upgrade-gathering-amount-1"
+            Check(PwTest.Training(newer, gathering), "the newer Sanctuary researches gathering")
+            Check(not PwTest.Training(Map.NamedActor("PrimTrainSanctuary"), gathering), "the older Sanctuary skips gathering")
+        end)
         Check(PwTest.QueueLength(Map.NamedActor("TyranoResearch")) == 0, "Mutant research waits for the next production pass")
     end)
     WaitFor("Tyrano researches Mutant Morphosis after the requested Mutant", 4500, function()
