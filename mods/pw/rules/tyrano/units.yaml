@@ -405,6 +405,7 @@ tyrano-tyranos:
 	Inherits@attack: ^Ranged
 	PwMeleeAttack:
 		StructureReach: 89
+		ExtendHoldSearch: true
 	PwHunter:
 		Radius: 11c0
 	Passenger:

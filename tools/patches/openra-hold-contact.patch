@@ -1,0 +1,46 @@
+--- a/OpenRA.Mods.Common/Traits/Armament.cs
++++ b/OpenRA.Mods.Common/Traits/Armament.cs
+@@ -169,6 +169,9 @@
+ 			return new WDist(Util.ApplyPercentageModifiers(Weapon.Range.Length, rangeModifiers.ToArray()));
+ 		}
+ 
++		public virtual bool IsWithinStationaryScanRange(Actor self, in Target target) =>
++			target.IsInRange(self.CenterPosition, MaxRange());
++
+ 		protected override void Created(Actor self)
+ 		{
+ 			turret = self.TraitsImplementing<Turreted>().FirstOrDefault(t => t.Name == Info.Turret);
+--- a/OpenRA.Mods.Common/Traits/AutoTarget.cs
++++ b/OpenRA.Mods.Common/Traits/AutoTarget.cs
+@@ -20,6 +20,12 @@
+ {
+ 	public enum UnitStance { HoldFire, ReturnFire, Defend, AttackAnything }
+ 
++	[RequireExplicitImplementation]
++	public interface IAdditionalStationaryTargets
++	{
++		IEnumerable<Actor> AdditionalStationaryTargets(Actor self, WDist range);
++	}
++
+ 	[RequireExplicitImplementation]
+ 	public interface IActivityNotifyStanceChanged : IActivityInterface
+ 	{
+@@ -365,6 +371,9 @@
+ 			var targetsInRange = self.World.FindActorsInCircle(self.CenterPosition, scanRange)
+ 				.Select(Target.FromActor);
+ 
++			if (!allowMove && ab is IAdditionalStationaryTargets extra)
++				targetsInRange = targetsInRange.Concat(extra.AdditionalStationaryTargets(self, scanRange).Select(Target.FromActor));
++
+ 			if (allowMove || ab.Info.TargetFrozenActors)
+ 				targetsInRange = targetsInRange
+ 					.Concat(self.Owner.FrozenActorLayer.FrozenActorsInCircle(self.World, self.CenterPosition, scanRange)
+@@ -440,7 +449,7 @@
+ 					// the compiler allocating the helper class at the top of the loop.
+ 					static Func<Armament, bool> IsInRange(Actor self, Target target) =>
+ 						arm =>
+-							target.IsInRange(self.CenterPosition, arm.MaxRange()) &&
++							arm.IsWithinStationaryScanRange(self, target) &&
+ 							!target.IsInRange(self.CenterPosition, arm.Weapon.MinRange);
+ 
+ 					armaments = armaments.Where(IsInRange(self, target));

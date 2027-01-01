@@ -70,8 +70,9 @@ namespace OpenRA.Mods.Pw.Traits
 		internal abstract bool UsesOrderedRange(in Target target);
 		internal abstract bool IsInOrderedRange(WPos origin, in Target target, WDist range);
 
-		internal class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor, bool finishCycle)
-			: Attack(self, target, true, forceAttack, targetLineColor)
+		internal class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor,
+			bool finishCycle, bool allowMovement = true)
+			: Attack(self, target, allowMovement, forceAttack, targetLineColor)
 		{
 			readonly bool forced = forceAttack;
 			bool recovering;

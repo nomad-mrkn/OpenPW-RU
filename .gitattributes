@@ -33,6 +33,8 @@ tools/patches/openra-save-filter-combination.patch eol=lf whitespace=-blank-at-e
 tools/patches/openra-replay-player-match.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-save-timing.patch eol=lf whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
 tools/patches/openra-assault-assembly.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-assault-resume.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
+tools/patches/openra-hold-contact.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-convoy-wait.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-campaign-menu.patch eol=lf whitespace=-blank-at-eol,-space-before-tab
 tools/patches/openra-campaign-menu-aliases.patch eol=lf whitespace=-blank-at-eol,-space-before-tab

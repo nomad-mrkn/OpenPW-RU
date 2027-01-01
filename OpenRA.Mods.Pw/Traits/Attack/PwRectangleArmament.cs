@@ -52,6 +52,15 @@ namespace OpenRA.Mods.Pw.Traits
 
 		internal bool HasApproachBounds(in Target target) => approachOnly && HasBounds(target);
 
+		internal bool UsesHoldContact(Actor self, in Target target) =>
+			UsesOrderedRange(target) && target.Actor.Info.HasTraitInfo<MobileInfo>() && PwHold.IsHolding(self);
+
+		// The idle search at 0x458c53 precedes rectangle contact at 0x457b43.
+		// The zero-reach branch never compares the fallback weapon radius.
+		public override bool IsWithinStationaryScanRange(Actor self, in Target target) =>
+			UsesHoldContact(self, target) ? IsInOrderedRange(self.CenterPosition, target, MaxRange())
+				: base.IsWithinStationaryScanRange(self, target);
+
 		// Pw.exe 0x457b43..0x457bf6 doubles the attacker's rectangle. Solve for all
 		// attacker positions that overlap the target, including edge contact.
 		internal Rectangle Origins(in Target target)

@@ -130,21 +130,49 @@ do
             Reach("demon-kelpa", "primitive-powerman", 24, 56, 2, 1, true, melee, foe)
             Reach("demon-kelpa", "primitive-powerman", 32, 56, -2, 0, false, melee, foe)
             -- The two-cell weapon circle includes both targets, but only the eastern one touches.
-            local function HoldKelpa(x, dx)
-                local source = Actor.Create("demon-kelpa", true, { Owner = melee, Location = At(x, 64) })
-                local target = Actor.Create("primitive-powerman", true, { Owner = foe, Location = At(x + dx, 64) })
+            local function HoldContact(kind, victim, x, dx, dy, hits)
+                local source = Actor.Create(kind, true, { Owner = melee, Location = At(x, 64) })
+                local target = Actor.Create(victim, true, { Owner = foe, Location = At(x + dx, 64 + dy) })
                 source.Stance, target.Stance = "HoldFire", "HoldFire"
+                local hit = false
+                Trigger.OnDamaged(target, function(_, attacker)
+                    if attacker == source then hit = true end
+                end)
                 Later(1, function()
                     local origin = source.CenterPosition
                     PwTest.OrderOn(source, "PwHold", source)
                     Later(65, function()
-                        Check(source.CenterPosition == origin and (target.Health < target.MaxHealth) == (dx > 0),
-                            "Kelpa on Hold respects contact at horizontal offset " .. dx)
+                        Check(source.CenterPosition == origin and hit == hits,
+                            kind .. " on Hold respects contact at offset " .. dx .. "," .. dy)
                     end)
                 end)
             end
-            HoldKelpa(24, 2)
-            HoldKelpa(32, -2)
+            HoldContact("demon-kelpa", "primitive-powerman", 24, 2, 0, true)
+            HoldContact("demon-kelpa", "primitive-powerman", 32, -2, 0, false)
+            HoldContact("demon-kelpa", "primitive-powerman", 48, 2, 1, true)
+            -- Both pairs lie beyond the six-cell scan. Tyranos reaches 150 px north.
+            HoldContact("tyrano-tyranos", "tyrano-tyranos", 76, 4, -5, false)
+            local tyranos = Actor.Create("tyrano-tyranos", true, { Owner = melee, Location = At(60, 64) })
+            local contact = Actor.Create("tyrano-tyranos", true, { Owner = foe, Location = At(64, 58) })
+            tyranos.Stance, contact.Stance = "HoldFire", "HoldFire"
+            local landed = false
+            Trigger.OnDamaged(contact, function(_, attacker)
+                if attacker == tyranos then landed = true end
+            end)
+            Later(1, function()
+                local origin = tyranos.CenterPosition
+                -- The last southward CHR stride stops two pixels short of the click.
+                local goal = origin + WVec.New(128 * 32, -148 * 32, 0)
+                PwTest.MoveToPosition(contact, origin + WVec.New(128 * 32, -146 * 32, 0))
+                Later(25, function()
+                    Check(contact.CenterPosition == goal and not landed, "Tyranos reaches contact beyond six cells before Hold")
+                    PwTest.OrderOn(tyranos, "PwHold", tyranos)
+                    Later(65, function()
+                        Check(tyranos.CenterPosition == origin and contact.CenterPosition == goal and landed,
+                            "Tyranos on Hold hits beyond six cells without moving")
+                    end)
+                end)
+            end)
             -- Guard may pursue. The eastern diagonal already touches, while the west side needs a step.
             local function GuardKelpa(y, dx, dy, inPlace)
                 local source = Actor.Create("demon-kelpa", true, { Owner = melee, Location = At(16, y) })
