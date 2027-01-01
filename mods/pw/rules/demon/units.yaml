@@ -13,6 +13,8 @@ demon-insect:
 	Inherits@hover: ^Hovering
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	PwKillPoints:
@@ -72,6 +74,8 @@ demon-skeleton:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	Passenger:
@@ -129,6 +133,8 @@ demon-mudman:
 	PwMeleeAttack:
 		StructureReach: 56
 	Inherits@stealth: ^Invisible
+	AutoTarget:
+		ScanRadius: 5
 	PwHunter:
 		Radius: 5c0
 	Passenger:
@@ -185,6 +191,8 @@ demon-kelpa:
 	Inherits@reach: ^DinosaurReach
 	PwMeleeAttack:
 		StructureReach: 72
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	-Crushable:
@@ -254,6 +262,8 @@ demon-kingdemon:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	AutoTarget:
+		ScanRadius: 10
 	PwHunter:
 		Radius: 10c0
 	-Crushable:
@@ -306,6 +316,8 @@ demon-devil:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	-Crushable:
@@ -396,6 +408,8 @@ demon-devil:
 
 demon-risezombie1:
 	Inherits: ^Zombie
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	-PwAttackVoice:
@@ -576,6 +590,8 @@ demon-darkbat:
 	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	PwLevels:
@@ -624,6 +640,8 @@ demon-gargoyle:
 	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	# Level.lvt has a row 5 bonus for it, which no code reads (docs/game/rules.md).

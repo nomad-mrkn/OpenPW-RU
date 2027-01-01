@@ -11,6 +11,8 @@ primitive-buildman:
 	Inherits@attack: ^Melee
 	Inherits@reach: ^DinosaurReach
 	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 6
 	PwHunter:
 		Radius: 6c0
 	Passenger:
@@ -91,6 +93,9 @@ primitive-powerman:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
+	# Keep the tested group attack-move window until idle and moving scans can differ.
+	AutoTarget:
+		ScanRadius: 6
 	Inherits@reach: ^FootReach
 	Inherits@morale: ^Morale
 	Passenger:
@@ -239,6 +244,8 @@ primitive-knight:
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
 	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	-PwAttackVoice:
@@ -290,6 +297,8 @@ primitive-bowmachine:
 	Inherits@move: ^WheeledMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
+	AutoTarget:
+		ScanRadius: 12
 	PwHunter:
 		Radius: 12c0
 	# .chr 0x13d0 = 0: no body, a machine (nothing to raise).
@@ -338,6 +347,8 @@ primitive-chief:
 	Inherits@attack: ^Melee
 	PwMeleeAttack:
 		StructureReach: 51
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	Passenger:
@@ -622,6 +633,8 @@ primitive-squadron:
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 10
 	PwHunter:
 		Radius: 10c0
 	UsesPopulation:
@@ -666,6 +679,8 @@ primitive-flattop:
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	UsesPopulation:

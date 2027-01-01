@@ -12,6 +12,8 @@ elf-wizard:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
+	AutoTarget:
+		ScanRadius: 5
 	PwHunter:
 		Radius: 5c0
 	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
@@ -265,6 +267,8 @@ elf-ranger:
 	Inherits@reach: ^FootReach
 	PwMeleeAttack:
 		StructureReach: 38
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	Passenger:
@@ -353,6 +357,8 @@ elf-blueelf:
 	Inherits@attack: ^Melee
 	PwMeleeAttack:
 		StructureReach: 51
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	-Crushable:
@@ -665,6 +671,8 @@ elf-phoenix:
 		Size: 1
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 10
 	PwHunter:
 		Radius: 10c0
 	PwLevels:
@@ -712,6 +720,8 @@ elf-dragon:
 		Size: 2
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	PwLevels:
@@ -769,6 +779,8 @@ elf-angelelf:
 	PwRegenerates:
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 10
 	PwHunter:
 		Radius: 10c0
 	PwLevels:

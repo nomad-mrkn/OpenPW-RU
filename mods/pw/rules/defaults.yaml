@@ -496,8 +496,8 @@
 	AutoTarget:
 		MinimumScanTimeInterval: 6
 		MaximumScanTimeInterval: 16
-		# Units scan 6 cells and go for enemies they see (OpenSYW's infantry scan 5).
-		ScanRadius: 6
+		# CHR +0x19c in 32-pixel cells. Faction overrides match PwHunter.Radius.
+		ScanRadius: 8
 		InitialStance: AttackAnything
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: Ground
