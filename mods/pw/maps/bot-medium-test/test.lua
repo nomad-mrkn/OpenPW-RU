@@ -61,6 +61,10 @@ WorldLoaded = function()
     Check(PwTest.GroundAttacks(elf) == 0, "No attack at map load")
     Check(PwTest.ArmyRequest(elf, "elf-redelf") == 10 and PwTest.ArmyRequest(elf, "elf-whiteelf") == 5
         and PwTest.ArmyRequest(elf, "elf-dragon") == 5, "The opening requests all three tiers")
+    Check(PwTest.ArmyRequest(prim, "primitive-soldier") == 10 and PwTest.ArmyRequest(prim, "primitive-bowmachine") == 5
+        and PwTest.ArmyRequest(prim, "primitive-chief") == 5, "Primitive opening requests use the Primitive roster")
+    Check(PwTest.ArmyRequest(prim, "elf-redelf") == 0 and PwTest.ArmyRequest(elf, "elf-pixie") == 0,
+        "Opening tiers exclude other factions and detectors")
     WaitFor("The Red Hall trains a missing WhiteElf before surplus RedElves", 3000, function()
         return PwTest.QueueLength(MedElfRedHall) > 0
     end, function(ok)
@@ -80,6 +84,11 @@ WorldLoaded = function()
             and PwTest.ArmyRequest(elf, "elf-whiteelf") == 6, "First attack replaces tiers with 50 + 10 percent for ten MudMen")
         WaitFor("MedElf departs without counting the wait as another attack", 1800, function()
             return PwTest.Departed(elf) and PwTest.AssemblyPoint(elf).X == 0 and PwTest.GroundAttacks(elf) == 1
+        end, function(departed)
+            if departed then
+                Check(PwTest.ArmyRequest(elf, "elf-whiteelf") == 6,
+                    "Assembly updates do not add another counter bonus")
+            end
         end)
     end)
     Actor.Create("elf-pixie", true, { Owner = elf, Location = CPos.New(10, 47) })
