@@ -82,9 +82,13 @@ WorldLoaded = function()
     end)
 
     local sieger = Player.GetPlayer("Sieger")
-    -- Fort owns the only main building on turn one. Scout has a closer tower and adds a closer base.
+    -- First Heaven to Fort and Scout scores 41 + 8/4 = 40 + 12/4. Fort comes first.
+    -- Rounding the origin to a cell or using the second Heaven favors Scout, as do its nearer tower and unit.
+    -- A new, strictly closer Scout base must not pull Sieger away from Fort.
     sieger.Cash = 20000
     Later(12, function()
+        Check(Count(sieger, "elf-heaven") == 2 and Count(Player.GetPlayer("Scout"), "primitive-sanctuary") == 1,
+            "Sieger starts with two anchors and Scout contests Fort at equal main-building rank")
         Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("Scout"), Location = CPos.New(54, 68) })
     end)
     Later(170, function()

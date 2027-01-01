@@ -12,7 +12,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Traits.BotModules.Squads;
 using OpenRA.Traits;
@@ -36,40 +35,42 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public class PwAssaultBotModule(PwAssaultBotModuleInfo info, World world) : IBotAssaultAssembly, ISquadBotSaveData
 	{
-		Player opponent;
+		internal Player CurrentOpponent { get; set; }
 
 		string ISquadBotSaveData.SaveKey => "PwAssault";
 
 		List<MiniYamlNode> ISquadBotSaveData.SaveSquadData() =>
-			opponent == null ? null : [new("Opponent", opponent.InternalName)];
+			CurrentOpponent == null ? null : [new("Opponent", CurrentOpponent.InternalName)];
 
 		void ISquadBotSaveData.LoadSquadData(MiniYaml data)
 		{
 			var name = data.NodeWithKeyOrDefault("Opponent")?.Value.Value;
-			opponent = world.Players.FirstOrDefault(p => p.InternalName == name);
+			CurrentOpponent = world.Players.FirstOrDefault(p => p.InternalName == name);
 		}
 
-		// Pw.exe 0x41ca80: main buildings, other buildings, then units, plus pixel distance (0x459510).
-		static int OpponentScore(Actor actor, WPos origin)
-		{
-			var bias = PwBotUtils.IsDropOff(actor.Info) ? 0 : PwBotUtils.IsBuilding(actor.Info) ? 100000 : 200000;
-			return bias + PwHunter.OriginalDistance(actor.CenterPosition - origin);
-		}
+		static int TargetBias(Actor actor) =>
+			PwBotUtils.IsDropOff(actor.Info) ? 0 : PwBotUtils.IsBuilding(actor.Info) ? 100000 : 200000;
 
-		internal Player Opponent(Player player, CPos center) => opponent = SelectOpponent(player, center);
+		internal Player Opponent(Player player, CPos center) => TargetActor(player, center)?.Owner;
 
-		Player SelectOpponent(Player player, CPos center)
+		// One 0xebc3f0 entry per player actor, shared by campaign, assault and detector decisions.
+		internal Actor TargetActor(Player player, CPos fallback, bool preview = false)
 		{
-			// 0x41cdf8 keeps the opponent while it still has a target.
 			var enemies = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
 				&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>());
-			if (opponent == null || !enemies.Any(a => a.Owner == opponent))
-			{
-				var origin = world.Map.CenterOfCell(center);
-				return enemies.MinByOrDefault(a => OpponentScore(a, origin))?.Owner;
-			}
+			Actor Resolve(Player owner) => owner == null ? null : enemies.Where(a => a.Owner == owner).MinByOrDefault(TargetBias);
 
-			return opponent;
+			// 0x41cdf8 resolves the stored owner before asking 0x41ca80 to rank again.
+			if (Resolve(CurrentOpponent) is Actor retained)
+				return retained;
+
+			var main = PwBotUtils.Owned(world, player).FirstOrDefault(a => a.IsInWorld && PwBotUtils.IsDropOff(a.Info));
+			var origin = main?.CenterPosition ?? world.Map.CenterOfCell(fallback);
+			var owner = enemies.MinByOrDefault(a => TargetBias(a) + PwHunter.OriginalDistance(a.CenterPosition - origin))?.Owner;
+			if (!preview)
+				CurrentOpponent = owner;
+
+			return Resolve(owner);
 		}
 
 		internal Dictionary<string, int> Requests(Player player, CPos? center, bool preview = false)
@@ -97,7 +98,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (!center.HasValue || !info.Counters.TryGetValue(faction, out var table))
 				return wants;
 
-			var enemy = preview ? SelectOpponent(player, center.Value) : Opponent(player, center.Value);
+			var enemy = TargetActor(player, center.Value, preview)?.Owner;
 			if (enemy == null)
 				return wants;
 
