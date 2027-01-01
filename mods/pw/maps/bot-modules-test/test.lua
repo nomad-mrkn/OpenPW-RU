@@ -313,9 +313,8 @@ do
             return devil.Health == devil.MaxHealth - PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
                 and #raider.GetActorsByType("demon-risezombie1") + #raider.GetActorsByType("demon-risezombie2") > 0
         end)
-        Later(beforeDelay, function()
-            Check(wounded.Health >= wounded.MaxHealth - 80 and wounded.Health < wounded.MaxHealth,
-                "a wounded Devil saves its HP (" .. wounded.Health .. ")")
+        WaitFor("a wounded Devil also pays for Rise death", beforeDelay, function()
+            return wounded.Health == wounded.MaxHealth - 80 - PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
         end)
         Later(1, function()
             for _, e in ipairs(enemies) do e.Stance = "HoldFire" end
