@@ -30,6 +30,14 @@ WorldLoaded = function()
     prim.Cash = 30000
     elf.Cash = 5000
 
+    -- Four enemy MudMen call for two Revolvers. Eight call for three Pixies including the escort.
+    for i = 1, 4 do
+        Actor.Create("demon-mudman", true, { Owner = Player.GetPlayer("MedPrimTarget"), Location = CPos.New(74 + i, 43) })
+    end
+    for i = 1, 8 do
+        Actor.Create("demon-mudman", true, { Owner = Player.GetPlayer("MedElfTarget"), Location = CPos.New(73 + i, 80) })
+    end
+
     -- The posts, as PwDetectorBotModule finds them: the Sanctuary's centre (7,6), its nearest bush (14,5); the enemy
     -- House (80,40) gives the edge 10 cells toward it.
     local home = CPos.New(10, 5)

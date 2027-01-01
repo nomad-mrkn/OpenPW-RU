@@ -150,6 +150,12 @@ Actors:
 	TyranoRhamphos1: tyrano-rhamphos
 		Owner: BotTyranoMedium
 		Location: 62,12
+	TyranoRhamphos2: tyrano-rhamphos
+		Owner: BotTyranoMedium
+		Location: 64,12
+	TyranoRhamphos3: tyrano-rhamphos
+		Owner: BotTyranoMedium
+		Location: 66,12
 	TyranoDinos0: tyrano-dinos
 		Owner: BotTyranoMedium
 		Location: 56,14
@@ -177,6 +183,9 @@ Actors:
 
 Rules:
 	player:
+		PwMergeBotModule@medium:
+			Into:
+				tyrano-twinrhamphos: 1
 		# Fog off and the map explored: the tests check rules, not visibility.
 		Shroud:
 			FogCheckboxEnabled: False

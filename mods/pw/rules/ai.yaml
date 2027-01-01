@@ -13,12 +13,11 @@
 # - PwHuntingBotModule: army units near the base hunt (the Hunt toggle): wild creatures around them, then the meat.
 # - PwSpellBotModule: casters cast their spells (PwSpell) by what they do: blows, area blows, heals, shields,
 #   copies, raising the dead, a teleport home; unarmed casters (Unicorn, ManaSpread) follow the army.
-# - PwMergeBotModule: Tyrano units waiting at the base merge (TwinVelocis, Mutant, one TwinRhamphos to see invisible
+# - PwMergeBotModule: Tyrano units waiting at the base merge (TwinVelocis, Mutant, TwinRhamphos to see invisible
 #   units); the Mutant Morphosis research comes first once the bot has a part.
-# - PwDetectorBotModule (Medium): trains detectors (Revolver, DeathEye, Pixie; the Tyrano merge TwinRhamphos) and
-#   posts one between the main building and its berries and one at the base's edge; later one goes with each attack.
-# Two levels: Easy (the first AI, called Normal before) and Medium (Easy with a second base, a Trap by the berries
-# and detectors).
+# - PwDetectorBotModule: against enemy MudMen, both levels train one detector plus one per four MudMen.
+#   The first two cover home and the edge. A third can escort attacks after the delay.
+# Two levels: Easy and Medium (Easy with a second base and a Trap by the berries).
 # The stock SquadManagerBotModule attacks and defends; it takes type names, so a new faction adds its workers to
 # ExcludeFromSquadsTypes, its main building to ConstructionYardTypes, its air units to AirUnitsTypes and what it
 # defends to ProtectionTypes. The weights and limits below only tune them; types not listed use the defaults.
@@ -109,6 +108,9 @@ player:
 		RequiresCondition: enable-easy-ai
 	PwHuntingBotModule@easy:
 		RequiresCondition: enable-easy-ai
+	PwDetectorBotModule@easy:
+		RequiresCondition: enable-easy-ai
+		DetectorsAgainst: demon-mudman
 	PwSpellBotModule@easy:
 		# Elf casters wait before their first spell on meeting an enemy, and between spells.
 		CastDelay: 1000
@@ -121,7 +123,7 @@ player:
 		Into:
 			tyrano-twinvelocis: 0
 			tyrano-mutant: 0
-			tyrano-twinrhamphos: 1
+			tyrano-twinrhamphos: 0
 	SquadManagerBotModule@easy:
 		RequiresCondition: enable-easy-ai
 		# Twice the engine's ticks: the world runs two ticks per original tick (docs/history/tickrate-plan.md).
@@ -227,10 +229,9 @@ player:
 		RequiresCondition: enable-medium-ai
 	PwHuntingBotModule@medium:
 		RequiresCondition: enable-medium-ai
-	# Detectors: one between the main building and its berries, one at the base's edge, and after about 10 minutes one
-	# with every attack wave.
 	PwDetectorBotModule@medium:
 		RequiresCondition: enable-medium-ai
+		DetectorsAgainst: demon-mudman
 		EscortDelay: 17000
 	PwSpellBotModule@medium:
 		CastDelay: 500
@@ -244,7 +245,7 @@ player:
 			tyrano-twinvelocis: 0
 			tyrano-mutant: 0
 			# The Tyrano detectors (PwDetectorBotModule posts and escorts them).
-			tyrano-twinrhamphos: 3
+			tyrano-twinrhamphos: 0
 	SquadManagerBotModule@medium:
 		RequiresCondition: enable-medium-ai
 		# Twice the engine's ticks: the world runs two ticks per original tick (docs/history/tickrate-plan.md).

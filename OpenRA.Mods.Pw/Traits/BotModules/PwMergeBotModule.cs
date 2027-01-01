@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common;
@@ -91,7 +92,13 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 				}
 
-				for (var count = owned.Count(a => a.Info.Name == into); limit <= 0 || count < limit; count++)
+				var maximum = limit > 0 ? limit : int.MaxValue;
+				if (PwDetectorBotModule.IsDetector(world.Map.Rules.Actors[into])
+					&& PwBotUtils.BaseCenter(owned) is CPos center
+					&& player.PlayerActor.TraitsImplementing<PwDetectorBotModule>().FirstOrDefault(m => !m.IsTraitDisabled) is { } detectors)
+					maximum = Math.Min(maximum, detectors.Wanted(center));
+
+				for (var count = owned.Count(a => a.Info.Name == into); count < maximum; count++)
 				{
 					var parts = Closest(candidates, into, recipe);
 					if (parts == null)

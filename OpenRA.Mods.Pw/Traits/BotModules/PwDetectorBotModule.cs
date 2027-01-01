@@ -21,12 +21,15 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
 	[Desc("AI detectors (units that see invisible ones, DetectCloaked: the Revolver, TwinRhamphos, DeathEye, Pixie): it",
-		"trains them and posts one between the main building and its berry bushes and one at the base's edge toward the",
+		"trains against enemy MudMen and posts up to one by the berry bushes and one at the base's edge toward the",
 		"nearest enemy. After EscortDelay one more goes with every attack wave (it guards the squad's centre unit). A",
 		"faction whose detector can't be trained (the TwinRhamphos is merged: PwMergeBotModule) uses those it gets. Its",
 		"detectors are kept from the other modules (PwTransportBotModule doesn't fly the Revolvers it posts).")]
 	public class PwDetectorBotModuleInfo : ConditionalTraitInfo
 	{
+		[Desc("Enemy unit types that require detectors (Pw.exe FUN_0041e670).")]
+		public readonly HashSet<string> DetectorsAgainst = [];
+
 		[Desc("Ticks between checks.")]
 		public readonly int ScanInterval = PwTime.Ticks(50);
 
@@ -74,25 +77,43 @@ namespace OpenRA.Mods.Pw.Traits
 		public static bool Holds(Player player, Actor actor) =>
 			player.PlayerActor.TraitsImplementing<PwDetectorBotModule>().Any(m => !m.IsTraitDisabled && m.roles.ContainsKey(actor));
 
+		// Match the campaign's choice of a single opponent and its positive-count gate.
+		internal int Wanted(CPos center)
+		{
+			var enemy = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
+					&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>())
+				.MinByOrDefault(a => (a.Location - center).LengthSquared)?.Owner;
+			if (enemy == null)
+				return 0;
+
+			var count = PwBotUtils.Owned(world, enemy).Count(a => a.IsInWorld && Info.DetectorsAgainst.Contains(a.Info.Name));
+			return count > 0 ? count / 4 + 1 : 0;
+		}
+
 		void IBotTick.BotTick(IBot bot)
 		{
 			if (++ticks % Info.ScanInterval != 0)
 				return;
 
-			foreach (var gone in roles.Keys.Where(a => a.IsDead || a.Disposed || a.Owner != player).ToList())
-			{
-				roles.Remove(gone);
-				guarding.Remove(gone);
-			}
-
 			var owned = PwBotUtils.Owned(world, player).ToList();
 			var center = PwBotUtils.BaseCenter(owned);
-			if (center == null)
-				return;
-
-			var wanted = new List<Role> { Role.Home, Role.Edge };
-			if (ticks >= Info.EscortDelay)
+			var target = center.HasValue ? Wanted(center.Value) : 0;
+			var wanted = new List<Role>();
+			if (target > 0)
+				wanted.Add(Role.Home);
+			if (target > 1)
+				wanted.Add(Role.Edge);
+			if (target > 2 && ticks >= Info.EscortDelay)
 				wanted.Add(Role.Escort);
+
+			foreach (var surplus in roles.Keys.Where(a => a.IsDead || a.Disposed || a.Owner != player || !wanted.Contains(roles[a])).ToList())
+			{
+				roles.Remove(surplus);
+				guarding.Remove(surplus);
+			}
+
+			if (center == null || target == 0)
+				return;
 
 			// New detectors take the first role without one.
 			foreach (var detector in owned.Where(a => a.IsInWorld && IsDetector(a.Info) && !roles.ContainsKey(a)
@@ -105,8 +126,10 @@ namespace OpenRA.Mods.Pw.Traits
 				roles[detector] = role.Value;
 			}
 
-			if (roles.Count < wanted.Count)
-				Train(bot, wanted.Count - roles.Count);
+			// Count all detectors, including transports and units beyond the three posting roles.
+			var missing = target - owned.Count(a => IsDetector(a.Info));
+			if (missing > 0)
+				Train(bot, missing);
 
 			foreach (var (detector, role) in roles.ToList())
 			{

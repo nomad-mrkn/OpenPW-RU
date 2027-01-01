@@ -29,6 +29,15 @@ do
         WaitFor("Easy Demon bot trains a Skeleton with cash", 3000, function()
             return #raider.GetActorsByType("demon-skeleton") > 0
         end)
+        Later(900, function()
+            raider.Cash = 10000
+            Actor.Create("demon-flyden", true, { Owner = raider, Location = CPos.New(19, 3) })
+            Actor.Create("demon-tomb", true, { Owner = raider, Location = CPos.New(24, 9) })
+            Actor.Create("demon-mudman", true, { Owner = Player.GetPlayer("DemonEasyTarget"), Location = CPos.New(40, 44) })
+        end)
+        Later(2900, function()
+            Check(#raider.GetActorsByType("demon-deatheye") == 1, "Easy Demon bot trains one DeathEye for one enemy MudMan")
+        end)
         Later(2000, function()
             Check(#raider.GetActorsByType("demon-volcano") == 0,
                 "Easy Demon bot builds no Demon Volcano (Ai_00.txt SET_DEFENSE_TOWER 0)")
@@ -42,9 +51,22 @@ do
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("AiParity: " .. message, timeout, cond, andThen) end
     Sections[#Sections + 1] = function()
         local raider = Player.GetPlayer("BotDemonMedium")
-        raider.Cash = 3000
-        WaitFor("Medium Demon bot trains a DeathEye detector", 3000, function()
-            return #raider.GetActorsByType("demon-deatheye") > 0
+        local target = Player.GetPlayer("DemonMediumTarget")
+        local function mudman(x)
+            Actor.Create("demon-mudman", true, { Owner = target, Location = CPos.New(x, 96) })
+        end
+        local function eyes() return #raider.GetActorsByType("demon-deatheye") end
+        raider.Cash = 10000
+        Later(850, function()
+            Check(eyes() == 0, "Medium Demon bot skips DeathEye without enemy MudMen")
+            for x = 40, 42 do mudman(x) end
+        end)
+        Later(2350, function()
+            Check(eyes() == 1, "Medium Demon bot trains a DeathEye detector for three enemy MudMen")
+            mudman(43)
+        end)
+        Later(3300, function()
+            Check(eyes() == 2, "Medium Demon bot trains a second DeathEye for four enemy MudMen")
         end)
         Later(2000, function()
             Check(#raider.GetActorsByType("demon-volcano") == 0,
@@ -60,11 +82,17 @@ do
     local function WaitFor(message, timeout, cond, andThen) return BaseWaitFor("AiParity: " .. message, timeout, cond, andThen) end
     Sections[#Sections + 1] = function()
         local raider = Player.GetPlayer("BotTyranoMedium")
+        local target = Player.GetPlayer("TyranoMediumTarget")
+        for x = 80, 83 do
+            Actor.Create("demon-mudman", true, { Owner = target, Location = CPos.New(x, 54) })
+        end
         raider.Cash = 3000
         WaitFor("Medium Tyrano bot merges two Rhamphos into a TwinRhamphos", 2000, function()
             return #raider.GetActorsByType("tyrano-twinrhamphos") > 0
         end)
         Later(2000, function()
+            Check(#raider.GetActorsByType("tyrano-twinrhamphos") == 1,
+                "Medium Tyrano bot respects the map limit of one TwinRhamphos despite demand for two")
             Check(#raider.GetActorsByType("tyrano-ascomoid") == 0,
                 "Medium Tyrano bot builds no Ascomoid tower (Ai_00.txt SET_DEFENSE_TOWER 0)")
         end)
