@@ -145,6 +145,24 @@ do
             end
             HoldKelpa(24, 2)
             HoldKelpa(32, -2)
+            -- Guard may pursue. The eastern diagonal already touches, while the west side needs a step.
+            local function GuardKelpa(y, dx, dy, inPlace)
+                local source = Actor.Create("demon-kelpa", true, { Owner = melee, Location = At(16, y) })
+                local target = Actor.Create("primitive-powerman", true, { Owner = foe, Location = At(16 + dx, y + dy) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local origin = source.CenterPosition
+                    PwTest.OrderOn(source, "PwGuard", source)
+                    WaitFor("guarding Kelpa hits at offset " .. dx .. "," .. dy, 150, function()
+                        return target.Health < target.MaxHealth
+                    end, function(ok)
+                        if ok then Check((source.CenterPosition == origin) == inPlace,
+                            "guarding Kelpa uses rectangle contact at " .. dx .. "," .. dy) end
+                    end)
+                end)
+            end
+            GuardKelpa(72, 2, 1, true)
+            GuardKelpa(81, -2, 0, false)
             -- OPW-46i original ticks from mouse down to the first state 29.
             local preparation = {
                 [0] = 1, [2] = 2, [3] = 4, [4] = 2, [6] = 6, [11] = 3, [14] = 4, [24] = 1,

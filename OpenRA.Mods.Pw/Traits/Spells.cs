@@ -54,7 +54,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		[Desc("The caster casts it on its own every AutoHealInterval ticks, whatever it is doing, while it has more mana ",
 			"than ManaPerStep (Cure, as Pw.exe 0x457730): on the unit it was last ordered to cast on while that is hurt ",
-			"and in Range, otherwise on the most hurt one it can target. Each cast heals for its Steps.")]
+			"and in Range, otherwise on the hurt eligible ally with the lowest CurePriority, then lowest ActorID. Each cast heals for its Steps.")]
 		public readonly bool AutoHeal = false;
 
 		[Desc("Ticks between AutoHeal casts (the original's every 16 ticks, staggered between units).")]
@@ -295,14 +295,19 @@ namespace OpenRA.Mods.Pw.Traits
 			if (self.IsDead || !self.IsInWorld || !IsReady(self) || (self.TraitOrDefault<PwMana>()?.Mana ?? 0) <= Info.ManaPerStep)
 				return;
 
+			// 0x45788b uses the original pixel distance, which can include points beyond the circle.
+			var origin = self.CenterPosition;
+			var range = Info.Range.Length / PwSplashGeometry.Pixel;
 			bool Hurt(Actor a) => a != self && CanTarget(self, a) && a.Info.HasTraitInfo<PwLivingInfo>()
+				&& PwHunter.OriginalDistance(a.CenterPosition - origin) <= range
 				&& a.TraitOrDefault<IHealth>() is IHealth health
 				&& health.HP < health.MaxHP;
-			if (preferred != null && (!Hurt(preferred)
-				|| (preferred.CenterPosition - self.CenterPosition).HorizontalLengthSquared > Info.Range.LengthSquared))
+			if (preferred != null && !Hurt(preferred))
 				preferred = null;
 
-			var target = preferred ?? self.World.FindActorsInCircle(self.CenterPosition, Info.Range)
+			var reach = (range + 1) * PwSplashGeometry.Pixel - 1;
+			var box = new WVec(reach, reach, 0);
+			var target = preferred ?? self.World.ActorMap.ActorsInBox(origin - box, origin + box)
 				.Where(Hurt)
 				.OrderBy(a => a.Info.TraitInfo<PwLivingInfo>().CurePriority)
 				.ThenBy(a => a.ActorID)

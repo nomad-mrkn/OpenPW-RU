@@ -46,6 +46,7 @@ WorldLoaded = function()
     Later(5, CureAutoCastOff)
     Later(5, CureStone)
     Later(500, CurePriority)
+    Later(500, CureRange)
     FinishWhenDone("ELF", 4000)
 end
 
@@ -55,6 +56,31 @@ local function Spell(unit, spell, field) return PwTest.Rule(unit, "PwSpell@" .. 
 local function Powered(caster, value) return value + math.floor(value * PwTest.SpellPower(caster) / 100) end
 -- Mana regenerated while a test waits for a spell's effect (1 every 16 ticks, a 200-tick wait at most).
 local ManaRegenSlack = 15
+
+-- Both flyers are hurt. The shallow offset is inside the circle but outside native reach.
+CureRange = function()
+    local cell = CPos.New(15, 9)
+    local origin = Map.CenterOfCell(cell)
+    Actor.Create("elf-unicorn", true, { Owner = me, Location = cell })
+    local function Flyer(x, y)
+        local unit = Actor.Create("elf-angelelf", true, { Owner = me,
+            CenterPosition = origin + WVec.New(x * 32, y * 32, 16) })
+        unit.Stance = "HoldFire"
+        unit.Health = 30
+        return unit
+    end
+    local outside = Flyer(92, 20)
+    local edge = Flyer(-77, -77)
+    local second = CPos.New(22, 15)
+    Actor.Create("elf-unicorn", true, { Owner = me, Location = second })
+    origin = Map.CenterOfCell(second)
+    local beyond = Flyer(97, 0)
+    local fractional = Flyer(-96 - 31 / 32, 0)
+    Later(40, function()
+        Check(edge.Health > 40 and outside.Health < 40, "automatic Cure reaches 96 pixels and excludes 97")
+        Check(fractional.Health > 40 and beyond.Health < 40, "automatic Cure covers the last fraction of pixel 96")
+    end)
+end
 
 -- Automatic Cure uses the CHR priority, then the first unit on ties. Neither HP nor distance sets priority.
 CurePriority = function()

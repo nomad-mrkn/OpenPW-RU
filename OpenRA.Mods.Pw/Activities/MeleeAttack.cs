@@ -239,7 +239,7 @@ namespace OpenRA.Mods.Pw.Activities
 		{
 			structureContact = null;
 			var range = attack.GetMaximumRangeVersusTarget(target);
-			var armament = OrderedArmament(target, range);
+			var armament = OrderedArmament(self, target, range);
 			var contact = orderedArmament is PwRectangleArmament reach && reach.HasBounds(target) ? reach : armament;
 			var inRange = IsInRange(self.CenterPosition, target, range, armament);
 			var mobileTarget = target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>();
@@ -529,9 +529,23 @@ namespace OpenRA.Mods.Pw.Activities
 			}
 		}
 
-		PwOrderedArmament OrderedArmament(in Target target, WDist range) =>
-			orderedArmament != null && target == ordered && range > WDist.Zero && orderedArmament.UsesOrderedRange(target)
-				? orderedArmament : null;
+		PwOrderedArmament OrderedArmament(Actor self, in Target target, WDist range)
+		{
+			if (range <= WDist.Zero)
+				return null;
+
+			if (orderedArmament != null && target == ordered && orderedArmament.UsesOrderedRange(target))
+				return orderedArmament;
+
+			// Guard and attack-move can pick a new opponent. Check that pair's CHR bounds
+			// before choosing an approach or starting a swing, including diagonal contact.
+			if (groupWise && !forceAttack && !hunting && target.Type == TargetType.Actor &&
+				target.Actor.Info.HasTraitInfo<MobileInfo>() && self.TraitOrDefault<PwRectangleArmament>() is { } rectangle &&
+				rectangle.UsesOrderedRange(target))
+				return rectangle;
+
+			return null;
+		}
 
 		static bool IsInRange(WPos origin, in Target target, WDist range, PwOrderedArmament armament) =>
 			armament?.IsInOrderedRange(origin, target, range) ?? target.IsInRange(origin, range);
@@ -697,7 +711,7 @@ namespace OpenRA.Mods.Pw.Activities
 		bool CanFight(Actor self, in Target t, bool requirePath = false)
 		{
 			var range = attack.GetMaximumRangeVersusTarget(t);
-			var armament = OrderedArmament(t, range);
+			var armament = OrderedArmament(self, t, range);
 			if (IsInRange(self.CenterPosition, t, range, armament))
 				return true;
 
