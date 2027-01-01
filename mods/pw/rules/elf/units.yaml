@@ -8,6 +8,7 @@
 # the Heaven on their own.
 elf-wizard:
 	Inherits: ^Worker
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
@@ -34,6 +35,8 @@ elf-wizard:
 		RepairStartDelay: 20
 		WorkCondition: building
 		ConstructionSound: ui-21.wav
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Description: description-elf-wizard
 		Queue: elf-heaven
@@ -105,6 +108,7 @@ elf-wizard:
 # Thunder bolt from level 1.
 elf-redelf:
 	Inherits: ^Infantry
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
@@ -118,6 +122,8 @@ elf-redelf:
 		SpellPower: 0, 0, 12, 24, 36, 48, 60, 72, 84, 100
 	UsesPopulation:
 		Amount: 1
+	PwProductionHotkey:
+		Key: E
 	Buildable:
 		Description: description-elf-redelf
 		Queue: elf-redhall
@@ -151,6 +157,7 @@ elf-redelf:
 	PwSpell@THUNDER-BOLT:
 		TargetMask: 31
 		Name: thunder-bolt
+		Hotkey: B
 		Target: Unit
 		ManaCost: 40
 		MinLevel: 1
@@ -163,6 +170,7 @@ elf-redelf:
 # Shield from level 1, Mass temper from level 3.
 elf-whiteelf:
 	Inherits: ^Infantry
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Ranged
@@ -176,6 +184,8 @@ elf-whiteelf:
 		SpellPower: 0, 0, 0, 0, 16, 32, 48, 64, 80, 100
 	UsesPopulation:
 		Amount: 3
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Description: description-elf-whiteelf
 		Queue: elf-redhall
@@ -211,6 +221,7 @@ elf-whiteelf:
 		TargetMask: 29
 		CastSequence: cast
 		Name: shield
+		Hotkey: S
 		Target: Unit
 		TargetRelationships: Ally
 		ManaCost: 60
@@ -223,6 +234,7 @@ elf-whiteelf:
 		TargetMask: 29
 		CastSequence: cast
 		Name: mass-temper
+		Hotkey: E
 		Target: Ground
 		AffectsRelationships: Ally
 		ManaCost: 50
@@ -236,6 +248,7 @@ elf-whiteelf:
 # Teleport from the start, Jump portal from level 3.
 elf-ranger:
 	Inherits: ^Infantry
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Melee
@@ -254,6 +267,8 @@ elf-ranger:
 		SpellPower: 0, 0, 0, 18, 36, 48, 60, 72, 84, 100
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: G
 	Buildable:
 		Description: description-elf-ranger
 		Queue: elf-bluehall
@@ -292,6 +307,7 @@ elf-ranger:
 		TargetMask: 0
 		CastSequence: cast
 		Name: teleport
+		Hotkey: T
 		Target: Ground
 		ManaCost: 65
 		Range: 999c0
@@ -305,6 +321,7 @@ elf-ranger:
 		TargetMask: 29
 		CastSequence: cast
 		Name: jump-portal
+		Hotkey: J
 		Target: Ground
 		ManaCost: 65
 		MinLevel: 3
@@ -318,6 +335,7 @@ elf-ranger:
 # Drop stone from level 1.
 elf-blueelf:
 	Inherits: ^Infantry
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
 	Inherits@attack: ^Melee
@@ -336,6 +354,8 @@ elf-blueelf:
 		SpellPower: 0, 0, 12, 24, 36, 48, 60, 72, 84, 100
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Description: description-elf-blueelf
 		Queue: elf-bluehall
@@ -371,6 +391,7 @@ elf-blueelf:
 		TargetMask: 23
 		CastSequence: cast
 		Name: drop-stone
+		Hotkey: D
 		Target: Ground
 		ManaCost: 65
 		MinLevel: 1
@@ -384,6 +405,8 @@ elf-blueelf:
 # The Unicorn heals (Cure) and, once researched, makes illusions (Fake). It doesn't fight and doesn't gain levels.
 elf-unicorn:
 	Inherits: ^Infantry
+	PwLiving:
+		CurePriority: 75
 	PwSelectionDecorations:
 		WorldBarOffset: -21, 21
 		WorldBarCells: 10
@@ -394,6 +417,8 @@ elf-unicorn:
 		Weight: 1
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: U
 	Buildable:
 		Description: description-elf-unicorn
 		Queue: elf-manahall
@@ -426,6 +451,7 @@ elf-unicorn:
 	PwSpell@CURE:
 		TargetMask: 29
 		Name: cure
+		Hotkey: C
 		PauseOnCondition: petrified || stunned || bubbled
 		Target: Unit
 		TargetRelationships: Ally
@@ -448,6 +474,7 @@ elf-unicorn:
 		TargetMask: 29
 		CastSequence: cast
 		Name: fake
+		Hotkey: F
 		Target: Unit
 		TargetRelationships: Ally, Enemy, Neutral
 		ManaCost: 80
@@ -461,6 +488,8 @@ elf-unicorn:
 # over its sight. It doesn't gain levels.
 elf-pixie:
 	Inherits: ^LivingFlyer
+	PwLiving:
+		CurePriority: 100
 	Inherits@race: ^Elf
 	Inherits@stealth: ^Invisible
 	DetectCloaked:
@@ -468,6 +497,8 @@ elf-pixie:
 		DetectionTypes: Invisible
 	UsesPopulation:
 		Amount: 1
+	PwProductionHotkey:
+		Key: P
 	Buildable:
 		Description: description-elf-pixie
 		Queue: elf-manahall
@@ -501,6 +532,8 @@ elf-pixie:
 # it; its art floats, so it has the hoverers' body.
 elf-manaspread:
 	Inherits: ^LivingHoverer
+	PwLiving:
+		CurePriority: 75
 	Inherits@race: ^Elf
 	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
 	PwBody:
@@ -508,6 +541,8 @@ elf-manaspread:
 	-Targetable@HOVER:
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: M
 	Buildable:
 		Description: description-elf-manaspread
 		Queue: elf-manahall
@@ -542,6 +577,7 @@ elf-manaspread:
 		TargetMask: 31
 		CastSequence: cast
 		Name: meteor
+		Hotkey: O
 		Target: Ground
 		Prerequisites: elf-upgrade-meteor-manaspread-1
 		Damage: 30
@@ -563,6 +599,8 @@ elf-elfring:
 	-PwLiving:
 	UsesPopulation:
 		Amount: 1
+	PwProductionHotkey:
+		Key: E
 	Buildable:
 		Description: description-elf-elfring
 		Queue: elf-skyhall
@@ -617,6 +655,8 @@ elf-phoenix:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: P
 	Buildable:
 		Description: description-elf-phoenix
 		Queue: elf-skyhall
@@ -660,6 +700,8 @@ elf-dragon:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 6
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Description: description-elf-dragon
 		Queue: elf-skyhall
@@ -698,6 +740,7 @@ elf-dragon:
 # Resurrect from the start.
 elf-angelelf:
 	Inherits: ^LivingFlyer
+	Inherits@morale: ^MoraleBonus
 	# .chr 0x1c8 = 1, 0x1cc = 0: heals 1 HP every 32 ticks as well as eating carried meat.
 	PwRegenerates:
 	Inherits@race: ^Elf
@@ -712,6 +755,8 @@ elf-angelelf:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 30
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Description: description-elf-angelelf
 		Queue: elf-heaven
@@ -749,6 +794,7 @@ elf-angelelf:
 		TargetMask: 29
 		CastSequence: cast
 		Name: resurrect
+		Hotkey: R
 		Target: Ground
 		# Record 10's 0x1e4: 80 mana, 0x1e8/0x1ec: 50% health and mana (Pw.exe 0x4793cb).
 		ManaCost: 80

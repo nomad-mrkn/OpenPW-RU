@@ -40,10 +40,11 @@ Confidence: **C** confirmed in the reference program's code (static analysis of 
 | 0x01a0, 0x01a4 | `i32` | Weapon, index into `JW2_12.TRC` (19 = `Velocis hit`, 37 = `Stone.wpn`) | D | names match for every unit |
 | 0x01b0, 0x01b4 | `i32` | Attack range, pixels (32 melee) | D | |
 | 0x0188 | `i32` | Transport size (1 workers, 2 soldiers) | C | subtracted from a transport's space, `0x45f334` |
+| 0x01c0 | `i32` | Automatic Cure priority, lowest first (50, 75, 100 for living targets) | C | `0x457730` reads `0x677408` |
 | 0x01e8 | `i32` | Experience per level | C | `FUN_00458b2c` |
 | 0x01ec | `u32` | Flags, copied to unit +0x58: 0x20 armed (an AI move order becomes an attack-move, `FUN_00417b70`; the unarmed Warlock lacks it), 0x40 worker (Insect 0x22f3; the AI's worker squad, `FUN_00421f30`). Skeleton, Soldier, RedElf: 0x2233 | C/D | The AI counts a type as army when 0x40 is clear and it has 0x20 or one of the spells 0x7242 (`FUN_0041c7e0`) |
 | 0x01f0 | `u32` | Spells: bit *n* = JW2_11 record *n* (RedElf 0x2 Thunder bolt, Warlock 0x7000) | C | copied to unit +0xf0, `0x460108`; tested in `FUN_0046c3a5` |
-| 0x01f4 | `u32` | Flags; bit 2 = gains levels; bit 0x10 = living (kills feed Demon kill points) | C | `FUN_00458b2c`, `FUN_004578a9` |
+| 0x01f4 | `u32` | Flags. 0x2 allows levels, 0x10 marks living targets for Cure and Demon kill points, 0x400 allows the Chief's morale bonus | C | `FUN_00458b2c`, `FUN_004578a9`, `0x4576d7` |
 | 0x01f8 | `u32` | Flags; bit 0x1 = detector (sees invisible units over its sight); 0x2 = invisible from the start (unit flag 0x40); 0x20 = gains kill points from kills (Demon); 0x4 ManaSpread, 0x8 Chief, 0x10 Unicorn (D). The AI gives detectors and the Unicorn squads of their own that follow its attacks (`FUN_00421f30`) | C/D | `0x46832b`, `0x460118`, `FUN_004578a9` |
 | 0x01fc, 0x0200 | `i32`, `i32[]` | Number and list of required buildings | D | Knight needs Blacksmith; Chief needs all six |
 | 0x0240, 0x0244 | `i32`, `i32[]` | Workers: buildings they can build | D | Buildman: the 10 Primitive buildings |

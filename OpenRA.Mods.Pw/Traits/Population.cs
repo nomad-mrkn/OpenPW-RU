@@ -17,6 +17,15 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
 {
+	[Desc("Keyboard shortcut for a visible training, equipment or research recipe.")]
+	public class PwProductionHotkeyInfo : TraitInfo<PwProductionHotkeyInfo.Unused>, Requires<BuildableInfo>
+	{
+		public class Unused { }
+
+		[FieldLoader.Require]
+		public readonly string Key;
+	}
+
 	[Desc("Population this unit takes up (.chr 0x184, docs/game/rules.md).")]
 	public class UsesPopulationInfo : TraitInfo<UsesPopulation>
 	{

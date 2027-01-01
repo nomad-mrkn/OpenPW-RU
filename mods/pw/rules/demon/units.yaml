@@ -6,6 +6,7 @@
 # The worker. It hovers (.chr 0x17c = 2): over ground and water, not over cliffs; ground weapons reach it, Traps don't.
 demon-insect:
 	Inherits: ^Worker
+	Inherits@morale: ^MoraleBonus
 	BerryGatherer:
 		WorkSoundStep: 21
 	Inherits@move: ^HoverMovement
@@ -32,6 +33,8 @@ demon-insect:
 		Repairs: false
 	# It doesn't repair, and has no build sequence.
 	-WithFacingSpriteBody@REPAIR:
+	PwProductionHotkey:
+		Key: I
 	Buildable:
 		Description: description-demon-insect
 		Queue: demon-demonden
@@ -63,6 +66,7 @@ demon-insect:
 
 demon-skeleton:
 	Inherits: ^Fiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
@@ -78,6 +82,8 @@ demon-skeleton:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 1
+	PwProductionHotkey:
+		Key: S
 	Buildable:
 		Description: description-demon-skeleton
 		Queue: demon-deathden
@@ -112,6 +118,7 @@ demon-skeleton:
 # Invisible (.chr 0x1f8 bit 0x2, ^Invisible).
 demon-mudman:
 	Inherits: ^Fiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
@@ -131,6 +138,8 @@ demon-mudman:
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: M
 	Buildable:
 		Description: description-demon-mudman
 		Queue: demon-deathden
@@ -163,9 +172,11 @@ demon-mudman:
 # Stone curse from level 1 (the help file's level 2).
 demon-kelpa:
 	Inherits: ^Fiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
+	Inherits@reach: ^DinosaurReach
 	PwMeleeAttack:
 		StructureReach: 72
 	PwHunter:
@@ -182,6 +193,8 @@ demon-kelpa:
 		SpellPower: 0, 0, 5, 10, 15, 20, 25, 30, 35, 50
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: K
 	Buildable:
 		Description: description-demon-kelpa
 		Queue: demon-magicden
@@ -205,7 +218,7 @@ demon-kelpa:
 		Speed: 146
 	RevealsShroud:
 		Range: 8c0
-	PwCenterArmament:
+	PwRectangleArmament:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: CelberosFire
@@ -216,6 +229,7 @@ demon-kelpa:
 		Delay: 8
 		CastSequence: cast
 		Name: stone-curse
+		Hotkey: S
 		Target: Unit
 		Cost: 85
 		MinLevel: 1
@@ -226,6 +240,7 @@ demon-kelpa:
 
 demon-kingdemon:
 	Inherits: ^Fiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Melee
@@ -242,6 +257,8 @@ demon-kingdemon:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 6
+	PwProductionHotkey:
+		Key: K
 	Buildable:
 		Description: description-demon-kingdemon
 		Queue: demon-hell
@@ -273,6 +290,7 @@ demon-kingdemon:
 # Rise death from the start (the help file's level 1).
 demon-devil:
 	Inherits: ^Fiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Demon
 	Inherits@attack: ^Ranged
@@ -290,6 +308,8 @@ demon-devil:
 		RangeBonus: 0, 7, 14, 21, 28, 35, 42, 49, 56, 64
 	UsesPopulation:
 		Amount: 30
+	PwProductionHotkey:
+		Key: V
 	Buildable:
 		Description: description-demon-devil
 		Queue: demon-demonden
@@ -434,6 +454,8 @@ demon-imp:
 # over its sight, which Learn DeathEye Sight widens by 128 px. It doesn't gain levels.
 demon-deatheye:
 	Inherits: ^FlyingFiend
+	PwLiving:
+		CurePriority: 100
 	PwRegenerates:
 	Inherits@race: ^Demon
 	Inherits@stealth: ^Invisible
@@ -451,6 +473,8 @@ demon-deatheye:
 		RequiresCondition: sight
 	UsesPopulation:
 		Amount: 1
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Description: description-demon-deatheye
 		Queue: demon-flyden
@@ -483,10 +507,14 @@ demon-deatheye:
 # The Phantom carries 12 (.chr 0x188 on a transport), landed to load. It doesn't gain levels.
 demon-phantom:
 	Inherits: ^FlyingFiend
+	PwLiving:
+		CurePriority: 100
 	PwRegenerates:
 	Inherits@race: ^Demon
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: P
 	Buildable:
 		Description: description-demon-phantom
 		Queue: demon-flyden
@@ -529,6 +557,7 @@ demon-phantom:
 
 demon-darkbat:
 	Inherits: ^FlyingFiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
 	PwHunter:
@@ -541,6 +570,8 @@ demon-darkbat:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 3
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Description: description-demon-darkbat
 		Queue: demon-flyden
@@ -572,6 +603,7 @@ demon-darkbat:
 
 demon-gargoyle:
 	Inherits: ^FlyingFiend
+	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
 	PwHunter:
@@ -585,6 +617,8 @@ demon-gargoyle:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 6
+	PwProductionHotkey:
+		Key: G
 	Buildable:
 		Description: description-demon-gargoyle
 		Queue: demon-hell
@@ -619,6 +653,9 @@ demon-gargoyle:
 # levels 1 and 2).
 demon-warlock:
 	Inherits: ^HoveringFiend
+	PwLiving:
+		CurePriority: 75
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@race: ^Demon
 	PwLevels:
@@ -626,6 +663,8 @@ demon-warlock:
 		SpellPower: 0, 0, 10, 20, 30, 40, 50, 60, 70, 80
 	UsesPopulation:
 		Amount: 3
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Description: description-demon-warlock
 		Queue: demon-magicden
@@ -656,6 +695,7 @@ demon-warlock:
 		TargetMask: 29
 		CastSequence: cast
 		Name: noxious-gas
+		Hotkey: X
 		Target: Ground
 		Cost: 120
 		Damage: 3
@@ -672,6 +712,7 @@ demon-warlock:
 		TargetMask: 7
 		Cost: 1
 		Name: suicide
+		Hotkey: U
 		Target: Self
 		Damage: 150
 		Radius: 5c0
@@ -684,6 +725,7 @@ demon-warlock:
 	PwSpell@QUAKE:
 		TargetMask: 19
 		Name: quake
+		Hotkey: Q
 		Target: Ground
 		Cost: 150
 		MinLevel: 1

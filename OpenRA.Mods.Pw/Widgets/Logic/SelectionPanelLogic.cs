@@ -36,6 +36,8 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		static readonly Color HealthLow = Color.FromArgb(255, 0, 0);
 
 		readonly World world;
+		readonly ModData modData;
+		static readonly HotkeyReference NoKey = new();
 		readonly WorldRenderer worldRenderer;
 		readonly Widget panel;
 		InterfaceBarWidget bar;
@@ -54,9 +56,10 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		Actor[] shown = Array.Empty<Actor>();
 
 		[ObjectCreator.UseCtor]
-		public SelectionPanelLogic(Widget widget, World world, WorldRenderer worldRenderer)
+		public SelectionPanelLogic(Widget widget, World world, WorldRenderer worldRenderer, ModData modData)
 		{
 			this.world = world;
+			this.modData = modData;
 			this.worldRenderer = worldRenderer;
 			panel = widget;
 			portrait = widget.Get<SelectionPortraitWidget>("PORTRAIT");
@@ -246,6 +249,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			attack.Visible = attackBonus.Visible = armor.Visible = armorBonus.Visible = false;
 			supply.Visible = progress.Visible = false;
 			healing.Visible = healButton.Visible = false;
+			healButton.Key = NoKey;
 			meatAmount.Visible = meatIcon.Visible = meatButton.Visible = morale.Visible = detector.Visible = false;
 		}
 
@@ -382,12 +386,30 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				var hint = FluentProvider.GetMessage("tooltip-selection-healing");
 				Label(healing, 62, actor.TraitOrDefault<PwMeatEater>()?.Meat > 0 ? 57 : 42, Px(92), FluentProvider.GetMessage(titleKey), hint);
 				healButton.Visible = true;
+				if (world.OrderGenerator is PwUnitOrderGenerator && !string.IsNullOrEmpty(cure.Info.Hotkey))
+				{
+					var key = modData.Hotkeys[cure.Info.Hotkey];
+					var value = key.GetValue();
+					if (modData.Hotkeys["Patrol"].GetValue() != value && modData.Hotkeys["Hold"].GetValue() != value &&
+						modData.Hotkeys["Guard"].GetValue() != value && modData.Hotkeys["GuardAlternate"].GetValue() != value)
+						healButton.Key = key;
+				}
 				healButton.Bounds = healing.Bounds;
 				healButton.GetTooltipText = () => hint;
-				healButton.IsDisabled = () => !cure.IsReady(actor);
-				healButton.OnRightClick = () => world.IssueOrder(PwSpell.SetAutoCast(actor, cure.Info.Name, !cure.AutoCast));
-				healButton.OnClick = () => world.OrderGenerator =
-					new AbilityOrderGenerator(actor, PwSpell.OrderID, cure.CanTarget, cure.Info.Name);
+				// Selection and targeting can change between input events before the next panel tick.
+				bool CurrentHealer() => world.Selection.Actors.Count == 1 && IsSelected(actor) && actor.Owner == world.LocalPlayer;
+				bool CanCast() => CurrentHealer() && world.OrderGenerator is PwUnitOrderGenerator && cure.IsReady(actor);
+				healButton.IsDisabled = () => !CanCast();
+				healButton.OnRightClick = () =>
+				{
+					if (CurrentHealer())
+						world.IssueOrder(PwSpell.SetAutoCast(actor, cure.Info.Name, !cure.AutoCast));
+				};
+				healButton.OnClick = () =>
+				{
+					if (CanCast())
+						world.OrderGenerator = new AbilityOrderGenerator(actor, PwSpell.OrderID, cure.CanTarget, cure.Info.Name);
+				};
 			}
 
 			var meat = actor.TraitOrDefault<PwMeatEater>();

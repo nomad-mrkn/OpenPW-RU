@@ -6,6 +6,7 @@
 
 tyrano-dinos:
 	Inherits: ^Worker
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	BerryGatherer:
 		WorkSoundStep: 21
@@ -27,6 +28,8 @@ tyrano-dinos:
 		Types: tyrano-tyranonest, tyrano-nest, tyrano-eggnest, tyrano-landnest, tyrano-skynest, tyrano-thrownest, tyrano-upgradenest, tyrano-landnisdos, tyrano-skynisdos, tyrano-ascomoid
 		BaseBuildings: tyrano-nest, tyrano-ascomoid, tyrano-tyranonest
 		WarBuildings: tyrano-eggnest, tyrano-thrownest
+	PwProductionHotkey:
+		Key: N
 	Buildable:
 		Description: description-tyrano-dinos
 		Queue: tyrano-tyranonest
@@ -58,6 +61,7 @@ tyrano-dinos:
 
 tyrano-masos:
 	Inherits: ^Dinosaur
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
@@ -74,6 +78,8 @@ tyrano-masos:
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	UsesPopulation:
 		Amount: 1
+	PwProductionHotkey:
+		Key: M
 	Buildable:
 		Description: description-tyrano-masos
 		Queue: tyrano-eggnest
@@ -104,6 +110,7 @@ tyrano-masos:
 
 tyrano-velocis:
 	Inherits: ^Dinosaur
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
@@ -125,6 +132,8 @@ tyrano-velocis:
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: V
 	Buildable:
 		Description: description-tyrano-velocis
 		Queue: tyrano-eggnest
@@ -168,6 +177,7 @@ tyrano-velocis:
 
 tyrano-twinvelocis:
 	Inherits: ^Dinosaur
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
@@ -212,6 +222,7 @@ tyrano-twinvelocis:
 
 tyrano-dilophos:
 	Inherits: ^Dinosaur
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
@@ -229,6 +240,8 @@ tyrano-dilophos:
 		AttackDelay: 38
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Description: description-tyrano-dilophos
 		Queue: tyrano-eggnest
@@ -270,6 +283,7 @@ tyrano-dilophos:
 
 tyrano-trices:
 	Inherits: ^Dinosaur
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Tyrano
@@ -285,6 +299,8 @@ tyrano-trices:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 5
+	PwProductionHotkey:
+		Key: T
 	Buildable:
 		Description: description-tyrano-trices
 		Queue: tyrano-eggnest
@@ -338,6 +354,8 @@ tyrano-eggthrower:
 		Weight: 4
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: T
 	Buildable:
 		Description: description-tyrano-eggthrower
 		Queue: tyrano-thrownest
@@ -389,6 +407,8 @@ tyrano-tyranos:
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	UsesPopulation:
 		Amount: 30
+	PwProductionHotkey:
+		Key: T
 	Buildable:
 		Description: description-tyrano-tyranos
 		Queue: tyrano-tyranonest
@@ -432,6 +452,7 @@ tyrano-tyranos:
 # The Rhamphos hovers (.chr 0x17c = 2, ^LivingHoverer): over ground and water, not over cliffs; ground weapons reach it.
 tyrano-rhamphos:
 	Inherits: ^LivingHoverer
+	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	Inherits@disguise: ^DisguisableArmedHoverer
@@ -449,6 +470,8 @@ tyrano-rhamphos:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: H
 	Buildable:
 		Description: description-tyrano-rhamphos
 		Queue: tyrano-eggnest
@@ -492,6 +515,8 @@ tyrano-rhamphos:
 # ^Invisible), seeing invisible units over its sight. It doesn't gain levels (.chr 0x1f4).
 tyrano-twinrhamphos:
 	Inherits: ^LivingFlyer
+	PwLiving:
+		CurePriority: 100
 	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@disguise: ^DisguisableFlyer
@@ -537,6 +562,7 @@ tyrano-twinrhamphos:
 
 tyrano-pteras:
 	Inherits: ^LivingFlyer
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
@@ -551,6 +577,8 @@ tyrano-pteras:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: P
 	Buildable:
 		Description: description-tyrano-pteras
 		Queue: tyrano-eggnest
@@ -593,10 +621,14 @@ tyrano-pteras:
 # The Dsunguri carries 12 (.chr 0x188 on a transport), landed to load. It doesn't gain levels.
 tyrano-dsunguri:
 	Inherits: ^LivingFlyer
+	PwLiving:
+		CurePriority: 100
 	PwRegenerates:
 	Inherits@race: ^Tyrano
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Description: description-tyrano-dsunguri
 		Queue: tyrano-thrownest
@@ -641,6 +673,7 @@ tyrano-dsunguri:
 # Made of a Dilophos, a Pteras and a Trices, once Mutant Morphosis is researched; "as powerful as Tyranos".
 tyrano-mutant:
 	Inherits: ^LivingFlyer
+	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack

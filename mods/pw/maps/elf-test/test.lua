@@ -45,6 +45,7 @@ WorldLoaded = function()
     Later(5, CurePreferred)
     Later(5, CureAutoCastOff)
     Later(5, CureStone)
+    Later(500, CurePriority)
     FinishWhenDone("ELF", 4000)
 end
 
@@ -54,6 +55,32 @@ local function Spell(unit, spell, field) return PwTest.Rule(unit, "PwSpell@" .. 
 local function Powered(caster, value) return value + math.floor(value * PwTest.SpellPower(caster) / 100) end
 -- Mana regenerated while a test waits for a spell's effect (1 every 16 ticks, a 200-tick wait at most).
 local ManaRegenSlack = 15
+
+-- Automatic Cure uses the CHR priority, then the first unit on ties. Neither HP nor distance sets priority.
+CurePriority = function()
+    local unicorn = Actor.Create("elf-unicorn", true, { Owner = me, Location = CPos.New(6, 16) })
+    local machine = Actor.Create("primitive-bowmachine", true, { Owner = me, Location = CPos.New(6, 15) })
+    local worker = Actor.Create("elf-wizard", true, { Owner = me, Location = CPos.New(5, 16) })
+    local first = Actor.Create("elf-redelf", true, { Owner = me, Location = CPos.New(8, 16) })
+    local second = Actor.Create("elf-redelf", true, { Owner = me, Location = CPos.New(7, 16) })
+    Later(2, function()
+        machine.Health = 1
+        worker.Health = 10
+        first.Health = first.MaxHealth - 15
+        second.Health = 35
+        WaitFor("Cure chooses the earlier eligible fighter", 55, function()
+            return first.Health > first.MaxHealth - 15 or second.Health > 35 or worker.Health > 10 or machine.Health > 1
+        end, function(ok)
+            if ok then
+                Check(first.Health > first.MaxHealth - 15 and second.Health == 35 and worker.Health == 10 and machine.Health == 1,
+                    "Cure ignores machines, ranks fighters before workers and breaks ties by unit order")
+                WaitFor("second fighter is next", 65, function() return second.Health > 35 end, function(healed)
+                    if healed then Check(worker.Health == 10 and machine.Health == 1, "worker waits for both fighters") end
+                end)
+            end
+        end)
+    end)
+end
 
 CurePreferred = function()
     local unicorn = Actor.Create("elf-unicorn", true, { Owner = me, Location = CPos.New(10, 31) })

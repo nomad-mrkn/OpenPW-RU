@@ -447,8 +447,102 @@ TickUi();
 speed.Select(initialSpeed);
 Select();
 CheckEmpty();
+CheckProductionKeys();
 Console.WriteLine("OPW40_HUD_FOCUSED PASS");
 Environment.Exit(0);
+
+void CheckProductionKeys()
+{
+	var pending = (List<Order>)typeof(OrderManager).GetField("localOrders", BindingFlags.Instance | BindingFlags.NonPublic)
+		.GetValue(orderManager.GetValue(null));
+	Actor Spawn(string name) => world.CreateActor(name, [new OwnerInit(world.LocalPlayer), new LocationInit(fighter.Location)]);
+	var smith = Spawn("primitive-blacksmith");
+	var barracks = Spawn("primitive-soldierhouse");
+	var ground = Spawn("primitive-landincreaser");
+	var air = Spawn("primitive-skyincreaser");
+	var heaven = Spawn("elf-heaven");
+	var den = Spawn("demon-demonden");
+	var nest = Spawn("tyrano-tyranonest");
+	var blueElf = Spawn("elf-blueelf");
+	world.Tick();
+
+	void Press(Actor actor, Keycode key, string recipe)
+	{
+		var before = pending.Count;
+		var handled = Sync.RunUnsynced(world, () => Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = key }));
+		Check(handled && (recipe == null ? pending.Count == before : pending.Count == before + 1 &&
+			pending[^1].Subject == actor && pending[^1].OrderString == "StartProduction" && pending[^1].TargetString == recipe),
+			$"{actor.Info.Name} {key} should issue {(recipe ?? "no order")}");
+	}
+
+	Select(smith);
+	Press(smith, Keycode.S, "primitive-item-shield-of-peace");
+	Press(smith, Keycode.F, "primitive-item-fire-arrow");
+	Press(smith, Keycode.V, "primitive-item-venom-arrow");
+	Press(smith, Keycode.K, "primitive-item-spear-of-justice");
+	world.Selection.Combine(world, [barracks], false, false);
+	Press(smith, Keycode.S, null);
+	TickUi();
+	Check(!slots.Any(s => s.IsVisible() && s.Key.GetValue().Key is Keycode.S or Keycode.K),
+		"Stage I hides Soldier and Knight hotkeys");
+
+	// Expose both recipes in this probe without changing the mission's rules.
+	var recruits = barracks.TraitsImplementing<ProductionQueue>().First(q => q.Enabled);
+	recruits.PrerequisitesItemVisible("primitive-soldier");
+	recruits.PrerequisitesAvailable("primitive-soldier");
+	recruits.PrerequisitesItemVisible("primitive-knight");
+	recruits.PrerequisitesUnavailable("primitive-knight");
+	TickUi();
+	Press(barracks, Keycode.S, "primitive-soldier");
+	Press(barracks, Keycode.K, null);
+	recruits.PrerequisitesAvailable("primitive-knight");
+	Press(barracks, Keycode.K, "primitive-knight");
+	Select(ground);
+	Press(ground, Keycode.W, "primitive-upgrade-ground-primitive-weapon-1");
+	Press(ground, Keycode.A, "primitive-upgrade-ground-primitive-armor-1");
+	Press(ground, Keycode.B, "primitive-upgrade-bowmachine-weapon-1");
+	Press(ground, Keycode.R, "primitive-upgrade-bowmachine-armor-1");
+	Select(air);
+	Press(air, Keycode.W, "primitive-upgrade-primitive-air-machine-weapon-1");
+	Press(air, Keycode.A, "primitive-upgrade-primitive-air-machine-armor-1");
+	Select(heaven);
+	Press(heaven, Keycode.W, "elf-wizard");
+	Select(den);
+	Press(den, Keycode.I, "demon-insect");
+	Select(nest);
+	Press(nest, Keycode.N, "tyrano-dinos");
+	Select(producer);
+	Press(producer, Keycode.G, "primitive-upgrade-gathering-amount-1");
+	Select(chief);
+	Check(slots.Any(s => s.IsVisible() && s.Key.GetValue().Key == Keycode.F), "Chief exposes Fall out on F");
+	var keys = Game.ModData.Hotkeys;
+	var guard = keys["GuardAlternate"].GetValue();
+	Select(blueElf);
+	Check(orders.Any(s => s.IsVisible() && s.AlternateKey?.GetValue().Key == Keycode.D) &&
+		!slots.Any(s => s.IsVisible() && s.Key.GetValue().Key == Keycode.D),
+		"Blue Elf keeps D for Guard while Drop stone remains clickable");
+	try
+	{
+		keys.Set("GuardAlternate", keys["F"].GetValue());
+		TickUi();
+		Check(slots.Any(s => s.IsVisible() && s.Key.GetValue().Key == Keycode.D), "Rebinding Guard releases D for Drop stone");
+		Select(chief);
+		Check(orders.Any(s => s.IsVisible() && s.AlternateKey?.GetValue().Key == Keycode.F) &&
+			!slots.Any(s => s.IsVisible() && s.Key.GetValue().Key == Keycode.F),
+			"A rebound alternate Guard key takes precedence over Fall out");
+	}
+	finally
+	{
+		keys.Set("GuardAlternate", guard);
+	}
+
+	Select(devil);
+	world.Selection.Combine(world, [producer], false, false);
+	var mode = world.OrderGenerator;
+	Press(devil, Keycode.R, null);
+	Check(world.OrderGenerator == mode, "A stale spell key cannot enter targeting after selection changes");
+	Console.WriteLine("Production hotkeys, hidden and disabled recipes, stale selection PASS");
+}
 
 void CheckPlacement()
 {

@@ -35,6 +35,8 @@ wild-tyranosaurus:
 
 wild-triceratops:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 75
 	Inherits@reach: ^DinosaurReach
 	Inherits@attack: ^WildPredator
 	# Back 6094 ticks after it dies (about 7 min 13 s), as the original:
@@ -62,6 +64,8 @@ wild-triceratops:
 
 wild-ceratosaurus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 75
 	Inherits@attack: ^WildPredator
 	# Back 4174 ticks after it dies (about 4 min 56 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 3840 (.chr 0x18c).
@@ -86,6 +90,8 @@ wild-ceratosaurus:
 
 wild-pachycephalosaurus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 75
 	Inherits@attack: ^WildPredator
 	# Back 3210 ticks after it dies (about 3 min 48 s), as the original:
 	# fall 10 + body 320 (.chr 0x13d0) + wait 2880 (.chr 0x18c).
@@ -110,6 +116,8 @@ wild-pachycephalosaurus:
 
 wild-dilophosaurus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 75
 	Inherits@attack: ^WildPredator
 	# Its attack voice 1 in 3, as the original (.chr 0x2420); every other unit 1 in 2.
 	PwAttackVoice:
@@ -137,6 +145,8 @@ wild-dilophosaurus:
 
 wild-velociraptor:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 75
 	Inherits@attack: ^WildPredator
 	# Back 2254 ticks after it dies (about 2 min 40 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 1920 (.chr 0x18c).
@@ -161,7 +171,8 @@ wild-velociraptor:
 
 wild-brachiosaurus:
 	Inherits: ^Wild
-	-PwLiving:
+	PwLiving:
+		CurePriority: 100
 	# Back 8014 ticks after it dies (about 9 min 29 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 7680 (.chr 0x18c).
 	PwRespawns:
@@ -211,6 +222,8 @@ wild-stegosaurus:
 
 wild-parasaurolophus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 100
 	# Back 5134 ticks after it dies (about 6 min 5 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 4800 (.chr 0x18c).
 	PwRespawns:
@@ -235,6 +248,8 @@ wild-parasaurolophus:
 
 wild-saltasaurus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 100
 	# Back 4174 ticks after it dies (about 4 min 56 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 3840 (.chr 0x18c).
 	PwRespawns:
@@ -259,6 +274,8 @@ wild-saltasaurus:
 
 wild-protoceratops:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 100
 	# Back 1290 ticks after it dies (about 1 min 32 s), as the original:
 	# fall 10 + body 320 (.chr 0x13d0) + wait 960 (.chr 0x18c).
 	PwRespawns:
@@ -283,6 +300,8 @@ wild-protoceratops:
 
 wild-galimimus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 100
 	# Back 1290 ticks after it dies (about 1 min 32 s), as the original:
 	# fall 10 + body 320 (.chr 0x13d0) + wait 960 (.chr 0x18c).
 	PwRespawns:
@@ -307,6 +326,8 @@ wild-galimimus:
 
 wild-psittacosaurus:
 	Inherits: ^Wild
+	PwLiving:
+		CurePriority: 100
 	# Back 970 ticks after it dies (about 1 min 9 s), as the original:
 	# fall 10 + body 320 (.chr 0x13d0) + wait 640 (.chr 0x18c).
 	PwRespawns:
@@ -331,6 +352,8 @@ wild-psittacosaurus:
 
 wild-pteranodon:
 	Inherits: ^WildFlyer
+	PwLiving:
+		CurePriority: 100
 	# Back 2886 ticks after it dies (about 3 min 25 s), as the original:
 	# fall 6 + body 0 (.chr 0x13d0) + wait 2880 (.chr 0x18c).
 	PwRespawns:
@@ -351,6 +374,8 @@ wild-pteranodon:
 
 wild-rhamphorhynchus:
 	Inherits: ^WildFlyer
+	PwLiving:
+		CurePriority: 100
 	# Back 1926 ticks after it dies (about 2 min 17 s), as the original:
 	# fall 6 + body 0 (.chr 0x13d0) + wait 1920 (.chr 0x18c).
 	PwRespawns:
@@ -371,6 +396,8 @@ wild-rhamphorhynchus:
 
 wild-plesiosaurs:
 	Inherits: ^WildSwimmer
+	PwLiving:
+		CurePriority: 100
 	# Back 2245 ticks after it dies (about 2 min 39 s), as the original:
 	# fall 5 + body 320 (.chr 0x13d0) + wait 1920 (.chr 0x18c).
 	PwRespawns:
@@ -395,6 +422,8 @@ wild-plesiosaurs:
 
 wild-peleneustes:
 	Inherits: ^WildSwimmer
+	PwLiving:
+		CurePriority: 100
 	# Back 1285 ticks after it dies (about 1 min 31 s), as the original:
 	# fall 5 + body 320 (.chr 0x13d0) + wait 960 (.chr 0x18c).
 	PwRespawns:

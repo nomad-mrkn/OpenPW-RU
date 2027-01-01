@@ -34,6 +34,22 @@ local function CheckSeq(image, seq, expected)
 end
 
 local function SpellTables()
+    -- Jw2_11 field 0x158 in both editions. This checks the declaration, before contextual key conflicts.
+    CheckStr("elf-redelf", "PwSpell@THUNDER-BOLT", "Hotkey", "B", "thunder-bolt")
+    CheckStr("elf-whiteelf", "PwSpell@SHIELD", "Hotkey", "S", "shield")
+    CheckStr("elf-whiteelf", "PwSpell@MASS-TEMPER", "Hotkey", "E", "mass-temper")
+    CheckStr("elf-ranger", "PwSpell@TELEPORT", "Hotkey", "T", "teleport")
+    CheckStr("elf-ranger", "PwSpell@JUMP-PORTAL", "Hotkey", "J", "jump-portal")
+    CheckStr("elf-blueelf", "PwSpell@DROP-STONE", "Hotkey", "D", "drop-stone")
+    CheckStr("elf-unicorn", "PwSpell@FAKE", "Hotkey", "F", "fake")
+    CheckStr("elf-unicorn", "PwSpell@CURE", "Hotkey", "C", "cure")
+    CheckStr("elf-manaspread", "PwSpell@METEOR", "Hotkey", "O", "meteor")
+    CheckStr("elf-angelelf", "PwSpell@RESURRECT", "Hotkey", "R", "resurrect")
+    CheckStr("demon-kelpa", "PwSpell@STONE-CURSE", "Hotkey", "S", "stone-curse")
+    CheckStr("demon-warlock", "PwSpell@SUICIDE", "Hotkey", "U", "suicide")
+    CheckStr("demon-warlock", "PwSpell@NOXIOUS-GAS", "Hotkey", "X", "noxious-gas")
+    CheckStr("demon-warlock", "PwSpell@QUAKE", "Hotkey", "Q", "quake")
+    CheckStr("demon-devil", "PwSpell@RISE-DEATH", "Hotkey", "R", "rise-death")
     -- Record 1: Thunder bolt (mana 40, level 1, hp_effect -80, hit frame 4, mask 31).
     CheckRule("elf-redelf", "PwSpell@THUNDER-BOLT", "ManaCost", 40, "Thunder bolt")
     CheckRule("elf-redelf", "PwSpell@THUNDER-BOLT", "MinLevel", 1, "Thunder bolt")

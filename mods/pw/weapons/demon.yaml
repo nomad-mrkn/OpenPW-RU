@@ -51,7 +51,7 @@ RedEye:
 		Image: weapon-red-eye
 		Explosions: impact
 
-# Kelpa uses its attack rectangle for reach (0x14c = 0, FUN_00457ac3), about 64 px.
+# Kelpa uses CHR rectangles on direct orders against listed units. Keep 2c0 as the fallback.
 # WPN 31 still flies four two-pixel steps per original tick (0x477347).
 CelberosFire:
 	Inherits: ^PwWeapon

@@ -3,6 +3,8 @@
 
 demon-upgrade-gathering-amount-skill-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: G
 	Buildable:
 		Queue: demon-demonden
 		BuildDuration: 1920
@@ -21,6 +23,8 @@ demon-upgrade-gathering-amount-skill-1:
 
 demon-upgrade-volcano-detection-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Queue: demon-demonden
 		BuildDuration: 1440
@@ -39,6 +43,8 @@ demon-upgrade-volcano-detection-1:
 
 demon-upgrade-level-up-exp-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: demon-demonden
 		BuildDuration: 1920
@@ -56,6 +62,8 @@ demon-upgrade-level-up-exp-1:
 
 demon-upgrade-level-up-exp-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: demon-demonden
 		BuildDuration: 2560
@@ -73,6 +81,8 @@ demon-upgrade-level-up-exp-2:
 
 demon-upgrade-level-up-exp-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: demon-demonden
 		BuildDuration: 2880
@@ -90,6 +100,8 @@ demon-upgrade-level-up-exp-3:
 
 demon-upgrade-ground-demon-weapon-skill-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 4800
@@ -108,6 +120,8 @@ demon-upgrade-ground-demon-weapon-skill-1:
 
 demon-upgrade-ground-demon-weapon-skill-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 5760
@@ -126,6 +140,8 @@ demon-upgrade-ground-demon-weapon-skill-2:
 
 demon-upgrade-ground-demon-weapon-skill-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 6720
@@ -144,6 +160,8 @@ demon-upgrade-ground-demon-weapon-skill-3:
 
 demon-upgrade-ground-demon-armor-skill-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 4800
@@ -162,6 +180,8 @@ demon-upgrade-ground-demon-armor-skill-1:
 
 demon-upgrade-ground-demon-armor-skill-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 5760
@@ -180,6 +200,8 @@ demon-upgrade-ground-demon-armor-skill-2:
 
 demon-upgrade-ground-demon-armor-skill-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 6720
@@ -198,6 +220,8 @@ demon-upgrade-ground-demon-armor-skill-3:
 
 demon-upgrade-air-demon-weapon-skill-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: E
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 4800
@@ -216,6 +240,8 @@ demon-upgrade-air-demon-weapon-skill-1:
 
 demon-upgrade-air-demon-weapon-skill-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: E
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 5760
@@ -234,6 +260,8 @@ demon-upgrade-air-demon-weapon-skill-2:
 
 demon-upgrade-air-demon-weapon-skill-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: E
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 6720
@@ -252,6 +280,8 @@ demon-upgrade-air-demon-weapon-skill-3:
 
 demon-upgrade-air-demon-armor-skill-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 4800
@@ -270,6 +300,8 @@ demon-upgrade-air-demon-armor-skill-1:
 
 demon-upgrade-air-demon-armor-skill-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 5760
@@ -288,6 +320,8 @@ demon-upgrade-air-demon-armor-skill-2:
 
 demon-upgrade-air-demon-armor-skill-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: demon-dirtyportal
 		BuildDuration: 6720
@@ -306,6 +340,8 @@ demon-upgrade-air-demon-armor-skill-3:
 
 demon-upgrade-skeleton-attack-range-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: demon-highportal
 		BuildDuration: 2880
@@ -324,6 +360,8 @@ demon-upgrade-skeleton-attack-range-1:
 
 demon-upgrade-deatheye-sight-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: S
 	Buildable:
 		Queue: demon-highportal
 		BuildDuration: 2480
@@ -342,6 +380,8 @@ demon-upgrade-deatheye-sight-1:
 
 demon-upgrade-phantom-movement-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: P
 	Buildable:
 		Queue: demon-highportal
 		BuildDuration: 2880

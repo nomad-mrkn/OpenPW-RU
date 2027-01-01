@@ -98,14 +98,15 @@ already have (`PwGroupMove`; the original gives each its own target too, seen in
 stopped on the way goes on once they have moved (`PwMoveFinish`): OpenRA's move ends for good where the unit is blocked
 within 8 cells of its destination.
 
-The command panel shows them in two groups: the Orders (Attack, Hunt, Patrol; Hold, Guard, and Share meat when it can
+The command panel shows them in two groups: the Orders (Attack, Hunt, Patrol, Guard, Hold, and Share meat when it can
 be done), always in the same places and greyed out where none of the selected units can use one, and then the unit's
 own actions (build list, training, abilities and spells, Unload, the Tyrano commands). A building selected alone has no
 Orders: what it trains starts at the panel's left. The icons are the original's
 `Action.trt` buttons. In the original Stage I samples across all four races, players saw Guard in slot 4 and
 Hold Position in slot 5. Under Guard, Jarrmyn pursued a hostile and stayed at the combat position for 290 observed
-idle ticks after the kill. In OpenPW, Guard (D) asks you to select a friendly unit to escort. After combat the
-fighter can move back toward that unit. See the [Guard comparison](../re/opw45-guard-reconciliation.md).
+idle ticks after the kill. In OpenPW, Guard (G or D) stops the unit and allows pursuit without assigning an
+escort or a return destination. Hold (H) stops the unit and permits attacks in reach. Both commands cancel
+pending targeting. See the [Guard and Hold checks](../re/OPW-59-guard.md).
 The camera jump to the base, H in OpenRA, moves to Home, as H is Hold.
 
 ## Combat
@@ -133,7 +134,7 @@ Damage per hit (C, `0x457cc4`):
 - **Mod change.** OpenPW's `^Melee` template uses `Range: 1c512` and `InstantHit`. From cell centres this covers
   all eight neighbours of a one-cell target. The earlier `1c256` approximation covered the four sides.
   Neither radius reproduces the original rectangles for every pair.
-  On direct orders, Buildman, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
+  On direct orders, Buildman, Kelpa, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
   32 px east and 64 px south. On direct orders against listed mobile targets, Powerman (including Shield
   of Peace) and Ranger normally check both weapon range and rectangle contact, including against
@@ -155,8 +156,8 @@ Damage per hit (C, `0x457cc4`):
   [the campaign contact tests](../re/OPW-58-return-and-contact.md).
   Against buildings, attackers use the footprint and some can start a swing during approach at their own
   `StructureReach`. For a House, the final step from an adjacent position also checks the attack rectangle
-  relative to the top-left footprint corner. The Trap overrides the template with `2c0`. Kelpa's fire uses a
-  separate `2c0` weapon and measures between hit rectangle centres on direct orders against mobile units.
+  relative to the top-left footprint corner. The Trap overrides the template with `2c0`. Kelpa keeps a
+  separate `2c0` weapon for cases outside the [rectangle checks](../re/OPW-59-guard.md#kelpa).
 - The time between attacks is the attack delay at 0x13cc, reduced by the level bonus.
 
 **Poison.** The poison weapons (`JW2_12` "Poison arrows", record 20: the Dilophos and the wild Dilophosaurus;
@@ -279,8 +280,8 @@ recorded in the mission's OBC record at offset `0x2c`.
   as much again, rounded down, before armour (C, `FUN_00457480`, `0x4576d7`, `0x457d29`). It gives no armour: the armour
   bonus next to it in the code has its own flag (0xc00, set at `0x47850d`). OpenPW-RU keeps the original's bonus,
   range and cross-race scope. In same-owner duels at 3 cells the Ranger hit the Chief for
-  30 + 15 - 40 = 5 and Velocis for 35 + 17 - 40 = 12. Primitive units under morale display the ring (^Morale). The
-  BowMachine exclusion is not implemented yet and stays on the known-difference list.
+  30 + 15 - 40 = 5 and Velocis for 35 + 17 - 40 = 12. Primitive units under morale display the ring (^Morale).
+  The Chief and BowMachine receive neither the bonus nor the ring.
 - Fall out (`JW2_11` `Fall out.maz`, unlocked by the upgrade Improve Fall out for Chief): aimed at an enemy unit for
   80 mana (record 0x1e4); it wears the target's HP down to 1 (1 HP per tick) without killing it. The Chief has 100
   mana (`.chr` stat 4), regained at 1 every 16 ticks, as every unit with mana (C, `0x46090a`).
@@ -450,8 +451,7 @@ cast.
 - Every 16 ticks, staggered between units (`(tick & 15) == (unit slot & 15)`, `0x457730`), a unit whose type has
   flag 0x10 (`0x677440`) and more mana than one tick's cost looks for a target: an allied unit, not itself, of a
   type that can be healed (`0x67743c` flag 0x10), hurt, within its range (`0x6773e4`, the Unicorn's 96 px). It
-  takes the one with the lowest per-type value read at `0x677408` (first found on ties; the mod takes the most
-  hurt). The routine is skipped while the unit has state flags 0xb0 (dead, stone, …).
+  picks the lowest per-type value at `0x677408` (`.chr` offset 0x1c0). The first match wins ties. The routine is skipped while the unit has state flags 0xb0 (dead, stone, …).
 - It casts Cure at the target (`0x478db8`, 1 mana) and again at itself (`0x478cd5`: its 6-frame glow and the
   sound, record 0x834). Each cast is its own spell object from a shared pool (`FUN_0047b1c0`); nothing limits how
   many a caster has.
@@ -459,11 +459,11 @@ cast.
   caster has 1 mana and the target is hurt, 1 mana for 2 HP, capped at full health (`0x478649`; not raised by spell
   power). So one target at a time, 15 ticks out of every 16.
 
-In the mod (`PwSpell` `AutoHeal`): the same rhythm and amounts, on the unit the player last ordered it on while
-that one is hurt and in range, otherwise the most hurt; not while turned to stone (also not stunned or bubbled:
-`PauseOnCondition`). Mod changes: the sound at half volume, not restarted while it plays; the casting on its own can
-be turned off and on with a right click on Cure's button, which glows while it is on (order `PwSpellAutoCast`); off,
-Cure is cast only when ordered.
+OpenPW uses the same rhythm and amounts. The player's last explicit target takes precedence while hurt and in range.
+For automatic selection, `PwSpell` sorts eligible living allies by `CurePriority` (50, 75 or 100), then by
+`ActorID` as an approximation of the original slot order. Stone, stun and Bubble pause Cure. The sound
+plays at half volume and cannot overlap itself. Right-click the glowing Cure button to toggle automatic casting
+(`PwSpellAutoCast`). Manual orders remain available with automatic casting off.
 
 ## Kill points (Demon)
 

@@ -247,6 +247,19 @@ Production = function()
 end
 
 KillPoints = function()
+    -- Brachiosaurus carries the living flag. Leave enough room for the full gain.
+    local devil = Actor.Create("demon-devil", true, { Owner = me, Location = CPos.New(3, 8) })
+    local brachio = Actor.Create("wild-brachiosaurus", true, { Owner = enemy, Location = CPos.New(5, 8) })
+    devil.Stance = "HoldFire"
+    Later(2, function()
+        devil.Health = 100
+        local expected = devil.Health + math.floor(brachio.MaxHealth / 4)
+        PwTest.Damage(brachio, brachio.MaxHealth, devil)
+        Check(brachio.IsDead and devil.Health == expected,
+            "Brachiosaurus grants a quarter of its full HP as KP (" .. devil.Health .. ", expected " .. expected .. ")")
+        devil.Destroy()
+    end)
+
     local skeleton = Actor.Create("demon-skeleton", true, { Owner = me, Location = CPos.New(4, 12) })
     local victim = Actor.Create("primitive-buildman", true, { Owner = enemy, Location = CPos.New(6, 12) })
     skeleton.Stance = "HoldFire"

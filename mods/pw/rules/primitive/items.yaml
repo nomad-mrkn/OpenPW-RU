@@ -3,6 +3,8 @@
 
 primitive-item-shield-of-peace:
 	Inherits: ^Item
+	PwProductionHotkey:
+		Key: S
 	Buildable:
 		Queue: primitive-blacksmith
 		BuildDuration: 320
@@ -19,6 +21,8 @@ primitive-item-shield-of-peace:
 
 primitive-item-fire-arrow:
 	Inherits: ^Item
+	PwProductionHotkey:
+		Key: F
 	Buildable:
 		Queue: primitive-blacksmith
 		BuildDuration: 320
@@ -35,6 +39,8 @@ primitive-item-fire-arrow:
 
 primitive-item-venom-arrow:
 	Inherits: ^Item
+	PwProductionHotkey:
+		Key: V
 	Buildable:
 		Queue: primitive-blacksmith
 		BuildDuration: 320
@@ -51,6 +57,8 @@ primitive-item-venom-arrow:
 
 primitive-item-spear-of-justice:
 	Inherits: ^Item
+	PwProductionHotkey:
+		Key: K
 	Buildable:
 		Queue: primitive-blacksmith
 		BuildDuration: 480

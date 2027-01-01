@@ -50,9 +50,9 @@ do
     -- 13. Control groups, with the keys: Ctrl+1 makes a group of the selected Powerman, Ctrl+2 of two others; 1 and 2
     --    then select each group again, whatever is selected before.
     -- 14. Hold (the command panel's Orders, key H): a selected Powerman on its way stops where it is and stays, and the
-    --    next order ends the hold. The Orders group keeps its places: Attack, Hunt, Patrol, Hold, Guard; a building
+    --    next order ends the hold. The logical slots list Hold before Guard. The grid draws Guard first. A building
     --    selected alone has none, only what it trains.
-    -- 15. Direct melee orders use attack rectangles for Buildman, Velocis, Triceratops, Picatyrano and Tyranos.
+    -- 15. Direct melee orders use attack rectangles for Buildman, Kelpa, Velocis, Triceratops, Picatyrano and Tyranos.
     WorldLoaded = function()
         me = Player.GetPlayer("Combat")
         enemy = Player.GetPlayer("Creeps")
@@ -83,9 +83,9 @@ do
 
             -- Direct orders use the doubled CHR attack rectangle against the victim's single rectangle.
             -- Mirroring the Triceratops pair across the horizontal axis changes the result.
-            local function Reach(kind, victim, x, y, dx, dy, inPlace)
-                local source = Actor.Create(kind, true, { Owner = me, Location = At(x, y) })
-                local target = Actor.Create(victim, true, { Owner = enemy, Location = At(x + dx, y + dy) })
+            local function Reach(kind, victim, x, y, dx, dy, inPlace, owner, opponent)
+                local source = Actor.Create(kind, true, { Owner = owner or me, Location = At(x, y) })
+                local target = Actor.Create(victim, true, { Owner = opponent or enemy, Location = At(x + dx, y + dy) })
                 local label = kind .. " attacks " .. victim .. " at " .. dx .. "," .. dy
                 source.Stance = "HoldFire"
                 target.Stance = "HoldFire"
@@ -126,6 +126,9 @@ do
             -- target anchor (top left for House), travel is signed pixels, 32 world units each.
             -- Separate owners keep other tests' roaming troops and towers out of these fights.
             local melee, foe = Player.GetPlayer("Melee"), Player.GetPlayer("MeleeFoe")
+            -- Kelpa against Powerman reaches 68 px east, 60 west and 58 south.
+            Reach("demon-kelpa", "primitive-powerman", 24, 56, 2, 1, true, melee, foe)
+            Reach("demon-kelpa", "primitive-powerman", 32, 56, -2, 0, false, melee, foe)
             -- OPW-46i original ticks from mouse down to the first state 29.
             local preparation = {
                 [0] = 1, [2] = 2, [3] = 4, [4] = 2, [6] = 6, [11] = 3, [14] = 4, [24] = 1,

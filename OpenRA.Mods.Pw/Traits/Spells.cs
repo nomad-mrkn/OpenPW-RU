@@ -272,7 +272,7 @@ namespace OpenRA.Mods.Pw.Traits
 		// AutoHeal, as Pw.exe's passive routine (0x457730): every AutoHealInterval ticks, staggered between units by
 		// their number, a caster with more mana than one step costs casts on one hurt ally in Range (not itself). Each
 		// cast then heals its target for Steps ticks (0x478649), one at a time: the next cast comes as the last ends.
-		// The original picks the target by a per-type value (0x677408); this picks the most hurt.
+		// After an explicit order, resume the original per-type priority (0x677408) and first-unit tie break.
 		void ITick.Tick(Actor self)
 		{
 			if (!Info.AutoHeal || !AutoCast)
@@ -302,8 +302,8 @@ namespace OpenRA.Mods.Pw.Traits
 				preferred = null;
 
 			var target = preferred ?? self.World.FindActorsInCircle(self.CenterPosition, Info.Range)
-				.Where(Hurt)
-				.OrderBy(a => (long)a.Trait<IHealth>().HP * 100 / a.Trait<IHealth>().MaxHP)
+				.Where(a => Hurt(a) && a.Info.HasTraitInfo<PwLivingInfo>())
+				.OrderBy(a => a.Info.TraitInfo<PwLivingInfo>().CurePriority)
 				.ThenBy(a => a.ActorID)
 				.FirstOrDefault();
 
