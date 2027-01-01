@@ -42,8 +42,7 @@ namespace OpenRA.Mods.Pw.Traits
 				throw new YamlException($"Missing attack rectangle for '{self.Info.Name}'.");
 		}
 
-		// Buildings retain the engine's footprint search and strike range. The
-		// rectangle only governs the final approach from an adjacent position.
+		// Direct building orders keep footprint routing and the adjacent approach.
 		internal override bool UsesOrderedRange(in Target target) =>
 			!approachOnly && HasBounds(target) && !target.Actor.Info.HasTraitInfo<BuildingInfo>();
 
@@ -53,7 +52,8 @@ namespace OpenRA.Mods.Pw.Traits
 		internal bool HasApproachBounds(in Target target) => approachOnly && HasBounds(target);
 
 		internal bool UsesHoldContact(Actor self, in Target target) =>
-			UsesOrderedRange(target) && target.Actor.Info.HasTraitInfo<MobileInfo>() && PwHold.IsHolding(self);
+			!approachOnly && HasBounds(target) && PwHold.IsHolding(self) &&
+			(target.Actor.Info.HasTraitInfo<MobileInfo>() || target.Actor.Info.HasTraitInfo<BuildingInfo>());
 
 		// The idle search at 0x458c53 precedes rectangle contact at 0x457b43.
 		// The zero-reach branch never compares the fallback weapon radius.

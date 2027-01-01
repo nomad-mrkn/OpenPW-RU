@@ -253,6 +253,23 @@ Case("guard-hold", function(done)
 	end)
 end)
 
+Case("hold-house", function(done)
+	local function Pair(x, dx, dy)
+		local kelpa = Spawn("demon-kelpa", testOwner, x, 20)
+		local house = Spawn("primitive-house", foeOwner, x + dx, 20 + dy)
+		PwTest.OrderOn(kelpa, "PwHold", kelpa)
+		return kelpa, house
+	end
+	local near, west = Pair(20, -3, 0)
+	local far, north = Pair(32, 0, -2)
+	Later(80, function()
+		Check(Same(near.Location, CPos.New(20, 20)) and west.Health < west.MaxHealth, "Hold reaches the west House at 112 pixels")
+		Check(Same(far.Location, CPos.New(32, 20)) and north.Health == north.MaxHealth, "Hold rejects a House beyond the north edge")
+		Cleanup({ near, west, far, north })
+		Later(2, done)
+	end)
+end)
+
 -- 6. Hunt arm/disarm and survival across Move, Patrol, Guard and Hold; cleared by Attack orders.
 Case("hunt-orders", function(done)
 	local start = CPos.New(20, 20)
