@@ -11,6 +11,14 @@ end
 local BaseCheck, BaseWaitFor, BaseFinish = Check, WaitFor, FinishWhenDone
 local Sections, Deadline = { }, 0
 
+-- Recheck at each callback so a resumed game tests its visible player interface.
+local function PlayerUI(probe)
+    if not PwTest.IsReplay and not PwTest.IsLoadingGameSave then return true end
+    local reason = PwTest.IsReplay and "observer replay" or "save catch-up"
+    print("skipped - " .. probe .. " (" .. reason .. ")")
+    return false
+end
+
 -- combat-test
 do
     local function At(x, y) return CPos.New(x + 0, y + 0) end
@@ -678,21 +686,26 @@ do
         local player = Player.GetPlayer("Multi0")
         local holder = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(20, 32) })
         Later(1, function()
-            PwTest.Select(holder)
-            local slots = PwTest.CommandSlots()
-            local message = UserInterface.GetFluentMessage
-            local orders = message("label-attack") .. " (A)," .. message("label-hunt-off") .. " (Z),"
-                .. message("label-patrol") .. " (P)," .. message("label-hold") .. " (H)," .. message("label-guard") .. " (G),-|"
-            Check(string.find(slots, orders, 1, true) == 1,
-                "the Orders group keeps its places (" .. slots .. ")")
+            if PlayerUI("unit command slots") then
+                PwTest.Select(holder)
+                local slots = PwTest.CommandSlots()
+                local message = UserInterface.GetFluentMessage
+                local orders = message("label-attack") .. " (A)," .. message("label-hunt-off") .. " (Z),"
+                    .. message("label-patrol") .. " (P)," .. message("label-hold") .. " (H)," .. message("label-guard") .. " (G),-|"
+                Check(string.find(slots, orders, 1, true) == 1,
+                    "the Orders group keeps its places (" .. slots .. ")")
+            end
             holder.Move(At(34, 32))
         end)
         -- Under way, H: it stops where it is (the order arrives a frame later) and stays.
         local stopped
         -- Other sections select their own units meanwhile: select it again first.
         Later(20, function()
-            PwTest.Select(holder)
-            Check(PwTest.PressHotkey("Hold"), "H is handled")
+            -- Playback and save catch-up already receive Hold from the recorded order stream.
+            if PlayerUI("Hold hotkey") then
+                PwTest.Select(holder)
+                Check(PwTest.PressHotkey("Hold"), "H is handled")
+            end
             Later(3, function()
                 Check(PwTest.Holding(holder), "H puts the selected Powerman on hold")
                 stopped = holder.Location
@@ -706,6 +719,7 @@ do
         end)
         local sanctuary = Actor.Create("primitive-sanctuary", true, { Owner = player, Location = At(30, 37) })
         Later(2, function()
+            if not PlayerUI("building command slots") then return end
             PwTest.Select(sanctuary)
             local slots = PwTest.CommandSlots()
             Check(string.find(slots, "^%-,%-,%-,%-,%-,%-|.+") ~= nil, "a building alone has no Orders, only what it trains (" .. slots .. ")")
@@ -719,6 +733,7 @@ do
         local two = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(38, 22) })
         local three = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(40, 22) })
         Later(1, function()
+            if not PlayerUI("control groups (4 checks)") then return end
             PwTest.Select(one)
             Check(PwTest.PressHotkey("ControlGroupCreate01"), "Ctrl+1 is handled")
             PwTest.SelectAll({ two, three })
@@ -1389,16 +1404,21 @@ do
         -- Players see levels counted from 1, as the original's help file does (the data counts from 0). The panel shows
         -- the Buildman once it is in the world, the next tick.
         Later(1, function()
-            PwTest.Select(man)
-            local stats = PwTest.SelectionStats()
+            local showUI = PlayerUI("level labels (2 checks)")
             local function levelText(level, experience)
                 return UserInterface.GetFluentMessage("label-stat-level", { level = level, xp = experience, next = xp })
             end
-            Check(string.find(stats, levelText(3, 5), 1, true) ~= nil, "the selection panel shows data level 2 as Level 3 (" .. stats .. ")")
+            if showUI then
+                PwTest.Select(man)
+                local stats = PwTest.SelectionStats()
+                Check(string.find(stats, levelText(3, 5), 1, true) ~= nil, "the selection panel shows data level 2 as Level 3 (" .. stats .. ")")
+            end
             PwTest.GiveExperience(man, xp * maxLevel * 10)
             Check(PwTest.Level(man) == maxLevel and PwTest.Experience(man) == 0, "levels stop at " .. maxLevel .. ", with no experience left over")
-            stats = PwTest.SelectionStats()
-            Check(string.find(stats, levelText(maxLevel + 1, 0), 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
+            if showUI then
+                local stats = PwTest.SelectionStats()
+                Check(string.find(stats, levelText(maxLevel + 1, 0), 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
+            end
         end)
 
         -- The level badge on the portraits: a new unit shows 1; a level gained while selected shows at once; the top level
@@ -1406,24 +1426,32 @@ do
         local fresh = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(30, 3) })
         local house = Actor.Create("primitive-house", true, { Owner = me, Location = At(32, 6) })
         Later(1, function()
-            PwTest.Select(fresh)
-            local badges = PwTest.LevelBadges()
-            Check(badges == "1|", "a new unit's portrait shows level 1 (" .. badges .. ")")
+            local showUI = PlayerUI("portrait badges (4 checks)")
+            if showUI then
+                PwTest.Select(fresh)
+                local badges = PwTest.LevelBadges()
+                Check(badges == "1|", "a new unit's portrait shows level 1 (" .. badges .. ")")
+            end
             PwTest.GiveExperience(fresh, PwTest.ExperiencePerLevel(fresh))
-            badges = PwTest.LevelBadges()
-            Check(badges == "2|", "a level gained while selected shows at once (" .. badges .. ")")
+            if showUI then
+                local badges = PwTest.LevelBadges()
+                Check(badges == "2|", "a level gained while selected shows at once (" .. badges .. ")")
+            end
             PwTest.GiveLevels(fresh, maxLevel)
             PwTest.GiveExperience(fresh, 10 * PwTest.ExperiencePerLevel(fresh))
-            badges = PwTest.LevelBadges()
-            Check(badges == (maxLevel + 1) .. "|", "the top level shows " .. (maxLevel + 1) .. " and stays (" .. badges .. ")")
-            PwTest.SelectAll({ fresh, man, house })
-            badges = PwTest.LevelBadges()
-            Check(badges == "|" .. (maxLevel + 1) .. "," .. (maxLevel + 1) .. ",-", "in a group each unit shows its level, a building none (" .. badges .. ")")
+            if showUI then
+                local badges = PwTest.LevelBadges()
+                Check(badges == (maxLevel + 1) .. "|", "the top level shows " .. (maxLevel + 1) .. " and stays (" .. badges .. ")")
+                PwTest.SelectAll({ fresh, man, house })
+                badges = PwTest.LevelBadges()
+                Check(badges == "|" .. (maxLevel + 1) .. "," .. (maxLevel + 1) .. ",-", "in a group each unit shows its level, a building none (" .. badges .. ")")
+            end
 
             -- A unit with mana has a mana bar on its group portrait, as full as its mana; the others none.
             local chief = Actor.Create("primitive-chief", true, { Owner = me, Location = At(30, 8) })
             Later(1, function()
                 PwTest.SetMana(chief, PwTest.MaxMana(chief) / 2)
+                if not PlayerUI("group mana") then return end
                 PwTest.SelectAll({ chief, fresh })
                 local bars = PwTest.GroupManaBars()
                 Check(bars == "50,-", "a Chief at half mana has a half-full mana bar, a PowerMan none (" .. bars .. ")")

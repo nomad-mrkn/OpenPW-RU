@@ -48,6 +48,12 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Elapsed wall-clock milliseconds, for testing real-time effects such as attack warning cooldowns.")]
 		public double WallTime => Game.RunTime;
 
+		[Desc("Whether the test is playing a recorded match with the observer interface.")]
+		public bool IsReplay => Context.World.IsReplay;
+
+		[Desc("Whether the test is reconstructing a saved game from recorded orders.")]
+		public bool IsLoadingGameSave => Context.World.IsLoadingGameSave;
+
 		[Desc("Whether a cell is visible to a player.")]
 		public bool IsVisible(Player player, CPos cell) => player.Shroud.IsVisible(cell);
 
