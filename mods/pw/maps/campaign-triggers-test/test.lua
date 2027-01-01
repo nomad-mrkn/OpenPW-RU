@@ -131,35 +131,44 @@ local function CheckInterruptedReturn()
     end)
 end
 
-local function CheckInterruptedTriple()
+local function CheckInterruptedTriple(start, row, delayThird)
     local interrupted, resumed = 0, 0
     -- Stagger the idle phases to exercise different separation headings.
-    for i = 1, 4 do
-        local cell = CPos.New(4 + 10 * i, 54)
+    for i = 1, (delayThird and 7 or 4) do
+        local cell = CPos.New(4 + 10 * i, row)
         local group = { }
         local function Devil()
             return Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
         end
 
-        At(600, function() group[1] = Devil() end)
-        At(602, function() PwCampaign.SetHidden(group[1], true) end)
-        At(602 + 2 * i, function() group[2] = Devil() end)
-        At(616, function() PwCampaign.SetHidden(group[2], true) end)
-        At(618 + i, function() group[3] = Devil() end)
-        At(630, function()
+        At(start, function() group[1] = Devil() end)
+        At(start + 2, function() PwCampaign.SetHidden(group[1], true) end)
+        At(start + 2 + 2 * ((i - 1) % 4 + 1), function() group[2] = Devil() end)
+        At(start + 16, function() PwCampaign.SetHidden(group[2], true) end)
+        At(start + 18 + i, function() group[3] = Devil() end)
+        At(start + 30, function()
             PwCampaign.SetHidden(group[1], false)
             PwCampaign.SetHidden(group[2], false)
         end)
 
         -- Interrupt on the first world tick with just one overlapping pair.
         local function Interrupt()
-            if DateTime.GameTime > PwTime.Ticks(720) then return end
+            if DateTime.GameTime > PwTime.Ticks(start + 120) then return end
             for j, a in ipairs(group) do
                 local b, c = group[j % 3 + 1], group[(j + 1) % 3 + 1]
                 if a.Location ~= b.Location and not DevilsClear(a, b) and DevilsClear(a, c) and DevilsClear(b, c) then
                     interrupted = interrupted + 1
                     PwCampaign.SetHidden(a, true)
                     Trigger.AfterDelay(4, function() PwCampaign.SetHidden(a, false) end)
+                    if delayThird then
+                        PwCampaign.SetHidden(c, true)
+                        Trigger.AfterDelay(5, function()
+                            Check(a.IsInWorld and b.IsInWorld and not c.IsInWorld
+                                and DevilsClear(a, c) and DevilsClear(b, c),
+                                "the clear third Devil returns one world tick after the pair at " .. tostring(cell))
+                            PwCampaign.SetHidden(c, false)
+                        end)
+                    end
                     Trigger.AfterDelay(300, function()
                         if a.IsInWorld and b.IsInWorld and c.IsInWorld and a.IsIdle and b.IsIdle and c.IsIdle
                             and DevilsClear(a, b) and DevilsClear(a, c) and DevilsClear(b, c) then
@@ -171,12 +180,72 @@ local function CheckInterruptedTriple()
             end
             Trigger.AfterDelay(1, Interrupt)
         end
-        At(632, Interrupt)
+        At(start + 32, Interrupt)
     end
 
-    At(900, function()
+    At(start + 300, function()
         Check(interrupted > 0, "one pair in a returning trio still touches across a cell edge")
-        Check(resumed == interrupted, "all three Devils finish separating after interrupting the last touching pair")
+        Check(resumed == interrupted, delayThird and "all three Devils separate after the clear third Devil returns late"
+            or "all three Devils finish separating after interrupting the last touching pair")
+    end)
+end
+
+local function CheckStaggeredReturn(x, leftLast, replaceLeft)
+    local cell = CPos.New(x, 74)
+    local leftCell = CPos.New(x - 1, 74)
+    local function Devil(location)
+        return Actor.Create("demon-devil", true, { Owner = Human, Location = location or cell })
+    end
+
+    local left, middle, right, replacement
+    if replaceLeft then
+        At(916, function() replacement = Devil(leftCell) end)
+        At(918, function() PwCampaign.SetHidden(replacement, true) end)
+    end
+    At(920, function() left = Devil() end)
+    At(922, function() PwCampaign.SetHidden(left, true) end)
+    At(924, function() middle = Devil() end)
+    At(926, function() PwCampaign.SetHidden(middle, true) end)
+    At(928, function() right = Devil() end)
+    At(930, function()
+        PwCampaign.SetHidden(left, false)
+        PwCampaign.SetHidden(middle, false)
+        -- Place the idle group in three adjacent cells before the second hide.
+        Trigger.AfterDelay(1, function()
+            left.Teleport(leftCell)
+            right.Teleport(CPos.New(x + 1, 74))
+        end)
+    end)
+    At(932, function()
+        Check(left.IsIdle and middle.IsIdle and right.IsIdle and left.Location ~= middle.Location
+            and right.Location ~= middle.Location and DevilsClear(left, right)
+            and not DevilsClear(left, middle) and not DevilsClear(middle, right),
+            "the middle Devil touches both neighbours at " .. tostring(cell))
+        PwCampaign.SetHidden(middle, true)
+        PwCampaign.SetHidden(left, true)
+        PwCampaign.SetHidden(right, true)
+    end)
+    At(934, function()
+        local early, late = leftLast and right or left, leftLast and left or right
+        PwCampaign.SetHidden(middle, false)
+        PwCampaign.SetHidden(early, false)
+        Trigger.AfterDelay(1, function()
+            Check(middle.IsInWorld and early.IsInWorld and not late.IsInWorld,
+                "the third Devil waits one world tick at " .. tostring(cell))
+            PwCampaign.SetHidden(replacement or late, false)
+        end)
+    end)
+    At(1100, function()
+        if replacement then
+            Check(not left.IsInWorld and replacement.IsInWorld and replacement.IsIdle
+                and replacement.CenterPosition == Map.CenterOfCell(leftCell)
+                and middle.IsInWorld and right.IsInWorld and DevilsClear(middle, right),
+                "a replacement stays at the hidden Devil's position while the original pair separates")
+            return
+        end
+        Check(left.IsInWorld and middle.IsInWorld and right.IsInWorld and left.IsIdle and middle.IsIdle and right.IsIdle
+            and DevilsClear(left, middle) and DevilsClear(middle, right) and DevilsClear(left, right),
+            "all three Devils separate after staggered returns at " .. tostring(cell))
     end)
 end
 
@@ -282,7 +351,11 @@ WorldLoaded = function()
     Primitive, Elf, Tyrano, Demon = Human, Player.GetPlayer("Elf"), Player.GetPlayer("Tyrano"), Player.GetPlayer("Demon")
     CheckIdleReturn()
     CheckInterruptedReturn()
-    CheckInterruptedTriple()
+    CheckInterruptedTriple(600, 54, false)
+    CheckInterruptedTriple(1200, 47, true)
+    CheckStaggeredReturn(14, true)
+    CheckStaggeredReturn(24, false)
+    CheckStaggeredReturn(34, true, true)
     CheckSharedReturn(CPos.New(64, 74), "hide then return")
     CheckSharedReturn(CPos.New(74, 74), "return then hide")
     CheckSharedReturn(CPos.New(54, 74), "return both")

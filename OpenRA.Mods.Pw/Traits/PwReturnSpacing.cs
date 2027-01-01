@@ -24,6 +24,7 @@ namespace OpenRA.Mods.Pw.Traits
 		Actor returnPeer;
 		(uint Id, int Generation)? interruptedPeer;
 		(uint Id, int Generation, WPos Position)[] interruptedGroup;
+		(uint Id, int Generation, WPos Position)[] resumedGroup;
 		ReturnState returnState;
 		int returnHeading;
 		int returnFrame;
@@ -49,6 +50,21 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			if (!CanSeparate(self) || !HasReturnSteps(self))
 				return;
+
+			// The pair may already have resumed while a third member was still hidden.
+			// Rejoin even before contact: the pair's next step can reach this member.
+			if (interruptedGroup is { } group && group.Contains((self.ActorID, self.Generation, self.CenterPosition)))
+				foreach (var (id, generation, _) in group)
+					if (self.World.GetActorById(id) is { } member && member != self && member.Owner == self.Owner &&
+						member.Generation == generation && member.TraitOrDefault<PwContactPush>() is { } peer &&
+						peer.resumedGroup == group && peer.CanSeparate(member))
+					{
+						returnGroup = peer.returnGroup;
+						returnGroup.Add(self);
+						resumedGroup = group;
+						ForgetInterruption();
+						break;
+					}
 
 			// A second hide can interrupt an idle pair just across a cell edge.
 			var candidates = self.World.ActorMap.GetActorsAt(self.Location);
@@ -96,6 +112,8 @@ namespace OpenRA.Mods.Pw.Traits
 				// A step away from the interrupted pair can touch a third ally again.
 				// Only rejoin members of this separation that stayed in place.
 				if (former != null)
+				{
+					resumedGroup = peer.resumedGroup = former;
 					foreach (var (id, generation, position) in former)
 						if (self.World.GetActorById(id) is { } member && member.Owner == self.Owner &&
 							member.Generation == generation && member.CenterPosition == position &&
@@ -103,9 +121,11 @@ namespace OpenRA.Mods.Pw.Traits
 							sibling.interruptedGroup == former && sibling.CanSeparate(member))
 						{
 							sibling.ForgetInterruption();
+							sibling.resumedGroup = former;
 							returnGroup.Add(member);
 							sibling.returnGroup = returnGroup;
 						}
+				}
 			}
 		}
 
@@ -113,6 +133,7 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			returnGroup?.Remove(self);
 			returnGroup = null;
+			resumedGroup = null;
 			returnPeer = null;
 			returnState = ReturnState.Idle;
 		}
