@@ -53,6 +53,15 @@ Players:
 		Enemies: Human, Ally, Creeps
 
 Actors:
+	Quest14: story-item-14
+		Owner: Neutral
+		Location: 40,40
+	Quest16: story-item-16
+		Owner: Neutral
+		Location: 41,40
+	Quest19: story-item-19
+		Owner: Neutral
+		Location: 42,40
 	Spawn0: mpspawn
 		Owner: Neutral
 		Location: 2,2
