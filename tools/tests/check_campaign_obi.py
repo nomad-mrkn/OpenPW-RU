@@ -70,6 +70,59 @@ def negative_control(pool, head):
     raise ValueError("failed to reject the injected P03 cycle")
 
 
+# Zero-based trigger index, condition and action from the converted stock scripts.
+STORY_TRIGGERS = {
+    "D02": {1: ((14, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0))},
+    "P07": {19: ((14, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0))},
+    "T12": {4: ((14, 0, 2, 0, 0), (3, 7, 0, 0, 0, 0))},
+    "E05": {8: ((17, 1, 0, 0, 0), (2, 1, 1022, 2, 0, 0))},
+    "P10": {
+        5: ((20, 4, 0, 0, 0), (16, 0, 1, 0, 0, 0)),
+        6: ((20, 5, 0, 0, 0), (16, 0, 0, 0, 0, 0)),
+        7: ((14, 0, 0, 0, 0), (0, 3, 0, 0, 0, 0)),
+    },
+    "P11": {
+        13: ((21, 3, 0, 0, 0), (2, 1, 1018, 4, 0, 0)),
+        15: ((20, 14, 0, 0, 0), (20, 4, 8, 8, 0, 0)),
+        16: ((14, 0, 4, 0, 0), (26, 4, 8, 8, 0, 0)),
+    },
+}
+KALMA = {"P10": (291, "Demon2", "68,142", 0), "P11": (591, "Demon7", "163,102", 4)}
+
+
+def check_story(mission, yaml, lua):
+    triggers = {}
+    for index, condition, action in re.findall(
+            r'\[(\d+)\] = \{ Name = [^\n]+\n\s+Condition = \{ Type = ([^}]+)\},\n\s+Action = \{ Type = ([^}]+)\}', lua):
+        triggers[int(index)] = tuple(tuple(map(int, row.split(","))) for row in (condition, action))
+    for index, expected in STORY_TRIGGERS[mission].items():
+        if triggers.get(index) != expected:
+            raise ValueError(f"{mission}: unexpected trigger {index}: {triggers.get(index)}")
+    spawns = [int(n) for n in re.findall(r"Action = \{ Type = 2, -?\d+, (-?\d+),", lua)]
+    if spawns != {"E05": [1022], "P11": [1018]}.get(mission, []) or '"Ground' in lua:
+        raise ValueError(f"{mission}: unexpected scripted item interaction, spawns {spawns}")
+    if mission in KALMA:
+        unit, owner, cell, team = KALMA[mission]
+        actor = f"\tUnit{unit}: primitive-kalma\n\t\tOwner: {owner}\n\t\tLocation: {cell}\n"
+        player = re.search(rf"\tPlayerReference@{owner}:\n((?:\t\t.*\n)+)", yaml)
+        if (actor not in yaml or not player or "\t\tBot: campaign\n" not in player[1]
+                or "\t\tAllies: Primitive\n" not in player[1] or 'Human = "Primitive"' not in lua
+                or f'[{team}] = {{ "Unit{unit}" }}' not in lua):
+            raise ValueError(f"{mission}: unexpected Kalma placement, alliance or team")
+    elif mission in ("D02", "P07", "T12"):
+        (arrival,) = STORY_TRIGGERS[mission].values()
+        location = arrival[0][2]
+        locations = lua.partition("Locations = {")[2].partition("},\n\tTypes = {")[0]
+        rect = re.search(rf"\[{location}\] = \{{ (\d+), (\d+), (\d+), (\d+) \}}", locations)
+        ground = re.search(r"story-item-\d+\n\t\tOwner: Neutral\n\t\tLocation: (\d+),(\d+)", yaml)
+        if not rect or not ground:
+            raise ValueError(f"{mission}: missing item or destination {location}")
+        left, top, right, bottom = map(int, rect.groups())
+        x, y = ((int(n) - 1) * 32 + 16 for n in ground.groups())
+        if not (left <= x <= right and top <= y <= bottom):
+            raise ValueError(f"{mission}: story item outside team destination {location}")
+
+
 def check_maps(folder, placements):
     races = dict(zip("PETD", ("primitive", "elf", "tyrano", "demon")))
     for mission, expected in placements.items():
@@ -86,7 +139,10 @@ def check_maps(folder, placements):
         if actual != expected:
             raise ValueError(f"{name}: expected {len(expected)} ground items, got {len(actual)} "
                              f"or mismatched actor data: {actual[:1]}")
+        if mission in STORY_TRIGGERS:
+            check_story(mission, yaml, (folder / name / "mission.lua").read_text(encoding="utf-8"))
     print(f"PASS {folder}: {len(placements)} maps, exact ground item types, quantities, positions and order")
+    print("PASS Kalma teams, story triggers and scripted item spawns in six missions")
 
 
 def check(path, maps=None):
