@@ -136,14 +136,17 @@ Damage per hit (C, `0x457cc4`):
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
   32 px east and 64 px south. On direct orders against listed mobile targets, Powerman (including Shield
   of Peace) and Ranger check both weapon range and rectangle contact before each swing, including against
-  temporary interceptors. Outside campaigns they also check moving pursuit of automatic targets, replacements in the same
+  temporary interceptors. In campaigns and skirmishes they also check pursuit of automatic targets, replacements in the same
   group and targets found during attack-move. They can take a final step inside
-  weapon range or walk around a blocked side. In both campaigns and skirmishes, Defend and Hold Position
+  weapon range or walk around a blocked side. If an independent automatic attack finds no free
+  attack position against its target and cannot reach another enemy, the unit starts its next queued action. A direct attack
+  or an active attack-move keeps waiting for an opening. Defend and Hold Position
   prefer a reachable enemy over a closer one outside contact. Return Fire requires an attacker in contact.
   Moving out of contact after preparation does not cancel the hit.
   A Buildman with a ready weapon waits one original tick before starting preparation for a direct attack
   from contact with a stationary target. An immediate repeat on the same target preserves that first tick.
-  See [the pursuit and timing checks](../re/OPW-57-hidden-and-melee.md).
+  See [the pursuit and timing checks](../re/OPW-57-hidden-and-melee.md) and
+  [the campaign contact tests](../re/OPW-58-return-and-contact.md).
   Against buildings, attackers use the footprint and some can start a swing during approach at their own
   `StructureReach`. For a House, the final step from an adjacent position also checks the attack rectangle
   relative to the top-left footprint corner. The Trap overrides the template with `2c0`. Kelpa's fire uses a
@@ -160,9 +163,11 @@ does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage k
 living target through a scripted hide. A replacement on the same spot receives neither that hit nor the
 direct poison stun. Bubble Shot also keeps its victim. Venom Arrow still affects an area.
 Idle ground units and landed Phantoms can resume separating across a cell boundary after a second
-scripted hide. A third ally can rejoin the interrupted group if it stayed in place and remains idle.
-See [OPW-56](../re/OPW-56-hidden-and-melee.md) and
-[OPW-57](../re/OPW-57-hidden-and-melee.md) for the tests and the limits of the comparison.
+scripted hide. An idle ally returning late can rejoin its original group at the saved position,
+including after another interruption. When a hovering AngelElf and a landed Phantom of the same
+owner overlap on return, the AngelElf moves aside at flight height. The Phantom keeps its landing cell.
+See [OPW-56](../re/OPW-56-hidden-and-melee.md), [OPW-57](../re/OPW-57-hidden-and-melee.md)
+and [OPW-58](../re/OPW-58-return-and-contact.md) for the tests and the limits of the comparison.
 
 ### Observed attack timing
 

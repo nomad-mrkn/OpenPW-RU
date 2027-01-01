@@ -1,0 +1,264 @@
+# OPW-58. Scripted returns and melee contact in campaigns
+
+We used the v0.7.5-RU source at `35d2cf3` as the baseline. The tests below
+use OpenRA Null with private support directories and Russian game content.
+EN and RU identify the interface language. W denotes a world tick. Two
+world ticks correspond to one original update.
+
+## Interrupted ground groups
+
+In [campaign-triggers-test](../../mods/pw/maps/campaign-triggers-test/test.lua)
+we returned two Devils before a third. At (14,74) the last unit stayed
+overlapped. Reversing the order at (24,74) happened to work. A separate
+case returned the third unit one tick before a step could bring it back
+into contact. Checking contact only on the return tick missed that case.
+
+The first fix retained the identity of the group that resumed. Hiding a
+member again before the final return then broke both the three-unit and
+four-unit cases on seeds 1, 2 and 45. In the four-unit probe, the last two
+centres ended 17 pixels apart instead of the control's 45. Their horizontal
+contact threshold is 43 pixels.
+
+[Return spacing](../../OpenRA.Mods.Pw/Traits/PwReturnSpacing.cs) now keeps
+the original IDs and generations while the returning subset shares the
+same group. Each participant stores its own interruption position. A
+replacement at the saved coordinates stays outside the old group. We
+also checked a teleported sibling. Its position after the command did
+not change during the separation.
+
+The combined fixture passed on EN seeds 1 through 6, 45 and 48, and RU
+seed 45. The fixture runs 116 fixed checks and one per observed delayed
+return. Seeds 2 and 4 exercised six such returns, the others seven.
+
+## Aircraft at different heights
+
+[OPW-56](OPW-56-hidden-and-melee.md#air-and-ground-at-the-same-position)
+documents the original class 3 contact test. OpenRA's flying actor ignores
+lower aircraft during repulsion, and a hovering ally has no landing cell.
+In [demon-test](../../mods/pw/maps/demon-test/test.lua), both return orders
+left the AngelElf directly above the Phantom with a vertical offset of 16
+world units and zero horizontal distance.
+
+We move the idle hoverer by one pixel per original update while preserving
+its altitude. The landed transport retains its reservation. This choice of
+which unit moves is specific to the port. We have no matched recording of
+this pair in the original. We found no such same-owner pair among the
+initial units of the relevant missions in either Standard or HD. Demon 01
+has a single Phantom. A ground unit and a landed transport still use
+different movement classes. Native repulsion still handles two flyers.
+
+Private controls on seeds 1, 45 and 48 covered simultaneous returns in
+both orders, a different owner, a ground Devil, landing reservations and
+interruptions by Hold and Move. All 186 checks passed. Another 39 checks
+covered hiding or removing a flyer after the first step. Both transports
+retained one reservation apiece. The returning AngelElf finished 35
+pixels east of its transport.
+
+## Stationary melee in missions
+
+The [earlier analysis](OPW-57-hidden-and-melee.md) traced the contact
+check before preparation. We found no evidence of a mission exception.
+In an isolated fixture we toggled only the world trait `PwBriefing`.
+With it enabled, a Powerman could hit a worker 32 pixels south despite
+a six-pixel gap. Defend and Hold missed the reachable worker to the
+northeast. In Return Fire the first, unreachable attacker could block a
+response to a second attacker on the same tick.
+
+We removed the mission exclusion from `StationaryReach`. On seeds 1, 45
+and 48, mission checks improved from 6/30 to 30/30. The control passed
+30/30 on both builds. Another 144 directional checks covered Powerman,
+Shield of Peace and Ranger under Hold. We did not record a live original
+Powerman encounter under Hold.
+
+We also tested a target hidden before preparation, after preparation and
+one world tick before impact. The 1,026 checks included hiding both actors
+and putting a replacement in the target's cell. A prepared hit still
+damaged the original once. Hiding the target before preparation prevented
+the hit. On return, Hold and Defend reacquired the target. Return Fire
+waited for a fresh attack. These checks cover existing C09 behaviour.
+The return fixes above address C08.
+
+## Pursuit in missions
+
+In a second comparison we used the pursuit, interception and target
+replacement cases from [combat-test](../../mods/pw/maps/combat-test/test.lua).
+The control passed 56 checks. With `PwBriefing` present, 13 of 58 failed
+on seed 45. Extra swings produce extra checks. In particular, Powerman
+started attacks across a blocked approach at gaps of 47 and 48 pixels.
+On switching workers he started a swing at 32 pixels south. The southern
+limit for this pair is 26 pixels.
+
+We removed the campaign exception when choosing `FootAttack` in
+[MeleeAttack](../../OpenRA.Mods.Pw/Activities/MeleeAttack.cs). We kept
+the initial campaign target selection. A blocked attacker can rescan
+for a better target. The attacker checks contact with the current victim
+before starting a swing. On seeds 1, 45 and 48, both configurations
+passed 56 checks each. In the permanent campaign fixture, automatic
+pursuit and attack-move both closed the gap to 25 pixels on seed 45.
+The change preserves hunting and the timing of prepared hits.
+
+## Orders behind an automatic attack
+
+We placed a Ranger two cells from a Buildman and filled all eight
+adjacent cells around the Buildman with neutral units. On seeds 45 and
+48 the Ranger acquired the worker, then ignored a move queued at mission
+tick 15. The test checks arrival at tick 85, before the script removes
+the target at tick 90. A private test with Shield of Peace and Ranger
+failed four of 26 checks, then passed all 26 after the first fix.
+
+Checking for a literal `Move` missed three cases. A Lua callback before
+the move stalled in both seeds. A queued attack-move waited until W181
+to start. An off-centre Buildman attacking a surrounded Powerman had an
+`AlignStart` step before the move and stayed at (30,50) through mission
+tick 165. Lua's direct `Move` skips that alignment. We reproduced the
+worker case by passing a queued order to the order handlers without
+simulating keyboard input.
+
+An independent automatic attack now yields to the next activity when
+it finds neither a free attack position nor another target it can fight.
+We keep the source of each attack so an explicit order or an attack
+inside attack-move can wait for an opening. The callback ran once and
+the Buildman reached (35,44) by tick 85. The queued attack-move took
+control at W34 and waited for the same target. The direct attack waited
+until W181 to start moving. These are port queue rules. We have no
+matched original recording of this scenario.
+
+### A free cell inside a closed ring
+
+We then placed a second worker inside a five-by-five ring of stationary
+neutral units. The eight cells next to this worker were free. The Ranger
+treated the worker as reachable but could not cross the ring. On the
+build at `9216cab` we counted 603 distinct walk activities under the same
+attack through W1220. The Ranger still had a queued move at mission tick
+600. Neither worker lost any health.
+
+For an independent automatic attack with a queued action, we now check
+the path to free attack cells for out-of-range fallback candidates.
+At this revision we skip that check for the primary target. We ignore moving units
+on the route and continue searching in distance and actor ID order
+if a stationary unit blocks the only entrance. This extra path search
+does not run for each idle scan or direct attack.
+
+In the closed case we counted eight walks before the order and none
+after it. The Ranger switched to the move at W32. Opening one cell in
+the ring preserved the first hit at mission tick 26 and the W1220 hash
+`581591984` on both builds. A private third case added another worker
+farther away with an open approach. On EN seeds 1, 45 and 48 the Ranger
+left the first two workers at 100 health each, reduced the third to 40
+by W170 and reached the queued destination by W320.
+
+## Campaign controls
+
+We compared seed 45 with and without the moving pursuit change in
+`d6f3a6e`. Without player orders, Primitive 01 and Elf 03 ended in defeat
+at W4964 and W4986 on both builds. Elf 10 and Demon 01 matched through
+the W6000 limit without an outcome.
+
+Primitive 09 ended in defeat at W4688 (hash `1774207192`) before the
+change and W4814 (hash `-215510112`) after it. The same six units died
+in the same order. Trigger 20 checked team 4's remaining strength.
+We have no original recording to establish the expected defeat tick.
+
+The historical `Elf09Melee` probe expects a specific engagement near
+W4170. Both builds reached W6000 with hash `-619452752` without that
+engagement. The [campaign selector](../formats/campaign.md) loads the
+Elf 12 map after the Elf 09 briefing. Its actors differ from the old
+fixture. We also tried the archived Elf 09 map with current content.
+Both changes of target there involved a living first target.
+
+The [isolated observer mode](../../tools/tests/Elf09Melee/README.md)
+reproduces the required sequence under one attack. By W11 the first victim
+was gone. At W18 the attack still referenced it. At W19 the Ranger selected a surrounded replacement
+and approached an accessible worker. The same approach continued at W20.
+At W100 only the accessible worker had taken damage. In a negative
+control we shifted both workers' IDs. Lua still reported success but
+the observer rejected the run. The historical mode still rejects the
+current map.
+
+## Saves, replays and interface checks
+
+We compared uninterrupted and resumed runs on seed 45. The first table
+covers intermediate builds before adding the two pursuit cases. Each
+row reports the request tick, the first resumed tick and the checksums
+per solo replay.
+
+| Map | Requested W | Resumed W | Final W | Checksums | Final hash |
+|---|---|---|---:|---:|---:|
+| campaign-triggers-test | 3236, 3239 | 3243, 3246 | 6866 | 2288/2288 | 244010694 |
+| demon-test | 581, 589, 600 | 588, 597, 606 | 920 | 306/306 | -507003541 |
+| combat-test | 30, 1630 | 36, 1638 | 1876 | 624/624 | 1338983924 |
+
+The second campaign save request falls between the second hide at W3238
+and the return at W3240. The first Demon load resumes before the mixed
+return at W590. Each comparison matched at every sampled tick.
+
+The development engine lacked five patches already listed in the
+v0.7.5-RU installers. On that engine, a passing test ending in defeat
+failed solo verification despite matching every checksum. We applied
+the two campaign menu patches and the three solo replay patches to a
+private engine copy and rebuilt it. The transport replay passed with
+21/21 orders and 20/20 checksums at W62. A copy with a false victory
+still failed. The transport save at W24 resumed at W30 with Deca aboard.
+
+On the patched engine with the pursuit fix, the campaign fixture passed
+129 checks on EN seeds 1, 45 and 48 and RU seed 45. Both languages
+finished seed 45 at W6866 with hash `-1826277661`. The W3239 save
+resumed at W3246 and matched all 6,866 observations. Solo replay verified
+2,289 orders and 2,289 checksums. The earlier Demon and Combat recordings
+also passed on this build with the hashes in the table.
+
+The full combat map performs 469 checks. Replay and late save catch-up
+omit 14 player-interface checks while keeping the simulated orders and
+their effects. The early load performs 456 checks, including the H hotkey
+after resuming. The private probe had to click Resume to close the menu.
+Unpausing the simulation alone left the menu consuming the key.
+
+We also tested a mouse press followed by Enter and a release over Continue.
+The release no longer skips the next briefing page. A drag within one page
+still works. The briefing hook passed the first mission of each faction
+in both interface languages. We corrected the HUD test's placement and
+message assertions at 800×600, 1280×720 and 1920×1080 in both languages.
+The HUD layout itself did not change.
+
+## Verification at `9216cab`
+
+We used the private development engine with all 26 development patches.
+The mod DLL SHA-256 was
+`19e53ca3df1390985ab9510b6d981c588eeaa26f02dc484d6317422a758cb33f`.
+All 30 test maps passed on EN seed 45. The YAML check covered 109 maps
+with zero errors or warnings. Both interface checks passed. The separate
+pursuit comparison passed 336 checks across both configurations.
+
+The expanded campaign fixture passed 133 checks on EN seeds 1 and 45
+and RU seed 45, and 132 on EN seed 48. The number of delayed returns
+varies by seed. Both languages finished seed 45 at W6866 with hash
+`-26070016`. The previous build reached the same final hash on this
+seed while failing the callback at tick 85. The intermediate assertion
+is necessary.
+
+We requested saves at W30 and W3239. The runs resumed at W36 and W3246
+respectively. Each matched all 6,866 observations. Each solo replay
+verified 2,289 of 2,289 orders and 2,289 of 2,289 checksums.
+
+## Verification at `702a764`
+
+The mod DLL SHA-256 was
+`798e2496c9b5ae40df0673d02637ddd8fe92b96dfe7eff25c2f0290a44f771a8`.
+All 201 C# source files matched the private build. All 30 test maps
+passed. The pursuit matrix passed 336 checks. The interface checks
+and the YAML check of 109 maps reported no issues.
+
+After adding checks for acquisition and arrival to the ring cases,
+the campaign fixture passed 138 checks on EN seeds 1 and 48 and 137
+on seed 45 in both languages. Both seed 45 runs finished at W6866
+with hash `1301469355`.
+
+We saved at W30 and W3239 and resumed at W36 and W3246. Both runs
+matched all 6,866 observations. Both solo replays verified 2,289 orders
+and 2,289 checksums each. All six runs passed 137 checks.
+
+On seed 45 we repeated two campaign controls. In Tyrano 01 (RU) we
+issued 16 move orders and won at mission tick 839 after 15 triggers.
+The run ended at W8293 with hash `-1300121165`. In Primitive 09 (EN)
+we issued no orders and lost at mission tick 2407 after 12 triggers.
+The result matched the pursuit build at W4814 with hash `-215510112`.
