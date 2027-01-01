@@ -386,6 +386,7 @@ end
 Resurrect = function()
     local angel = Actor.Create("elf-angelelf", true, { Owner = me, Location = CPos.New(16, 26) })
     local fallen = Actor.Create("elf-redelf", true, { Owner = enemy, Location = CPos.New(20, 27) })
+    fallen.Stance = "HoldFire"
     local beside = Actor.Create("primitive-soldier", true, { Owner = enemy, Location = CPos.New(21, 27) })
     local late = Actor.Create("elf-angelelf", true, { Owner = me, Location = CPos.New(16, 22) })
     local old = Actor.Create("primitive-soldier", true, { Owner = enemy, Location = CPos.New(20, 22) })
