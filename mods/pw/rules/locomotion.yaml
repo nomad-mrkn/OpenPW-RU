@@ -85,8 +85,14 @@ demon-insect:
 		East: 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0, 5,0
 		Southeast: 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3, 3,3
 
+# Equipped Soldiers have a 12-step stand cycle in .chr (0x13d4 = 12, sequence 0..11), not base Soldier's 24.
+primitive-soldier-fire-arrow:
+	PwGroundStride:
+		IdleFrames: 12
+
 primitive-soldier-venom-arrow:
 	PwGroundStride:
+		IdleFrames: 12
 		PursuitFrame: 2
 
 tyrano-rhamphos:

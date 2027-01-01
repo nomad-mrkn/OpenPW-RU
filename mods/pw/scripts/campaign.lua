@@ -136,33 +136,51 @@ local function UnitsAt(location)
 	end)
 end
 
-local function Command(actors, location)
-	local x, y = Centre(location)
+-- Signed division toward zero, as Pw.exe's idiv / cdq+sub+sar sequences round.
+local function TruncDiv(x)
+	return x >= 0 and math.floor(x) or math.ceil(x)
+end
+
+-- Location centre in integer original pixels (Pw.exe action 10/16 (x1 + x2) / 2).
+local function OrderCentre(location)
+	local r = Mission.Locations[location]
+	if not r then
+		return
+	end
+
+	return TruncDiv((r[1] + r[3]) / 2), TruncDiv((r[2] + r[4]) / 2)
+end
+
+-- Action 10 (0x4058f5 -> 0x406e80): parameter 0 selects order kind 4 (plain move), parameter 1 kind 5
+-- (attack-move); targets are the exact location centre pixels, without a two-cell close-enough slack.
+local function Command(actors, location, param)
+	local x, y = OrderCentre(location)
 	if not x then
 		return
 	end
 
 	for _, actor in ipairs(actors) do
-		if actor.HasProperty("AttackMove") then
-			actor.Stop()
-			actor.AttackMove(ToCell(x, y), 2)
+		if param == 0 then
+			if actor.HasProperty("Move") then
+				actor.Move(ToCell(x, y))
+			end
+		elseif actor.HasProperty("AttackMove") then
+			actor.AttackMove(ToCell(x, y))
 		elseif actor.HasProperty("Move") then
-			actor.Stop()
-			actor.Move(ToCell(x, y), 2)
+			actor.Move(ToCell(x, y))
 		end
 	end
 end
 
 local function Move(actors, location)
-	local x, y = Centre(location)
+	local x, y = OrderCentre(location)
 	if not x then
 		return
 	end
 
 	for _, actor in ipairs(actors) do
 		if actor.HasProperty("Move") then
-			actor.Stop()
-			actor.Move(ToCell(x, y), 2)
+			actor.Move(ToCell(x, y))
 		end
 	end
 end
@@ -354,7 +372,7 @@ local Actions = {
 			Warp(UnitsAt(a[4]), tx - fx, ty - fy)
 		end
 	end,
-	[10] = function(a) Command(Team(a[2], "scene"), a[3]) end,
+	[10] = function(a) Command(Team(a[2], "scene"), a[3], a[1]) end,
 	[13] = function(a, trigger)
 		Media.DisplayMessage(Message(trigger.Text), UserInterface.GetFluentMessage("pw-mission-objective-speaker"))
 	end,
@@ -364,13 +382,28 @@ local Actions = {
 			player.Cash = a[2]
 		end
 	end,
-	-- Move the team to the location and keep the trigger running until its centroid reaches the rectangle (the
-	-- original sets the repeat byte while the centroid is outside).
+	-- Move the team to the location and keep the trigger running until its centroid reaches the rectangle
+	-- (0x405b49: order kind 4 to non-zero slots, integer idiv centroid over team count; count <= 0 leaves repeat byte).
 	[16] = function(a, trigger, index)
-		local members = Team(a[1])
-		local x, y = TeamCentre(a[1])
+		local members = Team(a[1], "alive")
+		if #members == 0 then
+			return Moving[index] == true
+		end
+
 		local r = Mission.Locations[a[2]]
-		if #members == 0 or not x or not r or (r[1] <= x and x <= r[3] and r[2] <= y and y <= r[4]) then
+		if not r then
+			Moving[index] = nil
+			return false
+		end
+
+		local sx, sy = 0, 0
+		for _, actor in ipairs(members) do
+			local px, py = Pixel(actor)
+			sx = sx + TruncDiv(px)
+			sy = sy + TruncDiv(py)
+		end
+		local x, y = TruncDiv(sx / #members), TruncDiv(sy / #members)
+		if r[1] <= x and x <= r[3] and r[2] <= y and y <= r[4] then
 			Moving[index] = nil
 			return false
 		end

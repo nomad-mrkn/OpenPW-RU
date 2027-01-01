@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>MovementParityProbe</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(EngineBin)/OpenRA.Game.dll" Private="false" />
+    <Reference Include="$(EngineBin)/OpenRA.Mods.Common.dll" Private="false" />
+    <Reference Include="$(EngineBin)/OpenRA.Mods.Pw.dll" Private="false" />
+  </ItemGroup>
+</Project>

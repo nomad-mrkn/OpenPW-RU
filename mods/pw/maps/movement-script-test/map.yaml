@@ -1,0 +1,91 @@
+MapFormat: 12
+
+RequiresMod: pw
+
+Title: Test: Movement Script and Stride Parity
+
+Author: OpenPW
+
+Tileset: TEST
+
+MapSize: 88,88
+
+Bounds: 1,1,86,86
+
+Visibility: MissionSelector
+
+Categories: Test
+
+FluentMessages: map.ftl
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: Random
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: Random
+		Enemies: Primitive, Elf
+	PlayerReference@Primitive:
+		Name: Primitive
+		Playable: True
+		AllowBots: False
+		Required: True
+		LockFaction: True
+		Faction: primitive
+		Allies: Elf
+	PlayerReference@Elf:
+		Name: Elf
+		AllowBots: False
+		Faction: elf
+		LockFaction: True
+		Allies: Primitive
+
+Actors:
+	Spawn0: mpspawn
+		Owner: Neutral
+		Location: 30,2
+	KeepUnit: primitive-soldier
+		Owner: Primitive
+		Location: 4,4
+	A10P0: primitive-powerman
+		Owner: Primitive
+		Location: 40,80
+	A10P1: primitive-powerman
+		Owner: Primitive
+		Location: 50,80
+	C16A: primitive-soldier
+		Owner: Primitive
+		Location: 60,80
+	C16B: primitive-soldier
+		Owner: Primitive
+		Location: 61,80
+	C16C: primitive-soldier
+		Owner: Primitive
+		Location: 61,82
+	W16U: primitive-soldier
+		Owner: Primitive
+		Location: 10,82
+
+Rules: pw|rules/campaign.yaml
+	player:
+		-ConquestVictoryConditions:
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+	world:
+		PwBriefing:
+		-SpawnStartingUnits:
+		LuaScript:
+			Scripts: pw|scripts/campaign.lua, mission.lua, test.lua
+		MapOptions:
+			GameSpeed: test
+			GameSpeedDropdownLocked: true
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False

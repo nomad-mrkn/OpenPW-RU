@@ -126,6 +126,12 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Give the unit the Move order to a cell, as a right click does (Lua's Move skips the order).")]
 		public void MoveOrder(Actor unit, CPos cell) => Resolve(unit, new Order("Move", unit, Target.FromCell(unit.World, cell), false));
 
+		[Desc("Class name of the unit's current activity, or none.")]
+		public string CurrentActivityType(Actor unit) => unit.CurrentActivity?.GetType().Name ?? "none";
+
+		[Desc("Current animation frame of the unit's stride trait (IPwStride.Frame), or -1 when it has none.")]
+		public int StrideFrame(Actor unit) => unit.TraitsImplementing<IPwStride>().FirstOrDefault()?.Frame ?? -1;
+
 		[Desc("Give a Move order at a world position, retaining the click inside the cell.")]
 		public void MoveToPosition(Actor unit, WPos position) => Resolve(unit, new Order("Move", unit, Target.FromPos(position), false));
 
