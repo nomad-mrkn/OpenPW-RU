@@ -1,8 +1,8 @@
 # CHR 0x370: left, top, width and height in pixels relative to the unit position.
 # Foot units require both rectangle contact and weapon range to start a swing on
 # direct orders against mobile targets, including temporary interceptors.
-# Outside campaigns this also covers automatic targets, attack-move and
-# group replacements.
+# Stationary defenders check contact in campaigns and skirmishes.
+# Outside campaigns this also covers pursuit, attack-move and group replacements.
 ^FootReach:
 	Inherits: ^DinosaurReach
 	PwRectangleArmament:
