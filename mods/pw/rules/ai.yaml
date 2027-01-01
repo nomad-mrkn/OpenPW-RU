@@ -7,10 +7,10 @@
 #   raid the least defended one.
 # - PwAbilityBotModule: casters (the Chief's Fall out) strike the strongest enemy near them; the unlocking research
 #   comes first once the bot has a caster.
-# - PwDefenseBotModule: the nearest armed units answer any attack on the bot (wild creatures included), and hostile
+# - PwDefenseBotModule: nearby armed units defend workers and buildings against attacks, and hostile
 #   wild creatures near the base and its workers are attacked first. Its units also fight predators on their own
 #   (AutoTargetPriority@PREDATORS, rules/defaults.yaml).
-# - PwHuntingBotModule: army units near the base hunt (the Hunt toggle): wild creatures around them, then the meat.
+# - PwHuntingBotModule: assign new hunters by strength near the base (Ai_00.txt SET_HUNT).
 # - PwSpellBotModule: casters cast their spells (PwSpell) by what they do: blows, area blows, heals, shields,
 #   copies, raising the dead, a teleport home; unarmed casters (Unicorn, ManaSpread) follow the army.
 # - PwMergeBotModule: Tyrano units waiting at the base merge (TwinVelocis, Mutant, TwinRhamphos to see invisible
@@ -108,16 +108,16 @@ player:
 		RequiresCondition: enable-easy-ai
 	PwHuntingBotModule@easy:
 		RequiresCondition: enable-easy-ai
+		HuntPercent: 70
 	PwDetectorBotModule@easy:
 		RequiresCondition: enable-easy-ai
 		DetectorsAgainst: demon-mudman
 	PwSpellBotModule@easy:
-		# Elf casters wait before their first spell on meeting an enemy, and between spells.
+		# Casters wait before their first spell on meeting an enemy, and between spells.
 		CastDelay: 1000
 		EngageDelay: 250
 		RequiresCondition: enable-easy-ai
-		# The Elves' spells for now; the Demons' come later.
-		Spells: thunder-bolt, shield, mass-temper, teleport, jump-portal, drop-stone, cure, fake, meteor, resurrect
+		Spells: thunder-bolt, shield, mass-temper, teleport, jump-portal, drop-stone, cure, fake, meteor, resurrect, stone-curse, rise-death
 	PwMergeBotModule@easy:
 		RequiresCondition: enable-easy-ai
 		Into:
@@ -229,6 +229,7 @@ player:
 		RequiresCondition: enable-medium-ai
 	PwHuntingBotModule@medium:
 		RequiresCondition: enable-medium-ai
+		HuntPercent: 70
 	PwDetectorBotModule@medium:
 		RequiresCondition: enable-medium-ai
 		DetectorsAgainst: demon-mudman
@@ -237,8 +238,7 @@ player:
 		CastDelay: 500
 		EngageDelay: 150
 		RequiresCondition: enable-medium-ai
-		# The Elves' spells for now; the Demons' come later.
-		Spells: thunder-bolt, shield, mass-temper, teleport, jump-portal, drop-stone, cure, fake, meteor, resurrect
+		Spells: thunder-bolt, shield, mass-temper, teleport, jump-portal, drop-stone, cure, fake, meteor, resurrect, stone-curse, rise-death
 	PwMergeBotModule@medium:
 		RequiresCondition: enable-medium-ai
 		Into:

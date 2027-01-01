@@ -44,7 +44,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly Dictionary<string, Dictionary<string, int>> Train = [];
 
 		[Desc("By player: its script's settings, by command without SET_ (ATTACK_COUNTER, ATTACK_INTERVAL, ATTACK_WINABLE,",
-			"ATTACK_BACK, ATTACK_UNIT, ATTACK_UNIT_PS, ATTACK_MOVE, HUNT, NO_SUPPLY_BY_UNIT, NO_BUILDER_BERY, UNIT_BY_ENEMY; PASSIVE 1",
+			"ATTACK_BACK, ATTACK_UNIT, ATTACK_UNIT_PS, ATTACK_MOVE, HUNT, NO_SUPPLY_BY_UNIT, NO_BUILDER_BERY, UPGRADE_BERY, UNIT_BY_ENEMY; PASSIVE 1",
 			"for UNUSE_SCRIPT or UNUSED_SCRIPT, no AI at all; others are kept but not played). Settings left out take the",
 			"original's defaults.")]
 		public readonly Dictionary<string, Dictionary<string, int>> Settings = [];
@@ -118,7 +118,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwCampaignBotModule(init.Self, this); }
 	}
 
-	public class PwCampaignBotModule : ConditionalTrait<PwCampaignBotModuleInfo>, IBotTick, IPostWorldLoaded, IResolveOrder
+	public partial class PwCampaignBotModule : ConditionalTrait<PwCampaignBotModuleInfo>, IBotTick, IPostWorldLoaded, IResolveOrder
 	{
 		// The original's defaults (Pw.exe FUN_00419410). ATTACK_UNIT -1: every unit at home.
 		static readonly Dictionary<string, int> Defaults = new()
@@ -126,6 +126,7 @@ namespace OpenRA.Mods.Pw.Traits
 			{ "ATTACK_COUNTER", 0 }, { "ATTACK_INTERVAL", 0 }, { "ATTACK_WINABLE", 120 }, { "ATTACK_BACK", 120 },
 			{ "ATTACK_UNIT", -1 }, { "ATTACK_UNIT_PS", 100 }, { "ATTACK_MOVE", 70 }, { "HUNT", 20 },
 			{ "NO_SUPPLY_BY_UNIT", 125 }, { "NO_BUILDER_BERY", 0 }, { "UNIT_BY_ENEMY", 0 }, { "PASSIVE", 0 },
+			{ "UPGRADE_BERY", -1 },
 		};
 
 		// ATTACK_INTERVAL counts in steps of 22 original ticks; the original attacks when the quotient is above it.
@@ -141,6 +142,7 @@ namespace OpenRA.Mods.Pw.Traits
 		HashSet<Actor> kept;
 		TechTree techTree;
 		int attacks, lastInterval, turnOffset;
+		bool wantsGathering, wantsMorphosis;
 
 		// The attack gathering on its way (the original forms one at a time).
 		List<Actor> squad;
@@ -313,17 +315,28 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			var owned = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList();
-			attacking.RemoveWhere(a => a.IsDead || !a.IsInWorld);
-			squad?.RemoveAll(a => a.IsDead || !a.IsInWorld);
+			attacking.RemoveWhere(LostMember);
+			squad?.RemoveAll(LostMember);
+			if (squad is { Count: 0 })
+				squad = null;
 
 			var army = owned.Where(a => IsCampaignArmy(a.Info) && !kept.Contains(a)).ToList();
-			var home = army.Where(a => !attacking.Contains(a) && (squad == null || !squad.Contains(a))).ToList();
+			var home = army.Where(a => !attacking.Contains(a) && (squad == null || !squad.Contains(a)) && !Defending(a)).ToList();
 
-			var enemy = EnemyPlayer(owned);
+			var center = PwBotUtils.BaseCenter(owned) ?? home.FirstOrDefault()?.Location;
+			var target = center.HasValue ? TargetActor(center.Value) : null;
+			var enemy = target?.Owner;
 			var wanted = Wanted(enemy);
 			AddWorkers(owned, wanted);
-			Train(bot, owned, wanted);
-			Build(bot, owned, wanted);
+			var cash = PwBotUtils.Cash(player);
+			var reserved = new HashSet<Actor>();
+			if (Research(bot, owned, wanted, reserved, ref cash))
+			{
+				if (player.Faction.InternalName == "tyrano" && wanted.TryGetValue("tyrano-mutant", out var mutants))
+					wantsMorphosis |= mutants > owned.Count(a => a.Info.Name == "tyrano-mutant");
+				Train(bot, owned, wanted, reserved, cash);
+				Build(bot, owned, wanted, cash);
+			}
 			// PostWorldLoaded already dispatched the initial hunting party.
 			var party = first ? null : SelectHunters(home);
 
@@ -334,8 +347,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 			if (squad != null)
 				Gather(bot);
-			else if (home.Count > 0 && ShouldAttack(owned, army, enemy))
-				Launch(bot, owned, home);
+			else if (home.Count > 0 && ShouldAttack(owned, army, enemy) && target != null)
+				Launch(bot, center.Value, world.Map.CellContaining(target.CenterPosition), home);
 
 			// A new recruit can join the attack on the same turn. Launch cannot see pending hunt orders.
 			if (party is { Count: > 0 })
@@ -345,6 +358,8 @@ namespace OpenRA.Mods.Pw.Traits
 				if (party.Count != 0)
 					SendHunters(bot.QueueOrder, party, owned);
 			}
+
+			RespondToAlarms(bot, home, party);
 		}
 
 		// Workers: NO_BUILDER_BERY percent of the bushes near the base (at most MaxWorkers), as wanted units.
@@ -367,9 +382,72 @@ namespace OpenRA.Mods.Pw.Traits
 		static IEnumerable<ActorInfo> Trainable(List<Actor> owned) =>
 			owned.SelectMany(a => a.TraitsImplementing<ProductionQueue>()).Where(q => q.Enabled).SelectMany(q => q.BuildableItems());
 
+		// FUN_00422540 scans persistent targets before production. A shortfall blocks this turn's production.
+		bool Research(IBot bot, List<Actor> owned, Dictionary<string, int> wanted, HashSet<Actor> reserved, ref int cash)
+		{
+			var (worker, upgrade) = player.Faction.InternalName switch
+			{
+				"primitive" => ("primitive-buildman", "primitive-upgrade-gathering-amount-1"),
+				"elf" => ("elf-wizard", "elf-upgrade-gathering-amount-1"),
+				"tyrano" => ("tyrano-dinos", "tyrano-upgrade-gathering-amount-1"),
+				"demon" => ("demon-insect", "demon-upgrade-gathering-amount-skill-1"),
+				_ => (null, null)
+			};
+
+			if (worker == null)
+				return true;
+
+			var threshold = Setting("UPGRADE_BERY");
+			if (threshold == -1)
+				threshold = wanted.GetValueOrDefault(worker);
+
+			wantsGathering |= (uint)threshold <= owned.Count(a => a.Info.Name == worker);
+			var canProduce = !wantsGathering || TryResearch(bot, owned, wanted, upgrade, reserved, ref cash);
+			// Type 43 sets target 24 during production (0x41eddc), visible on the next scan.
+			if (wantsMorphosis)
+				canProduce &= TryResearch(bot, owned, wanted, "tyrano-upgrade-mutant-morphosis-1", reserved, ref cash);
+
+			return canProduce;
+		}
+
+		bool TryResearch(IBot bot, List<Actor> owned, Dictionary<string, int> wanted, string upgrade, HashSet<Actor> reserved, ref int cash)
+		{
+			if (player.PlayerActor.TraitOrDefault<PwUpgrades>() is not { } upgrades || upgrades.IsResearched(upgrade)
+				|| !world.Map.Rules.Actors.TryGetValue(upgrade, out var info)
+				|| info.TraitInfoOrDefault<BuildableInfo>()?.Prerequisites.Contains("~disabled") != false)
+				return true;
+
+			var queues = owned.Where(PwBotUtils.IsComplete).SelectMany(a => a.TraitsImplementing<ProductionQueue>())
+				.Where(q => q.Enabled).ToList();
+			if (queues.Any(q => q.AllQueued().Any(i => i.Item == upgrade)))
+				return true;
+
+			var producers = queues.Where(q => q.BuildableItems().Any(i => i.Name == upgrade)).ToList();
+			if (producers.Count == 0)
+			{
+				// Needed follows the upgrade's producer and prerequisite chain.
+				wanted[upgrade] = 1;
+				return true;
+			}
+
+			var cost = PwBotUtils.Cost(info);
+			if (cash < cost)
+				return false;
+
+			var producer = producers.FirstOrDefault(q => !q.AllQueued().Any());
+			if (producer != null)
+			{
+				bot.QueueOrder(Order.StartProduction(producer.Actor, upgrade, 1));
+				reserved.Add(producer.Actor);
+				cash -= cost;
+			}
+
+			return true;
+		}
+
 		// One unit per check from an idle queue, the type furthest below its wanted count first (counting every unit
 		// the player has of it, as the original).
-		void Train(IBot bot, List<Actor> owned, Dictionary<string, int> wanted)
+		void Train(IBot bot, List<Actor> owned, Dictionary<string, int> wanted, HashSet<Actor> reserved, int cash)
 		{
 			var queues = owned.SelectMany(a => a.TraitsImplementing<ProductionQueue>().Where(q => q.Enabled && PwBotUtils.IsComplete(a)))
 				.ToList();
@@ -381,10 +459,10 @@ namespace OpenRA.Mods.Pw.Traits
 				foreach (var queue in queues)
 				{
 					var item = queue.BuildableItems().FirstOrDefault(i => i.Name == type);
-					if (item == null || queue.AllQueued().Any() || !PwPopulation.HasRoomFor(player, item))
+					if (item == null || reserved.Contains(queue.Actor) || queue.AllQueued().Any() || !PwPopulation.HasRoomFor(player, item))
 						continue;
 
-					if (PwBotUtils.Cash(player) >= PwBotUtils.Cost(item))
+					if (cash >= PwBotUtils.Cost(item))
 						bot.QueueOrder(Order.StartProduction(queue.Actor, type, 1));
 
 					return;
@@ -394,7 +472,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// One building at a time: a site left unfinished first, then a house when the population needs one, then the
 		// building that trains a wanted unit it can't train (or that building's missing prerequisite).
-		void Build(IBot bot, List<Actor> owned, Dictionary<string, int> wanted)
+		void Build(IBot bot, List<Actor> owned, Dictionary<string, int> wanted, int cash)
 		{
 			var workers = owned.Where(a => a.Info.HasTraitInfo<BuilderInfo>() && !IsConstructing(a)).ToList();
 			if (workers.Count == 0)
@@ -416,7 +494,7 @@ namespace OpenRA.Mods.Pw.Traits
 			foreach (var type in Needed(owned, wanted, buildable))
 			{
 				var info = world.Map.Rules.Actors[type];
-				if (PwBotUtils.Cash(player) < PwBotUtils.Cost(info))
+				if (cash < PwBotUtils.Cost(info))
 					return;
 
 				var center = PwBotUtils.BaseCenter(owned) ?? workers[0].Location;
@@ -538,12 +616,14 @@ namespace OpenRA.Mods.Pw.Traits
 			return true;
 		}
 
+		bool LostMember(Actor a) => a.IsDead || !a.IsInWorld || a.Owner != player;
+
 		// FUN_00421d60 and FUN_00421f30 compare the strength of team 5 to teams 3 and 4
 		// when assigning each new member. Keep existing assignments across AI turns.
 		List<Actor> SelectHunters(IEnumerable<Actor> home)
 		{
 			var threshold = Setting("HUNT");
-			assigned.RemoveWhere(a => a.IsDead || !a.IsInWorld || a.Owner != player);
+			assigned.RemoveWhere(LostMember);
 			var party = new List<Actor>();
 			var recruits = new List<Actor>();
 			var huntingStrength = 0;
@@ -665,7 +745,7 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		// HP, attack and armour, as the original sums them (FUN_0041c7e0: actor words +0x18, +0x1c and +0x20).
-		static int Strength(Actor a)
+		internal static int Strength(Actor a)
 		{
 			var hp = a.TraitOrDefault<IHealth>()?.HP ?? 0;
 			var attack = a.TraitsImplementing<Armament>()
@@ -676,35 +756,19 @@ namespace OpenRA.Mods.Pw.Traits
 			return hp + attack + armour + bonuses;
 		}
 
-		// The enemy whose nearest building (or unit) is nearest the base.
-		Player EnemyPlayer(List<Actor> owned)
-		{
-			var center = PwBotUtils.BaseCenter(owned);
-			if (center == null)
-				return null;
-
-			return world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
-					&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>())
-				.MinByOrDefault(a => (a.Location - center.Value).LengthSquared)?.Owner;
-		}
-
 		// An attack: the larger of ATTACK_UNIT units and ATTACK_UNIT_PS percent of those at home, sent to gather
 		// ATTACK_MOVE percent of the way to the enemy.
-		void Launch(IBot bot, List<Actor> owned, List<Actor> home)
+		void Launch(IBot bot, CPos center, CPos target, List<Actor> home)
 		{
-			var center = PwBotUtils.BaseCenter(owned) ?? home[0].Location;
-			var target = Target(center);
-			if (target == null)
-				return;
-
 			var units = Setting("ATTACK_UNIT");
 			var share = home.Count * Setting("ATTACK_UNIT_PS") / 100;
 			var size = units < 0 ? home.Count : System.Math.Max(units, share);
 			if (size <= 0)
 				return;
 
-			squad = home.OrderBy(a => (a.Location - center).LengthSquared).Take(size).ToList();
-			targetCell = target.Value;
+			// FUN_00421b00 scans the active list. Owned preserves World.Actors order.
+			squad = home.Take(size).ToList();
+			targetCell = target;
 			gatherAt = GatheringPoint(center, targetCell, Math.Clamp(Setting("ATTACK_MOVE"), 0, 100));
 
 			gatherUntil = world.WorldTick + Info.GatherTicks;
@@ -741,8 +805,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var start = Reachable(walker, mobile, center) ?? walker.Location;
 			var path = world.WorldActor.Trait<PathFinder>().FindPathToTargetCell(walker, [start], goal, BlockedByActor.Immovable);
-			var steps = path.Count - 1;
-			return steps < 0 ? walker.Location : path[steps - steps * percent / 100];
+			// Only terrain walkability (MAP1 bit 29) counts toward clearance. Buildings still block the route.
+			return PwGatheringPoint.Find(path, percent, cell => world.Map.Contains(cell)
+				&& mobile.CanEnterCell(cell, null, BlockedByActor.None)) ?? goal;
 		}
 
 		// FUN_004211e0 checks idle members against the radius of the whole squad.
@@ -760,14 +825,15 @@ namespace OpenRA.Mods.Pw.Traits
 			squad = null;
 		}
 
-		// The cell at the middle of the enemy building (or else unit) nearest a cell, wild creatures left out.
-		CPos? Target(CPos from)
+		// Plan counters and launch the wave against the same enemy. Prefer buildings to units.
+		Actor TargetActor(CPos from)
 		{
 			var enemies = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
 				&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>());
-			return enemies.OrderBy(a => PwBotUtils.IsBuilding(a.Info) ? 0 : 1).ThenBy(a => (a.Location - from).LengthSquared)
-				.Select(a => (CPos?)world.Map.CellContaining(a.CenterPosition)).FirstOrDefault();
+			return enemies.MinByOrDefault(a => (!PwBotUtils.IsBuilding(a.Info), (a.Location - from).LengthSquared));
 		}
+
+		CPos? Target(CPos from) => TargetActor(from) is Actor target ? world.Map.CellContaining(target.CenterPosition) : null;
 
 		// The cell nearest the given one that a ground unit can stand on and reach. A move ordered onto a cell it can
 		// never reach (a building's own cell, water, a cliff) searches the whole map for a path, again and again, and

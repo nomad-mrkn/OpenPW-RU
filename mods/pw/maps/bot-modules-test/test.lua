@@ -55,6 +55,29 @@ do
         killedBy = nil
         Trigger.OnKilled(raptor, function(self, killer) killedBy = killer and killer.Owner end)
 
+        local target = Player.GetPlayer("BotDefenceTarget")
+        local guard = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(25, 36) })
+        local fighter = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(28, 36) })
+        local worker = Actor.Create("primitive-buildman", true, { Owner = raider, Location = At(28, 37) })
+        local attacker = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(21, 36) })
+        -- Within 14 cells of the attacker, outside the same radius around the worker.
+        local reserve = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(8, 36) })
+        Later(1, function()
+            guard.Stance = "HoldFire"
+            reserve.Stance = "HoldFire"
+            fighter.Stance = "HoldFire"
+            attacker.Stance = "HoldFire"
+            PwTest.Damage(fighter, 10, attacker)
+        end)
+        Later(21, function()
+            Check(guard.Location == At(25, 36), "damage to a fighter leaves the guard in place")
+            PwTest.Damage(worker, 10, attacker)
+        end)
+        Later(41, function()
+            Check(guard.Location.X < At(25, 36).X, "damage to a worker sends the guard toward the attacker")
+            Check(reserve.Location.X > At(8, 36).X, "the response radius centers on the attacker")
+        end)
+
         WaitFor("the bot's units kill the Velociraptor by its base", 2000, function() return raptor.IsDead end, function(ok)
             if not ok then return end
             Check(killedBy == raider, "the bot killed it")
@@ -74,8 +97,8 @@ do
     local WorldLoaded, farGrazer, grazer, knights, raider
     -- The AI hunts (PwHuntingBotModule). Raider, an Easy AI, has two idle Knights near its Sanctuary; a Galimimus (a
     -- plant-eater: only hunting goes after it) grazes nearby, another far out.
-    -- 1. The bot turns hunting on for the Knights by its base.
-    -- 2. They kill the Galimimus near the base and take its meat.
+    -- 1. The first Knight hunts. The second stays home under SET_HUNT 70.
+    -- 2. The hunter kills the Galimimus near the base and takes its meat.
     -- 3. The one far out is left alone.
     WorldLoaded = function()
         raider = Player.GetPlayer("BotHuntingRaider")
@@ -84,10 +107,11 @@ do
         grazer = Map.NamedActor("BotHuntingGrazer")
         farGrazer = Map.NamedActor("BotHuntingFarGrazer")
 
-        WaitFor("the bot turns hunting on for its Knights", 200, function()
-            return PwTest.Hunting(knights[1]) and PwTest.Hunting(knights[2])
+        Later(200, function()
+            Check(PwTest.Hunting(knights[1]) and not PwTest.Hunting(knights[2]),
+                "only the first Knight hunts after repeated assignment scans")
         end)
-        WaitFor("they kill the Galimimus by the base", 1500, function() return grazer.IsDead end, function(ok)
+        WaitFor("the hunter kills the Galimimus by the base", 1500, function() return grazer.IsDead end, function(ok)
             if not ok then return end
             WaitFor("a Knight takes its meat", 800, function()
                 return PwTest.CarriedMeat(knights[1]) + PwTest.CarriedMeat(knights[2]) > 0
@@ -200,6 +224,36 @@ do
         PwTest.GiveLevels(blue, 6)
         white.Health = white.MaxHealth / 4
         local hurt = white.Health
+        local opponent = Player.GetPlayer("BotSpellTarget")
+        local function Duel(kind, y)
+            local caster = Actor.Create(kind, true, { Owner = raider, Location = At(25, y) })
+            local victim = Actor.Create("demon-devil", true, { Owner = opponent, Location = At(28, y) })
+            Later(1, function()
+                victim.Stance = "HoldFire"
+                caster.Stance = "HoldFire"
+                victim.Health = victim.MaxHealth - 1
+            end)
+            Later(300, function()
+                caster.Attack(victim)
+            end)
+            return caster
+        end
+        local kelpa = Duel("demon-kelpa", 4)
+        local devil = Duel("demon-devil", 17)
+        local wounded = Duel("demon-devil", 29)
+        PwTest.GiveLevels(kelpa, 1)
+        wounded.Health = wounded.MaxHealth - 80
+        WaitFor("the Kelpa spends HP on Stone curse", 900, function()
+            return kelpa.Health == kelpa.MaxHealth - PwTest.Rule("demon-kelpa", "PwSpell@STONE-CURSE", "Cost")
+        end)
+        WaitFor("the full-health Devil summons zombies against a wounded enemy", 900, function()
+            return devil.Health == devil.MaxHealth - PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
+                and #raider.GetActorsByType("demon-risezombie1") + #raider.GetActorsByType("demon-risezombie2") > 0
+        end)
+        Later(380, function()
+            Check(wounded.Health >= wounded.MaxHealth - 80 and wounded.Health < wounded.MaxHealth,
+                "a wounded Devil saves its HP (" .. wounded.Health .. ")")
+        end)
         Later(1, function()
             for _, e in ipairs(enemies) do e.Stance = "HoldFire" end
             white.Stance = "HoldFire"

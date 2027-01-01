@@ -61,7 +61,7 @@ Players:
 		Bot: campaign
 		Faction: elf
 		LockFaction: True
-		Enemies: Fort, Creeps
+		Enemies: Fort, Scout, Creeps
 	PlayerReference@Fort:
 		Name: Fort
 		Faction: primitive
@@ -162,6 +162,11 @@ Players:
 		Faction: primitive
 		LockFaction: True
 		Enemies: FlightBot, FlightHunter
+	PlayerReference@Scout:
+		Name: Scout
+		Faction: primitive
+		LockFaction: True
+		Enemies: Sieger, Creeps
 
 Actors:
 	Spawn0: mpspawn
@@ -222,6 +227,9 @@ Actors:
 	FortMudman: demon-mudman
 		Owner: Fort
 		Location: 78,66
+	ScoutUnit: primitive-powerman
+		Owner: Scout
+		Location: 40,80
 	FortTower0: primitive-stonetower
 		Owner: Fort
 		Location: 72,56
@@ -281,6 +289,12 @@ Actors:
 	TyranoTrainHouse: tyrano-nest
 		Owner: TyranoTrain
 		Location: 34,20
+	TyranoResearch: tyrano-upgradenest
+		Owner: TyranoTrain
+		Location: 40,20
+	TyranoSky: tyrano-skynisdos
+		Owner: TyranoTrain
+		Location: 47,20
 	PassiveTyranoEggNest: tyrano-eggnest
 		Owner: PassiveTyrano
 		Location: 22,30
@@ -301,16 +315,16 @@ Actors:
 		Location: 38,34
 	IntervalBotSkeleton: demon-skeleton
 		Owner: IntervalBot
-		Location: 45,36
+		Location: 45,41
 	GroupBotHeaven: elf-heaven
 		Owner: GroupBot
 		Location: 5,45
 	GroupBotManaSpread: elf-manaspread
 		Owner: GroupBot
-		Location: 13,47
+		Location: 18,47
 	GroupBotWarlock: demon-warlock
 		Owner: GroupBot
-		Location: 14,47
+		Location: 19,47
 	GroupBotRedElf2: elf-redelf
 		Owner: GroupBot
 		Location: 15,47
@@ -462,6 +476,7 @@ Rules: pw|rules/campaign-ai.yaml
 				TyranoTrain:
 					tyrano-masos: 2
 					tyrano-velocis: 2
+					tyrano-mutant: 1
 				PassiveTyrano:
 					tyrano-masos: 2
 				# Counter wants nothing of its own: what it trains is the counters of Target's 4 Powermen.
@@ -478,6 +493,7 @@ Rules: pw|rules/campaign-ai.yaml
 					ATTACK_MOVE: 50
 					HUNT: 0
 				Raider:
+					UPGRADE_BERY: 2
 					ATTACK_COUNTER: 3
 					ATTACK_WINABLE: 0
 					ATTACK_BACK: 0
@@ -492,6 +508,7 @@ Rules: pw|rules/campaign-ai.yaml
 					HUNT: 0
 				# UNIT_BY_ENEMY 50 (SET_UNIT_BY_ENEMY), and no other way to attack.
 				Counter:
+					UPGRADE_BERY: 3
 					UNIT_BY_ENEMY: 50
 					ATTACK_WINABLE: 0
 					ATTACK_BACK: 0

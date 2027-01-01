@@ -61,6 +61,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// The unit each escort was last told to guard.
 		readonly Dictionary<Actor, Actor> guarding = [];
+		Player opponent;
 		int ticks;
 
 		public PwDetectorBotModule(Actor self, PwDetectorBotModuleInfo info)
@@ -77,16 +78,28 @@ namespace OpenRA.Mods.Pw.Traits
 		public static bool Holds(Player player, Actor actor) =>
 			player.PlayerActor.TraitsImplementing<PwDetectorBotModule>().Any(m => !m.IsTraitDisabled && m.roles.ContainsKey(actor));
 
-		// Match the campaign's choice of a single opponent and its positive-count gate.
+		// Pw.exe 0x41ca80: main buildings, other buildings, then units, plus pixel distance (0x459510).
+		static int OpponentScore(Actor actor, WPos origin)
+		{
+			var bias = PwBotUtils.IsDropOff(actor.Info) ? 0 : PwBotUtils.IsBuilding(actor.Info) ? 100000 : 200000;
+			return bias + PwHunter.OriginalDistance(actor.CenterPosition - origin);
+		}
+
 		internal int Wanted(CPos center)
 		{
-			var enemy = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
-					&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>())
-				.MinByOrDefault(a => (a.Location - center).LengthSquared)?.Owner;
-			if (enemy == null)
+			// 0x41cdf8 keeps the opponent while it still has a target.
+			var enemies = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
+				&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>());
+			if (opponent == null || !enemies.Any(a => a.Owner == opponent))
+			{
+				var origin = world.Map.CenterOfCell(center);
+				opponent = enemies.MinByOrDefault(a => OpponentScore(a, origin))?.Owner;
+			}
+
+			if (opponent == null)
 				return 0;
 
-			var count = PwBotUtils.Owned(world, enemy).Count(a => a.IsInWorld && Info.DetectorsAgainst.Contains(a.Info.Name));
+			var count = PwBotUtils.Owned(world, opponent).Count(a => a.IsInWorld && Info.DetectorsAgainst.Contains(a.Info.Name));
 			return count > 0 ? count / 4 + 1 : 0;
 		}
 
@@ -212,10 +225,16 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
-			// The parts of a merged detector that the bot has (and is training) fewer of than the missing ones need.
-			var parts = world.Map.Rules.Actors.Values.Where(IsDetector).Select(i => i.TraitInfoOrDefault<PwMergedInfo>())
-				.Where(m => m != null && m.From.Length > 0 && m.From.All(f => buildable.Any(b => b.Item.Name == f)))
-				.SelectMany(m => m.From.GroupBy(f => f).Select(g => (Type: g.Key, Needed: g.Count() * missing)));
+			// Only train parts for merges the active modules can still order under the map's limits.
+			var mergers = player.PlayerActor.TraitsImplementing<PwMergeBotModule>().Where(m => !m.IsTraitDisabled).ToList();
+			var parts = world.Map.Rules.Actors.Values.Where(IsDetector)
+				.Select(i => (Recipe: i.TraitInfoOrDefault<PwMergedInfo>(), Type: i.Name))
+				.Where(r => r.Recipe != null && r.Recipe.From.All(f => buildable.Any(b => b.Item.Name == f)))
+				.Select(r => (r.Recipe, Remaining: mergers.Select(m => m.Maximum(r.Type)).DefaultIfEmpty().Max()
+					- PwBotUtils.Owned(world, player).Count(a => a.Info.Name == r.Type)))
+				.Where(r => r.Remaining > 0)
+				.SelectMany(r => r.Recipe.From.GroupBy(f => f)
+					.Select(g => (Type: g.Key, Needed: g.Count() * System.Math.Min(missing, r.Remaining))));
 			foreach (var (type, needed) in parts)
 			{
 				var have = PwBotUtils.Owned(world, player).Count(a => a.Info.Name == type) + queued.Count(i => i == type);

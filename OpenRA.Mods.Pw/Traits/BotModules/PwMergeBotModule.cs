@@ -55,6 +55,9 @@ namespace OpenRA.Mods.Pw.Traits
 			player = self.Owner;
 		}
 
+		internal int Maximum(string into) =>
+			!Info.Into.TryGetValue(into, out var limit) ? 0 : limit > 0 ? limit : int.MaxValue;
+
 		void IBotTick.BotTick(IBot bot)
 		{
 			if (++ticks % Info.ScanInterval != 0)
@@ -76,7 +79,7 @@ namespace OpenRA.Mods.Pw.Traits
 				&& (!air.Contains(a) || !a.TraitsImplementing<AttackBase>().Any(t => t.IsAiming))
 				&& (a.CenterPosition - main.CenterPosition).HorizontalLength <= baseRadius).ToList();
 
-			foreach (var (into, limit) in Info.Into)
+			foreach (var into in Info.Into.Keys)
 			{
 				var recipe = world.Map.Rules.Actors[into].TraitInfo<PwMergedInfo>();
 				var candidates = free.Where(a => a.Info.TraitInfo<PwMergeInfo>().Into == into).ToList();
@@ -92,7 +95,7 @@ namespace OpenRA.Mods.Pw.Traits
 					continue;
 				}
 
-				var maximum = limit > 0 ? limit : int.MaxValue;
+				var maximum = Maximum(into);
 				if (PwDetectorBotModule.IsDetector(world.Map.Rules.Actors[into])
 					&& PwBotUtils.BaseCenter(owned) is CPos center
 					&& player.PlayerActor.TraitsImplementing<PwDetectorBotModule>().FirstOrDefault(m => !m.IsTraitDisabled) is { } detectors)

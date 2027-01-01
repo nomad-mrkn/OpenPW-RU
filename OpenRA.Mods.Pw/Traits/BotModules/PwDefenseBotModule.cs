@@ -19,12 +19,12 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
 	[Desc("AI defence against anything that attacks it, wild creatures included (the stock squad manager is set to leave",
-		"them alone so its attacks go for the other players): when one of the bot's buildings or units is hurt by an",
-		"enemy, the armed units nearest the victim attack the attacker. Hostile wild creatures (with an AttackBase) that",
+		"them alone so its attacks go for the other players): when an enemy damages a building or worker,",
+		"nearby armed units attack the aggressor. Hostile wild creatures (with an AttackBase) that",
 		"come near the base or its workers are attacked before they strike.")]
 	public class PwDefenseBotModuleInfo : ConditionalTraitInfo
 	{
-		[Desc("Armed units within this many cells of the victim answer an attack.")]
+		[Desc("Armed units within this many cells of the attacker answer an attack.")]
 		public readonly int DefenseRadius = 14;
 
 		[Desc("Most units sent at one attacker.")]
@@ -65,7 +65,8 @@ namespace OpenRA.Mods.Pw.Traits
 				|| player.RelationshipWith(attacker.Owner) != PlayerRelationship.Enemy)
 				return;
 
-			Answer(bot, attacker, self.CenterPosition);
+			if (PwBotUtils.IsWorker(self.Info) || PwBotUtils.IsBuilding(self.Info))
+				Answer(bot, attacker);
 		}
 
 		void IBotTick.BotTick(IBot bot)
@@ -89,15 +90,16 @@ namespace OpenRA.Mods.Pw.Traits
 					&& !world.FogObscures(a) && kept.Any(k => (a.CenterPosition - k).Length <= clear));
 
 			foreach (var hostile in hostiles)
-				Answer(bot, hostile, hostile.CenterPosition);
+				Answer(bot, hostile);
 		}
 
 		// The armed units nearest the trouble attack the attacker (at most MaxDefenders, once per ResponseInterval).
-		void Answer(IBot bot, Actor attacker, WPos where)
+		void Answer(IBot bot, Actor attacker)
 		{
 			if (answered.TryGetValue(attacker, out var last) && ticks - last < Info.ResponseInterval)
 				return;
 
+			var where = attacker.CenterPosition;
 			var radius = WDist.FromCells(Info.DefenseRadius).Length;
 			var defenders = PwBotUtils.Owned(world, player)
 				.Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info) && (a.CenterPosition - where).Length <= radius

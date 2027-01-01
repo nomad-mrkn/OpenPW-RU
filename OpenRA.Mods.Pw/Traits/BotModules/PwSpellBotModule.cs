@@ -20,9 +20,9 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
-	[Desc("AI spells (PwSpell): every caster of the bot casts its spells when they are ready, with the order the spell",
-		"button issues. What a spell is for comes from what it does, not its name: a blow on an enemy unit, the one it",
-		"kills or the dearest; an area blow (or a portal) where most enemies stand; healing on the most hurt ally; a",
+	[Desc("AI casters use the same orders as the spell buttons. Demon casters check their current attack.",
+		"Other casters aim direct damage at a unit they can kill or the most expensive enemy,",
+		"area damage or a portal at the largest group of enemies, healing at the most hurt ally, a",
 		"shield on an ally under fire, or over a group of them; a copy of the dearest unit near a fight; raising the",
 		"dead where most fell; a teleport home for a caster about to die. Spells locked behind research get it",
 		"researched. Unarmed casters follow the bot's main group of units.")]
@@ -177,6 +177,24 @@ namespace OpenRA.Mods.Pw.Traits
 		Target Choose(Actor self, PwSpellInfo spell)
 		{
 			var reach = spell.Range + WDist.FromCells(Info.ExtraRange);
+			// Pw.exe 0x45796d checks these two spells during an attack.
+			if (spell.Name is "stone-curse" or "rise-death")
+			{
+				var enemy = self.CurrentActivity?.ActivitiesImplementing<IMeleeEngagement>().FirstOrDefault()?.Engaged;
+				if (enemy == null || enemy.IsDead || !enemy.IsInWorld || !Enemy(enemy) || !enemy.CanBeViewedByPlayer(player)
+					|| Harmless(enemy) || !self.TraitsImplementing<AttackBase>().Any(a => a.IsAiming))
+					return Target.Invalid;
+
+				// The Kelpa curses its current opponent (0x479d0f).
+				if (spell.Name == "stone-curse")
+					return self.TraitsImplementing<PwSpell>().First(s => s.Info == spell).CanTarget(self, enemy)
+						? Target.FromActor(enemy) : Target.Invalid;
+
+				// The Devil needs full HP regardless of its opponent's health (0x479e9b).
+				var health = self.Trait<IHealth>();
+				return health.HP >= health.MaxHP ? Target.FromActor(self) : Target.Invalid;
+			}
+
 			if (spell.Teleport)
 				return Flee(self);
 

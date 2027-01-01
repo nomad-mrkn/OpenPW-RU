@@ -63,10 +63,12 @@ do
         end)
         Later(2350, function()
             Check(eyes() == 1, "Medium Demon bot trains a DeathEye detector for three enemy MudMen")
+            -- A nearer base appears after the bot has selected an opponent.
+            Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("DemonEasyTarget"), Location = CPos.New(30, 46) })
             mudman(43)
         end)
         Later(3300, function()
-            Check(eyes() == 2, "Medium Demon bot trains a second DeathEye for four enemy MudMen")
+            Check(eyes() == 2, "Medium Demon bot keeps its selected base owner and trains a second DeathEye for four MudMen")
         end)
         Later(2000, function()
             Check(#raider.GetActorsByType("demon-volcano") == 0,
@@ -83,7 +85,7 @@ do
     Sections[#Sections + 1] = function()
         local raider = Player.GetPlayer("BotTyranoMedium")
         local target = Player.GetPlayer("TyranoMediumTarget")
-        for x = 80, 83 do
+        for x = 78, 85 do
             Actor.Create("demon-mudman", true, { Owner = target, Location = CPos.New(x, 54) })
         end
         raider.Cash = 3000
@@ -92,11 +94,25 @@ do
         end)
         Later(2000, function()
             Check(#raider.GetActorsByType("tyrano-twinrhamphos") == 1,
-                "Medium Tyrano bot respects the map limit of one TwinRhamphos despite demand for two")
+                "Medium Tyrano bot respects the map limit of one TwinRhamphos despite demand for three")
+            Check(#raider.GetActorsByType("tyrano-rhamphos") == 2,
+                "Medium Tyrano bot trains no extra Rhamphos for detectors beyond the map limit")
             Check(#raider.GetActorsByType("tyrano-ascomoid") == 0,
                 "Medium Tyrano bot builds no Ascomoid tower (Ai_00.txt SET_DEFENSE_TOWER 0)")
         end)
     end
+end
+
+Sections[#Sections + 1] = function()
+    local knight = Map.NamedActor("LateKnight")
+    -- Let two hunting scans pass with no prey before introducing the first grazer.
+    Later(110, function()
+        BaseCheck(not PwTest.Hunting(knight), "AiParity: the Knight waits for prey")
+        Actor.Create("wild-galimimus", true, { Owner = Player.GetPlayer("Creeps"), Location = CPos.New(25, 114) })
+        BaseWaitFor("AiParity: the same Knight hunts when prey appears after the first scans", 150, function()
+            return PwTest.Hunting(knight)
+        end)
+    end)
 end
 
 WorldLoaded = function()

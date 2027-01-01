@@ -70,6 +70,7 @@ WorldLoaded = function()
     end)
 
     local sieger = Player.GetPlayer("Sieger")
+    -- Scout has a closer unit, but Fort owns the closest building.
     sieger.Cash = 20000
     WaitFor("Sieger trains a Pixie, its detector, against Fort's invisible MudMan", 9000, function()
         return Count(sieger, "elf-pixie") >= 1
@@ -114,9 +115,28 @@ WorldLoaded = function()
     local popBot = Player.GetPlayer("PopBot")
     local popCounterBot = Player.GetPlayer("PopCounterBot")
     local popWinBot = Player.GetPlayer("PopWinBot")
-    primTrain.Cash = 5000
+    primTrain.Cash = 799
     tyranoTrain.Cash = 5000
     passiveTyrano.Cash = 5000
+    Later(10, function()
+        Check(PwTest.QueueLength(Map.NamedActor("PrimTrainPowerhouse")) == 0 and
+            PwTest.QueueLength(Map.NamedActor("PrimTrainSoldierHouse")) == 0 and primTrain.Cash == 799,
+            "a one-berry research shortfall blocks ordinary production")
+        primTrain.Cash = 5000
+        Check(PwTest.QueueLength(Map.NamedActor("TyranoResearch")) == 0, "Mutant research waits for the next production pass")
+    end)
+    WaitFor("Tyrano researches Mutant Morphosis after the requested Mutant", 4500, function()
+        return PwTest.Researched(tyranoTrain, "tyrano-upgrade-mutant-morphosis-1")
+    end)
+    WaitFor("Raider researches gathering at exactly two workers", 3000, function()
+        return PwTest.Researched(raider, "demon-upgrade-gathering-amount-skill-1")
+    end)
+    WaitFor("PrimTrain uses the default worker target of zero", 3000, function()
+        return PwTest.Researched(primTrain, "primitive-upgrade-gathering-amount-1")
+    end, function()
+        Check(not PwTest.Researched(counter, "elf-upgrade-gathering-amount-1"), "two Wizards stay below Counter's threshold of three")
+        Check(not PwTest.Researched(passiveTyrano, "tyrano-upgrade-gathering-amount-1"), "passive players skip research")
+    end)
     for _, bot in ipairs({ defaultBot, intervalBot, groupBot, primNo, primYes, popBot, popCounterBot, popWinBot }) do
         bot.Cash = 0
     end
@@ -178,6 +198,8 @@ WorldLoaded = function()
         Check(skeleton.IsIdle, "the skeleton reached the gathering point before the next AI turn")
         local gather = skeleton.Location
         Check(gather.Y > 24, "ATTACK_MOVE follows the detour around the buildings")
+        -- At 50% of this 30-step route, score steps 6 to 15. The midpoint alone is (54,27).
+        Check(gather == CPos.New(47, 34), "ATTACK_MOVE chooses the first widest clearing in the ten-step window")
         skeleton.Teleport(gather + CVec.New(0, 8))
         Later(48, function()
             Check(skeleton.Location.Y < gather.Y + 5, "a lone idle unit eight cells from the gathering point advances")
@@ -185,17 +207,25 @@ WorldLoaded = function()
     end)
 
     Later(400, function()
-        local recruit = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 36) })
+        local recruit = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 41) })
         Later(48, function()
             Check(not recruit.IsIdle and not PwTest.Hunting(recruit),
                 "a recruit launched on its first turn at tick 416 leaves hunting off")
+            recruit.Owner = passiveTyrano
+            Later(72, function()
+                local replacement = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 41) })
+                Later(48, function()
+                    Check(not replacement.IsIdle and not PwTest.Hunting(replacement),
+                        "after losing its entire squad, IntervalBot attacks with the replacement at tick 544")
+                end)
+            end)
         end)
     end)
 
     local groupStarts = Snapshot(groupBot, { "elf-redelf", "elf-manaspread", "demon-warlock" })
     local squadCasters = Snapshot(groupBot, { "elf-manaspread", "demon-warlock" })
     Later(48, function()
-        Check(Moved(squadCasters, 1) == 2, "ManaSpread and Warlock both count toward the five-unit threshold and join the attack")
+        Check(Moved(squadCasters, 1) == 2, "GroupBot takes the first two actors, ManaSpread and Warlock, ahead of closer Red Elves")
     end)
     WaitFor("GroupBot attacks with ATTACK_UNIT 2", 1500, function()
         return Moved(groupStarts, 2) >= 2
@@ -232,6 +262,30 @@ WorldLoaded = function()
         return Moved(popCounterStarts, 2) > 0 and Moved(popWinStarts, 2) > 0
     end, function()
         Check(Moved(popStarts, 2) == 0, "PopBot with every attack setting off stays home above the population threshold")
+    end)
+
+    -- PopBot has no attack triggers. Keep an enemy beside a friendly damage source
+    -- so a spurious alarm would still find a threat on the next AI turn.
+    Later(1700, function()
+        local den = Map.NamedActor("PopBotDen")
+        local guard = Map.NamedActor("PopBotDevil1")
+        local start = guard.Location
+        local worker = Actor.Create("demon-insect", true, { Owner = popBot, Location = CPos.New(78, 73) })
+        local enemy = Actor.Create("primitive-powerman", true, { Owner = Player.GetPlayer("NewTarget"), Location = CPos.New(79, 73) })
+        for i = 0, 4 do Map.NamedActor("PopBotDevil" .. i).Stance = "HoldFire" end
+        Later(1, function()
+            enemy.Stance = "HoldFire"
+            PwTest.Damage(den, 1, worker)
+            PwTest.Damage(guard, 1, enemy)
+        end)
+        Later(150, function()
+            Check(guard.Location == start, "friendly damage and attacks on fighters do not raise a campaign alarm")
+            PwTest.Damage(den, 1, enemy)
+        end)
+        Later(330, function()
+            Check(guard.Location.Y < start.Y, "an enemy hitting a campaign building draws a home defender to the attacker")
+            Check(PwTest.Hunting(Map.NamedActor("PopBotDevil2")), "a campaign alarm leaves the hunter on duty")
+        end)
     end)
 
     local flyer = Map.NamedActor("FlightDragon")

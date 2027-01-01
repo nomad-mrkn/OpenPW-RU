@@ -4,10 +4,14 @@
 Run from the worktree root: python tools/tests/AiSkirmishParity/test_ai_skirmish_parity.py
 Reads the sibling OPW-47i/47k artifacts under C:/Users/user/orca/workspaces/OpenPW-RU
 (or OPW47I_ROOT / OPW47K_WORKTREE overrides) and the OpenPW rules/sources.
+Use --raw-only with OPW47K_ORIGINALS_RU pointing to trc-ru to check the
+original script and local rules without the historical export databases.
 """
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
 import os
 import re
@@ -74,7 +78,7 @@ def parse_raw_ai00(path):
     return raw, prog
 
 
-def main():
+def check_exports(raw, raw_prog):
     # 1. OPW-47i AI DB + raw Ai_00 original.
     ai = json.loads((OPW47I / "db/ai.json").read_text(encoding="utf-8"))
     sources = json.loads((OPW47I / "db/sources.json").read_text(encoding="utf-8"))
@@ -84,12 +88,15 @@ def main():
     check(len(campaign) == 384, "384 campaign programs expected")
     races = Counter(e["file"][0] for e in campaign)
     check(races == {"P": 96, "E": 96, "T": 96, "D": 96}, f"campaign races {races}")
-    raw, raw_prog = parse_raw_ai00(ORIG_RU / "Jw2_14/Ai_00.txt")
     source_entry = sources["trc-ru/Jw2_14"]["entries"][0]
     check(source_entry["file"] == "Ai_00.txt", "Jw2_14 entry is Ai_00.txt")
-    check(source_entry["sha256"] == __import__("hashlib").sha256(raw).hexdigest(), "Ai_00 raw sha matches 47i sources")
+    check(source_entry["sha256"] == hashlib.sha256(raw).hexdigest(), "Ai_00 raw sha matches 47i sources")
     ai00 = next(e for e in ai if e["file"] == "Ai_00.txt")["program"]
     check(ai00 == raw_prog, "47i Ai_00 program equals raw CP949 original parse")
+    check_tables()
+
+
+def check_script(raw_prog):
     check(len(raw_prog) == 28, "28 Ai_00 instruction entries expected")
     ops = {x["op"] for x in raw_prog}
     check(len(ops) == 20, f"20 distinct Ai_00 opcodes expected, got {len(ops)}")
@@ -112,6 +119,8 @@ def main():
     check(last_args("SET_DEFENSE_POS") == [15], "Ai_00 DEFENSE_POS 15")
     check(last_args("SET_NEW_BASE_BERY") == [10], "Ai_00 NEW_BASE_BERY 10")
 
+
+def check_tables():
     # 2. OPW-47n dependency receipt.
     n_receipt = json.loads((SIBLINGS / "opencode-opw47n-maz-2100/.runtime/OPW-47n/receipt.json").read_text(encoding="utf-8"))
     check(n_receipt["verify_marker"] == "OPW47N_RECEIPT_VERIFY PASS", "47n receipt marker")
@@ -129,6 +138,18 @@ def main():
     check(upgrades[26]["english"] == "Upgrade Ground Dino Mutation Armor", "Tyrano armor upgrade")
     check(spells[0]["english"] == "Fall out" and spells[0]["manaCost"] == 80 and spells[0]["research"] == 1 and spells[0]["minLevel"] == 0,
           "47i Fall out spell record matches PwFallOut source data")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--raw-only", action="store_true", help="skip the OPW-47i and OPW-47n export checks")
+    args = parser.parse_args()
+    raw, raw_prog = parse_raw_ai00(ORIG_RU / "Jw2_14/Ai_00.txt")
+    check(hashlib.sha256(raw).hexdigest() == "a4719fbb08c43cac0be936b62786a1d6c0df3d3edcd27ebd9815000e02c33caa",
+          "unexpected RU Ai_00 script")
+    check_script(raw_prog)
+    if not args.raw_only:
+        check_exports(raw, raw_prog)
 
     # 4. Candidate ai.yaml fixed values.
     ai_yaml = (ROOT / "mods/pw/rules/ai.yaml").read_text(encoding="utf-8")
@@ -149,6 +170,8 @@ def main():
         for tower in ("primitive-stonetower", "tyrano-ascomoid", "demon-volcano", "elf-bubble"):
             check(yval(limits, tower) == "0", f"{lvl} tower limit {tower}=0")
         unit = mod(lvl, "PwUnitBuilderBotModule")
+        check(yval(mod(lvl, "PwHuntingBotModule"), "HuntPercent") == "70", f"{lvl} SET_HUNT 70")
+        check(yval(mod(lvl, "PwDetectorBotModule"), "DetectorsAgainst") == "demon-mudman", f"{lvl} type 50")
         check(yval(unit, "BuilderBerryPercent") == "250", f"{lvl} BuilderBerryPercent 250")
         sq = mod(lvl, "SquadManagerBotModule")
         check(yval(sq, "SquadSize") == "8", f"{lvl} SquadSize 8")
@@ -210,10 +233,14 @@ def main():
     for m in ("bot-modules-test", "bot-medium-test", "ai-parity-test"):
         check((ROOT / f"mods/pw/maps/{m}/map.yaml").exists() and (ROOT / f"mods/pw/maps/{m}/test.lua").exists(), f"map fixture {m}")
 
-    print("AI SKIRMISH STATIC PARITY PASS")
-    print("checks: 47i-ai-inventory=385 skirmish=1 campaign=384; raw Ai_00=28 entries / 20 opcodes")
+    if args.raw_only:
+        print("AI SKIRMISH RAW SCRIPT AND RULES PASS (47i/47n exports skipped)")
+    else:
+        print("AI SKIRMISH STATIC PARITY PASS")
+        print("checks: 47i-ai-inventory=385 skirmish=1 campaign=384")
+    print("raw Ai_00=28 entries / 20 opcodes")
     print("fixed: DEFENSE_TOWER=0, NO_BUILDER_BERY=250 formula, NO_SUPPLY_BY_UNIT=130 formula, ATTACK_COUNTER=8")
-    print("blocked: NEW_BASE_BERY formula, tier quotas, UNIT_BY_ENEMY/winable, DEFENSE_POS, HUNT 70%, Demon AI spells")
+    print("open: NEW_BASE_BERY formula, tier quotas, UNIT_BY_ENEMY/winable, DEFENSE_POS, hunter roster, Demon AI spells")
 
 
 if __name__ == "__main__":
