@@ -90,7 +90,6 @@ KingDemonFire:
 	Report: weapon-kingdemon-fire-0.wav
 	Warhead@2Eff: CreateEffect
 		ValidTargets: Ground
-		ImpactSounds: weapon-kingdemon-fire-1.wav
 
 # Darkbat: a sound wave at ground or air.
 NoiseWave:
@@ -110,7 +109,6 @@ NoiseWave:
 		ValidTargets: Ground, Air
 		Image: weapon-noise-wave
 		Explosions: impact
-		ImpactSounds: weapon-noise-wave-1.wav
 
 # Devil: the apocalypse strikes its target at once, ground or air.
 Apocalypse:
