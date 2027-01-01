@@ -507,6 +507,25 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Whether a condition has paused the aircraft's movement.")]
 		public bool FlightPaused(Actor actor) => actor.Trait<Aircraft>().IsTraitPaused;
 
+		[Desc("Whether the actor has a Primitive Wars bullet in flight.")]
+		public bool BulletInFlight(Actor actor) =>
+			Context.World.Effects.OfType<Projectiles.PwBullet>().Any(b => b.Shooter == actor);
+
+		[Desc("Current cast table index at the original attack position, or -1 when absent.")]
+		public int CastFrameAt(string image, WPos origin) =>
+			Context.World.Effects.OfType<Effects.PwSpriteEffect>().Select(e => e.CastFrameAt(image, origin)).DefaultIfEmpty(-1).Max();
+
+		[Desc("Whether a sprite effect with this image and sequence exists in the world.")]
+		public bool HasSpriteEffect(string image, string sequence)
+		{
+			const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Instance;
+			var type = typeof(Common.Effects.SpriteEffect);
+			var animation = type.GetField("anim", Flags);
+			var name = type.GetField("sequence", Flags);
+			return Context.World.Effects.OfType<Common.Effects.SpriteEffect>().Any(e =>
+				((Graphics.Animation)animation.GetValue(e)).Name == image && (string)name.GetValue(e) == sequence);
+		}
+
 		[Desc("Turn a unit to stone for some ticks, as Stone curse does (its petrified condition).")]
 		public void Petrify(Actor unit, int ticks)
 		{
@@ -634,6 +653,9 @@ namespace OpenRA.Mods.Pw.Tests
 				_ => null,
 			};
 		}
+
+		[Desc("Zero-based Bubble sequence frame, or -1 when the overlay is hidden.")]
+		public int BubbleFrame(Actor actor) => actor.Trait<WithPwBubble>().Frame;
 
 		[Desc("Whether the actor shows the coloured tint of a condition (petrified, stunned): the condition is on.")]
 		public bool Tinted(Actor actor, string condition) =>

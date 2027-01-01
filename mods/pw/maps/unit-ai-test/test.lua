@@ -526,9 +526,18 @@ Case("plant-and-alien", function(done)
 									local airTarget = Spawn("unit-ai-air-target", testOwner, 41, 60)
 									Later(20, function()
 										local alien3 = Spawn("wild-alien3", creeps, 40, 60)
+										local launched
 										WaitFor("wild Alien3 hits an air target (JW2_12 record 42 target mask 31)", 350, function()
+											if not launched and PwTest.BulletInFlight(alien3) then
+												launched = DateTime.GameTime
+											end
 											return airTarget.IsDead or airTarget.Health < airTarget.MaxHealth
 										end, function(ok4)
+											Check(launched and DateTime.GameTime - launched == PwTime.Ticks(1),
+												"Alien3 hits on the first flight update, world ticks from launch: " ..
+													tostring(launched and DateTime.GameTime - launched))
+											Check(PwTest.HasSpriteEffect("weapon-alien", "impact"),
+												"Alien3 starts the Alien impact sequence when it deals damage")
 											Cleanup({ alien3, airTarget })
 											Later(2, done)
 										end)
@@ -565,6 +574,40 @@ Case("melee-across-water", function(done)
 			done()
 		end)
 	end)
+end)
+
+-- 12. JW2_12 +0x220. The first update precedes drawing, so the cast starts at index one.
+Case("weapon-casts", function(done)
+	local function Cast(kind, image, length, y)
+		local attacker = Spawn(kind, testOwner, 20, y)
+		local target = Spawn("unit-ai-target", foeOwner, 21, y)
+		attacker.Stance, target.Stance = "HoldFire", "HoldFire"
+		Later(1, function()
+			PwTest.OrderOn(attacker, "Attack", target)
+			WaitFor(kind .. " starts its cast before launch", 40, function()
+				return PwTest.CastFrameAt(image, attacker.CenterPosition) >= 0
+			end, function(ok)
+				if not ok then Cleanup({ attacker, target }) return end
+				local origin, start = attacker.CenterPosition, DateTime.GameTime
+				Check(PwTest.CastFrameAt(image, origin) == 1 and not PwTest.BulletInFlight(attacker),
+					kind .. " first shows cast index one while preparing")
+				Cleanup({ attacker, target })
+				WaitFor(kind .. " finishes its cast after removal", length + 2, function()
+					return PwTest.CastFrameAt(image, origin) < 0
+				end, function()
+					Check(DateTime.GameTime - start == PwTime.Ticks(length - 1),
+						kind .. " cast stays at the attack position for the remaining frames")
+				end)
+			end)
+		end)
+	end
+
+	Cast("elf-wizard", "weapon-wizard-firebolt", 10, 10)
+	Cast("elf-redelf", "weapon-redbolt", 10, 20)
+	Cast("elf-whiteelf", "weapon-whitebolt", 11, 30)
+	Cast("elf-angelelf", "weapon-angelring", 9, 40)
+	Cast("demon-kelpa", "weapon-celberos-fire", 15, 50)
+	Later(60, done)
 end)
 
 WorldLoaded = function()

@@ -90,6 +90,11 @@ weapon-phantom-fire:
 weapon-wizard-firebolt:
 	Defaults:
 		Filename: effects/weapon-wizard-firebolt.png
+	cast:
+		Length: 10
+		Frames: 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
+		Tick: 80
+		BlendMode: Screen
 	flight:
 		Facings: -8
 		Length: 1
@@ -106,6 +111,11 @@ weapon-wizard-firebolt:
 weapon-redbolt:
 	Defaults:
 		Filename: effects/weapon-redbolt.png
+	cast:
+		Length: 10
+		Frames: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+		Tick: 80
+		BlendMode: Screen
 	flight:
 		Start: 10
 		Length: 10
@@ -121,6 +131,11 @@ weapon-redbolt:
 weapon-whitebolt:
 	Defaults:
 		Filename: effects/weapon-whitebolt.png
+	cast:
+		Length: 11
+		Frames: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+		Tick: 80
+		BlendMode: Screen
 	flight:
 		Start: 11
 		Length: 10
@@ -178,6 +193,11 @@ weapon-phonixfire:
 weapon-angelring:
 	Defaults:
 		Filename: effects/weapon-angelring.png
+	cast:
+		Length: 9
+		Frames: 0, 1, 2, 3, 4, 5, 6, 7, 8
+		Tick: 80
+		BlendMode: Screen
 	flight:
 		Facings: -8
 		Length: 3
@@ -296,9 +316,9 @@ weapon-red-eye:
 weapon-celberos-fire:
 	Defaults:
 		Filename: effects/weapon-celberos-fire.png
-	impact:
+	cast:
 		Length: 15
-		Scale: 0.5
+		Frames: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 		Tick: 80
 		BlendMode: Screen
 

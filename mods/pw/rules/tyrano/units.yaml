@@ -177,6 +177,8 @@ tyrano-velocis:
 
 tyrano-twinvelocis:
 	Inherits: ^Dinosaur
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^HeavyMovement
@@ -222,6 +224,8 @@ tyrano-twinvelocis:
 
 tyrano-dilophos:
 	Inherits: ^Dinosaur
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^FootMovement
@@ -283,6 +287,8 @@ tyrano-dilophos:
 
 tyrano-trices:
 	Inherits: ^Dinosaur
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@move: ^HeavyMovement
@@ -342,6 +348,8 @@ tyrano-trices:
 
 tyrano-eggthrower:
 	Inherits: ^Dinosaur
+	WithPwBubble:
+		Size: 2
 	# .chr 0x1c8 = 0: cannot heal or eat meat.
 	-PwMeatEater:
 	Inherits@move: ^HeavyMovement
@@ -388,6 +396,8 @@ tyrano-eggthrower:
 # Its bite reaches flyers too (the weapon's target mask), so it picks them as targets like a ranged unit.
 tyrano-tyranos:
 	Inherits: ^Dinosaur
+	WithPwBubble:
+		Size: 2
 	PwRegenerates:
 	Inherits@reach: ^DinosaurReach
 	Inherits@move: ^HeavyMovement
@@ -515,6 +525,8 @@ tyrano-rhamphos:
 # ^Invisible), seeing invisible units over its sight. It doesn't gain levels (.chr 0x1f4).
 tyrano-twinrhamphos:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 100
 	PwRegenerates:
@@ -562,6 +574,8 @@ tyrano-twinrhamphos:
 
 tyrano-pteras:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@race: ^Tyrano
@@ -621,6 +635,8 @@ tyrano-pteras:
 # The Dsunguri carries 12 (.chr 0x188 on a transport), landed to load. It doesn't gain levels.
 tyrano-dsunguri:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 100
 	PwRegenerates:
@@ -673,6 +689,8 @@ tyrano-dsunguri:
 # Made of a Dilophos, a Pteras and a Trices, once Mutant Morphosis is researched; "as powerful as Tyranos".
 tyrano-mutant:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	PwRegenerates:
 	Inherits@race: ^Tyrano

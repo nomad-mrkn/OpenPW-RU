@@ -4,6 +4,8 @@
 
 wild-tyranosaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	Inherits@attack: ^WildPredator
 	-PwLiving:
 	# Its attack voice 1 in 3, as the original (.chr 0x2420); every other unit 1 in 2.
@@ -35,6 +37,8 @@ wild-tyranosaurus:
 
 wild-triceratops:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 75
 	Inherits@reach: ^DinosaurReach
@@ -64,6 +68,8 @@ wild-triceratops:
 
 wild-ceratosaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 75
 	Inherits@attack: ^WildPredator
@@ -90,6 +96,8 @@ wild-ceratosaurus:
 
 wild-pachycephalosaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 75
 	Inherits@attack: ^WildPredator
@@ -116,6 +124,8 @@ wild-pachycephalosaurus:
 
 wild-dilophosaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 75
 	Inherits@attack: ^WildPredator
@@ -171,6 +181,8 @@ wild-velociraptor:
 
 wild-brachiosaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 100
 	# Back 8014 ticks after it dies (about 9 min 29 s), as the original:
@@ -197,6 +209,8 @@ wild-brachiosaurus:
 
 wild-stegosaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 1
 	-PwLiving:
 	# Back 6094 ticks after it dies (about 7 min 13 s), as the original:
 	# fall 14 + body 320 (.chr 0x13d0) + wait 5760 (.chr 0x18c).
@@ -222,6 +236,8 @@ wild-stegosaurus:
 
 wild-parasaurolophus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 100
 	# Back 5134 ticks after it dies (about 6 min 5 s), as the original:
@@ -248,6 +264,8 @@ wild-parasaurolophus:
 
 wild-saltasaurus:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 100
 	# Back 4174 ticks after it dies (about 4 min 56 s), as the original:
@@ -352,6 +370,8 @@ wild-psittacosaurus:
 
 wild-pteranodon:
 	Inherits: ^WildFlyer
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 100
 	# Back 2886 ticks after it dies (about 3 min 25 s), as the original:
@@ -396,6 +416,8 @@ wild-rhamphorhynchus:
 
 wild-plesiosaurs:
 	Inherits: ^WildSwimmer
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 100
 	# Back 2245 ticks after it dies (about 2 min 39 s), as the original:
@@ -450,6 +472,8 @@ wild-peleneustes:
 
 wild-picatyrano:
 	Inherits: ^Wild
+	WithPwBubble:
+		Size: 2
 	Inherits@reach: ^DinosaurReach
 	Inherits@attack: ^WildPredator
 	-PwLiving:
@@ -547,6 +571,8 @@ wild-alien2:
 
 wild-alien3:
 	Inherits: ^WildFlyer
+	WithPwBubble:
+		Size: 2
 	Inherits@attack: ^WildAirPredator
 	-PwLiving:
 	PwHuntPrey:

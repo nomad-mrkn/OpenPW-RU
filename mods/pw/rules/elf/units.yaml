@@ -65,6 +65,8 @@ elf-wizard:
 		# Strikes on step 9 of its attack animation (.chr 0x247c).
 		FireDelay: 18
 		Weapon: WizardFirebolt
+	WithPwWeaponCast:
+		Image: weapon-wizard-firebolt
 	BerryGatherer:
 		WorkSoundStep: 5
 		FliesBerries: true
@@ -108,6 +110,8 @@ elf-wizard:
 # Thunder bolt from level 1.
 elf-redelf:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
@@ -151,6 +155,8 @@ elf-redelf:
 		# Strikes on step 7 of its attack animation (.chr 0x247c).
 		FireDelay: 14
 		Weapon: RedBolt
+	WithPwWeaponCast:
+		Image: weapon-redbolt
 	PwMana:
 		Max: 100
 	# Record 1: lightning on one enemy unit, 80 damage (on frame 4: 4 ticks, one frame per tick), 40 mana.
@@ -170,6 +176,8 @@ elf-redelf:
 # Shield from level 1, Mass temper from level 3.
 elf-whiteelf:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
@@ -214,6 +222,8 @@ elf-whiteelf:
 		# Strikes on step 10 of its attack animation (.chr 0x247c).
 		FireDelay: 20
 		Weapon: WhiteBolt
+	WithPwWeaponCast:
+		Image: weapon-whitebolt
 	PwMana:
 		Max: 100
 	# Record 2: a friendly unit's shield soaks up 480 damage (its 0x1e8; the shield pool of Pw.exe 0x478db8); 60 mana.
@@ -335,6 +345,8 @@ elf-ranger:
 # Drop stone from level 1.
 elf-blueelf:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Elf
@@ -405,6 +417,8 @@ elf-blueelf:
 # The Unicorn heals (Cure) and, once researched, makes illusions (Fake). It doesn't fight and doesn't gain levels.
 elf-unicorn:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 75
 	PwSelectionDecorations:
@@ -532,6 +546,8 @@ elf-pixie:
 # it; its art floats, so it has the hoverers' body.
 elf-manaspread:
 	Inherits: ^LivingHoverer
+	WithPwBubble:
+		Size: 2
 	PwLiving:
 		CurePriority: 75
 	Inherits@race: ^Elf
@@ -595,6 +611,8 @@ elf-manaspread:
 # The ElfRing carries 8 (.chr 0x188 on a transport), landed to load. A magic ring, not living; no levels.
 elf-elfring:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	Inherits@race: ^Elf
 	-PwLiving:
 	UsesPopulation:
@@ -643,6 +661,8 @@ elf-elfring:
 # Fire at flyers only.
 elf-phoenix:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
 	PwHunter:
@@ -688,6 +708,8 @@ elf-phoenix:
 # Fire on the ground below.
 elf-dragon:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 2
 	Inherits@race: ^Elf
 	Inherits@attack: ^AirAttack
 	PwHunter:
@@ -740,6 +762,8 @@ elf-dragon:
 # Resurrect from the start.
 elf-angelelf:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	# .chr 0x1c8 = 1, 0x1cc = 0: heals 1 HP every 32 ticks as well as eating carried meat.
 	PwRegenerates:
@@ -785,6 +809,8 @@ elf-angelelf:
 		# Strikes on step 8 of its attack animation (.chr 0x247c).
 		FireDelay: 16
 		Weapon: AngelRing
+	WithPwWeaponCast:
+		Image: weapon-angelring
 	PwMana:
 		Max: 100
 	# Record 10 (target 4, a fallen unit): the one body clicked (PwBody, while it lies) comes back, the AngelElf's own

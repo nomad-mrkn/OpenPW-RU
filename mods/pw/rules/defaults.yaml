@@ -116,7 +116,7 @@
 	Targetable@BUBBLED:
 		TargetTypes: Bubbled
 		RequiresCondition: bubbled
-	WithIdleOverlay@BUBBLED:
+	WithPwBubble:
 		Image: weapon-bubble
 		Sequence: impact
 		RequiresCondition: bubbled

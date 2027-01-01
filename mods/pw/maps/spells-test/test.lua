@@ -175,7 +175,11 @@ local function SpellTables()
             ({ PETRIFIED = "petrified", STUNNED = "stunned", BUBBLED = "bubbled", ILLUSION = "illusion" })[t],
             "Status")
     end
-    CheckStr("primitive-powerman", "WithIdleOverlay@BUBBLED", "Image", "weapon-bubble", "Bubble")
+    CheckStr("primitive-powerman", "WithPwBubble", "Image", "weapon-bubble", "Bubble")
+    CheckSeq("weapon-bubble", "impact", 36)
+    CheckRule("primitive-buildman", "WithPwBubble", "Size", 0, "small bubble")
+    CheckRule("primitive-soldier-fire-arrow", "WithPwBubble", "Size", 1, "medium bubble")
+    CheckRule("wild-alien3", "WithPwBubble", "Size", 2, "large bubble")
     CheckStr("primitive-powerman", "WithIdleOverlay@FALLOUT", "Image", "spell-fall-out", "Fall out")
     CheckStr("elf-wizard", "WithIdleOverlay@MAGIC", "Image", "spell-berry-fly", "Berry fly")
     CheckStr("elf-wizard", "WithIdleOverlay@BUILDING", "Image", "spell-elf-build", "Elf build")
@@ -876,6 +880,18 @@ local function PauseAndPoisonTest()
 
         PwTest.ApplyCondition(u3, "bubbled", 60)
         Check(PwTest.HasCondition(u3, "bubbled") and not u3.IsMobile, "bubbled pauses movement")
+        Check(PwTest.BubbleFrame(u3) == 12, "Powerman starts in the second bubble group")
+        Later(8, function() Check(PwTest.BubbleFrame(u3) == 20, "last looping bubble frame") end)
+        Later(9, function() Check(PwTest.BubbleFrame(u3) == 12, "bubble loops after nine frames") end)
+        Later(37, function() Check(PwTest.BubbleFrame(u3) == 22, "bubble plays past loop on release") end)
+        Later(39, function() Check(PwTest.BubbleFrame(u3) == -1, "bubble disappears after frame twelve") end)
+
+        -- ExternalCondition expires on the first tick after its duration, here exactly on the wrap.
+        PwTest.ApplyCondition(u4, "bubbled", PwTime.Ticks(9) - 1)
+        Later(10, function()
+            Check(not PwTest.HasCondition(u4, "bubbled") and PwTest.BubbleFrame(u4) == 22,
+                "releasing on the ninth frame continues into the tail instead of wrapping")
+        end)
 
         PwTest.ApplyCondition(u4, "illusion", 60)
         Check(PwTest.HasCondition(u4, "illusion"), "illusion condition is granted")
@@ -959,6 +975,7 @@ local function PauseAndPoisonTest()
             if not ok then return end
             local start = DateTime.GameTime
             Check(trapped.Health == trapped.MaxHealth, "Bubble leaves HP intact")
+            Check(PwTest.BubbleFrame(trapped) == 12, "BubbleShot starts on the Powerman's first frame")
             Check(string.find(PwTest.TargetTypes(trapped), "Bubbled") ~= nil,
                 "a bubbled unit carries the Bubbled target type")
             local armor = PwTest.Rule("primitive-powerman", "PwArmor", "Value")

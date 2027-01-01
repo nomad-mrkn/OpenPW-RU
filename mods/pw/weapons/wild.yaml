@@ -68,8 +68,7 @@ PicatyranoBite:
 		ValidTargets: Ground, Air
 		ImpactSounds: weapon-tyranos-hit-1.wav
 
-# The aliens' shot (JW2_12 Alien.wpn): mode 0 (fixed endpoint); its record gives no projectile speed (0), so it
-# flies as fast as the arrows.
+# JW2_12 Alien.wpn, mode 0. Alien1 and Alien2 retain the previous arrow-speed approximation.
 ^AlienShot:
 	Inherits: ^Arrow
 	Projectile: PwBullet
@@ -96,15 +95,15 @@ Alien2Shot:
 	Warhead@1Dam: SubtractArmorDamage
 		Damage: 70
 
-# CHR 85 range 32 px, target mask 31 (docs/game/wild.md: Alien (melee)).
+# CHR 85 uses weapon 42 against both ground and air. See docs/re/OPW-60-alien.md.
 Alien3Hit:
-	Inherits: ^Melee
-	# JW2_12 record 42 target mask 31 hits ground, buildings, hover and air.
-	ValidTargets: Ground, Air
+	Inherits: ^AlienShot
 	Range: 1c0
 	ReloadDelay: 100
+	Projectile: PwBullet
+		PixelSteps: true
+		CompleteOnFirstUpdate: true
 	Warhead@1Dam: SubtractArmorDamage
-		ValidTargets: Ground, Air
 		Damage: 50
 
 # The plants use the Ascomoid's shot (JW2_12 Ascomoid.wpn, 20 two-pixel steps per original tick).

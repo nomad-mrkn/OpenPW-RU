@@ -66,6 +66,8 @@ demon-insect:
 
 demon-skeleton:
 	Inherits: ^Fiend
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
@@ -118,6 +120,8 @@ demon-skeleton:
 # Invisible (.chr 0x1f8 bit 0x2, ^Invisible).
 demon-mudman:
 	Inherits: ^Fiend
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
@@ -172,6 +176,8 @@ demon-mudman:
 # Stone curse from level 1 (the help file's level 2).
 demon-kelpa:
 	Inherits: ^Fiend
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
@@ -222,6 +228,8 @@ demon-kelpa:
 		# Strikes on step 6 of its attack animation (.chr 0x247c).
 		FireDelay: 12
 		Weapon: CelberosFire
+	WithPwWeaponCast:
+		Image: weapon-celberos-fire
 	# Turns an enemy unit to stone: it can't move or attack. Record 11: 85 kill points; its 66 is the unit's stone
 	# counter, counted down in the unit's update (0x461b37; every tick, D).
 	PwSpell@STONE-CURSE:
@@ -240,6 +248,8 @@ demon-kelpa:
 
 demon-kingdemon:
 	Inherits: ^Fiend
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Demon
@@ -290,6 +300,8 @@ demon-kingdemon:
 # Rise death from the start (the help file's level 1).
 demon-devil:
 	Inherits: ^Fiend
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Demon
@@ -507,6 +519,8 @@ demon-deatheye:
 # The Phantom carries 12 (.chr 0x188 on a transport), landed to load. It doesn't gain levels.
 demon-phantom:
 	Inherits: ^FlyingFiend
+	WithPwBubble:
+		Size: 1
 	PwLiving:
 		CurePriority: 100
 	PwRegenerates:
@@ -557,6 +571,8 @@ demon-phantom:
 
 demon-darkbat:
 	Inherits: ^FlyingFiend
+	WithPwBubble:
+		Size: 2
 	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack
@@ -603,6 +619,8 @@ demon-darkbat:
 
 demon-gargoyle:
 	Inherits: ^FlyingFiend
+	WithPwBubble:
+		Size: 1
 	Inherits@morale: ^MoraleBonus
 	Inherits@race: ^Demon
 	Inherits@attack: ^AirAttack

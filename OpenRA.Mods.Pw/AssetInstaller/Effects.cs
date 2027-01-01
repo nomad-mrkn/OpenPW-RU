@@ -102,6 +102,11 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				var smoke = Smoke.Contains(image) ? SmokePalette(palette) : palette;
 				c.WriteFile($"effects/{image}.png", Units.Sheet(frames, i => i >= flightStart && i < flightStart + flight ? palette : smoke));
 				sequences.Append(CultureInfo.InvariantCulture, $"{image}:\n\tDefaults:\n\t\tFilename: effects/{image}.png\n");
+				// Weapon casts use the same tick-to-frame table as spells. WizardFirebolt skips alternate frames.
+				var cast = SequenceTable(data, 0x230, BitConverter.ToInt32(data, 0x220));
+				if (cast.Length > 0)
+					sequences.Append(CultureInfo.InvariantCulture, $"\tcast:\n\t\tLength: {cast.Length}\n\t\tFrames: {string.Join(", ", cast)}\n\t\tTick: {FrameTick}\n{Glow}");
+
 				if (flight > 0)
 				{
 					if (directional && flight % 8 == 0)
@@ -151,7 +156,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 					sequences.Append(CultureInfo.InvariantCulture, $"\timpact:\n\t\tStart: {flightStart + flight}\n\t\tLength: {impact}\n{impactLook}");
 
 				// Art with neither (melee sparks, the trap snap): all of it as the impact.
-				if (flight <= 0 && impact <= 0)
+				if (cast.Length == 0 && flight <= 0 && impact <= 0)
 					sequences.Append(CultureInfo.InvariantCulture, $"\timpact:\n\t\tLength: {frames.Count}\n{impactLook}");
 
 				sequences.Append('\n');

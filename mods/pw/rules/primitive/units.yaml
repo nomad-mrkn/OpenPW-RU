@@ -86,6 +86,8 @@ primitive-buildman:
 
 primitive-powerman:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
@@ -134,6 +136,8 @@ primitive-powerman:
 
 primitive-giant:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
@@ -181,6 +185,8 @@ primitive-giant:
 
 primitive-soldier:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
@@ -227,6 +233,8 @@ primitive-soldier:
 
 primitive-knight:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
@@ -277,6 +285,8 @@ primitive-knight:
 
 primitive-bowmachine:
 	Inherits: ^Machine
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^WheeledMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
@@ -321,6 +331,8 @@ primitive-bowmachine:
 
 primitive-chief:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
@@ -518,6 +530,8 @@ primitive-knight-spear-of-justice:
 # Flying machines (docs/game/primitive.md). They don't gain levels (.chr 0x1f4 bit 1 clear).
 primitive-revolver:
 	Inherits: ^Unit
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	UsesPopulation:
@@ -576,6 +590,8 @@ primitive-revolver:
 # P10 and P11 place the unarmed eagle Kalma (.chr 14). No building trains this type.
 primitive-kalma:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	Inherits@race: ^Primitive
 	-PwLiving:
 	-Buildable:
@@ -601,6 +617,8 @@ primitive-kalma:
 
 primitive-squadron:
 	Inherits: ^Unit
+	WithPwBubble:
+		Size: 1
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
@@ -643,6 +661,8 @@ primitive-squadron:
 
 primitive-flattop:
 	Inherits: ^Unit
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack

@@ -67,10 +67,6 @@ CelberosFire:
 		Range: 0, 1c512
 		Falloff: 100, 0
 	Report: weapon-celberos-fire-0.wav
-	Warhead@2Eff: CreateEffect
-		ValidTargets: Ground
-		Image: weapon-celberos-fire
-		Explosions: impact
 
 # KingDemon: a line of fire that sweeps forward to its full range and burns the ground units in its path (mode 4,
 # target mask 23). The moving front leaves a flame every tick that flares up and dies down in 16 ticks (Pw.exe
