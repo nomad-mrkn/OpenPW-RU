@@ -60,7 +60,7 @@ do
         Later(5, function() FirstHit("primitive-powerman", "primitive-buildman", Hit("PowerManHit", 0, "primitive-buildman"), At(4, 4), At(5, 4)) end)
         Later(5, function() FirstHit("primitive-soldier", "primitive-powerman", Hit("SoldierArrow", 0, "primitive-powerman"), At(4, 12), At(10, 12)) end)
         Later(5, function() FirstHit("primitive-buildman", "primitive-powerman-shield-of-peace", Hit("BuildManHit", 0, "primitive-powerman-shield-of-peace"), At(4, 20), At(5, 20)) end)
-        Later(5, function() FirstHit("primitive-buildman", "primitive-powerhouse", Hit("BuildManHit", 0, "primitive-powerhouse"), At(20, 20), At(22, 14)) end)
+        Later(5, function() FirstHit("primitive-buildman", "primitive-powerhouse", Hit("BuildManHit", 0, "primitive-powerhouse"), At(20, 20), At(22, 14), Player.GetPlayer("Melee"), Player.GetPlayer("MeleeFoe")) end)
         -- CHR 2, 64 and 81 use weapons with the air bit set in JW2_12. CHR 13 uses ShootSword.
         -- Reuse the Guard corner after its movement and observation window.
         Later(800, function()
@@ -181,7 +181,8 @@ do
             -- House top-left relative to Kelpa is (48,48) or (-16,-80) pixels.
             HoldContact("demon-kelpa", "primitive-house", 40, 2, 2, true)
             HoldContact("demon-kelpa", "primitive-house", 70, 0, -2, false)
-            -- Both pairs lie beyond the six-cell scan. Tyranos reaches 150 px north.
+            HoldContact("demon-kelpa", "primitive-house", 12, 3, 0, false)
+            -- Both pairs are in the Tyranos scan. Only the second reaches its target.
             HoldContact("tyrano-tyranos", "tyrano-tyranos", 76, 4, -5, false)
             local tyranos = Actor.Create("tyrano-tyranos", true, { Owner = melee, Location = At(60, 64) })
             local contact = Actor.Create("tyrano-tyranos", true, { Owner = foe, Location = At(64, 58) })
@@ -1306,11 +1307,11 @@ do
     end
 
     -- The attacker attacks; the first change in the target's health must be exactly the expected damage.
-    FirstHit = function(attackerType, targetType, damage, at, targetAt)
-        local attacker = Actor.Create(attackerType, true, { Owner = me, Location = at })
+    FirstHit = function(attackerType, targetType, damage, at, targetAt, owner, opponent)
+        local attacker = Actor.Create(attackerType, true, { Owner = owner or me, Location = at })
         -- Takeoff moves a flyer forward by one flight step. Start it airborne so its speed
         -- cannot shift the hit rectangle in these stationary damage checks.
-        local placement = { Owner = enemy, Location = targetAt }
+        local placement = { Owner = opponent or enemy, Location = targetAt }
         local altitude = PwTest.RuleOr(targetType, "Aircraft", "CruiseAltitude", 0)
         if altitude > 0 then
             placement.CenterPosition = Map.CenterOfCell(targetAt) + WVec.New(0, 0, altitude)

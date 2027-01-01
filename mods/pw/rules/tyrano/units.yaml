@@ -13,6 +13,8 @@ tyrano-dinos:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
+	AutoTarget:
+		ScanRadius: 5
 	PwHunter:
 		Radius: 5c0
 	Passenger:
@@ -66,6 +68,8 @@ tyrano-masos:
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Melee
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	Passenger:
@@ -119,6 +123,8 @@ tyrano-velocis:
 	PwMeleeAttack:
 		StructureReach: 48
 	Inherits@disguise: ^Disguisable
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	-PwAttackVoice:
@@ -232,6 +238,8 @@ tyrano-dilophos:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	Inherits@disguise: ^Disguisable
+	AutoTarget:
+		ScanRadius: 7
 	PwHunter:
 		Radius: 7c0
 	Passenger:
@@ -356,6 +364,8 @@ tyrano-eggthrower:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	-PwLiving:
+	AutoTarget:
+		ScanRadius: 12
 	PwHunter:
 		Radius: 12c0
 	Passenger:
@@ -406,6 +416,8 @@ tyrano-tyranos:
 	PwMeleeAttack:
 		StructureReach: 89
 		ExtendHoldSearch: true
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	Passenger:
@@ -467,6 +479,8 @@ tyrano-rhamphos:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^Ranged
 	Inherits@disguise: ^DisguisableArmedHoverer
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	# Its art leaves no body (.chr 0x13d0 = 0): it vanishes once it has fallen (Pw.exe 0x460b2a).
@@ -582,6 +596,8 @@ tyrano-pteras:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
 	Inherits@disguise: ^DisguisableArmedFlyer
+	AutoTarget:
+		ScanRadius: 10
 	PwHunter:
 		Radius: 10c0
 	PwLevels:
@@ -696,6 +712,8 @@ tyrano-mutant:
 	PwRegenerates:
 	Inherits@race: ^Tyrano
 	Inherits@attack: ^AirAttack
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	-Buildable:
