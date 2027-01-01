@@ -42,13 +42,27 @@ foreach (var (elapsed, expected) in samples)
 var recapSamples = new (long Time, int FirstTop)[]
 {
 	(0, 481), (79, 481), (80, 480), (1279, 466), (1280, 465), (1360, 464),
-	(2000, 456), (12000, 331), (17839, 259), (17840, 258), (90000, 258)
+	(2000, 456), (7000, 394), (7039, 394), (7040, 393),
+	(12000, 331), (17839, 259), (17840, 258), (90000, 258)
 };
 foreach (var (elapsed, expected) in recapSamples)
 {
 	var firstTop = PwBriefingCrawl.EntryRow - 2 - PwBriefingCrawl.Travel(elapsed, 3, 7);
 	if (firstTop != expected || (firstTop <= PwBriefingCrawl.EntryRow) != (elapsed >= 1280))
 		throw new InvalidOperationException($"Unexpected recap position at {elapsed} ms.");
+}
+
+var clock = new PwBriefingCrawl.RecapClock();
+foreach (var (time, top) in new[] { (0, 481), (79, 481), (80, 480), (400, 479), (479, 479), (480, 478) })
+	if (PwBriefingCrawl.EntryRow - 2 - PwBriefingCrawl.Travel(clock.Sample(time), 3, 7) != top)
+		throw new InvalidOperationException($"Unexpected delayed recap position at {time} ms.");
+
+clock = new PwBriefingCrawl.RecapClock();
+for (var frame = 0; frame <= 420; frame++)
+{
+	var time = frame * 1000 / 60;
+	if (PwBriefingCrawl.Travel(clock.Sample(time), 3, 7) != PwBriefingCrawl.Travel(time, 3, 7))
+		throw new InvalidOperationException($"Recap drift at frame {frame}.");
 }
 
 // Include the lower boundary and the original P01, D01 and E01 epilogues.
