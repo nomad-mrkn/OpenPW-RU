@@ -119,6 +119,8 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 
 		static readonly string[] Colors = { "E02020", "2050E0", "20C020", "E0C020", "20C0C0", "C020C0", "E08020", "A0A0A0" };
 
+		internal static int OwnerSlot(string mapColor) => Array.IndexOf(Colors, mapColor);
+
 		public static void Export(InstallContext c)
 		{
 			var archive = c.Game.Archive("Jw2_06.trc");

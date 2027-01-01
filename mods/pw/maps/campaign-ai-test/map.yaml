@@ -103,6 +103,7 @@ Players:
 		Enemies: WeakTarget, Creeps
 	PlayerReference@IntervalBot:
 		Name: IntervalBot
+		Color: 20C020
 		Bot: campaign
 		Faction: demon
 		LockFaction: True
@@ -143,6 +144,24 @@ Players:
 		Faction: demon
 		LockFaction: True
 		Enemies: NewTarget, Creeps
+
+	PlayerReference@FlightBot:
+		Name: FlightBot
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: FlightTarget
+	PlayerReference@FlightHunter:
+		Name: FlightHunter
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: FlightTarget
+	PlayerReference@FlightTarget:
+		Name: FlightTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: FlightBot, FlightHunter
 
 Actors:
 	Spawn0: mpspawn
@@ -286,10 +305,10 @@ Actors:
 	GroupBotHeaven: elf-heaven
 		Owner: GroupBot
 		Location: 5,45
-	GroupBotRedElf0: elf-redelf
+	GroupBotManaSpread: elf-manaspread
 		Owner: GroupBot
 		Location: 13,47
-	GroupBotRedElf1: elf-redelf
+	GroupBotWarlock: demon-warlock
 		Owner: GroupBot
 		Location: 14,47
 	GroupBotRedElf2: elf-redelf
@@ -357,6 +376,7 @@ Actors:
 		Location: 70,78
 	PopBotDevil0: demon-devil
 		Owner: PopBot
+		Health: 1
 		Location: 77,80
 	PopBotDevil1: demon-devil
 		Owner: PopBot
@@ -407,6 +427,16 @@ Actors:
 		Owner: PopWinBot
 		Location: 81,118
 
+	FlightDragon: elf-dragon
+		Owner: FlightBot
+		Location: 10,130
+	HunterDragon: elf-dragon
+		Owner: FlightHunter
+		Location: 10,138
+	FlightGoal: primitive-sanctuary
+		Owner: FlightTarget
+		Location: 65,130
+
 Rules: pw|rules/campaign-ai.yaml
 	player:
 		# Fog off and the map explored: the tests check rules, not visibility.
@@ -436,6 +466,17 @@ Rules: pw|rules/campaign-ai.yaml
 					tyrano-masos: 2
 				# Counter wants nothing of its own: what it trains is the counters of Target's 4 Powermen.
 			Settings:
+				FlightHunter:
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					HUNT: 20
+				FlightBot:
+					ATTACK_COUNTER: 1
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_MOVE: 50
+					HUNT: 0
 				Raider:
 					ATTACK_COUNTER: 3
 					ATTACK_WINABLE: 0
@@ -483,7 +524,7 @@ Rules: pw|rules/campaign-ai.yaml
 					ATTACK_BACK: 0
 					ATTACK_INTERVAL: 1
 					UNIT_BY_ENEMY: 0
-					HUNT: 0
+					HUNT: 20
 					ATTACK_MOVE: 50
 				GroupBot:
 					NO_SUPPLY_BY_UNIT: 0
@@ -525,7 +566,7 @@ Rules: pw|rules/campaign-ai.yaml
 					ATTACK_BACK: 0
 					ATTACK_INTERVAL: 0
 					UNIT_BY_ENEMY: 0
-					HUNT: 0
+					HUNT: 34
 					ATTACK_MOVE: 50
 				PopCounterBot:
 					NO_SUPPLY_BY_UNIT: 0

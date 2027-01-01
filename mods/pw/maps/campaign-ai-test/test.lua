@@ -154,15 +154,49 @@ WorldLoaded = function()
     end)
 
     local intervalStarts = Snapshot(intervalBot, { "demon-skeleton" })
-    Later(45, function()
+    Later(24, function()
+        Check(Moved(defaultStarts, 1) > 0, "the default army starts on the first AI turn")
+    end)
+    -- Original owner slot 2 runs at 1, 32, 160 and 288. At 32 the quotient is still exactly 1.
+    Later(155, function()
         Check(Moved(intervalStarts, 1) == 0,
-            "ATTACK_INTERVAL 1 does not attack on the first 30-tick check (original quotient must exceed 1)")
+            "slot 2 waits through tick 32 when the interval quotient equals 1")
     end)
     WaitFor("ATTACK_INTERVAL 1 attacks after the strict 22-original-tick quotient", 600, function()
         return Moved(intervalStarts, 2) > 0
     end)
 
-    local groupStarts = Snapshot(groupBot, { "elf-redelf" })
+    Later(190, function()
+        Check(Moved(intervalStarts, 2) == 1, "slot 2 launches the interval attack on its turn at tick 160")
+    end)
+    -- Force the ground route south of the direct midpoint (52,24).
+    for y = 4, 28, 4 do
+        Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("Neutral"), Location = CPos.New(44, y) })
+    end
+    local skeleton = Map.NamedActor("IntervalBotSkeleton")
+    Later(281, function()
+        Check(skeleton.IsIdle, "the skeleton reached the gathering point before the next AI turn")
+        local gather = skeleton.Location
+        Check(gather.Y > 24, "ATTACK_MOVE follows the detour around the buildings")
+        skeleton.Teleport(gather + CVec.New(0, 8))
+        Later(48, function()
+            Check(skeleton.Location.Y < gather.Y + 5, "a lone idle unit eight cells from the gathering point advances")
+        end)
+    end)
+
+    Later(400, function()
+        local recruit = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 36) })
+        Later(48, function()
+            Check(not recruit.IsIdle and not PwTest.Hunting(recruit),
+                "a recruit launched on its first turn at tick 416 leaves hunting off")
+        end)
+    end)
+
+    local groupStarts = Snapshot(groupBot, { "elf-redelf", "elf-manaspread", "demon-warlock" })
+    local squadCasters = Snapshot(groupBot, { "elf-manaspread", "demon-warlock" })
+    Later(48, function()
+        Check(Moved(squadCasters, 1) == 2, "ManaSpread and Warlock both count toward the five-unit threshold and join the attack")
+    end)
     WaitFor("GroupBot attacks with ATTACK_UNIT 2", 1500, function()
         return Moved(groupStarts, 2) >= 2
     end, function()
@@ -185,12 +219,31 @@ WorldLoaded = function()
     end)
 
     local popStarts = Snapshot(popBot, { "demon-devil" })
+    Later(12, function()
+        -- The first hunter is wounded. Its strength relative to the second Devil is below 34 percent.
+        for i = 0, 4 do
+            Check(PwTest.Hunting(Map.NamedActor("PopBotDevil" .. i)) == (i == 0 or i == 2),
+                "HUNT uses the strength of hunters and home units for Devil " .. i)
+        end
+    end)
     local popCounterStarts = Snapshot(popCounterBot, { "demon-devil" })
     local popWinStarts = Snapshot(popWinBot, { "demon-devil" })
     WaitFor("PopCounterBot and PopWinBot attack above the population threshold", 1500, function()
         return Moved(popCounterStarts, 2) > 0 and Moved(popWinStarts, 2) > 0
     end, function()
         Check(Moved(popStarts, 2) == 0, "PopBot with every attack setting off stays home above the population threshold")
+    end)
+
+    local flyer = Map.NamedActor("FlightDragon")
+    local hunter = Map.NamedActor("HunterDragon")
+    WaitFor("FlightHunter recruits its dragon after takeoff", 500, function()
+        return not hunter.IsDead and PwTest.Hunting(hunter)
+    end)
+    WaitFor("FlightBot reaches the halfway gathering point", 500, function()
+        return not flyer.IsDead and math.abs(flyer.Location.X - 39) <= 2
+    end)
+    WaitFor("FlightBot sends its dragon beyond the halfway gathering point", 1500, function()
+        return not flyer.IsDead and flyer.Location.X >= 55
     end)
 
     FinishWhenDone("CAMPAIGN AI", 25000)

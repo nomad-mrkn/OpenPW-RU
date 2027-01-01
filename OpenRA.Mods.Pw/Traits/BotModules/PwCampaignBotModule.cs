@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Warheads;
@@ -39,9 +40,6 @@ namespace OpenRA.Mods.Pw.Traits
 		"(rules/campaign-ai.yaml).")]
 	public class PwCampaignBotModuleInfo : ConditionalTraitInfo
 	{
-		[Desc("Ticks between checks.")]
-		public readonly int ScanInterval = PwTime.Ticks(30);
-
 		[Desc("By player (internal name): the units it wants, and how many of each.")]
 		public readonly Dictionary<string, Dictionary<string, int>> Train = [];
 
@@ -107,9 +105,6 @@ namespace OpenRA.Mods.Pw.Traits
 			"original ticks).")]
 		public readonly int GatherTicks = PwTime.Ticks(8 * 128);
 
-		[Desc("A unit this many cells from the gathering point has arrived.")]
-		public readonly int GatherRadius = 4;
-
 		[Desc("Enemy units this many cells from the enemy's main building are its base's defenders (ATTACK_BACK; the",
 			"original's 640 pixels).")]
 		public readonly int DefendersRadius = 20;
@@ -135,14 +130,17 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// ATTACK_INTERVAL counts in steps of 22 original ticks; the original attacks when the quotient is above it.
 		static readonly int IntervalStep = PwTime.Ticks(22);
+		const int PlayerSlots = 8;
+		static readonly int SlotTicks = PwTime.Ticks(16);
 
 		readonly World world;
 		readonly Player player;
 		readonly HashSet<Actor> attacking = [];
+		readonly HashSet<Actor> assigned = [];
 		readonly Dictionary<string, int> added = [];
 		HashSet<Actor> kept;
 		TechTree techTree;
-		int ticks, attacks, lastInterval;
+		int attacks, lastInterval, turnOffset;
 
 		// The attack gathering on its way (the original forms one at a time).
 		List<Actor> squad;
@@ -263,6 +261,13 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			techTree = player.PlayerActor.Trait<TechTree>();
+			var slot = player.PlayerActor.Trait<PwMatchStatistics>().CampaignSlot;
+			if (slot < 0)
+				slot = AssetInstaller.Campaign.OwnerSlot(player.PlayerReference.Color.ToString());
+			if (slot < 0)
+				slot = world.Players.TakeWhile(p => p != player).Count(p => !p.NonCombatant) % PlayerSlots;
+
+			turnOffset = slot * SlotTicks;
 			var named = world.WorldActor.Trait<SpawnMapActors>().Actors;
 			kept = Info.Kept.TryGetValue(Name, out var names)
 				? names.Where(named.ContainsKey).Select(n => named[n]).ToHashSet() : [];
@@ -277,18 +282,21 @@ namespace OpenRA.Mods.Pw.Traits
 			// Only the host selects the placed party. Shroud isn't ready yet, so choose
 			// the visible herd when the recorded order resolves on all clients.
 			EnsureRoster();
-			var home = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info) && !kept.Contains(a));
-			var party = SelectHunters(home, world.IssueOrder);
+			var home = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld && IsCampaignArmy(a.Info) && !kept.Contains(a));
+			var party = SelectHunters(home);
 			if (party.Count != 0)
 				world.IssueOrder(new Order("PwHuntStart", player.PlayerActor, false, party.ToArray()));
 		}
+
+		// Aircraft keep FlyIdle at cruise altitude. Leave queued orders intact.
+		static bool IsIdleForOrders(Actor unit) => unit.IsIdle || unit.CurrentActivity is FlyIdle { NextActivity: null };
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			if (order.OrderString != "PwHuntStart" || IsTraitDisabled || !player.IsBot || order.ExtraActors == null)
 				return;
 
-			var party = order.ExtraActors.Where(a => a != null && a.IsInWorld && !a.IsDead && a.Owner == player && a.IsIdle
+			var party = order.ExtraActors.Where(a => a != null && a.IsInWorld && !a.IsDead && a.Owner == player && IsIdleForOrders(a)
 				&& a.TraitOrDefault<PwHunter>() is { IsTraitDisabled: false, Hunting: false }).Distinct().ToList();
 			if (party.Count != 0)
 				SendHunters(o => o.Subject.ResolveOrder(o), party, PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList());
@@ -299,15 +307,16 @@ namespace OpenRA.Mods.Pw.Traits
 			EnsureRoster();
 
 			// UNUSE_SCRIPT: the original runs no AI for the player; it keeps what the mission placed.
-			var scan = ++ticks % Info.ScanInterval == 0;
-			if (!scan || Setting("PASSIVE") != 0)
+			// FUN_004192a0 runs all players at original tick 1, then slot (tick / 16) % 8 every 16 ticks.
+			var first = world.WorldTick == PwTime.Ticks(1);
+			if ((!first && world.WorldTick % (SlotTicks * PlayerSlots) != turnOffset) || Setting("PASSIVE") != 0)
 				return;
 
 			var owned = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld).ToList();
 			attacking.RemoveWhere(a => a.IsDead || !a.IsInWorld);
 			squad?.RemoveAll(a => a.IsDead || !a.IsInWorld);
 
-			var army = owned.Where(a => PwBotUtils.IsArmy(a.Info) && !kept.Contains(a)).ToList();
+			var army = owned.Where(a => IsCampaignArmy(a.Info) && !kept.Contains(a)).ToList();
 			var home = army.Where(a => !attacking.Contains(a) && (squad == null || !squad.Contains(a))).ToList();
 
 			var enemy = EnemyPlayer(owned);
@@ -315,12 +324,11 @@ namespace OpenRA.Mods.Pw.Traits
 			AddWorkers(owned, wanted);
 			Train(bot, owned, wanted);
 			Build(bot, owned, wanted);
-			var party = SelectHunters(home, bot.QueueOrder);
-			if (party.Count != 0)
-				SendHunters(bot.QueueOrder, party, owned);
+			// PostWorldLoaded already dispatched the initial hunting party.
+			var party = first ? null : SelectHunters(home);
 
 			// Attackers that have run out of orders go for the nearest enemy again.
-			var idle = attacking.Where(a => a.IsIdle).ToList();
+			var idle = attacking.Where(IsIdleForOrders).ToList();
 			if (idle.Count > 0)
 				AttackMove(bot, idle, Target(idle[0].Location));
 
@@ -328,6 +336,15 @@ namespace OpenRA.Mods.Pw.Traits
 				Gather(bot);
 			else if (home.Count > 0 && ShouldAttack(owned, army, enemy))
 				Launch(bot, owned, home);
+
+			// A new recruit can join the attack on the same turn. Launch cannot see pending hunt orders.
+			if (party is { Count: > 0 })
+			{
+				if (squad != null)
+					party.RemoveAll(squad.Contains);
+				if (party.Count != 0)
+					SendHunters(bot.QueueOrder, party, owned);
+			}
 		}
 
 		// Workers: NO_BUILDER_BERY percent of the bushes near the base (at most MaxWorkers), as wanted units.
@@ -521,30 +538,38 @@ namespace OpenRA.Mods.Pw.Traits
 			return true;
 		}
 
-		// HUNT percent of the units at home hunt; the others don't.
-		List<Actor> SelectHunters(IEnumerable<Actor> home, Action<Order> issue)
+		// FUN_00421d60 and FUN_00421f30 compare the strength of team 5 to teams 3 and 4
+		// when assigning each new member. Keep existing assignments across AI turns.
+		List<Actor> SelectHunters(IEnumerable<Actor> home)
 		{
-			var hunters = home.Where(a => a.TraitOrDefault<PwHunter>() is PwHunter h && !h.IsTraitDisabled).ToList();
-			var wanted = hunters.Count * Setting("HUNT") / 100;
-			var active = hunters.Where(a => a.Trait<PwHunter>().Hunting).ToList();
-			if (active.Count >= wanted)
+			var threshold = Setting("HUNT");
+			assigned.RemoveWhere(a => a.IsDead || !a.IsInWorld || a.Owner != player);
+			var party = new List<Actor>();
+			var recruits = new List<Actor>();
+			var huntingStrength = 0;
+			var homeStrength = 0;
+			foreach (var unit in home)
 			{
-				foreach (var unit in active.Take(active.Count - wanted))
-					issue(PwHunter.Toggle(unit, false));
-				return [];
+				if (unit.TraitOrDefault<PwHunter>() is { Hunting: true })
+					huntingStrength += Strength(unit);
+				// Reconsider new aircraft after their automatic takeoff.
+				else if (unit.CurrentActivity is not (TakeOff or { NextActivity: TakeOff }) && assigned.Add(unit))
+					recruits.Add(unit);
+				else
+					homeStrength += Strength(unit);
 			}
 
-			// Give each group a hunter before assigning a second one to the same search area.
-			var party = new List<Actor>();
-			var idle = hunters.Where(a => a.IsIdle && !a.Trait<PwHunter>().Hunting).ToList();
-			while (active.Count < wanted && idle.Count > 0)
+			foreach (var unit in recruits)
 			{
-				var unit = idle.FirstOrDefault(a => active.All(b =>
-					(a.CenterPosition - b.CenterPosition).HorizontalLength > a.Trait<PwHunter>().Info.Radius.Length + b.Trait<PwHunter>().Info.Radius.Length))
-					?? idle[0];
-				idle.Remove(unit);
-				active.Add(unit);
-				party.Add(unit);
+				var strength = Strength(unit);
+				if (IsIdleForOrders(unit) && unit.TraitOrDefault<PwHunter>() is { IsTraitDisabled: false }
+					&& huntingStrength * 100 / (homeStrength + 1) < threshold)
+				{
+					party.Add(unit);
+					huntingStrength += strength;
+				}
+				else
+					homeStrength += strength;
 			}
 
 			return party;
@@ -590,6 +615,10 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 		}
 
+		// FUN_0041c7e0 includes these unarmed casters in the campaign army.
+		static bool IsCampaignArmy(ActorInfo info) =>
+			PwBotUtils.IsArmy(info) || info.Name is "elf-manaspread" or "demon-warlock";
+
 		// Pw.exe FUN_0041c470: the interval, the counter (or a full population), the strength share of the enemy's army,
 		// the counters of its units, then the strength share of its base's defenders.
 		bool ShouldAttack(List<Actor> owned, List<Actor> army, Player enemy)
@@ -610,7 +639,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (enemy == null)
 				return false;
 
-			var enemyArmy = PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info)).ToList();
+			var enemyArmy = PwBotUtils.Owned(world, enemy).Where(a => a.IsInWorld && IsCampaignArmy(a.Info)).ToList();
 			var winable = Setting("ATTACK_WINABLE");
 			if (winable > 0 && (strength * 100 / (enemyArmy.Sum(Strength) + 1) >= winable || population > Info.FullPopulation))
 				return true;
@@ -676,11 +705,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 			squad = home.OrderBy(a => (a.Location - center).LengthSquared).Take(size).ToList();
 			targetCell = target.Value;
-			var move = Setting("ATTACK_MOVE");
-			gatherAt = new CPos(center.X + (targetCell.X - center.X) * move / 100, center.Y + (targetCell.Y - center.Y) * move / 100);
-			var walker = squad.FirstOrDefault(a => a.TraitOrDefault<Mobile>() != null);
-			if (walker != null)
-				gatherAt = Reachable(walker, walker.Trait<Mobile>(), gatherAt) ?? walker.Location;
+			gatherAt = GatheringPoint(center, targetCell, Math.Clamp(Setting("ATTACK_MOVE"), 0, 100));
 
 			gatherUntil = world.WorldTick + Info.GatherTicks;
 			attacks++;
@@ -703,17 +728,35 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 		}
 
-		// The gathering squad goes on once everyone has arrived, or after GatherTicks.
+		// FUN_0041cde0 measures ATTACK_MOVE along the route. OpenRA returns the target first.
+		CPos GatheringPoint(CPos center, CPos target, int percent)
+		{
+			var walker = squad.FirstOrDefault(a => a.TraitOrDefault<Mobile>() != null);
+			if (walker == null)
+				return new CPos(center.X + (target.X - center.X) * percent / 100, center.Y + (target.Y - center.Y) * percent / 100);
+
+			var mobile = walker.Trait<Mobile>();
+			if (Reachable(walker, mobile, target) is not CPos goal)
+				return walker.Location;
+
+			var start = Reachable(walker, mobile, center) ?? walker.Location;
+			var path = world.WorldActor.Trait<PathFinder>().FindPathToTargetCell(walker, [start], goal, BlockedByActor.Immovable);
+			var steps = path.Count - 1;
+			return steps < 0 ? walker.Location : path[steps - steps * percent / 100];
+		}
+
+		// FUN_004211e0 checks idle members against the radius of the whole squad.
 		void Gather(IBot bot)
 		{
-			var radius = Info.GatherRadius * Info.GatherRadius;
-			if (squad.Count > 0 && world.WorldTick < gatherUntil && squad.Any(a => (a.Location - gatherAt).LengthSquared > radius))
+			var radius = squad.Count / 2 + 8;
+			var idle = squad.Where(IsIdleForOrders).ToList();
+			if (world.WorldTick < gatherUntil && idle.Any(a => (a.Location - gatherAt).LengthSquared > radius * radius))
 				return;
 
 			Note("{0}: campaign attack {1} leaves its gathering point at original tick {2} with {3} units.", player, attacks,
 				world.WorldTick / PwTime.TicksPerOriginal, squad.Count);
 			attacking.UnionWith(squad);
-			AttackMove(bot, squad, Target(gatherAt) ?? targetCell);
+			AttackMove(bot, idle, Target(gatherAt) ?? targetCell);
 			squad = null;
 		}
 
