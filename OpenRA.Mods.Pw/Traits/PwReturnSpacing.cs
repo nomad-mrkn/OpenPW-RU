@@ -65,19 +65,31 @@ namespace OpenRA.Mods.Pw.Traits
 			if (!CanSeparate(self) || !HasReturnSteps(self))
 				return;
 
+			Actor neighbour = null;
 			// The pair may already have resumed while a third member was still hidden.
 			// Rejoin even before contact: the pair's next step can reach this member.
 			if (interruptedGroup is { } group && interruptedPosition == self.CenterPosition && group.Contains((self.ActorID, self.Generation)))
 				foreach (var (id, generation) in group)
 					if (self.World.GetActorById(id) is { } member && member != self && member.Owner == self.Owner &&
-						member.Generation == generation && member.TraitOrDefault<PwContactPush>() is { } peer &&
-						peer.resumedGroup == group && peer.CanSeparate(member))
+						member.Generation == generation && member.TraitOrDefault<PwContactPush>() is { } peer && peer.CanSeparate(member))
 					{
-						returnGroup = peer.returnGroup;
-						returnGroup.Add(self);
-						resumedGroup = group;
-						ForgetInterruption();
-						break;
+						if (peer.resumedGroup == group)
+						{
+							returnGroup = peer.returnGroup;
+							returnGroup.Add(self);
+							resumedGroup = group;
+							ForgetInterruption();
+							neighbour = null;
+							break;
+						}
+
+						// Keep the saved partner when possible. If it stays hidden or moves
+						// away, another touching member can restart the same separation.
+						if (member.Location != self.Location && peer.returnGroup is null or { Count: 1 } &&
+							peer.interruptedGroup == group && peer.interruptedPosition == member.CenterPosition &&
+							(neighbour == null || interruptedPeer == (id, generation)) &&
+							Touching(member.CenterPosition - self.CenterPosition, peer.bounds))
+							neighbour = member;
 					}
 
 			// A second hide can interrupt an idle pair just across a cell edge.
@@ -87,7 +99,9 @@ namespace OpenRA.Mods.Pw.Traits
 			if (aircraft != null && aircraft.AtLandAltitude)
 				candidates = candidates.Concat(self.World.ActorsHavingTrait<Aircraft>()
 					.Where(a => a.Location == self.Location && !a.Trait<Aircraft>().AtLandAltitude));
-			if (interruptedPeer is { } saved && self.World.GetActorById(saved.Id) is { } previous &&
+			if (neighbour != null)
+				candidates = candidates.Append(neighbour);
+			else if (interruptedGroup == null && interruptedPeer is { } saved && self.World.GetActorById(saved.Id) is { } previous &&
 				previous.Generation == saved.Generation && previous.Location != self.Location &&
 				previous.TraitOrDefault<PwContactPush>() is { returnGroup: null or { Count: 1 } } partner &&
 				partner.interruptedPeer == (self.ActorID, self.Generation))

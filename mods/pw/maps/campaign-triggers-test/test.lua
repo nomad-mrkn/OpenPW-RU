@@ -190,16 +190,17 @@ local function CheckInterruptedTriple(start, row, delayThird)
     end)
 end
 
-local function CheckStaggeredReturn(x, leftLast, replaceLeft)
+local function CheckStaggeredReturn(x, leftLast, scenario)
     local cell = CPos.New(x, 74)
-    local leftCell = CPos.New(x - 1, 74)
+    local leftCell, rightCell = CPos.New(x - 1, 74), CPos.New(x + 1, 74)
+    local lastCell = leftLast and leftCell or rightCell
     local function Devil(location)
         return Actor.Create("demon-devil", true, { Owner = Human, Location = location or cell })
     end
 
     local left, middle, right, replacement
-    if replaceLeft then
-        At(916, function() replacement = Devil(leftCell) end)
+    if scenario == "replace last" then
+        At(916, function() replacement = Devil(lastCell) end)
         At(918, function() PwCampaign.SetHidden(replacement, true) end)
     end
     At(920, function() left = Devil() end)
@@ -213,7 +214,7 @@ local function CheckStaggeredReturn(x, leftLast, replaceLeft)
         -- Place the idle group in three adjacent cells before the second hide.
         Trigger.AfterDelay(1, function()
             left.Teleport(leftCell)
-            right.Teleport(CPos.New(x + 1, 74))
+            right.Teleport(rightCell)
         end)
     end)
     At(932, function()
@@ -226,6 +227,16 @@ local function CheckStaggeredReturn(x, leftLast, replaceLeft)
         PwCampaign.SetHidden(right, true)
     end)
     At(934, function()
+        if scenario == "move right" then
+            PwCampaign.SetHidden(left, false)
+            PwCampaign.SetHidden(right, false)
+            Trigger.AfterDelay(1, function()
+                right.Move(CPos.New(x + 6, 74))
+                Check(not right.IsIdle and not middle.IsInWorld, "the right Devil starts moving before the middle returns")
+                PwCampaign.SetHidden(middle, false)
+            end)
+            return
+        end
         local early, late = leftLast and right or left, leftLast and left or right
         PwCampaign.SetHidden(middle, false)
         PwCampaign.SetHidden(early, false)
@@ -237,10 +248,17 @@ local function CheckStaggeredReturn(x, leftLast, replaceLeft)
     end)
     At(1100, function()
         if replacement then
-            Check(not left.IsInWorld and replacement.IsInWorld and replacement.IsIdle
-                and replacement.CenterPosition == Map.CenterOfCell(leftCell)
-                and middle.IsInWorld and right.IsInWorld and DevilsClear(middle, right),
-                "a replacement stays at the hidden Devil's position while the original pair separates")
+            local early, late = leftLast and right or left, leftLast and left or right
+            Check(not late.IsInWorld and PwCampaign.TeamMemberPresent(late, true) and replacement.IsInWorld and replacement.IsIdle
+                and replacement.CenterPosition == Map.CenterOfCell(lastCell)
+                and middle.IsInWorld and early.IsInWorld and DevilsClear(middle, early),
+                "the replacement stays in place while the two returning Devils separate at " .. tostring(cell))
+            return
+        end
+        if scenario == "move right" then
+            Check(right.Location == CPos.New(x + 6, 74), "the right Devil reaches its destination")
+            Check(left.IsInWorld and middle.IsInWorld and left.IsIdle and middle.IsIdle and DevilsClear(left, middle),
+                "the two idle Devils separate after their neighbour receives a move order")
             return
         end
         Check(left.IsInWorld and middle.IsInWorld and right.IsInWorld and left.IsIdle and middle.IsIdle and right.IsIdle
@@ -549,7 +567,9 @@ WorldLoaded = function()
     CheckInterruptedTriple(1200, 47, true)
     CheckStaggeredReturn(14, true)
     CheckStaggeredReturn(24, false)
-    CheckStaggeredReturn(34, true, true)
+    CheckStaggeredReturn(34, true, "replace last")
+    CheckStaggeredReturn(44, false, "replace last")
+    CheckStaggeredReturn(5, false, "move right")
     CheckRepeatedHide(14, 3)
     CheckRepeatedHide(24, 4)
     CheckSharedReturn(CPos.New(64, 74), "hide then return")
