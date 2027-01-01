@@ -116,7 +116,11 @@ Case("rules", function(done)
 	Check(PwTest.Weapon("TreantSpore", "Range") == 7 * 1024, "TreantSpore range 7 cells")
 	Check(PwTest.Weapon("NoxiousWeedSpore", "Range") == 8 * 1024, "NoxiousWeedSpore range 8 cells")
 	Check(PwTest.Weapon("DemonFlowerSpore", "Range") == 8 * 1024, "DemonFlowerSpore range 8 cells")
-	ExpectRule("primitive-soldier", "AutoTarget", "ScanRadius", 6)
+	ExpectRule("primitive-soldier", "AutoTarget", "ScanRadius", 8)
+	ExpectRule("demon-kelpa", "AutoTarget", "ScanRadius", 7)
+	ExpectRule("elf-wizard", "AutoTarget", "ScanRadius", 5)
+	ExpectRule("primitive-bowmachine", "AutoTarget", "ScanRadius", 12)
+	ExpectRule("elf-dragon", "AutoTarget", "ScanRadius", 11)
 	ExpectRule("primitive-soldier", "AutoTarget", "MinimumScanTimeInterval", 6)
 	ExpectRule("primitive-soldier", "AutoTarget", "MaximumScanTimeInterval", 16)
 	Check(true, "source-derived rule table loaded")
@@ -133,21 +137,21 @@ Case("idle-acquisition", function(done)
 		Check(Same(soldier.Location, origin), "an idle Soldier stays still with only an own target")
 		Cleanup({ soldier, own })
 		Later(2, function()
-			local enemy = Spawn("unit-ai-target", foeOwner, 26, 20) -- 6 cells: inside scan radius 6
+			local enemy = Spawn("unit-ai-target", foeOwner, 28, 20) -- 8 cells: inside scan radius 8
 			soldier = Spawn("primitive-soldier", testOwner, 20, 20)
-			WaitFor("an idle Soldier acquires an enemy at exactly 6 cells", 120, function()
+			WaitFor("an idle Soldier acquires an enemy at exactly 8 cells", 120, function()
 				return enemy.Health < enemy.MaxHealth
 			end, function(ok)
 				if ok then
-					Check(Same(soldier.Location, origin), "it fires from its cell at 6 cells")
+					Check(Same(soldier.Location, origin), "it fires from its cell at 8 cells")
 				end
 				Cleanup({ soldier, enemy })
 				Later(2, function()
-					enemy = Spawn("unit-ai-target", foeOwner, 27, 20) -- 7 cells: outside scan radius 6
+					enemy = Spawn("unit-ai-target", foeOwner, 29, 20) -- 9 cells: outside scan radius 8
 					soldier = Spawn("primitive-soldier", testOwner, 20, 20)
 					Later(100, function()
-						Check(enemy.Health == enemy.MaxHealth, "an idle Soldier ignores an enemy 7 cells away (beyond scan radius 6)")
-						Check(Same(soldier.Location, origin), "it stays still when the enemy is beyond scan radius 6")
+						Check(enemy.Health == enemy.MaxHealth, "an idle Soldier ignores an enemy 9 cells away (beyond scan radius 8)")
+						Check(Same(soldier.Location, origin), "it stays still when the enemy is beyond scan radius 8")
 						Cleanup({ soldier, enemy })
 						Later(2, done)
 					end)
@@ -250,6 +254,46 @@ Case("guard-hold", function(done)
 				end)
 			end)
 		end)
+	end)
+end)
+
+Case("automatic-cure", function(done)
+	local unicorn = Spawn("elf-unicorn", testOwner, 20, 20)
+	local worker = Spawn("elf-wizard", testOwner, 19, 20)
+	local outside = Spawn("elf-redelf", testOwner, 16, 20)
+	local first = Spawn("elf-redelf", testOwner, 23, 20)
+	local second = Spawn("elf-redelf", testOwner, 21, 20)
+	Later(2, function()
+		worker.Health, outside.Health, first.Health, second.Health = 10, 15, 40, 25
+		WaitFor("automatic Cure starts healing", 55, function()
+			return worker.Health > 10 or outside.Health > 15 or first.Health > 40 or second.Health > 25
+		end, function(ok)
+			if ok then
+				Check(first.Health > 40 and second.Health == 25, "Cure keeps the first tied fighter at 96 pixels")
+				Check(worker.Health == 10 and outside.Health == 15, "Cure skips a lower-ranked worker and distant fighter")
+			end
+			Cleanup({ unicorn, worker, outside, first, second })
+			Later(2, done)
+		end)
+	end)
+end)
+
+Case("hold-house", function(done)
+	local function Pair(x, dx, dy)
+		local kelpa = Spawn("demon-kelpa", testOwner, x, 20)
+		local house = Spawn("primitive-house", foeOwner, x + dx, 20 + dy)
+		PwTest.OrderOn(kelpa, "PwHold", kelpa)
+		return kelpa, house
+	end
+	local near, west = Pair(20, -3, 0)
+	local far, north = Pair(32, 0, -2)
+	local east, gap = Pair(44, 3, 0)
+	Later(80, function()
+		Check(Same(near.Location, CPos.New(20, 20)) and west.Health < west.MaxHealth, "Hold reaches the west House at 112 pixels")
+		Check(Same(far.Location, CPos.New(32, 20)) and north.Health == north.MaxHealth, "Hold rejects a House beyond the north edge")
+		Check(Same(east.Location, CPos.New(44, 20)) and gap.Health == gap.MaxHealth, "Hold rejects the east House at 80 pixels despite 160-pixel circular reach")
+		Cleanup({ near, west, far, north, east, gap })
+		Later(2, done)
 	end)
 end)
 
@@ -526,9 +570,18 @@ Case("plant-and-alien", function(done)
 									local airTarget = Spawn("unit-ai-air-target", testOwner, 41, 60)
 									Later(20, function()
 										local alien3 = Spawn("wild-alien3", creeps, 40, 60)
+										local launched
 										WaitFor("wild Alien3 hits an air target (JW2_12 record 42 target mask 31)", 350, function()
+											if not launched and PwTest.BulletInFlight(alien3) then
+												launched = DateTime.GameTime
+											end
 											return airTarget.IsDead or airTarget.Health < airTarget.MaxHealth
 										end, function(ok4)
+											Check(launched and DateTime.GameTime - launched == PwTime.Ticks(1),
+												"Alien3 hits on the first flight update, world ticks from launch: " ..
+													tostring(launched and DateTime.GameTime - launched))
+											Check(PwTest.HasSpriteEffect("weapon-alien", "impact"),
+												"Alien3 starts the Alien impact sequence when it deals damage")
 											Cleanup({ alien3, airTarget })
 											Later(2, done)
 										end)
@@ -565,6 +618,40 @@ Case("melee-across-water", function(done)
 			done()
 		end)
 	end)
+end)
+
+-- 12. JW2_12 +0x220. The first update precedes drawing, so the cast starts at index one.
+Case("weapon-casts", function(done)
+	local function Cast(kind, image, length, y)
+		local attacker = Spawn(kind, testOwner, 20, y)
+		local target = Spawn("unit-ai-target", foeOwner, 21, y)
+		attacker.Stance, target.Stance = "HoldFire", "HoldFire"
+		Later(1, function()
+			PwTest.OrderOn(attacker, "Attack", target)
+			WaitFor(kind .. " starts its cast before launch", 40, function()
+				return PwTest.CastFrameAt(image, attacker.CenterPosition) >= 0
+			end, function(ok)
+				if not ok then Cleanup({ attacker, target }) return end
+				local origin, start = attacker.CenterPosition, DateTime.GameTime
+				Check(PwTest.CastFrameAt(image, origin) == 1 and not PwTest.BulletInFlight(attacker),
+					kind .. " first shows cast index one while preparing")
+				Cleanup({ attacker, target })
+				WaitFor(kind .. " finishes its cast after removal", length + 2, function()
+					return PwTest.CastFrameAt(image, origin) < 0
+				end, function()
+					Check(DateTime.GameTime - start == PwTime.Ticks(length - 1),
+						kind .. " cast stays at the attack position for the remaining frames")
+				end)
+			end)
+		end)
+	end
+
+	Cast("elf-wizard", "weapon-wizard-firebolt", 10, 10)
+	Cast("elf-redelf", "weapon-redbolt", 10, 20)
+	Cast("elf-whiteelf", "weapon-whitebolt", 11, 30)
+	Cast("elf-angelelf", "weapon-angelring", 9, 40)
+	Cast("demon-kelpa", "weapon-celberos-fire", 15, 50)
+	Later(60, done)
 end)
 
 WorldLoaded = function()

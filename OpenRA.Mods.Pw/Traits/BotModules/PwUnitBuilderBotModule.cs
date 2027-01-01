@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -21,8 +22,8 @@ namespace OpenRA.Mods.Pw.Traits
 	[TraitLocation(SystemActors.Player)]
 	[Desc("AI training and research for buildings that each train their own list (PwProductionQueue). Every idle queue",
 		"of the bot's finished buildings gets one item at a time: workers until MinimumWorkers, research when the bot",
-		"is rich, otherwise an army unit picked at random by weight. Nothing is named: workers, army units and research",
-		"are told apart by their traits, so every faction is played the same way. Units past the population limit are",
+		"is rich, otherwise an army unit picked by weight, preferring unfilled requests from PwAssaultBotModule.",
+		"Units past the population limit are",
 		"not started (PwBaseBuilderBotModule builds houses for more).")]
 	public class PwUnitBuilderBotModuleInfo : ConditionalTraitInfo
 	{
@@ -35,13 +36,13 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Workers kept at most: between MinimumWorkers and this, they take WorkerWeight in the army mix.")]
 		public readonly int MaximumWorkers = 12;
 
-		[Desc("When above 0, the workers wanted are this percent of the berry bushes within BuilderBushRadius of the",
-			"base, at most 15 (the original's NO_BUILDER_BERY, Pw.exe FUN_0041e670; Ai_00.txt sets 250). 0 uses",
+		[Desc("When above 0, apply this percentage to the sum of berry bush counts across bases, capped at 15",
+			"before scaling (the original's NO_BUILDER_BERY, Pw.exe FUN_0041e670; Ai_00.txt sets 250). 0 uses",
 			"MinimumWorkers and MaximumWorkers.")]
 		public readonly int BuilderBerryPercent = 0;
 
-		[Desc("Berry bushes this many cells from the base centre count for the workers wanted.")]
-		public readonly int BuilderBushRadius = 12;
+		[Desc("Half the side of each base's berry survey square in cells.")]
+		public readonly int BuilderBushRadius = 15;
 
 		[Desc("Weight of a worker in the mix once MinimumWorkers is reached.")]
 		public readonly int WorkerWeight = 15;
@@ -99,21 +100,13 @@ namespace OpenRA.Mods.Pw.Traits
 			if (queues.Count == 0)
 				return;
 
-			var counts = PwBotUtils.Owned(world, player).GroupBy(a => a.Info.Name).ToDictionary(g => g.Key, g => g.Count());
-			int Count(string type) => counts.TryGetValue(type, out var n) ? n : 0;
 			var owned = PwBotUtils.Owned(world, player).ToList();
 			var workers = owned.Count(a => PwBotUtils.IsWorker(a.Info));
 			var workerTarget = Info.MinimumWorkers;
 			if (Info.BuilderBerryPercent > 0)
 			{
-				var center = PwBotUtils.BaseCenter(owned.Where(a => a.IsInWorld).ToList());
-				if (center != null)
-				{
-					var radius = Info.BuilderBushRadius * Info.BuilderBushRadius;
-					var bushes = world.ActorsHavingTrait<BerryBush>().Count(b => b.IsInWorld && !b.Trait<BerryBush>().IsEmpty
-						&& (b.Location - center.Value).LengthSquared <= radius);
-					workerTarget = System.Math.Min(15, bushes) * Info.BuilderBerryPercent / 100;
-				}
+				var bushes = PwBotUtils.CountWorkerBushes(world, owned, Info.BuilderBushRadius);
+				workerTarget = System.Math.Min(15, bushes) * Info.BuilderBerryPercent / 100;
 			}
 
 			// Workers first, from any queue that has them, one at a time.
@@ -127,9 +120,14 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
+			var requests = player.PlayerActor.Trait<PwAssaultBotModule>().Requests(player, PwBotUtils.BaseCenter(owned));
+			var queued = world.ActorsWithTrait<ProductionQueue>()
+				.Where(q => q.Actor.Owner == player && q.Actor.IsInWorld && !q.Actor.IsDead)
+				.SelectMany(q => q.Trait.AllQueued()).Select(i => i.Item);
+			var counts = owned.Select(a => a.Info.Name).Concat(queued).GroupBy(name => name).ToDictionary(g => g.Key, g => g.Count());
 			foreach (var queue in queues)
 			{
-				var item = Choose(queue.Trait.BuildableItems().ToList(), workers, workerTarget, Count);
+				var item = Choose(queue.Actor, queue.Trait.BuildableItems().ToList(), workers, workerTarget, counts, requests);
 				if (item == null)
 					continue;
 
@@ -140,7 +138,7 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 		}
 
-		ActorInfo Choose(List<ActorInfo> items, int workers, int workerTarget, Func<string, int> count)
+		ActorInfo Choose(Actor producer, List<ActorInfo> items, int workers, int workerTarget, Dictionary<string, int> counts, Dictionary<string, int> requests)
 		{
 			var cash = PwBotUtils.Cash(player);
 
@@ -176,7 +174,7 @@ namespace OpenRA.Mods.Pw.Traits
 				if (PwBotUtils.IsResearch(item) || PwBotUtils.IsItem(item))
 					continue;
 
-				if (Info.UnitLimits.TryGetValue(item.Name, out var limit) && count(item.Name) >= limit)
+				if (Info.UnitLimits.TryGetValue(item.Name, out var limit) && counts.GetValueOrDefault(item.Name) >= limit)
 					continue;
 
 				int weight;
@@ -200,7 +198,14 @@ namespace OpenRA.Mods.Pw.Traits
 			if (choices.Count == 0)
 				return null;
 
-			var roll = world.LocalRandom.Next(choices.Sum(c => c.Weight));
+			// Some requests require merging or unavailable technology. Keep the queue useful in that case.
+			var requested = choices.Where(c => requests.GetValueOrDefault(c.Item.Name) > counts.GetValueOrDefault(c.Item.Name)).ToList();
+			if (requested.Count > 0)
+				choices = requested;
+
+			// Save playback skips earlier bot decisions. Key this draw to the producer and scan instead.
+			var seed = world.LobbyInfo.GlobalSettings.RandomSeed ^ (int)producer.ActorID ^ world.WorldTick;
+			var roll = new MersenneTwister(seed).Next(choices.Sum(c => c.Weight));
 			foreach (var (item, weight) in choices)
 			{
 				if (roll < weight)

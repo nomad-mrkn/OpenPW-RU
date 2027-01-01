@@ -34,6 +34,22 @@ local function CheckSeq(image, seq, expected)
 end
 
 local function SpellTables()
+    -- Jw2_11 field 0x158 in both editions. This checks the declaration, before contextual key conflicts.
+    CheckStr("elf-redelf", "PwSpell@THUNDER-BOLT", "Hotkey", "B", "thunder-bolt")
+    CheckStr("elf-whiteelf", "PwSpell@SHIELD", "Hotkey", "S", "shield")
+    CheckStr("elf-whiteelf", "PwSpell@MASS-TEMPER", "Hotkey", "E", "mass-temper")
+    CheckStr("elf-ranger", "PwSpell@TELEPORT", "Hotkey", "T", "teleport")
+    CheckStr("elf-ranger", "PwSpell@JUMP-PORTAL", "Hotkey", "J", "jump-portal")
+    CheckStr("elf-blueelf", "PwSpell@DROP-STONE", "Hotkey", "D", "drop-stone")
+    CheckStr("elf-unicorn", "PwSpell@FAKE", "Hotkey", "F", "fake")
+    CheckStr("elf-unicorn", "PwSpell@CURE", "Hotkey", "C", "cure")
+    CheckStr("elf-manaspread", "PwSpell@METEOR", "Hotkey", "O", "meteor")
+    CheckStr("elf-angelelf", "PwSpell@RESURRECT", "Hotkey", "R", "resurrect")
+    CheckStr("demon-kelpa", "PwSpell@STONE-CURSE", "Hotkey", "S", "stone-curse")
+    CheckStr("demon-warlock", "PwSpell@SUICIDE", "Hotkey", "U", "suicide")
+    CheckStr("demon-warlock", "PwSpell@NOXIOUS-GAS", "Hotkey", "X", "noxious-gas")
+    CheckStr("demon-warlock", "PwSpell@QUAKE", "Hotkey", "Q", "quake")
+    CheckStr("demon-devil", "PwSpell@RISE-DEATH", "Hotkey", "R", "rise-death")
     -- Record 1: Thunder bolt (mana 40, level 1, hp_effect -80, hit frame 4, mask 31).
     CheckRule("elf-redelf", "PwSpell@THUNDER-BOLT", "ManaCost", 40, "Thunder bolt")
     CheckRule("elf-redelf", "PwSpell@THUNDER-BOLT", "MinLevel", 1, "Thunder bolt")
@@ -159,7 +175,11 @@ local function SpellTables()
             ({ PETRIFIED = "petrified", STUNNED = "stunned", BUBBLED = "bubbled", ILLUSION = "illusion" })[t],
             "Status")
     end
-    CheckStr("primitive-powerman", "WithIdleOverlay@BUBBLED", "Image", "weapon-bubble", "Bubble")
+    CheckStr("primitive-powerman", "WithPwBubble", "Image", "weapon-bubble", "Bubble")
+    CheckSeq("weapon-bubble", "impact", 36)
+    CheckRule("primitive-buildman", "WithPwBubble", "Size", 0, "small bubble")
+    CheckRule("primitive-soldier-fire-arrow", "WithPwBubble", "Size", 1, "medium bubble")
+    CheckRule("wild-alien3", "WithPwBubble", "Size", 2, "large bubble")
     CheckStr("primitive-powerman", "WithIdleOverlay@FALLOUT", "Image", "spell-fall-out", "Fall out")
     CheckStr("elf-wizard", "WithIdleOverlay@MAGIC", "Image", "spell-berry-fly", "Berry fly")
     CheckStr("elf-wizard", "WithIdleOverlay@BUILDING", "Image", "spell-elf-build", "Elf build")
@@ -550,12 +570,17 @@ local function RiseDeathTest()
     local devil = Actor.Create("demon-devil", true, { Owner = me, Location = At(52, 52) })
     local skeleton = Actor.Create("demon-skeleton", true, { Owner = me, Location = At(56, 56) })
     Hold(devil); Hold(skeleton)
+    local depleted = Actor.Create("demon-devil", true, { Owner = me, Location = At(48, 52) })
+    Hold(depleted)
+    depleted.Health = PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
+    PwTest.CastSelf(depleted, "rise-death")
     Later(2, function()
         PwTest.CastSelf(devil, "rise-death")
         WaitFor("Rise death raises 3 zombies", 100, function()
             return #me.GetActorsByTypes({ "demon-risezombie1", "demon-risezombie2" }) == 3
         end, function(ok)
             if not ok then return end
+            Check(not depleted.IsDead and depleted.Health == 100, "Rise death requires more KP than its cost")
             Check(devil.Health == 800, "Rise death costs 100 KP (" .. devil.Health .. ")")
             local zombie = me.GetActorsByTypes({ "demon-risezombie1", "demon-risezombie2" })[1]
             skeleton.Health = 30
@@ -860,6 +885,18 @@ local function PauseAndPoisonTest()
 
         PwTest.ApplyCondition(u3, "bubbled", 60)
         Check(PwTest.HasCondition(u3, "bubbled") and not u3.IsMobile, "bubbled pauses movement")
+        Check(PwTest.BubbleFrame(u3) == 12, "Powerman starts in the second bubble group")
+        Later(8, function() Check(PwTest.BubbleFrame(u3) == 20, "last looping bubble frame") end)
+        Later(9, function() Check(PwTest.BubbleFrame(u3) == 12, "bubble loops after nine frames") end)
+        Later(37, function() Check(PwTest.BubbleFrame(u3) == 22, "bubble plays past loop on release") end)
+        Later(39, function() Check(PwTest.BubbleFrame(u3) == -1, "bubble disappears after frame twelve") end)
+
+        -- ExternalCondition expires on the first tick after its duration, here exactly on the wrap.
+        PwTest.ApplyCondition(u4, "bubbled", PwTime.Ticks(9) - 1)
+        Later(10, function()
+            Check(not PwTest.HasCondition(u4, "bubbled") and PwTest.BubbleFrame(u4) == 22,
+                "releasing on the ninth frame continues into the tail instead of wrapping")
+        end)
 
         PwTest.ApplyCondition(u4, "illusion", 60)
         Check(PwTest.HasCondition(u4, "illusion"), "illusion condition is granted")
@@ -943,6 +980,7 @@ local function PauseAndPoisonTest()
             if not ok then return end
             local start = DateTime.GameTime
             Check(trapped.Health == trapped.MaxHealth, "Bubble leaves HP intact")
+            Check(PwTest.BubbleFrame(trapped) == 12, "BubbleShot starts on the Powerman's first frame")
             Check(string.find(PwTest.TargetTypes(trapped), "Bubbled") ~= nil,
                 "a bubbled unit carries the Bubbled target type")
             local armor = PwTest.Rule("primitive-powerman", "PwArmor", "Value")

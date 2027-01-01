@@ -32,7 +32,8 @@ unlike the other races' workers, can't repair buildings (seen in the original ga
 | 61 | Imp | 150 | 30→30 | 5→5 | 32 | 288 | 20 | 6.0 | 0 | 0 (0 s) | 1 | 10 | – | – | – |
 
 Kelpa uses the doubled attack rectangle for reach (`JW2_12` 0x14c = 0, `.chr` 0x370–0x37c, `FUN_00457ac3`).
-The mod approximates that reach with two cells (64 px). Celberos fire aims at the target's position at launch
+On direct orders against mobile units listed in `rules/reach.yaml`, the mod uses that rectangle.
+Against a Powerman, Kelpa reaches 68 pixels east and 60 west. Celberos fire aims at the target's position at launch
 and travels four two-pixel steps per original tick ([weapon record 31](../formats/effect.md)). A moving
 target can take less damage or leave the 48 px splash radius before impact.
 

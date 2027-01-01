@@ -37,6 +37,7 @@ namespace OpenRA.Mods.Pw.Traits
 		long productionCost;
 		long combatCredit;
 		internal int Produced { get; private set; }
+		internal int CampaignSlot { get; private set; } = -1;
 		internal int Built { get; private set; }
 		internal int UncreditedUnitDeaths { get; private set; }
 		internal int UnfinishedBuildingsLost { get; private set; }
@@ -157,7 +158,15 @@ namespace OpenRA.Mods.Pw.Traits
 					slots[i] = new Slot(stats, points, mask);
 				}
 
-				return remaining.Count == 0 && reader.ReadLine() == null ? slots[..count] : null;
+				if (remaining.Count != 0 || reader.ReadLine() != null)
+					return null;
+
+				// Keep the original owner number even when the result table omits the slot.
+				for (var i = 0; i < slots.Length; i++)
+					if (slots[i].Stats != null)
+						slots[i].Stats.CampaignSlot = i;
+
+				return slots[..count];
 			}
 			catch (Exception e)
 			{

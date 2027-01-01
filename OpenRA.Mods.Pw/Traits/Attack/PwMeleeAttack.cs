@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Activities;
 using OpenRA.Mods.Common;
@@ -33,10 +34,13 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Pixel distance from a targetable building cell at which a melee swing can start during approach.")]
 		public readonly int StructureReach = 0;
 
+		[Desc("On Hold, also scan for mobile rectangle contacts out to PwHunter.Radius (1024 world units per cell).")]
+		public readonly bool ExtendHoldSearch = false;
+
 		public override object Create(ActorInitializer init) { return new PwMeleeAttack(init.Self, this); }
 	}
 
-	public class PwMeleeAttack : AttackFrontal, IRangeModifier
+	public class PwMeleeAttack : AttackFrontal, IRangeModifier, IAdditionalStationaryTargets, IStationaryTargetRanking
 	{
 		readonly PwMeleeAttackInfo info;
 		int approachModifier = 100;
@@ -69,15 +73,65 @@ namespace OpenRA.Mods.Pw.Traits
 			this.info = info;
 		}
 
+		IEnumerable<Actor> IAdditionalStationaryTargets.AdditionalStationaryTargets(Actor self, WDist range)
+		{
+			if (!info.ExtendHoldSearch || !PwHold.IsHolding(self) ||
+				self.Info.TraitInfoOrDefault<PwHunterInfo>() is not { } hunter ||
+				self.TraitOrDefault<PwRectangleArmament>() is not { } reach)
+				yield break;
+
+			// The original idle scan and Hunt share CHR 0x19c. Keep the normal
+			// candidates and add only contacts outside the engine's circle.
+			var origin = self.CenterPosition;
+			var radius = hunter.Radius.Length / PwSplashGeometry.Pixel;
+			var extent = hunter.Radius.Length + PwSplashGeometry.Pixel - 1;
+			var box = new WVec(extent, extent, 0);
+			foreach (var actor in self.World.ActorMap.ActorsInBox(origin - box, origin + box))
+			{
+				var delta = actor.CenterPosition - origin;
+				if (delta.HorizontalLengthSquared <= range.LengthSquared || PwHunter.OriginalDistance(delta) > radius)
+					continue;
+
+				var target = Target.FromActor(actor);
+				if (reach.UsesHoldContact(self, target) && reach.IsInOrderedRange(origin, target, reach.MaxRange()))
+					yield return actor;
+			}
+		}
+
+		Target IStationaryTargetRanking.ResolveStationaryTie(Actor self, in Target current, in Target candidate)
+		{
+			if (current.Type != TargetType.Actor || candidate.Type != TargetType.Actor ||
+				current.Actor.Info != candidate.Actor.Info || current.Actor.Owner != candidate.Actor.Owner ||
+				!current.Actor.Info.HasTraitInfo<MobileInfo>() || current.Actor.Info.HasTraitInfo<CloakInfo>() ||
+				StationaryReach(self, current)?.UsesHoldContact(self, current) != true)
+				return Target.Invalid;
+
+			// 0x458ceb adds the quarter left in ECX by 0x459510 a second time.
+			// At equal scores the last entry in the newest-first list wins.
+			static int Score(WVec delta)
+			{
+				var x = Math.Abs(delta.X) / PwSplashGeometry.Pixel;
+				var y = Math.Abs(delta.Y) / PwSplashGeometry.Pixel;
+				return Math.Max(x, y) + 2 * (Math.Min(x, y) / 4);
+			}
+
+			var origin = self.CenterPosition;
+			var best = Score(current.CenterPosition - origin);
+			var next = Score(candidate.CenterPosition - origin);
+			return next < best || (next == best && candidate.Actor.ActorID < current.Actor.ActorID) ? candidate : current;
+		}
+
 		internal static PwRectangleArmament StationaryReach(Actor self, in Target target)
 		{
-			if (target.Type != TargetType.Actor || !target.Actor.Info.HasTraitInfo<MobileInfo>() ||
-				!self.Info.HasTraitInfo<MobileInfo>() || self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>() ||
-				self.TraitOrDefault<IPwApproach>() == null)
+			if (target.Type != TargetType.Actor || !self.Info.HasTraitInfo<MobileInfo>())
 				return null;
 
 			var reach = self.TraitOrDefault<PwRectangleArmament>();
-			return reach != null && reach.HasApproachBounds(target) ? reach : null;
+			// A stationary swing needs contact for both foot and rectangle-only weapons.
+			if (!target.Actor.Info.HasTraitInfo<MobileInfo>())
+				return reach?.UsesHoldContact(self, target) == true ? reach : null;
+
+			return reach != null && reach.HasBounds(target) ? reach : null;
 		}
 
 		// A target may move after the scan. Retaliation can also bypass the scan entirely.
@@ -98,6 +152,10 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			if (!allowMove && !forceAttack && StationaryReach(self, newTarget) is { } reach)
 			{
+				if (reach.UsesHoldContact(self, newTarget))
+					return new PwOrderedArmament.OrderedAttack(self, newTarget, reach, false, targetLineColor,
+						finishCycle: false, allowMovement: false);
+
 				var stationary = new StationaryAttack(self, newTarget, reach, targetLineColor);
 
 				// ReturnFire reacts only while idle. A missed contact must not
@@ -114,13 +172,12 @@ namespace OpenRA.Mods.Pw.Traits
 
 			// The group behaviour (spreading over the target's group, going on to it) is for the Attack command and the units'
 			// own targeting; a player's direct order on a unit (right click, source Default) is for that unit alone.
-			var groupWise = source != AttackSource.Default;
 			var target = newTarget;
 			if (source == AttackSource.AutoTarget && !forceAttack && target.Type == TargetType.Actor
 				&& target.Actor.Info.HasTraitInfo<BuildingInfo>() && self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>())
 				target = NearestFootprint(self, target);
 
-			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, groupWise);
+			return new MeleeAttack(self, this, target, forceAttack, targetLineColor, info.SearchRadius, info.CheckInterval, source);
 		}
 
 		// Keep the chosen owner and building type. For adjacent copies, measure the
@@ -174,6 +231,6 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		internal Activity Hunt(Actor self, in Target target) =>
-			new MeleeAttack(self, this, target, false, null, info.SearchRadius, info.CheckInterval, false, hunting: true);
+			new MeleeAttack(self, this, target, false, null, info.SearchRadius, info.CheckInterval, AttackSource.Default, hunting: true);
 	}
 }

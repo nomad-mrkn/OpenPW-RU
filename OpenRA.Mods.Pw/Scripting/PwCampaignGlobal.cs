@@ -49,6 +49,9 @@ namespace OpenRA.Mods.Pw.Scripting
 		[Desc("Whether a player still has a living required actor hidden by a scene.")]
 		public bool HasHiddenRequiredUnits(Player player) => hidden.HasHiddenRequiredUnits(player);
 
+		[Desc("Whether a hidden unit is still preparing a melee strike started before the scene.")]
+		public bool HasHiddenStrike(Player player) => hidden.HasPendingStrike(player);
+
 		[Desc("Whether a projectile is still in flight, including shots from actors that have died.")]
 		public bool HasProjectiles() => Context.World.Effects.Any(effect => effect is IProjectile);
 

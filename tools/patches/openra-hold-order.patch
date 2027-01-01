@@ -1,0 +1,50 @@
+--- a/OpenRA.Mods.Common/Traits/AutoTarget.cs
++++ b/OpenRA.Mods.Common/Traits/AutoTarget.cs
+@@ -30,6 +30,13 @@
+ 	public interface IActivityNotifyStanceChanged : IActivityInterface
+ 	{
+ 		void StanceChanged(Actor self, AutoTarget autoTarget, UnitStance oldStance, UnitStance newStance);
++	}
++
++	[RequireExplicitImplementation]
++	public interface IStationaryTargetRanking
++	{
++		// Return Target.Invalid to keep the default ranking for this priority.
++		Target ResolveStationaryTie(Actor self, in Target current, in Target candidate);
+ 	}
+ 
+ 	[RequireExplicitImplementation]
+@@ -363,6 +370,8 @@
+ 			var chosenTarget = Target.Invalid;
+ 			var chosenTargetPriority = int.MinValue;
+ 			var chosenTargetRange = 0;
++			var ranking = allowMove ? null : ab as IStationaryTargetRanking;
++			var stationaryChoice = Target.Invalid;
+ 
+ 			var activePriorities = activeTargetPriorities.ToList();
+ 			if (activePriorities.Count == 0)
+@@ -465,6 +474,15 @@
+ 				var targetRange = (target.CenterPosition - self.CenterPosition).Length;
+ 				foreach (var ati in validPriorities)
+ 				{
++					// Keep the engine's nearest target as a fallback for mixed groups.
++					if (ranking != null)
++					{
++						if (chosenTarget.Type == TargetType.Invalid || chosenTargetPriority < ati.Priority)
++							stationaryChoice = target;
++						else if (chosenTargetPriority == ati.Priority && stationaryChoice.Type != TargetType.Invalid)
++							stationaryChoice = ranking.ResolveStationaryTie(self, stationaryChoice, target);
++					}
++
+ 					if (chosenTarget.Type == TargetType.Invalid || chosenTargetPriority < ati.Priority
+ 						|| (chosenTargetPriority == ati.Priority && targetRange < chosenTargetRange))
+ 					{
+@@ -475,7 +493,7 @@
+ 				}
+ 			}
+ 
+-			return chosenTarget;
++			return stationaryChoice.Type != TargetType.Invalid ? stationaryChoice : chosenTarget;
+ 		}
+ 
+ 		static bool PreventsAutoTarget(Actor attacker, Actor target)

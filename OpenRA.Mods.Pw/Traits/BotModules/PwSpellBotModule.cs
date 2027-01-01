@@ -20,9 +20,9 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
-	[Desc("AI spells (PwSpell): every caster of the bot casts its spells when they are ready, with the order the spell",
-		"button issues. What a spell is for comes from what it does, not its name: a blow on an enemy unit, the one it",
-		"kills or the dearest; an area blow (or a portal) where most enemies stand; healing on the most hurt ally; a",
+	[Desc("AI casters use the same orders as the spell buttons. Demon casters check their current attack.",
+		"Other casters aim direct damage at a unit they can kill or the most expensive enemy,",
+		"area damage or a portal at the largest group of enemies, healing at the most hurt ally, a",
 		"shield on an ally under fire, or over a group of them; a copy of the dearest unit near a fight; raising the",
 		"dead where most fell; a teleport home for a caster about to die. Spells locked behind research get it",
 		"researched. Unarmed casters follow the bot's main group of units.")]
@@ -35,12 +35,12 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly int ScanInterval = PwTime.Ticks(20);
 
 		[Desc("Ticks a caster waits after casting before it casts again, whatever its mana (the bot casts less than mana",
-			"allows). A teleport home to flee isn't held back.")]
+			"allows). Excludes a teleport home, Stone curse, Rise death and Drop stone.")]
 		public readonly int CastDelay = 0;
 
 		[Desc("Ticks a caster waits, once an enemy unit comes within reach of its spells, before it casts (it doesn't",
-			"cast the moment it meets the enemy). Starts again when no enemy is within reach. Heals and a teleport home",
-			"to flee aren't held back.")]
+			"cast the moment it meets the enemy). Starts again when no enemy is within reach. Excludes heals, a teleport",
+			"home, Stone curse, Rise death and Drop stone.")]
 		public readonly int EngageDelay = 0;
 
 		[Desc("How far beyond a spell's range a caster looks for a target, in cells (it walks up to cast).")]
@@ -127,7 +127,7 @@ namespace OpenRA.Mods.Pw.Traits
 						continue;
 					}
 
-					if (!spell.IsReady(self) || (waiting && !spell.Info.Teleport && !IsHeal(spell.Info)))
+					if (!spell.IsReady(self) || (waiting && !spell.Info.Teleport && !IsHeal(spell.Info) && !AttackSpell(spell.Info)))
 						continue;
 
 					var target = Choose(self, spell.Info);
@@ -137,7 +137,7 @@ namespace OpenRA.Mods.Pw.Traits
 					AIUtils.BotDebug("{0}: {1} casts {2}.", player, self.Info.Name, spell.Info.Name);
 					bot.QueueOrder(PwSpell.Cast(self, spell.Info.Name, target));
 					cast.Add(self);
-					if (Info.CastDelay > 0 && !spell.Info.Teleport)
+					if (Info.CastDelay > 0 && !spell.Info.Teleport && !AttackSpell(spell.Info))
 						nextCast[self] = now + Info.CastDelay;
 
 					break;
@@ -149,6 +149,10 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		static bool IsHeal(PwSpellInfo spell) => spell.Heal > 0 && !spell.Teleport;
+
+		// The attack dispatcher checks readiness directly, without the bot's encounter or recast timers (the original
+		// casts at its current opponent; see the branches in Choose).
+		static bool AttackSpell(PwSpellInfo spell) => spell.Name is "stone-curse" or "rise-death" or "drop-stone";
 
 		// Whether the caster has had an enemy unit within reach of its spells for EngageDelay ticks. An enemy leaving
 		// reach starts it over.
@@ -177,6 +181,28 @@ namespace OpenRA.Mods.Pw.Traits
 		Target Choose(Actor self, PwSpellInfo spell)
 		{
 			var reach = spell.Range + WDist.FromCells(Info.ExtraRange);
+			// Pw.exe 0x45796d checks these two spells during an attack.
+			if (AttackSpell(spell))
+			{
+				var enemy = self.CurrentActivity?.ActivitiesImplementing<IMeleeEngagement>().FirstOrDefault()?.Engaged;
+				if (enemy == null || enemy.IsDead || !enemy.IsInWorld || !Enemy(enemy) || !enemy.CanBeViewedByPlayer(player)
+					|| Harmless(enemy) || !self.TraitsImplementing<AttackBase>().Any(a => a.IsAiming))
+					return Target.Invalid;
+
+				// The Kelpa curses its current opponent (0x479d0f).
+				if (spell.Name == "stone-curse")
+					return self.TraitsImplementing<PwSpell>().First(s => s.Info == spell).CanTarget(self, enemy)
+						? Target.FromActor(enemy) : Target.Invalid;
+
+				// 0x479c2a: a stone falls on the current opponent's place.
+				if (spell.Name == "drop-stone")
+					return Target.FromPos(enemy.CenterPosition);
+
+				// 0x479ea7 skips Rise death only above max HP. IsReady checks the KP cost.
+				var health = self.Trait<IHealth>();
+				return health.HP <= health.MaxHP ? Target.FromActor(self) : Target.Invalid;
+			}
+
 			if (spell.Teleport)
 				return Flee(self);
 

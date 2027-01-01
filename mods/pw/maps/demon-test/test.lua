@@ -15,6 +15,7 @@
 -- 11. The Insect builds but can't repair: it can't be ordered onto a damaged Tomb.
 -- 12. A wounded RiseZombie1 recovers one HP on each global 32-tick boundary.
 -- 13. Two landed Phantoms separate after a scripted return without taking off.
+-- 14. A hovering AngelElf and a landed Phantom share the same movement class.
 WorldLoaded = function()
     me = Player.GetPlayer("Multi0")
     enemy = Player.GetPlayer("Enemy")
@@ -41,7 +42,43 @@ WorldLoaded = function()
         PhantomReturn(9, true)
     end)
     Later(176, PhantomRecross)
+    Later(245, function()
+        MixedReturn(12, true)
+        MixedReturn(20, false)
+    end)
     FinishWhenDone("DEMON", 4000)
+end
+
+MixedReturn = function(row, hideTransport)
+    local cell = CPos.New(15, row)
+    local center = Map.CenterOfCell(cell)
+    local overhead = center + WVec.New(0, 0, 16)
+    local transport = Actor.Create("demon-phantom", true, { Owner = me, CenterPosition = overhead })
+    local flyer
+    Later(30, function()
+        Check(transport.IsIdle and transport.CenterPosition == center, "Phantom lands before the mixed return")
+        if hideTransport then PwCampaign.SetHidden(transport, true) end
+    end)
+    Later(35, function()
+        flyer = Actor.Create("elf-angelelf", true, { Owner = me, CenterPosition = overhead })
+        flyer.Stance = "HoldFire"
+    end)
+    Later(45, function()
+        if not hideTransport then PwCampaign.SetHidden(flyer, true) end
+    end)
+    Later(50, function()
+        Check(transport.IsInWorld ~= hideTransport and flyer.IsInWorld == hideTransport
+            and flyer.CenterPosition == overhead, "only the returning aircraft is off the map")
+        PwCampaign.SetHidden(hideTransport and transport or flyer, false)
+    end)
+    Later(130, function()
+        local gap = flyer.CenterPosition - transport.CenterPosition
+        Check(transport.IsInWorld and transport.CenterPosition == center and flyer.IsInWorld and gap.Z == 16,
+            "the Phantom keeps its landing site and the AngelElf keeps its flight height")
+        -- AngelElf (-10,-35,20,28) against Phantom (-22,-20,47,31).
+        Check(gap.X <= -32 * 32 or gap.X >= 35 * 32 or gap.Y <= -13 * 32 or gap.Y >= 46 * 32,
+            "the mixed pair clears contact at " .. tostring(cell) .. " (gap " .. tostring(gap) .. ")")
+    end)
 end
 
 PhantomRecross = function()
@@ -210,6 +247,19 @@ Production = function()
 end
 
 KillPoints = function()
+    -- Brachiosaurus carries the living flag. Leave enough room for the full gain.
+    local devil = Actor.Create("demon-devil", true, { Owner = me, Location = CPos.New(3, 8) })
+    local brachio = Actor.Create("wild-brachiosaurus", true, { Owner = enemy, Location = CPos.New(5, 8) })
+    devil.Stance = "HoldFire"
+    Later(2, function()
+        devil.Health = 100
+        local expected = devil.Health + math.floor(brachio.MaxHealth / 4)
+        PwTest.Damage(brachio, brachio.MaxHealth, devil)
+        Check(brachio.IsDead and devil.Health == expected,
+            "Brachiosaurus grants a quarter of its full HP as KP (" .. devil.Health .. ", expected " .. expected .. ")")
+        devil.Destroy()
+    end)
+
     local skeleton = Actor.Create("demon-skeleton", true, { Owner = me, Location = CPos.New(4, 12) })
     local victim = Actor.Create("primitive-buildman", true, { Owner = enemy, Location = CPos.New(6, 12) })
     skeleton.Stance = "HoldFire"
@@ -316,13 +366,15 @@ end
 RiseDeath = function()
     local devil = Actor.Create("demon-devil", true, { Owner = me, Location = CPos.New(4, 22) })
     devil.Stance = "HoldFire"
+    local wounded = devil.MaxHealth - 80
+    devil.Health = wounded
     PwTest.CastSelf(devil, "rise-death")
     WaitFor("a Devil raises three zombies", 100, function()
         return #me.GetActorsByTypes({ "demon-risezombie1", "demon-risezombie2" }) == 3
     end, function(ok)
         if ok then
             local cost = PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
-            Check(devil.Health == devil.MaxHealth - cost, "Rise death costs " .. cost .. " KP (" .. devil.Health .. ")")
+            Check(devil.Health == wounded - cost, "Rise death costs " .. cost .. " KP (" .. devil.Health .. ")")
         end
     end)
 end

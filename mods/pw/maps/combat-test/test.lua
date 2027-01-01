@@ -11,6 +11,14 @@ end
 local BaseCheck, BaseWaitFor, BaseFinish = Check, WaitFor, FinishWhenDone
 local Sections, Deadline = { }, 0
 
+-- Recheck at each callback so a resumed game tests its visible player interface.
+local function PlayerUI(probe)
+    if not PwTest.IsReplay and not PwTest.IsLoadingGameSave then return true end
+    local reason = PwTest.IsReplay and "observer replay" or "save catch-up"
+    print("skipped - " .. probe .. " (" .. reason .. ")")
+    return false
+end
+
 -- combat-test
 do
     local function At(x, y) return CPos.New(x + 0, y + 0) end
@@ -42,9 +50,9 @@ do
     -- 13. Control groups, with the keys: Ctrl+1 makes a group of the selected Powerman, Ctrl+2 of two others; 1 and 2
     --    then select each group again, whatever is selected before.
     -- 14. Hold (the command panel's Orders, key H): a selected Powerman on its way stops where it is and stays, and the
-    --    next order ends the hold. The Orders group keeps its places: Attack, Hunt, Patrol, Hold, Guard; a building
+    --    next order ends the hold. The logical slots list Hold before Guard. The grid draws Guard first. A building
     --    selected alone has none, only what it trains.
-    -- 15. Direct melee orders use attack rectangles for Buildman, Velocis, Triceratops, Picatyrano and Tyranos.
+    -- 15. Direct melee orders use attack rectangles for Buildman, Kelpa, Velocis, Triceratops, Picatyrano and Tyranos.
     WorldLoaded = function()
         me = Player.GetPlayer("Combat")
         enemy = Player.GetPlayer("Creeps")
@@ -52,7 +60,7 @@ do
         Later(5, function() FirstHit("primitive-powerman", "primitive-buildman", Hit("PowerManHit", 0, "primitive-buildman"), At(4, 4), At(5, 4)) end)
         Later(5, function() FirstHit("primitive-soldier", "primitive-powerman", Hit("SoldierArrow", 0, "primitive-powerman"), At(4, 12), At(10, 12)) end)
         Later(5, function() FirstHit("primitive-buildman", "primitive-powerman-shield-of-peace", Hit("BuildManHit", 0, "primitive-powerman-shield-of-peace"), At(4, 20), At(5, 20)) end)
-        Later(5, function() FirstHit("primitive-buildman", "primitive-powerhouse", Hit("BuildManHit", 0, "primitive-powerhouse"), At(20, 20), At(22, 14)) end)
+        Later(5, function() FirstHit("primitive-buildman", "primitive-powerhouse", Hit("BuildManHit", 0, "primitive-powerhouse"), At(20, 20), At(22, 14), Player.GetPlayer("Melee"), Player.GetPlayer("MeleeFoe")) end)
         -- CHR 2, 64 and 81 use weapons with the air bit set in JW2_12. CHR 13 uses ShootSword.
         -- Reuse the Guard corner after its movement and observation window.
         Later(800, function()
@@ -75,9 +83,9 @@ do
 
             -- Direct orders use the doubled CHR attack rectangle against the victim's single rectangle.
             -- Mirroring the Triceratops pair across the horizontal axis changes the result.
-            local function Reach(kind, victim, x, y, dx, dy, inPlace)
-                local source = Actor.Create(kind, true, { Owner = me, Location = At(x, y) })
-                local target = Actor.Create(victim, true, { Owner = enemy, Location = At(x + dx, y + dy) })
+            local function Reach(kind, victim, x, y, dx, dy, inPlace, owner, opponent)
+                local source = Actor.Create(kind, true, { Owner = owner or me, Location = At(x, y) })
+                local target = Actor.Create(victim, true, { Owner = opponent or enemy, Location = At(x + dx, y + dy) })
                 local label = kind .. " attacks " .. victim .. " at " .. dx .. "," .. dy
                 source.Stance = "HoldFire"
                 target.Stance = "HoldFire"
@@ -118,6 +126,103 @@ do
             -- target anchor (top left for House), travel is signed pixels, 32 world units each.
             -- Separate owners keep other tests' roaming troops and towers out of these fights.
             local melee, foe = Player.GetPlayer("Melee"), Player.GetPlayer("MeleeFoe")
+            -- Kelpa against Powerman reaches 68 px east, 60 west and 58 south.
+            Reach("demon-kelpa", "primitive-powerman", 24, 56, 2, 1, true, melee, foe)
+            Reach("demon-kelpa", "primitive-powerman", 32, 56, -2, 0, false, melee, foe)
+            -- At (4,0) and (-3,2) the original scores both targets 128. The earlier one wins.
+            -- At (-2,2) the score drops to 96 and takes precedence over creation order.
+            local function HoldChoice(x, firstX, firstY, secondX, secondY, preferFirst)
+                local function Spawn(owner, dx, dy)
+                    local unit = Actor.Create("tyrano-tyranos", true, { Owner = owner, Location = At(x + dx, 74 + dy) })
+                    unit.Stance = "HoldFire"
+                    return unit
+                end
+                local source = Spawn(melee, 0, 0)
+                local first = Spawn(foe, firstX, firstY)
+                local second = Spawn(foe, secondX, secondY)
+                local chosen = nil
+                local function Record(victim, attacker)
+                    if attacker == source and not chosen then chosen = victim end
+                end
+                Trigger.OnDamaged(first, Record)
+                Trigger.OnDamaged(second, Record)
+                Later(1, function()
+                    PwTest.OrderOn(source, "PwHold", source)
+                    Later(65, function()
+                        Check(chosen == (preferFirst and first or second), "Tyranos on Hold ranks targets at x=" .. x)
+                    end)
+                end)
+            end
+            HoldChoice(25, 4, 0, -3, 2, true)
+            HoldChoice(45, -3, 2, 4, 0, true)
+            HoldChoice(65, 4, 0, -2, 2, false)
+            -- The two-cell weapon circle includes both targets, but only the eastern one touches.
+            local function HoldContact(kind, victim, x, dx, dy, hits)
+                local source = Actor.Create(kind, true, { Owner = melee, Location = At(x, 64) })
+                local target = Actor.Create(victim, true, { Owner = foe, Location = At(x + dx, 64 + dy) })
+                source.Stance = "HoldFire"
+                if victim ~= "primitive-house" then target.Stance = "HoldFire" end
+                local hit = false
+                Trigger.OnDamaged(target, function(_, attacker)
+                    if attacker == source then hit = true end
+                end)
+                Later(1, function()
+                    local origin = source.CenterPosition
+                    PwTest.OrderOn(source, "PwHold", source)
+                    Later(65, function()
+                        Check(source.CenterPosition == origin and hit == hits,
+                            kind .. " on Hold respects contact at offset " .. dx .. "," .. dy)
+                    end)
+                end)
+            end
+            HoldContact("demon-kelpa", "primitive-powerman", 24, 2, 0, true)
+            HoldContact("demon-kelpa", "primitive-powerman", 32, -2, 0, false)
+            HoldContact("demon-kelpa", "primitive-powerman", 48, 2, 1, true)
+            -- House top-left relative to Kelpa is (48,48) or (-16,-80) pixels.
+            HoldContact("demon-kelpa", "primitive-house", 40, 2, 2, true)
+            HoldContact("demon-kelpa", "primitive-house", 70, 0, -2, false)
+            HoldContact("demon-kelpa", "primitive-house", 12, 3, 0, false)
+            -- Both pairs are in the Tyranos scan. Only the second reaches its target.
+            HoldContact("tyrano-tyranos", "tyrano-tyranos", 76, 4, -5, false)
+            local tyranos = Actor.Create("tyrano-tyranos", true, { Owner = melee, Location = At(60, 64) })
+            local contact = Actor.Create("tyrano-tyranos", true, { Owner = foe, Location = At(64, 58) })
+            tyranos.Stance, contact.Stance = "HoldFire", "HoldFire"
+            local landed = false
+            Trigger.OnDamaged(contact, function(_, attacker)
+                if attacker == tyranos then landed = true end
+            end)
+            Later(1, function()
+                local origin = tyranos.CenterPosition
+                -- The last southward CHR stride stops two pixels short of the click.
+                local goal = origin + WVec.New(128 * 32, -148 * 32, 0)
+                PwTest.MoveToPosition(contact, origin + WVec.New(128 * 32, -146 * 32, 0))
+                Later(25, function()
+                    Check(contact.CenterPosition == goal and not landed, "Tyranos reaches contact beyond six cells before Hold")
+                    PwTest.OrderOn(tyranos, "PwHold", tyranos)
+                    Later(65, function()
+                        Check(tyranos.CenterPosition == origin and contact.CenterPosition == goal and landed,
+                            "Tyranos on Hold hits beyond six cells without moving")
+                    end)
+                end)
+            end)
+            -- Guard may pursue. The eastern diagonal already touches, while the west side needs a step.
+            local function GuardKelpa(y, dx, dy, inPlace)
+                local source = Actor.Create("demon-kelpa", true, { Owner = melee, Location = At(16, y) })
+                local target = Actor.Create("primitive-powerman", true, { Owner = foe, Location = At(16 + dx, y + dy) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local origin = source.CenterPosition
+                    PwTest.OrderOn(source, "PwGuard", source)
+                    WaitFor("guarding Kelpa hits at offset " .. dx .. "," .. dy, 150, function()
+                        return target.Health < target.MaxHealth
+                    end, function(ok)
+                        if ok then Check((source.CenterPosition == origin) == inPlace,
+                            "guarding Kelpa uses rectangle contact at " .. dx .. "," .. dy) end
+                    end)
+                end)
+            end
+            GuardKelpa(72, 2, 1, true)
+            GuardKelpa(81, -2, 0, false)
             -- OPW-46i original ticks from mouse down to the first state 29.
             local preparation = {
                 [0] = 1, [2] = 2, [3] = 4, [4] = 2, [6] = 6, [11] = 3, [14] = 4, [24] = 1,
@@ -136,8 +241,35 @@ do
                     local issued = DateTime.GameTime
                     local windup = kind == "primitive-buildman" and 8 or 5
                     local interval = kind == "primitive-buildman" and 29 or 30
-                    -- The recording for row 54 ends its attack after the second hit.
+                    -- In OPW-46i the two workers start moving at t1711. Row 54
+                    -- has two stationary hits and row 51 has three.
                     local recorded = row == 54 and 2 or 3
+                    if row == 51 or row == 54 then
+                        local leave = row == 51 and 78 or 55
+                        local cycleEnd = PwTime.Ticks(preparation[row] + recorded * interval)
+                        local origin, firstStep, followUp
+                        Later(leave, function()
+                            origin = source.CenterPosition
+                            PwTest.MoveOrder(target, At(x + 7, y - 3))
+                        end)
+                        Trigger.OnDamaged(target, function(_, attacker)
+                            if origin and followUp == nil then
+                                followUp = attacker == source and target.Health == hp - (recorded + 1) * loss
+                                Check(target.CenterPosition.X - source.CenterPosition.X > 39 * 32,
+                                    label .. " lands the prepared blow beyond east contact")
+                            end
+                        end)
+                        WaitFor(label .. " pursues the same worker and lands the next blow", 160, function()
+                            if origin and not firstStep and source.CenterPosition ~= origin then
+                                firstStep = DateTime.GameTime - issued
+                                Check(firstStep > cycleEnd and firstStep <= cycleEnd + PwTime.Ticks(1),
+                                    label .. " takes its first step after the attack cycle at W" .. cycleEnd .. " (got W" .. firstStep .. ")")
+                                Check(source.CenterPosition == origin + WVec.New(7 * 32, 0, 0),
+                                    label .. " starts pursuit seven pixels east of the last strike")
+                            end
+                            return firstStep and followUp
+                        end)
+                    end
                     local function SamplePreparation()
                         if not prepared and PwTest.IsReloading(source) then
                             prepared = DateTime.GameTime
@@ -195,13 +327,170 @@ do
             Contact(14, builder, "primitive-giant", 66, 68, 1, 1, -9, -9, 5)
             Contact(24, builder, house, 34, 72, -1, 0, 0, 0, 10)
             Contact(27, builder, house, 40, 72, 0, 1, 0, -5, 10)
-            Contact(30, builder, house, 46, 72, 2, 1, -6, -6, 10)
+            -- Keep this House out of the Hold ranking pair at (45,74).
+            Contact(30, builder, house, 80, 82, 2, 1, -6, -6, 10)
             Contact(31, builder, house, 52, 72, -1, 1, 6, -6, 10)
             Contact(32, builder, house, 52, 64, 1, 1, 0, -5, 10)
             Contact(36, builder, "demon-insect", 72, 68, 1, 0, -10, 0, 10)
             Contact(40, builder, "demon-insect", 80, 68, 1, 1, -18, -18, 10)
             Contact(51, power, builder, 38, 60, 0, -1, 0, 7, 25)
             Contact(54, power, builder, 46, 60, -1, -1, 8, 8, 25)
+
+            -- Isolate the Buildman's 29-tick cycle from the approach in OPW-46i 3-cross0.
+            local function WorkerChase(y, interrupt)
+                local source = Actor.Create(builder, true, { Owner = melee, Location = At(40, y) })
+                local target = Actor.Create(builder, true, { Owner = foe, Location = At(41, y) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local issued, origin = DateTime.GameTime, source.CenterPosition
+                    local hits, firstStep = 0, nil
+                    Trigger.OnDamaged(target, function(_, attacker)
+                        if attacker ~= source then return end
+                        hits = hits + 1
+                        if hits == 1 then PwTest.MoveOrder(target, At(43, y)) end
+                    end)
+                    PwTest.OrderOn(source, "Attack", target)
+                    if interrupt then Later(15, function() PwTest.MoveOrder(source, At(36, y)) end) end
+                    WaitFor(interrupt and "Move interrupts the worker's recovery" or "worker pursues and hits again", 110, function()
+                        if not firstStep and source.CenterPosition ~= origin then
+                            firstStep = DateTime.GameTime - issued
+                            local cycleEnd = PwTime.Ticks(1 + 29)
+                            if interrupt then
+                                Check(firstStep > PwTime.Ticks(15) and firstStep < cycleEnd and source.CenterPosition.X < origin.X,
+                                    "worker turns west before recovery ends (W" .. firstStep .. ")")
+                            else
+                                Check(firstStep > cycleEnd and firstStep <= cycleEnd + PwTime.Ticks(1),
+                                    "worker waits for the full cycle before pursuit (W" .. firstStep .. ")")
+                            end
+                        end
+                        if interrupt then return source.Location == At(36, y) and source.IsIdle and hits == 1 end
+                        return firstStep and hits >= 2
+                    end)
+                end)
+            end
+            WorkerChase(20, false)
+            WorkerChase(40, true)
+
+            -- OPW-46i motion/3-cross0 and diagonal/6-cross0. Both targets start
+            -- walking west 20 ticks before a friendly attack ten pixels above centre.
+            local function Crossing(y, diagonal, friendly)
+                local label = diagonal and "6-cross0" or friendly and "3-cross0" or "3-cross0 hostile control"
+                local x = diagonal and 39 or 40
+                local source = Actor.Create(builder, true, { Owner = melee, Location = At(40, y + 1) })
+                local runner = Actor.Create(builder, true, { Owner = friendly and melee or foe, Location = At(x + 5, y) })
+                source.Stance, runner.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local origin, center = source.CenterPosition, Map.CenterOfCell(At(x, y))
+                    PwTest.MoveToPosition(runner, center + WVec.New(100 * 32, 0, 0))
+                    Later(20, function() PwTest.MoveToPosition(runner, center + WVec.New(-65 * 32, 0, 0)) end)
+                    Later(40, function()
+                        local issued, mismatch, samples = DateTime.GameTime, nil, 0
+                        if friendly then
+                            PwTest.AttackAt(source, runner, runner.CenterPosition + WVec.New(0, -10 * 32, 0))
+                        else
+                            PwTest.OrderOn(source, "Attack", runner)
+                        end
+                        local function SampleCrossing()
+                            local elapsed = DateTime.GameTime - issued
+                            if elapsed % PwTime.Ticks(1) ~= 0 then return false end
+                            local t = elapsed / PwTime.Ticks(1)
+                            local west, north, hp
+                            if diagonal then
+                                local nw = math.min(10, t) * 3
+                                west = nw + math.min(8, math.max(0, t - 12)) * 5
+                                north = nw + math.min(2, math.max(0, t - 10)) * 5
+                                hp = t < 29 and 100 or 90
+                            else
+                                west = math.min(8, math.max(0, t - 33)) * 5
+                                north = math.min(3, t) * 5
+                                hp = t < 12 and 100 or t < 50 and 90 or 80
+                            end
+                            if source.CenterPosition ~= origin + WVec.New(-west * 32, -north * 32, 0) or runner.Health ~= hp
+                                or runner.CenterPosition ~= center + WVec.New(-math.min(65, 5 * t) * 32, 0, 0) then
+                                mismatch = mismatch or (t .. " source " .. tostring(source.CenterPosition - origin)
+                                    .. " target " .. tostring(runner.CenterPosition - center) .. " HP " .. runner.Health)
+                            end
+                            samples = samples + 1
+                            return t == 50
+                        end
+                        SampleCrossing()
+                        WaitFor(label .. " completes the recorded chase", 52, SampleCrossing, function()
+                            Check(not mismatch and samples == 51, label .. " positions and HP at 51 ticks (first mismatch "
+                                .. tostring(mismatch) .. ", samples " .. samples .. ")")
+                        end)
+                    end)
+                end)
+            end
+            Crossing(12, false, false)
+            Crossing(30, false, true)
+            Crossing(27, true, true)
+
+            -- OPW-46i pilot, slots 21-24. Both workers receive Move on tick 1710.
+            -- End position checks before other actors in the recording push the runners.
+            local function PowerChase(row, y, start, last, dx, dy)
+                local label = "Powerman pursuit " .. row
+                -- Move the worker first. The recorded pursuit goal already includes
+                -- the worker's step on ticks 1718, 1724 and 1731.
+                local runner = Actor.Create(builder, true, { Owner = melee, Location = At(row == 51 and 56 or 57, y + 1) })
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(56, y) })
+                source.Stance, runner.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local issued, origin, center = DateTime.GameTime, source.CenterPosition, runner.CenterPosition
+                    local mismatch, samples = nil, 0
+                    PwTest.AttackAt(source, runner, center + WVec.New(0, -10 * 32, 0))
+                    Later(1710 - start, function()
+                        PwTest.MoveToPosition(runner, center + WVec.New(dx * 32, dy * 32, 0))
+                    end)
+                    local function Sample()
+                        local elapsed = DateTime.GameTime - issued
+                        if elapsed % PwTime.Ticks(1) ~= 0 then return false end
+                        local t = start + elapsed / PwTime.Ticks(1)
+                        local function steps(first, final)
+                            return math.max(0, math.min(t, final) - first + 1)
+                        end
+                        local east, south, run, north, hp, attacking
+                        if row == 51 then
+                            local diagonal = 4 * steps(1731, 1737)
+                            east = 7 * (steps(1725, 1730) + steps(1738, 1753)) + diagonal
+                            south = 7 * steps(1633, 1633) + diagonal
+                            north = 3 * steps(1758, 1758)
+                            run = 5 * steps(1711, 1757) + north
+                            hp = t < 1639 and 100 or t < 1669 and 75 or t < 1699 and 50 or 25
+                            attacking = (t >= 1634 and t < 1724) or t >= 1754
+                        else
+                            south = 4 * (steps(1656, 1657) + steps(1724, 1730))
+                            east = south + 7 * (steps(1719, 1723) + steps(1731, 1734))
+                            north = 3 * (steps(1726, 1737) + steps(1744, 1747))
+                            run = 5 * (steps(1711, 1725) + steps(1738, 1743)) + north
+                            hp = t < 1663 and 100 or t < 1693 and 75 or t < 1740 and 50 or 25
+                            attacking = (t >= 1658 and t < 1718) or t >= 1735
+                        end
+                        if runner.IsDead then
+                            mismatch = mismatch or (t .. " runner dead")
+                        elseif PwTest.IsReloading(source) ~= attacking or runner.Health ~= hp
+                            or source.CenterPosition ~= origin + WVec.New(east * 32, south * 32, 0)
+                            or runner.CenterPosition ~= center + WVec.New(run * 32, -north * 32, 0) then
+                            mismatch = mismatch or (t .. " source " .. tostring(source.CenterPosition - origin)
+                                .. " target " .. tostring(runner.CenterPosition - center) .. " HP " .. runner.Health
+                                .. " reloading " .. tostring(PwTest.IsReloading(source)))
+                        end
+                        samples = samples + 1
+                        return t == last
+                    end
+                    Sample()
+                    WaitFor(label .. " reaches tick " .. last, last - start + 2, Sample, function()
+                        Check(not mismatch and samples == last - start + 1, label .. " positions, HP and attack cycle (first mismatch "
+                            .. tostring(mismatch) .. ", samples " .. samples .. ")")
+                    end)
+                    if row == 51 then
+                        Later(1759 - start, function()
+                            Check(runner.IsDead, label .. " kills the worker on tick 1759")
+                        end)
+                    end
+                end)
+            end
+            PowerChase(51, 26, 1632, 1758, 351, -65)
+            PowerChase(54, 34, 1655, 1747, 225, -83)
 
             -- Reissuing the order must neither skip nor restart the first walk frame.
             local worker = Actor.Create(builder, true, { Owner = melee, Location = At(79, 82) })
@@ -678,21 +967,26 @@ do
         local player = Player.GetPlayer("Multi0")
         local holder = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(20, 32) })
         Later(1, function()
-            PwTest.Select(holder)
-            local slots = PwTest.CommandSlots()
-            local message = UserInterface.GetFluentMessage
-            local orders = message("label-attack") .. " (A)," .. message("label-hunt-off") .. " (Z),"
-                .. message("label-patrol") .. " (P)," .. message("label-hold") .. " (H)," .. message("label-guard") .. " (G),-|"
-            Check(string.find(slots, orders, 1, true) == 1,
-                "the Orders group keeps its places (" .. slots .. ")")
+            if PlayerUI("unit command slots") then
+                PwTest.Select(holder)
+                local slots = PwTest.CommandSlots()
+                local message = UserInterface.GetFluentMessage
+                local orders = message("label-attack") .. " (A)," .. message("label-hunt-off") .. " (Z),"
+                    .. message("label-patrol") .. " (P)," .. message("label-hold") .. " (H)," .. message("label-guard") .. " (G),-|"
+                Check(string.find(slots, orders, 1, true) == 1,
+                    "the Orders group keeps its places (" .. slots .. ")")
+            end
             holder.Move(At(34, 32))
         end)
         -- Under way, H: it stops where it is (the order arrives a frame later) and stays.
         local stopped
         -- Other sections select their own units meanwhile: select it again first.
         Later(20, function()
-            PwTest.Select(holder)
-            Check(PwTest.PressHotkey("Hold"), "H is handled")
+            -- Playback and save catch-up already receive Hold from the recorded order stream.
+            if PlayerUI("Hold hotkey") then
+                PwTest.Select(holder)
+                Check(PwTest.PressHotkey("Hold"), "H is handled")
+            end
             Later(3, function()
                 Check(PwTest.Holding(holder), "H puts the selected Powerman on hold")
                 stopped = holder.Location
@@ -706,6 +1000,7 @@ do
         end)
         local sanctuary = Actor.Create("primitive-sanctuary", true, { Owner = player, Location = At(30, 37) })
         Later(2, function()
+            if not PlayerUI("building command slots") then return end
             PwTest.Select(sanctuary)
             local slots = PwTest.CommandSlots()
             Check(string.find(slots, "^%-,%-,%-,%-,%-,%-|.+") ~= nil, "a building alone has no Orders, only what it trains (" .. slots .. ")")
@@ -719,6 +1014,7 @@ do
         local two = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(38, 22) })
         local three = Actor.Create("primitive-powerman", true, { Owner = player, Location = At(40, 22) })
         Later(1, function()
+            if not PlayerUI("control groups (4 checks)") then return end
             PwTest.Select(one)
             Check(PwTest.PressHotkey("ControlGroupCreate01"), "Ctrl+1 is handled")
             PwTest.SelectAll({ two, three })
@@ -1011,11 +1307,11 @@ do
     end
 
     -- The attacker attacks; the first change in the target's health must be exactly the expected damage.
-    FirstHit = function(attackerType, targetType, damage, at, targetAt)
-        local attacker = Actor.Create(attackerType, true, { Owner = me, Location = at })
+    FirstHit = function(attackerType, targetType, damage, at, targetAt, owner, opponent)
+        local attacker = Actor.Create(attackerType, true, { Owner = owner or me, Location = at })
         -- Takeoff moves a flyer forward by one flight step. Start it airborne so its speed
         -- cannot shift the hit rectangle in these stationary damage checks.
-        local placement = { Owner = enemy, Location = targetAt }
+        local placement = { Owner = opponent or enemy, Location = targetAt }
         local altitude = PwTest.RuleOr(targetType, "Aircraft", "CruiseAltitude", 0)
         if altitude > 0 then
             placement.CenterPosition = Map.CenterOfCell(targetAt) + WVec.New(0, 0, altitude)
@@ -1389,16 +1685,21 @@ do
         -- Players see levels counted from 1, as the original's help file does (the data counts from 0). The panel shows
         -- the Buildman once it is in the world, the next tick.
         Later(1, function()
-            PwTest.Select(man)
-            local stats = PwTest.SelectionStats()
+            local showUI = PlayerUI("level labels (2 checks)")
             local function levelText(level, experience)
                 return UserInterface.GetFluentMessage("label-stat-level", { level = level, xp = experience, next = xp })
             end
-            Check(string.find(stats, levelText(3, 5), 1, true) ~= nil, "the selection panel shows data level 2 as Level 3 (" .. stats .. ")")
+            if showUI then
+                PwTest.Select(man)
+                local stats = PwTest.SelectionStats()
+                Check(string.find(stats, levelText(3, 5), 1, true) ~= nil, "the selection panel shows data level 2 as Level 3 (" .. stats .. ")")
+            end
             PwTest.GiveExperience(man, xp * maxLevel * 10)
             Check(PwTest.Level(man) == maxLevel and PwTest.Experience(man) == 0, "levels stop at " .. maxLevel .. ", with no experience left over")
-            stats = PwTest.SelectionStats()
-            Check(string.find(stats, levelText(maxLevel + 1, 0), 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
+            if showUI then
+                local stats = PwTest.SelectionStats()
+                Check(string.find(stats, levelText(maxLevel + 1, 0), 1, true) ~= nil, "the top level shows as Level " .. (maxLevel + 1) .. " (" .. stats .. ")")
+            end
         end)
 
         -- The level badge on the portraits: a new unit shows 1; a level gained while selected shows at once; the top level
@@ -1406,24 +1707,32 @@ do
         local fresh = Actor.Create("primitive-powerman", true, { Owner = me, Location = At(30, 3) })
         local house = Actor.Create("primitive-house", true, { Owner = me, Location = At(32, 6) })
         Later(1, function()
-            PwTest.Select(fresh)
-            local badges = PwTest.LevelBadges()
-            Check(badges == "1|", "a new unit's portrait shows level 1 (" .. badges .. ")")
+            local showUI = PlayerUI("portrait badges (4 checks)")
+            if showUI then
+                PwTest.Select(fresh)
+                local badges = PwTest.LevelBadges()
+                Check(badges == "1|", "a new unit's portrait shows level 1 (" .. badges .. ")")
+            end
             PwTest.GiveExperience(fresh, PwTest.ExperiencePerLevel(fresh))
-            badges = PwTest.LevelBadges()
-            Check(badges == "2|", "a level gained while selected shows at once (" .. badges .. ")")
+            if showUI then
+                local badges = PwTest.LevelBadges()
+                Check(badges == "2|", "a level gained while selected shows at once (" .. badges .. ")")
+            end
             PwTest.GiveLevels(fresh, maxLevel)
             PwTest.GiveExperience(fresh, 10 * PwTest.ExperiencePerLevel(fresh))
-            badges = PwTest.LevelBadges()
-            Check(badges == (maxLevel + 1) .. "|", "the top level shows " .. (maxLevel + 1) .. " and stays (" .. badges .. ")")
-            PwTest.SelectAll({ fresh, man, house })
-            badges = PwTest.LevelBadges()
-            Check(badges == "|" .. (maxLevel + 1) .. "," .. (maxLevel + 1) .. ",-", "in a group each unit shows its level, a building none (" .. badges .. ")")
+            if showUI then
+                local badges = PwTest.LevelBadges()
+                Check(badges == (maxLevel + 1) .. "|", "the top level shows " .. (maxLevel + 1) .. " and stays (" .. badges .. ")")
+                PwTest.SelectAll({ fresh, man, house })
+                badges = PwTest.LevelBadges()
+                Check(badges == "|" .. (maxLevel + 1) .. "," .. (maxLevel + 1) .. ",-", "in a group each unit shows its level, a building none (" .. badges .. ")")
+            end
 
             -- A unit with mana has a mana bar on its group portrait, as full as its mana; the others none.
             local chief = Actor.Create("primitive-chief", true, { Owner = me, Location = At(30, 8) })
             Later(1, function()
                 PwTest.SetMana(chief, PwTest.MaxMana(chief) / 2)
+                if not PlayerUI("group mana") then return end
                 PwTest.SelectAll({ chief, fresh })
                 local bars = PwTest.GroupManaBars()
                 Check(bars == "50,-", "a Chief at half mana has a half-full mana bar, a PowerMan none (" .. bars .. ")")

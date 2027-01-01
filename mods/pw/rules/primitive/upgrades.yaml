@@ -3,6 +3,8 @@
 
 primitive-upgrade-gathering-amount-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: G
 	Buildable:
 		Queue: primitive-sanctuary
 		BuildDuration: 1920
@@ -21,6 +23,8 @@ primitive-upgrade-gathering-amount-1:
 
 primitive-upgrade-stonetower-detection-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Queue: primitive-sanctuary
 		BuildDuration: 1440
@@ -39,6 +43,8 @@ primitive-upgrade-stonetower-detection-1:
 
 primitive-upgrade-fall-out-for-chief-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: F
 	Buildable:
 		Queue: primitive-sanctuary
 		BuildDuration: 960
@@ -57,6 +63,8 @@ primitive-upgrade-fall-out-for-chief-1:
 
 primitive-upgrade-level-up-exp-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: primitive-sanctuary
 		BuildDuration: 1920
@@ -74,6 +82,8 @@ primitive-upgrade-level-up-exp-1:
 
 primitive-upgrade-level-up-exp-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: primitive-sanctuary
 		BuildDuration: 2560
@@ -91,6 +101,8 @@ primitive-upgrade-level-up-exp-2:
 
 primitive-upgrade-level-up-exp-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: primitive-sanctuary
 		BuildDuration: 2880
@@ -108,6 +120,8 @@ primitive-upgrade-level-up-exp-3:
 
 primitive-upgrade-powerman-movement-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: M
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 3840
@@ -126,6 +140,8 @@ primitive-upgrade-powerman-movement-1:
 
 primitive-upgrade-ground-primitive-weapon-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 4800
@@ -144,6 +160,8 @@ primitive-upgrade-ground-primitive-weapon-1:
 
 primitive-upgrade-ground-primitive-weapon-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 5760
@@ -162,6 +180,8 @@ primitive-upgrade-ground-primitive-weapon-2:
 
 primitive-upgrade-ground-primitive-weapon-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 6720
@@ -180,6 +200,8 @@ primitive-upgrade-ground-primitive-weapon-3:
 
 primitive-upgrade-ground-primitive-armor-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 4800
@@ -198,6 +220,8 @@ primitive-upgrade-ground-primitive-armor-1:
 
 primitive-upgrade-ground-primitive-armor-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 5760
@@ -216,6 +240,8 @@ primitive-upgrade-ground-primitive-armor-2:
 
 primitive-upgrade-ground-primitive-armor-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 6720
@@ -234,6 +260,8 @@ primitive-upgrade-ground-primitive-armor-3:
 
 primitive-upgrade-bowmachine-weapon-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 4800
@@ -252,6 +280,8 @@ primitive-upgrade-bowmachine-weapon-1:
 
 primitive-upgrade-bowmachine-weapon-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 5760
@@ -270,6 +300,8 @@ primitive-upgrade-bowmachine-weapon-2:
 
 primitive-upgrade-bowmachine-weapon-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 6720
@@ -288,6 +320,8 @@ primitive-upgrade-bowmachine-weapon-3:
 
 primitive-upgrade-bowmachine-armor-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 4800
@@ -306,6 +340,8 @@ primitive-upgrade-bowmachine-armor-1:
 
 primitive-upgrade-bowmachine-armor-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 5760
@@ -324,6 +360,8 @@ primitive-upgrade-bowmachine-armor-2:
 
 primitive-upgrade-bowmachine-armor-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: R
 	Buildable:
 		Queue: primitive-landincreaser
 		BuildDuration: 6720
@@ -342,6 +380,8 @@ primitive-upgrade-bowmachine-armor-3:
 
 primitive-upgrade-suqadron-movement-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: M
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 3840
@@ -360,6 +400,8 @@ primitive-upgrade-suqadron-movement-1:
 
 primitive-upgrade-revolover-transportation-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: T
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 3360
@@ -378,6 +420,8 @@ primitive-upgrade-revolover-transportation-1:
 
 primitive-upgrade-primitive-air-machine-weapon-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 4800
@@ -396,6 +440,8 @@ primitive-upgrade-primitive-air-machine-weapon-1:
 
 primitive-upgrade-primitive-air-machine-weapon-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 5760
@@ -414,6 +460,8 @@ primitive-upgrade-primitive-air-machine-weapon-2:
 
 primitive-upgrade-primitive-air-machine-weapon-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 6720
@@ -432,6 +480,8 @@ primitive-upgrade-primitive-air-machine-weapon-3:
 
 primitive-upgrade-primitive-air-machine-armor-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 4800
@@ -450,6 +500,8 @@ primitive-upgrade-primitive-air-machine-armor-1:
 
 primitive-upgrade-primitive-air-machine-armor-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 5760
@@ -468,6 +520,8 @@ primitive-upgrade-primitive-air-machine-armor-2:
 
 primitive-upgrade-primitive-air-machine-armor-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: primitive-skyincreaser
 		BuildDuration: 6720

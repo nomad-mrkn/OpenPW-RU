@@ -70,13 +70,69 @@ namespace OpenRA.Mods.Pw.Traits
 		internal abstract bool UsesOrderedRange(in Target target);
 		internal abstract bool IsInOrderedRange(WPos origin, in Target target, WDist range);
 
-		internal sealed class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor)
-			: Attack(self, target, true, forceAttack, targetLineColor)
+		internal class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor,
+			bool finishCycle, bool allowMovement = true)
+			: Attack(self, target, allowMovement, forceAttack, targetLineColor)
 		{
+			readonly bool forced = forceAttack;
+			readonly bool stationary = !allowMovement;
+			bool recovering;
+			bool waiting;
+			bool chasing;
+
+			public override bool Tick(Actor self)
+			{
+				// Only wait for a swing started by this order. Keep the engine's
+				// cancellation, visibility and weapon checks active during recovery.
+				var ready = finishCycle && armament.FireDelay == 0;
+				waiting = false;
+				var done = base.Tick(self);
+				if (ready)
+					recovering = armament.FireDelay > 0;
+
+				return done && !waiting;
+			}
+
 			protected override AttackStatus TickAttack(Actor self, AttackFrontal attack)
 			{
+				// OPW-46i 51, 54 and 3-cross0 leave state 29 only at a cycle boundary.
+				if (recovering && armament.FireDelay > 0 && !armament.IsTraitDisabled && target.IsValidFor(self))
+				{
+					waiting = true;
+					return AttackStatus.Attacking;
+				}
+
 				var range = armament.MaxRange();
-				if (!armament.UsesOrderedRange(target))
+				// Resume from the strike position rather than snapping back to
+				// the cell path. A blocked stride falls through to normal routing.
+				if (recovering && armament.FireDelay == 0 && armament is PwRectangleArmament rectangle
+					&& rectangle.HasBounds(target) && !rectangle.IsInOrderedRange(self.CenterPosition, target, range)
+					&& self.TraitOrDefault<IPwApproach>() is { } stride)
+				{
+					var goal = target.CenterPosition;
+					// OPW-46i 51/54 follow a friendly worker past the original
+					// destination. Keep ordinary enemy and group routing intact.
+					var pursuit = forced && rectangle.HasApproachBounds(target) && target.Actor.Owner == self.Owner
+						&& target.Actor.Info.HasTraitInfo<PwWorkerSpacingInfo>();
+					var walk = stride.Approach(goal, a => !target.IsValidFor(a) || !rectangle.HasBounds(target)
+						|| !target.Actor.CanBeViewedByPlayer(a.Owner) || rectangle.IsInOrderedRange(a.CenterPosition, target, range)
+						|| !pursuit && !rectangle.IsInOrderedRange(goal, target, range), pursuit ? target.Actor : null, afterStrike: pursuit);
+					if (walk != null)
+					{
+						chasing = pursuit;
+						QueueChild(walk);
+						waiting = true;
+						return AttackStatus.NeedsToMove;
+					}
+				}
+
+				// In 54 the next swing starts at (38, -34) pixels. Allow CHR
+				// contact outside the cell range only as this pursuit finishes.
+				var contact = chasing && armament is PwRectangleArmament foot && foot.HasApproachBounds(target)
+					&& foot.IsInOrderedRange(self.CenterPosition, target, range);
+				chasing = false;
+				if (!contact && !armament.UsesOrderedRange(target) &&
+					(!stationary || armament is not PwRectangleArmament held || !held.UsesHoldContact(self, target)))
 					return base.TickAttack(self, attack);
 
 				var origin = self.CenterPosition;

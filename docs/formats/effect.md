@@ -27,9 +27,10 @@ Known record fields:
 | 0x204 | First flight frame (D; Redbolt 10) |
 | 0x208 | Flight frame count (Redbolt 10; `Soldier arrows` 8) |
 | 0x20c | Impact frame count, after the flight frames (Redbolt 11; `Fire-arrow` 8 + 10, `Stone` 8 + 8) |
-| 0x210, 0x214, 0x218, 0x21c | **Blit modes**, not frame delays: the draw routine of each part, an index into the jump table at `0x66be64` called from `0x48e435` (C, `0x477e10`): 0x218 the flight frames, 0x21c the impact frames, 0x214 the lingering frames (flag 0x2), 0x210 (× 0x22c) the frames drawn in the player's colours (flag 0x80). Seen: 0 solid (stones, most arrows), 2 the Bubble, 4 glowing (fire, bolts), 6 the Giant's smoke (only its impact: the bomb in flight, frame 0, a dark ball of greys, is mode 0; the smoke uses the palette's reds as its density), 8 only the Noise wave: no colours, each pixel of the shape takes the screen pixel to its right (`0x48e261`), a see-through ripple; 9 the Trap and the Bow machine's and Skeleton's arrows. Weapon frames advance one per tick, in flight (`0x4773bc`, wrapping at 0x224, divided by 8 for directional art) and at the impact (`0x477563`, ending at 0x228) (C) |
+| 0x210, 0x22c | Group stride and multiplier for target-specific artwork. [Bubble](../re/OPW-60-bubble.md) uses three groups of 12 frames at 0x477eb4. |
+| 0x214, 0x218, 0x21c | Cast, flight and impact blit modes. The draw routine at 0x477e10 uses the jump table at 0x66be64 via 0x48e435 (C). Seen: 0 solid (stones, most arrows), 2 the Bubble, 4 glowing (fire, bolts), 6 the Giant's smoke (only its impact: the bomb in flight, frame 0, a dark ball of greys, is mode 0; the smoke uses the palette's reds as its density), 8 only the Noise wave: no colours, each pixel of the shape takes the screen pixel to its right (`0x48e261`), a see-through ripple; 9 the Trap and the Bow machine's and Skeleton's arrows. Weapon frames advance one per tick, in flight (`0x4773bc`, wrapping at 0x224, divided by 8 for directional art) and at the impact (`0x477563`, ending at 0x228) (C) |
 | 0x224, 0x228 | Flight and impact frame counts as the update and draw code use them (C) |
-| 0x220 | Lifetime in ticks for lingering effects (C, compared with a per-tick counter, `0x476eff`) |
+| 0x220, 0x230 | Cast lifetime in ticks and table of 32-bit frame indices (C, `0x476eff`, [five weapon casts](../re/OPW-60-prefix.md)) |
 | 0x830 | Sound count |
 | 0x834 | Sound offset, −1 = none |
 

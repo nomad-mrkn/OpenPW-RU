@@ -48,6 +48,53 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Elapsed wall-clock milliseconds, for testing real-time effects such as attack warning cooldowns.")]
 		public double WallTime => Game.RunTime;
 
+		[Desc("Whether the test is playing a recorded match with the observer interface.")]
+		public bool IsReplay => Context.World.IsReplay;
+
+		[Desc("Whether the test is reconstructing a saved game from recorded orders.")]
+		public bool IsLoadingGameSave => Context.World.IsLoadingGameSave;
+
+		[Desc("Number of new offensive ground squads allocated by the active skirmish manager.")]
+		public int GroundAttacks(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).Sum(m => m.GroundAttacks);
+
+		[Desc("Requested army size for a unit type, before subtracting owned and queued units.")]
+		public int ArmyRequest(Player player, string unit)
+		{
+			var center = PwBotUtils.BaseCenter(PwBotUtils.Owned(player.World, player));
+			return player.PlayerActor.Trait<PwAssaultBotModule>().Requests(player, center, preview: true).GetValueOrDefault(unit);
+		}
+
+		[Desc("Guards assigned to the alarm at this cell.")]
+		public int AlarmGuards(Player player, CPos cell) => player.PlayerActor.TraitsImplementing<PwDefenseBotModule>()
+			.Where(m => !m.IsTraitDisabled).Sum(m => m.GuardCount(cell));
+
+		[Desc("Whether the roster is below the hunt threshold before recruitment.")]
+		public bool BelowHuntQuota(int hunting, int home, int percent) => PwHuntingBotModule.BelowQuota(hunting, home, percent);
+
+		[Desc("Whether the ground squad waits after this assembly update.")]
+		public bool AssemblyWaiting(int arrivals, int members, int updates) => PwAssaultBotModule.Waiting(arrivals, members, updates);
+
+		[Desc("Campaign gathering cell for a main building, target and ground leader.")]
+		public CPos CampaignAssembly(Actor main, Actor target, Actor leader) =>
+			PwGatheringPoint.Assembly(main, target, leader, 8, 70);
+
+		[Desc("Waypoint on a straight route with uniform clearance, or the target if no waypoint scores.")]
+		public int AssemblyStep(int steps, bool clear)
+		{
+			var path = Enumerable.Range(0, steps + 1).Select(i => new CPos(steps - i, 0)).ToArray();
+			return (PwGatheringPoint.Find(path, 70, _ => clear) ?? path[0]).X;
+		}
+
+		[Desc("The first ground assault's current gathering cell, or the origin if none is gathering.")]
+		public CPos AssemblyPoint(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads).Where(s => s.IsValid && s.AssemblyPoint.HasValue)
+			.Select(s => s.AssemblyPoint.Value).FirstOrDefault();
+
+		[Desc("Whether an active ground assault has left its initial gathering phase.")]
+		public bool Departed(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
+			.Where(m => !m.IsTraitDisabled).SelectMany(m => m.Squads).Any(s => s.IsValid && s.LeftAssembly);
+
 		[Desc("Whether a cell is visible to a player.")]
 		public bool IsVisible(Player player, CPos cell) => player.Shroud.IsVisible(cell);
 
@@ -280,6 +327,10 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("How many items a building's queues hold.")]
 		public int QueueLength(Actor producer) => producer.TraitsImplementing<ProductionQueue>().Sum(q => q.AllQueued().Count());
 
+		[Desc("Whether a producer currently trains the specified unit.")]
+		public bool Training(Actor producer, string unit) =>
+			producer.TraitsImplementing<ProductionQueue>().Any(q => q.CurrentItem()?.Item == unit);
+
 		[Desc("Whether the specified unit has finished its queue time and is waiting to spawn.")]
 		public bool TrainingReady(Actor producer, string unit) =>
 			producer.TraitsImplementing<ProductionQueue>().Any(q => q.CurrentItem() is { Done: true } item && item.Item == unit);
@@ -501,6 +552,25 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Whether a condition has paused the aircraft's movement.")]
 		public bool FlightPaused(Actor actor) => actor.Trait<Aircraft>().IsTraitPaused;
 
+		[Desc("Whether the actor has a Primitive Wars bullet in flight.")]
+		public bool BulletInFlight(Actor actor) =>
+			Context.World.Effects.OfType<Projectiles.PwBullet>().Any(b => b.Shooter == actor);
+
+		[Desc("Current cast table index at the original attack position, or -1 when absent.")]
+		public int CastFrameAt(string image, WPos origin) =>
+			Context.World.Effects.OfType<Effects.PwSpriteEffect>().Select(e => e.CastFrameAt(image, origin)).DefaultIfEmpty(-1).Max();
+
+		[Desc("Whether a sprite effect with this image and sequence exists in the world.")]
+		public bool HasSpriteEffect(string image, string sequence)
+		{
+			const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Instance;
+			var type = typeof(Common.Effects.SpriteEffect);
+			var animation = type.GetField("anim", Flags);
+			var name = type.GetField("sequence", Flags);
+			return Context.World.Effects.OfType<Common.Effects.SpriteEffect>().Any(e =>
+				((Graphics.Animation)animation.GetValue(e)).Name == image && (string)name.GetValue(e) == sequence);
+		}
+
 		[Desc("Turn a unit to stone for some ticks, as Stone curse does (its petrified condition).")]
 		public void Petrify(Actor unit, int ticks)
 		{
@@ -628,6 +698,9 @@ namespace OpenRA.Mods.Pw.Tests
 				_ => null,
 			};
 		}
+
+		[Desc("Zero-based Bubble sequence frame, or -1 when the overlay is hidden.")]
+		public int BubbleFrame(Actor actor) => actor.Trait<WithPwBubble>().Frame;
 
 		[Desc("Whether the actor shows the coloured tint of a condition (petrified, stunned): the condition is on.")]
 		public bool Tinted(Actor actor, string condition) =>

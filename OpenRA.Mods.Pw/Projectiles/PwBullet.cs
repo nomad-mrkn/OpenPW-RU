@@ -36,6 +36,9 @@ namespace OpenRA.Mods.Pw.Projectiles
 		[Desc("Advance in the original two-pixel steps, measured on the longer horizontal axis.")]
 		public readonly bool PixelSteps = false;
 
+		[Desc("Finish a fixed-endpoint shot in its first two-pixel batch, as for a zero step count in the weapon record.")]
+		public readonly bool CompleteOnFirstUpdate = false;
+
 		[Desc("World ticks from projectile creation to the first two-pixel batch.")]
 		public readonly int LaunchDelay = PwTime.TicksPerOriginal;
 
@@ -52,6 +55,9 @@ namespace OpenRA.Mods.Pw.Projectiles
 			if (Mode != 0 && Mode != 2 && Mode != 4)
 				throw new YamlException("PwBullet Mode must be 0, 2, or 4.");
 
+			if (CompleteOnFirstUpdate && (!PixelSteps || Mode != 0))
+				throw new YamlException("CompleteOnFirstUpdate requires PixelSteps and Mode 0.");
+
 			if (PixelSteps && (LaunchDelay < 0 || Speed.Length != 1 || Speed[0].Length <= 0 || LaunchAngle.Length != 1 ||
 				PwTime.Ticks(Speed[0].Length) % (2 * PwSplashGeometry.Pixel) != 0))
 				throw new YamlException("PixelSteps requires a constant launch angle and a whole number of two-pixel steps per original tick.");
@@ -65,6 +71,7 @@ namespace OpenRA.Mods.Pw.Projectiles
 		const int ActorSearchPadding = 1024;
 
 		readonly PwBulletInfo info;
+		internal Actor Shooter => Args.SourceActor;
 		readonly PwSplashGeometry geometry;
 		readonly HashSet<Actor> hitActors = [];
 		WVec targetOffset;
@@ -267,9 +274,10 @@ namespace OpenRA.Mods.Pw.Projectiles
 			// the closest point ends flight, even if it starts a new batch.
 			var delta = new int2(aim.X - source.X, aim.Y - source.Y) / PwSplashGeometry.Pixel;
 			var span = Math.Max(1, Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)));
-			var batch = PwTime.Ticks(info.Speed[0].Length) / (2 * PwSplashGeometry.Pixel);
-			var steps = (1 + tick / PwTime.TicksPerOriginal) * batch;
 			var last = Math.Max(1, span / 2);
+			// 0x47738f decrements after stepping. A zero counter wraps and the endpoint stops the loop.
+			var batch = PwTime.Ticks(info.Speed[0].Length) / (2 * PwSplashGeometry.Pixel);
+			var steps = info.CompleteOnFirstUpdate ? last + 1 : (1 + tick / PwTime.TicksPerOriginal) * batch;
 			var n = Math.Min(last, steps);
 
 			// At 0x47abae the minor-axis accumulator starts with one increment.

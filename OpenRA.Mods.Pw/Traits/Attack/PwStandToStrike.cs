@@ -45,7 +45,11 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void INotifyAttack.Attacking(Actor self, in Target target, Armament a, Barrel barrel) { }
 
+		// Removing a campaign actor can end the activity while the armament
+		// still owes the blow that it prepared before the scene.
+		internal bool StrikePending => self.World.WorldTick < until;
+
 		int ISpeedModifier.GetSpeedModifier() =>
-			self.World.WorldTick < until && attack != null && self.CurrentActivity == attack && !attack.IsCanceling ? 0 : 100;
+			StrikePending && attack != null && self.CurrentActivity == attack && !attack.IsCanceling ? 0 : 100;
 	}
 }

@@ -1,0 +1,24 @@
+--- a/OpenRA.Game/Network/OrderManager.cs
++++ b/OpenRA.Game/Network/OrderManager.cs
+@@ -145,7 +145,21 @@
+ 		void SendImmediateOrders()
+ 		{
+ 			if (localImmediateOrders.Count != 0 && GameSaveLastFrame < NetFrameNumber)
++			{
++				// A solo campaign save must include the hunt party in its original order frame.
++				if (IsLocalMission && Game.ModData.Manifest.Id == "pw" &&
++					localImmediateOrders.Any(o => o.OrderString == "CreateGameSave") &&
++					localOrders.Any(o => o.OrderString == "PwHuntStart"))
++				{
++					// Leave the frame open for orders issued on its remaining local ticks.
++					if (!IsNetFrame)
++						return;
++
++					SendOrders();
++				}
++
+ 				Connection.SendImmediate(localImmediateOrders);
++			}
+ 			localImmediateOrders.Clear();
+ 		}
+ 

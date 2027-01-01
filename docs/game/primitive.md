@@ -6,9 +6,9 @@ Range and sight are in pixels; speed is the average east walk step in pixels per
 `.chr` 0x13cc (attack delay, D). "Needs" for upgrade levels counts only flagged levels.
 
 Tech tree: Sanctuary → PowerHouse → SoldierHouse, Blacksmith, LandIncreaser, StoneTower; Blacksmith → SkyHouse →
-SkyIncreaser; LandIncreaser → Trap. The Chief needs every other building. Revolver is an air transport; Kalma
-costs nothing and cannot be trained (a summon). The campaign places one (P10, P11); the mod has it as an unarmed
-flyer, without the summoning yet.
+SkyIncreaser; LandIncreaser → Trap. The Chief needs every other building. Revolver is an air transport. P10 and
+P11 place Kalma as an unarmed flyer. No building lists type 14 for training. The Chief's spell mask lists
+only Fall out. We found no summoning command in these data [during OPW-59](../re/OPW-59-parity.md).
 
 ## Units
 

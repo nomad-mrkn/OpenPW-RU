@@ -3,6 +3,8 @@
 
 tyrano-upgrade-gathering-amount-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: G
 	Buildable:
 		Queue: tyrano-tyranonest
 		BuildDuration: 1920
@@ -21,6 +23,8 @@ tyrano-upgrade-gathering-amount-1:
 
 tyrano-upgrade-disguise-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: C
 	Buildable:
 		Queue: tyrano-tyranonest
 		BuildDuration: 1920
@@ -38,6 +42,8 @@ tyrano-upgrade-disguise-1:
 
 tyrano-upgrade-level-up-exp-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: tyrano-tyranonest
 		BuildDuration: 1920
@@ -55,6 +61,8 @@ tyrano-upgrade-level-up-exp-1:
 
 tyrano-upgrade-level-up-exp-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: tyrano-tyranonest
 		BuildDuration: 2560
@@ -72,6 +80,8 @@ tyrano-upgrade-level-up-exp-2:
 
 tyrano-upgrade-level-up-exp-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: L
 	Buildable:
 		Queue: tyrano-tyranonest
 		BuildDuration: 2880
@@ -89,6 +99,8 @@ tyrano-upgrade-level-up-exp-3:
 
 tyrano-upgrade-ground-dinos-mutation-weapon-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 4800
@@ -107,6 +119,8 @@ tyrano-upgrade-ground-dinos-mutation-weapon-1:
 
 tyrano-upgrade-ground-dinos-mutation-weapon-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 5760
@@ -125,6 +139,8 @@ tyrano-upgrade-ground-dinos-mutation-weapon-2:
 
 tyrano-upgrade-ground-dinos-mutation-weapon-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 6720
@@ -143,6 +159,8 @@ tyrano-upgrade-ground-dinos-mutation-weapon-3:
 
 tyrano-upgrade-ground-dinos-mutation-weapon-4:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 7680
@@ -161,6 +179,8 @@ tyrano-upgrade-ground-dinos-mutation-weapon-4:
 
 tyrano-upgrade-ground-dinos-mutation-weapon-5:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 8640
@@ -179,6 +199,8 @@ tyrano-upgrade-ground-dinos-mutation-weapon-5:
 
 tyrano-upgrade-ground-dino-mutation-armor-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 4800
@@ -197,6 +219,8 @@ tyrano-upgrade-ground-dino-mutation-armor-1:
 
 tyrano-upgrade-ground-dino-mutation-armor-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 5760
@@ -215,6 +239,8 @@ tyrano-upgrade-ground-dino-mutation-armor-2:
 
 tyrano-upgrade-ground-dino-mutation-armor-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 6720
@@ -233,6 +259,8 @@ tyrano-upgrade-ground-dino-mutation-armor-3:
 
 tyrano-upgrade-ground-dino-mutation-armor-4:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 7680
@@ -251,6 +279,8 @@ tyrano-upgrade-ground-dino-mutation-armor-4:
 
 tyrano-upgrade-ground-dino-mutation-armor-5:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-landnest
 		BuildDuration: 8640
@@ -269,6 +299,8 @@ tyrano-upgrade-ground-dino-mutation-armor-5:
 
 tyrano-upgrade-air-dino-mutation-weapon-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 4800
@@ -287,6 +319,8 @@ tyrano-upgrade-air-dino-mutation-weapon-1:
 
 tyrano-upgrade-air-dino-mutation-weapon-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 5760
@@ -305,6 +339,8 @@ tyrano-upgrade-air-dino-mutation-weapon-2:
 
 tyrano-upgrade-air-dino-mutation-weapon-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 6720
@@ -323,6 +359,8 @@ tyrano-upgrade-air-dino-mutation-weapon-3:
 
 tyrano-upgrade-air-dino-mutation-weapon-4:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 7680
@@ -341,6 +379,8 @@ tyrano-upgrade-air-dino-mutation-weapon-4:
 
 tyrano-upgrade-air-dino-mutation-weapon-5:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: W
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 8640
@@ -359,6 +399,8 @@ tyrano-upgrade-air-dino-mutation-weapon-5:
 
 tyrano-upgrade-air-dino-mutation-armor-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 4800
@@ -377,6 +419,8 @@ tyrano-upgrade-air-dino-mutation-armor-1:
 
 tyrano-upgrade-air-dino-mutation-armor-2:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 5760
@@ -395,6 +439,8 @@ tyrano-upgrade-air-dino-mutation-armor-2:
 
 tyrano-upgrade-air-dino-mutation-armor-3:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 6720
@@ -413,6 +459,8 @@ tyrano-upgrade-air-dino-mutation-armor-3:
 
 tyrano-upgrade-air-dino-mutation-armor-4:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 7680
@@ -431,6 +479,8 @@ tyrano-upgrade-air-dino-mutation-armor-4:
 
 tyrano-upgrade-air-dino-mutation-armor-5:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: A
 	Buildable:
 		Queue: tyrano-skynest
 		BuildDuration: 8640
@@ -449,6 +499,8 @@ tyrano-upgrade-air-dino-mutation-armor-5:
 
 tyrano-upgrade-dilophos-movement-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: D
 	Buildable:
 		Queue: tyrano-upgradenest
 		BuildDuration: 3840
@@ -467,6 +519,8 @@ tyrano-upgrade-dilophos-movement-1:
 
 tyrano-upgrade-trices-movement-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: T
 	Buildable:
 		Queue: tyrano-upgradenest
 		BuildDuration: 4800
@@ -485,6 +539,8 @@ tyrano-upgrade-trices-movement-1:
 
 tyrano-upgrade-mutant-morphosis-1:
 	Inherits: ^Upgrade
+	PwProductionHotkey:
+		Key: M
 	Buildable:
 		Queue: tyrano-upgradenest
 		BuildDuration: 3360

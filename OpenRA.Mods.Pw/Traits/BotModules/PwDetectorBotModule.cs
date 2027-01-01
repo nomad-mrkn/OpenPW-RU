@@ -21,12 +21,15 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	[TraitLocation(SystemActors.Player)]
 	[Desc("AI detectors (units that see invisible ones, DetectCloaked: the Revolver, TwinRhamphos, DeathEye, Pixie): it",
-		"trains them and posts one between the main building and its berry bushes and one at the base's edge toward the",
+		"trains against enemy MudMen and posts up to one by the berry bushes and one at the base's edge toward the",
 		"nearest enemy. After EscortDelay one more goes with every attack wave (it guards the squad's centre unit). A",
 		"faction whose detector can't be trained (the TwinRhamphos is merged: PwMergeBotModule) uses those it gets. Its",
 		"detectors are kept from the other modules (PwTransportBotModule doesn't fly the Revolvers it posts).")]
 	public class PwDetectorBotModuleInfo : ConditionalTraitInfo
 	{
+		[Desc("Enemy unit types that require detectors (Pw.exe FUN_0041e670).")]
+		public readonly HashSet<string> DetectorsAgainst = [];
+
 		[Desc("Ticks between checks.")]
 		public readonly int ScanInterval = PwTime.Ticks(50);
 
@@ -48,7 +51,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwDetectorBotModule(init.Self, this); }
 	}
 
-	public class PwDetectorBotModule : ConditionalTrait<PwDetectorBotModuleInfo>, IBotTick
+	public class PwDetectorBotModule : ConditionalTrait<PwDetectorBotModuleInfo>, IBotTick, ISquadBotSaveData
 	{
 		enum Role { Home, Edge, Escort }
 
@@ -74,25 +77,94 @@ namespace OpenRA.Mods.Pw.Traits
 		public static bool Holds(Player player, Actor actor) =>
 			player.PlayerActor.TraitsImplementing<PwDetectorBotModule>().Any(m => !m.IsTraitDisabled && m.roles.ContainsKey(actor));
 
+		string ISquadBotSaveData.SaveKey => "PwDetector";
+
+		bool Available(Actor a) => a != null && a.IsInWorld && !a.IsDead && !a.Disposed && a.Owner == player;
+
+		List<MiniYamlNode> ISquadBotSaveData.SaveSquadData()
+		{
+			if (IsTraitDisabled)
+				return null;
+
+			// Bot ticks stop during reconstruction. Both scan phase and EscortDelay depend on this counter.
+			var data = new List<MiniYamlNode> { new("Ticks", FieldSaver.FormatValue(ticks)) };
+			foreach (var (detector, role) in roles)
+			{
+				if (!Available(detector))
+					continue;
+
+				data.Add(new MiniYamlNode(role.ToString(), FieldSaver.FormatValue(detector.ActorID)));
+				if (role == Role.Escort && guarding.TryGetValue(detector, out var leader) && Available(leader))
+					data.Add(new MiniYamlNode("Leader", FieldSaver.FormatValue(leader.ActorID)));
+			}
+
+			return data;
+		}
+
+		void ISquadBotSaveData.LoadSquadData(MiniYaml data)
+		{
+			if (IsTraitDisabled)
+				return;
+
+			var nodes = data.ToDictionary();
+			if (nodes.TryGetValue("Ticks", out var elapsed))
+				ticks = FieldLoader.GetValue<int>("Ticks", elapsed.Value);
+
+			roles.Clear();
+			guarding.Clear();
+			foreach (var node in data.Nodes)
+			{
+				if (!System.Enum.TryParse<Role>(node.Key, out var role) || !System.Enum.IsDefined(role))
+					continue;
+
+				var detector = world.GetActorById(FieldLoader.GetValue<uint>(node.Key, node.Value.Value));
+				if (!Available(detector) || !IsDetector(detector.Info))
+					continue;
+
+				roles[detector] = role;
+				if (role == Role.Escort && nodes.TryGetValue("Leader", out var target))
+				{
+					var leader = world.GetActorById(FieldLoader.GetValue<uint>("Leader", target.Value));
+					if (Available(leader))
+						guarding[detector] = leader;
+				}
+			}
+		}
+
+		internal int Wanted(CPos center)
+		{
+			var opponent = player.PlayerActor.Trait<PwAssaultBotModule>().Opponent(player, center);
+			if (opponent == null)
+				return 0;
+
+			var count = PwBotUtils.Owned(world, opponent).Count(a => a.IsInWorld && Info.DetectorsAgainst.Contains(a.Info.Name));
+			return count > 0 ? count / 4 + 1 : 0;
+		}
+
 		void IBotTick.BotTick(IBot bot)
 		{
 			if (++ticks % Info.ScanInterval != 0)
 				return;
 
-			foreach (var gone in roles.Keys.Where(a => a.IsDead || a.Disposed || a.Owner != player).ToList())
-			{
-				roles.Remove(gone);
-				guarding.Remove(gone);
-			}
-
 			var owned = PwBotUtils.Owned(world, player).ToList();
 			var center = PwBotUtils.BaseCenter(owned);
-			if (center == null)
-				return;
-
-			var wanted = new List<Role> { Role.Home, Role.Edge };
-			if (ticks >= Info.EscortDelay)
+			var target = center.HasValue ? Wanted(center.Value) : 0;
+			var wanted = new List<Role>();
+			if (target > 0)
+				wanted.Add(Role.Home);
+			if (target > 1)
+				wanted.Add(Role.Edge);
+			if (target > 2 && ticks >= Info.EscortDelay)
 				wanted.Add(Role.Escort);
+
+			foreach (var surplus in roles.Keys.Where(a => !Available(a) || !wanted.Contains(roles[a])).ToList())
+			{
+				roles.Remove(surplus);
+				guarding.Remove(surplus);
+			}
+
+			if (center == null || target == 0)
+				return;
 
 			// New detectors take the first role without one.
 			foreach (var detector in owned.Where(a => a.IsInWorld && IsDetector(a.Info) && !roles.ContainsKey(a)
@@ -105,14 +177,13 @@ namespace OpenRA.Mods.Pw.Traits
 				roles[detector] = role.Value;
 			}
 
-			if (roles.Count < wanted.Count)
-				Train(bot, wanted.Count - roles.Count);
+			// Count all detectors, including transports and units beyond the three posting roles.
+			var missing = target - owned.Count(a => IsDetector(a.Info));
+			if (missing > 0)
+				Train(bot, missing);
 
 			foreach (var (detector, role) in roles.ToList())
 			{
-				if (!detector.IsInWorld)
-					continue;
-
 				if (role == Role.Escort && Escort(bot, detector))
 					continue;
 
@@ -189,10 +260,16 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 			}
 
-			// The parts of a merged detector that the bot has (and is training) fewer of than the missing ones need.
-			var parts = world.Map.Rules.Actors.Values.Where(IsDetector).Select(i => i.TraitInfoOrDefault<PwMergedInfo>())
-				.Where(m => m != null && m.From.Length > 0 && m.From.All(f => buildable.Any(b => b.Item.Name == f)))
-				.SelectMany(m => m.From.GroupBy(f => f).Select(g => (Type: g.Key, Needed: g.Count() * missing)));
+			// Only train parts for merges the active modules can still order under the map's limits.
+			var mergers = player.PlayerActor.TraitsImplementing<PwMergeBotModule>().Where(m => !m.IsTraitDisabled).ToList();
+			var parts = world.Map.Rules.Actors.Values.Where(IsDetector)
+				.Select(i => (Recipe: i.TraitInfoOrDefault<PwMergedInfo>(), Type: i.Name))
+				.Where(r => r.Recipe != null && r.Recipe.From.All(f => buildable.Any(b => b.Item.Name == f)))
+				.Select(r => (r.Recipe, Remaining: mergers.Select(m => m.Maximum(r.Type)).DefaultIfEmpty().Max()
+					- PwBotUtils.Owned(world, player).Count(a => a.Info.Name == r.Type)))
+				.Where(r => r.Remaining > 0)
+				.SelectMany(r => r.Recipe.From.GroupBy(f => f)
+					.Select(g => (Type: g.Key, Needed: g.Count() * System.Math.Min(missing, r.Remaining))));
 			foreach (var (type, needed) in parts)
 			{
 				var have = PwBotUtils.Owned(world, player).Count(a => a.Info.Name == type) + queued.Count(i => i == type);

@@ -55,8 +55,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		readonly PwBitmapFont bitmapFont;
 		((string Text, int X)[] Glyphs, int Width)[] storyLines, headerLines;
 		long? pageStartedAt;
+		PwBriefingCrawl.RecapClock recapClock;
 		int page;
 		bool hover;
+		bool leftPressed;
 		bool closing;
 
 		public PwBriefingWidget(World world, PwBriefingInfo info, Action onClose)
@@ -322,8 +324,9 @@ namespace OpenRA.Mods.Pw.Widgets
 				WidgetUtils.FillRectWithColor(new Rectangle(0, 0, size.Width, size.Height), Color.Black);
 			var (scale, x, y) = Screen();
 			var (picture, text) = pages[page];
-			pageStartedAt ??= Game.RunTime;
-			var elapsed = Game.RunTime - pageStartedAt.Value;
+			var now = Game.RunTime;
+			pageStartedAt ??= now;
+			var elapsed = now - pageStartedAt.Value;
 			if (illustration != null && elapsed >= PwBriefingCrawl.IllustrationDelayMs)
 				picture = illustration;
 
@@ -440,6 +443,9 @@ namespace OpenRA.Mods.Pw.Widgets
 				storyLines ??= Layout(font, text, area.Width);
 
 			var count = translatedLines?.Length ?? storyLines.Length;
+			if (recapTrailingLines.HasValue)
+				elapsed = recapClock.Sample(elapsed);
+
 			if (PwBriefingCrawl.Travel(elapsed, count, recapTrailingLines) is not int travel)
 				return;
 
@@ -522,8 +528,16 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			var over = OnWindow(buttonArea).Contains(mi.Location);
 			hover = over;
-			if (mi.Event == MouseInputEvent.Up && mi.Button == MouseButton.Left && over)
-				Next();
+			// A drag may start anywhere on this page, but not before the briefing or on an earlier page.
+			if (mi.Button == MouseButton.Left && mi.Event == MouseInputEvent.Down)
+				leftPressed = true;
+			else if (mi.Button == MouseButton.Left && mi.Event == MouseInputEvent.Up)
+			{
+				var advance = leftPressed && over;
+				leftPressed = false;
+				if (advance)
+					Next();
+			}
 
 			// Everything under it is out of reach while it shows.
 			return true;
@@ -557,7 +571,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			if (page + 1 < pages.Count)
 			{
 				page++;
+				leftPressed = false;
 				pageStartedAt = null;
+				recapClock = default;
 				storyLines = null;
 			}
 			else

@@ -95,7 +95,25 @@ Players:
 		LockFaction: True
 		Enemies: Creeps
 
+	PlayerReference@BotBerryRaider:
+		Name: BotBerryRaider
+		Bot: easy
+		Faction: primitive
+		LockFaction: True
+
 Actors:
+	BerryWest: primitive-sanctuary
+		Owner: BotBerryRaider
+		Location: 20,87
+	BerryEast: primitive-sanctuary
+		Owner: BotBerryRaider
+		Location: 49,87
+	BerryWorkerOne: primitive-buildman
+		Owner: BotBerryRaider
+		Location: 24,93
+	BerryWorkerTwo: primitive-buildman
+		Owner: BotBerryRaider
+		Location: 52,93
 	Spawn0: mpspawn
 		Owner: Neutral
 		Location: 2,2

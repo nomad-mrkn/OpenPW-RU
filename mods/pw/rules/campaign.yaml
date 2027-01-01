@@ -84,9 +84,8 @@ demon-devil:
 		Name: actor-story-deca.name
 		LabelOffset: 0,7
 
-# Story items (Item.itm records 10-22: the Dragon's Pearl, the Sword of Jurrasic, ...): placed by a mission's script
-# (action 2, scripts/campaign.lua) on the ground, as JW2_07 I<nn>.spz. Nobody equips them: the human's units take
-# one by walking onto it, and the script goes on when they reach its place.
+# Story items use JW2_07 I<nn>.spz. The campaign installer places static OBI items 14, 16 and 19.
+# Only action 2 attaches a proximity trigger to its own newly created items 18 and 22.
 ^StoryItem:
 	Interactable:
 	HiddenUnderFog:
@@ -102,12 +101,33 @@ demon-devil:
 	MapEditorData:
 		Categories: Items
 
+story-item-14:
+	Inherits: ^StoryItem
+	Tooltip:
+		Name: actor-story-item-14.name
+	RenderSprites:
+		Image: item-14
+
+story-item-16:
+	Inherits: ^StoryItem
+	Tooltip:
+		Name: actor-story-item-16.name
+	RenderSprites:
+		Image: item-16
+
 story-item-18:
 	Inherits: ^StoryItem
 	Tooltip:
 		Name: actor-story-item-18.name
 	RenderSprites:
 		Image: item-18
+
+story-item-19:
+	Inherits: ^StoryItem
+	Tooltip:
+		Name: actor-story-item-19.name
+	RenderSprites:
+		Image: item-19
 
 story-item-22:
 	Inherits: ^StoryItem

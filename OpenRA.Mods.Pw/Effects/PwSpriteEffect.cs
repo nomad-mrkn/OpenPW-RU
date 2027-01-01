@@ -27,6 +27,9 @@ namespace OpenRA.Mods.Pw.Effects
 		readonly int2 offset;
 		WPos position;
 
+		internal int CastFrameAt(string image, WPos origin) =>
+			position == origin && animation.Name == image && animation.CurrentSequence.Name == "cast" ? animation.CurrentFrame : -1;
+
 		public PwSpriteEffect(World world, string image, string sequence, WPos position, Actor follow = null,
 			bool darken = false, bool maximum = false, bool casting = false, int2 offset = default)
 		{

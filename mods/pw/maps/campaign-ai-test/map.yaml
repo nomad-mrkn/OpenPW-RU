@@ -61,7 +61,7 @@ Players:
 		Bot: campaign
 		Faction: elf
 		LockFaction: True
-		Enemies: Fort, Creeps
+		Enemies: Fort, Scout, Creeps
 	PlayerReference@Fort:
 		Name: Fort
 		Faction: primitive
@@ -103,6 +103,7 @@ Players:
 		Enemies: WeakTarget, Creeps
 	PlayerReference@IntervalBot:
 		Name: IntervalBot
+		Color: 20C020
 		Bot: campaign
 		Faction: demon
 		LockFaction: True
@@ -143,6 +144,45 @@ Players:
 		Faction: demon
 		LockFaction: True
 		Enemies: NewTarget, Creeps
+
+	PlayerReference@FlightBot:
+		Name: FlightBot
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: FlightTarget
+	PlayerReference@FlightHunter:
+		Name: FlightHunter
+		Bot: campaign
+		Faction: elf
+		LockFaction: True
+		Enemies: FlightTarget
+	PlayerReference@FlightTarget:
+		Name: FlightTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: FlightBot, FlightHunter
+	PlayerReference@Scout:
+		Name: Scout
+		Faction: primitive
+		LockFaction: True
+		Enemies: Sieger, Creeps
+
+	PlayerReference@TightBudget:
+		Name: TightBudget
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+	PlayerReference@FullBudget:
+		Name: FullBudget
+		Bot: campaign
+		Faction: demon
+		LockFaction: True
+	PlayerReference@NoMain:
+		Name: NoMain
+		Bot: campaign
+		Faction: primitive
+		LockFaction: True
 
 Actors:
 	Spawn0: mpspawn
@@ -200,9 +240,21 @@ Actors:
 	SiegerWizard1: elf-wizard
 		Owner: Sieger
 		Location: 47,62
-	FortMudman: demon-mudman
+	FortBase: primitive-sanctuary
 		Owner: Fort
-		Location: 78,66
+		Location: 81,50
+	ScoutBase: primitive-sanctuary
+		Owner: Scout
+		Location: 80,70
+	SiegerSecondHeaven: elf-heaven
+		Owner: Sieger
+		Location: 32,72
+	ScoutTower: primitive-stonetower
+		Owner: Scout
+		Location: 58,61
+	ScoutUnit: primitive-powerman
+		Owner: Scout
+		Location: 40,80
 	FortTower0: primitive-stonetower
 		Owner: Fort
 		Location: 72,56
@@ -262,6 +314,12 @@ Actors:
 	TyranoTrainHouse: tyrano-nest
 		Owner: TyranoTrain
 		Location: 34,20
+	TyranoResearch: tyrano-upgradenest
+		Owner: TyranoTrain
+		Location: 40,20
+	TyranoSky: tyrano-skynisdos
+		Owner: TyranoTrain
+		Location: 47,20
 	PassiveTyranoEggNest: tyrano-eggnest
 		Owner: PassiveTyrano
 		Location: 22,30
@@ -282,16 +340,16 @@ Actors:
 		Location: 38,34
 	IntervalBotSkeleton: demon-skeleton
 		Owner: IntervalBot
-		Location: 45,36
+		Location: 45,43
 	GroupBotHeaven: elf-heaven
 		Owner: GroupBot
 		Location: 5,45
-	GroupBotRedElf0: elf-redelf
+	GroupBotManaSpread: elf-manaspread
 		Owner: GroupBot
-		Location: 13,47
-	GroupBotRedElf1: elf-redelf
+		Location: 18,47
+	GroupBotWarlock: demon-warlock
 		Owner: GroupBot
-		Location: 14,47
+		Location: 19,47
 	GroupBotRedElf2: elf-redelf
 		Owner: GroupBot
 		Location: 15,47
@@ -357,6 +415,7 @@ Actors:
 		Location: 70,78
 	PopBotDevil0: demon-devil
 		Owner: PopBot
+		Health: 1
 		Location: 77,80
 	PopBotDevil1: demon-devil
 		Owner: PopBot
@@ -407,7 +466,50 @@ Actors:
 		Owner: PopWinBot
 		Location: 81,118
 
+	FlightDragon: elf-dragon
+		Owner: FlightBot
+		Location: 10,130
+	FlightStraggler: elf-dragon
+		Owner: FlightBot
+		Location: 10,6
+	HunterBow: primitive-bowmachine
+		Owner: FlightHunter
+		Location: 12,138
+	HunterDragon: elf-dragon
+		Owner: FlightHunter
+		Location: 10,138
+	FlightGoal: primitive-sanctuary
+		Owner: FlightTarget
+		Location: 65,130
+	TightDen: demon-demonden
+		Owner: TightBudget
+		Location: 24,69
+	TightWorker: demon-insect
+		Owner: TightBudget
+		Location: 24,82
+	FullDen: demon-demonden
+		Owner: FullBudget
+		Location: 24,100
+	FullWorker: demon-insect
+		Owner: FullBudget
+		Location: 24,113
+	HunterHeaven: elf-heaven
+		Owner: FlightHunter
+		Location: 16,135
+	HouseOnly: primitive-house
+		Owner: NoMain
+		Location: 39,135
+	HouseGuard: primitive-powerman
+		Owner: NoMain
+		Location: 44,135
+	OpeningAlien: wild-alien1
+		Owner: Creeps
+		Location: 83,138
+
 Rules: pw|rules/campaign-ai.yaml
+	# Keep the invisible detector targets alive when another fixture's Devils cross their cells.
+	demon-mudman:
+		-Crushable:
 	player:
 		# Fog off and the map explored: the tests check rules, not visibility.
 		Shroud:
@@ -422,6 +524,10 @@ Rules: pw|rules/campaign-ai.yaml
 		# invisible MudMan and towers.
 		PwCampaignBotModule@campaign:
 			Train:
+				TightBudget:
+					demon-insect: 2
+				FullBudget:
+					demon-insect: 2
 				Raider:
 					demon-skeleton: 4
 				Passive:
@@ -432,11 +538,31 @@ Rules: pw|rules/campaign-ai.yaml
 				TyranoTrain:
 					tyrano-masos: 2
 					tyrano-velocis: 2
+					tyrano-mutant: 1
 				PassiveTyrano:
 					tyrano-masos: 2
 				# Counter wants nothing of its own: what it trains is the counters of Target's 4 Powermen.
 			Settings:
+				# One worker triggers a Tomb request while the second worker trains.
+				TightBudget:
+					NO_SUPPLY_BY_UNIT: 1000
+					UPGRADE_BERY: 16
+				FullBudget:
+					NO_SUPPLY_BY_UNIT: 1000
+					UPGRADE_BERY: 16
+				FlightHunter:
+					ATTACK_COUNTER: 0
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					HUNT: 20
+				FlightBot:
+					ATTACK_COUNTER: 1
+					ATTACK_WINABLE: 0
+					ATTACK_BACK: 0
+					ATTACK_MOVE: 50
+					HUNT: 0
 				Raider:
+					UPGRADE_BERY: 2
 					ATTACK_COUNTER: 3
 					ATTACK_WINABLE: 0
 					ATTACK_BACK: 0
@@ -451,6 +577,7 @@ Rules: pw|rules/campaign-ai.yaml
 					HUNT: 0
 				# UNIT_BY_ENEMY 50 (SET_UNIT_BY_ENEMY), and no other way to attack.
 				Counter:
+					UPGRADE_BERY: 3
 					UNIT_BY_ENEMY: 50
 					ATTACK_WINABLE: 0
 					ATTACK_BACK: 0
@@ -483,7 +610,7 @@ Rules: pw|rules/campaign-ai.yaml
 					ATTACK_BACK: 0
 					ATTACK_INTERVAL: 1
 					UNIT_BY_ENEMY: 0
-					HUNT: 0
+					HUNT: 20
 					ATTACK_MOVE: 50
 				GroupBot:
 					NO_SUPPLY_BY_UNIT: 0
@@ -525,7 +652,7 @@ Rules: pw|rules/campaign-ai.yaml
 					ATTACK_BACK: 0
 					ATTACK_INTERVAL: 0
 					UNIT_BY_ENEMY: 0
-					HUNT: 0
+					HUNT: 34
 					ATTACK_MOVE: 50
 				PopCounterBot:
 					NO_SUPPLY_BY_UNIT: 0

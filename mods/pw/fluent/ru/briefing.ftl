@@ -53,6 +53,7 @@ pw-briefing-primitive-03 =
     Название: { pw-briefing-primitive-03-title }
     Цель: { pw-briefing-primitive-03-objective }
     .map-id = f37a94b7f49802c81fb1f5ef004d36b2674702e9
+    .alternate-map-ids = 47082c9781f2cd9152ac2d0f3dfd97c016a244e2
     .legacy-map-id = 9c32fb58278593c55ed34265d36480cd7d408cdc
     .flat-map-id = 51db2ade29d6fb9ee3edc0dd060627bf92712bd4
     .flat-story-sha256 = 671d1ebc08d34f5dbfef2b2a9bda4196646eb64577d71eb37c4ee0a3045e50e0
@@ -145,7 +146,7 @@ pw-briefing-primitive-07 =
     Название: { pw-briefing-primitive-07-title }
     Цель: { pw-briefing-primitive-07-objective }
     .map-id = 2779725090cc355362b82303a986c0f1353c0a7b
-    .alternate-map-ids = 440d0453ec601045963225fea969a1c788a5dd7e
+    .alternate-map-ids = 440d0453ec601045963225fea969a1c788a5dd7e 4c600808c60a3bd265a5468133c1b44c7d07fd9e
     .legacy-map-id = a992f0e268947e1d8bdd34bd8888535168480664
     .flat-map-id = b7a519cf6a3ed863edd6525196f21d84926c9d6a
     .flat-story-sha256 = 327bc58d70b6df66f269eacd6b6872839368c2d7bf3dc1b733ae5c3afa362b21
@@ -386,7 +387,7 @@ pw-briefing-elf-05 =
     Название: { pw-briefing-elf-05-title }
     Цель: { pw-briefing-elf-05-objective }
     .map-id = f528275704db4d6bf9d0d7f33b4c344dfd449816
-    .alternate-map-ids = 2d035f80d531ae09b7cf8304704e16c85795e680
+    .alternate-map-ids = 2d035f80d531ae09b7cf8304704e16c85795e680 deee93903f768f488ca0bc4d75370cc3726e15d9
     .legacy-map-id = a96ad3cfb951db3c39a9871606edcb8bd88c57ef
     .flat-map-id = d73b772fdf611cb5489c0dda27a5ddd6bd832360
     .flat-story-sha256 = 85e259f5726b8140f68159d7d287b900c3149f01ec90bac56d0f62535d662630
@@ -874,7 +875,7 @@ pw-briefing-tyrano-12 =
     Название: { pw-briefing-tyrano-12-title }
     Цель: { pw-briefing-tyrano-12-objective }
     .map-id = 85ad461c31207dc08bbda1d365154693bc0c0747
-    .alternate-map-ids = 3ae51eec47a31e9f4a7dd606d47c5cab67a98d3c
+    .alternate-map-ids = 3ae51eec47a31e9f4a7dd606d47c5cab67a98d3c 1030874084757378aa4c8b68718da29038492748
     .legacy-map-id = cefaf7c94ac4d794ee809f116c9471ca9eaa17a4
     .flat-map-id = 087e42ff7b160d4290b137ac2f851a4f915da0c5
     .flat-story-sha256 = bdcfe98aa6400d40bc9e96487649254620d64a1cb9a3b4fc867db4dfcde6d825
@@ -924,7 +925,7 @@ pw-briefing-demon-02 =
     Название: { pw-briefing-demon-02-title }
     Цель: { pw-briefing-demon-02-objective }
     .map-id = 19c2c127fc72a007d7bc8f03c5c251591cd2c2f7
-    .alternate-map-ids = 45b95cd015d16765cd6b3dda8ff479d1e459b081 267a4e274c8895ad2c08e752f9caa3d1fe1e2d53
+    .alternate-map-ids = 45b95cd015d16765cd6b3dda8ff479d1e459b081 267a4e274c8895ad2c08e752f9caa3d1fe1e2d53 1352e11f865ed1c2566e6c5e99c38fb1b00aa06a
     .legacy-map-id = 7f1b308c546d91f9fa8f5bc38650538e171936e5
     .flat-map-id = 99d528561df37deb05f9162d62de3fd560ec52e7
     .flat-story-sha256 = 794281caf6e0a8d23554b7e0f5820e30b63a981574623fa35e11f963affd87a7
@@ -999,7 +1000,7 @@ pw-briefing-demon-05 =
     Название: { pw-briefing-demon-05-title }
     Цель: { pw-briefing-demon-05-objective }
     .map-id = 8c83716189f8835cb2067b5af7f478a22bffdaee
-    .alternate-map-ids = e6cd0f92274b2ba8306d9f893c7d32b8b2130a10 c42ef97cfbffa0c4e58af26610a624158113b4f8
+    .alternate-map-ids = e6cd0f92274b2ba8306d9f893c7d32b8b2130a10 c42ef97cfbffa0c4e58af26610a624158113b4f8 4a9def9bc17b1998f504e9408b6926223dbd9b66
     .legacy-map-id = 145c520288fb428aa7c4eaef4fabca15f689c318
     .flat-map-id = 271c78368d1faaddf87030ea203b152ae42629f2
     .flat-story-sha256 = 8d16e614e6c23e33dc71510a445f19cc362675f23209d77c8e5e75c0dbdbd572

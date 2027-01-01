@@ -266,8 +266,14 @@ actor-demon-highportal =
 
 actor-meat =
     .name = Мясо
+actor-story-item-14 =
+    .name = Время Забвения
+actor-story-item-16 =
+    .name = Платиновый сосуд
 actor-story-item-18 =
     .name = Юрский Меч
+actor-story-item-19 =
+    .name = Меч Нетууки
 actor-story-item-22 =
     .name = Волшебный жезл Неулли
 

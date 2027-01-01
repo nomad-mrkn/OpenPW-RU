@@ -27,7 +27,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public interface IPwApproach
 	{
-		Activity Approach(WPos destination, Func<Actor, bool> inRange);
+		Activity Approach(WPos destination, Func<Actor, bool> inRange, Actor movingWorker = null, bool afterStrike = false);
 	}
 
 	[Desc("Move one CHR step per original animation tick, retaining the final pixel position.")]
@@ -100,13 +100,13 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// A direct attack uses the same steering and collision checks. Its owner
 		// re-evaluates range after each step and replans when a cell is blocked.
-		public Activity Approach(WPos destination, Func<Actor, bool> inRange)
+		public Activity Approach(WPos destination, Func<Actor, bool> inRange, Actor movingWorker = null, bool afterStrike = false)
 		{
 			if (info.PursuitOnly || mobile.IsTraitDisabled || mobile.IsTraitPaused || mobile.IsImmovable || mobile.FromCell != mobile.ToCell ||
 				actor.Location.Layer != 0 || actor.CenterPosition.Z != 0 || !StandardSpeed(actor) || PwHold.IsHolding(actor))
 				return null;
 
-			var walk = new Walk(this, destination, inRange);
+			var walk = new Walk(this, destination, inRange, movingWorker, afterStrike);
 			return walk.Route(actor, true) ? walk : null;
 		}
 
@@ -158,16 +158,20 @@ namespace OpenRA.Mods.Pw.Traits
 
 		internal static int Heading(WPos from, WPos to) => Array.IndexOf(Directions, PwWorkerSpacing.Direction(from, to));
 
-		sealed class Walk(PwGroundStride stride, WPos destination, Func<Actor, bool> inRange = null) : Activity
+		sealed class Walk(PwGroundStride stride, WPos destination, Func<Actor, bool> inRange = null,
+			Actor movingWorker = null, bool afterStrike = false) : Activity
 		{
 			static readonly int[] Alternatives = [0, 1, -1, 2, -2];
 			readonly Mobile mobile = stride.mobile;
+			readonly WPos? initialWorkerCenter = movingWorker?.CenterPosition;
 			WPos waypoint;
 			WPos start;
 			int heading;
 			int remaining;
 			int frame;
-			bool waiting;
+			// Recovery queues its child on the last tick of the swing. Start
+			// counting the first full walk frame on the following world tick.
+			int ticksToStep = PwTime.TicksPerOriginal + (afterStrike ? 1 : 0);
 
 			bool Ground(Actor self, CPos cell) => self.World.Map.Contains(cell) && self.Owner.Shroud.IsExplored(cell) &&
 				mobile.CanExistInCell(cell) && mobile.CanStayInCell(cell) && mobile.Locomotor.MovementSpeedForCell(cell) == 100;
@@ -269,10 +273,9 @@ namespace OpenRA.Mods.Pw.Traits
 				if (mobile.IsTraitPaused)
 					return false;
 
-				// Apply one complete CHR frame per pair of world ticks.
-				waiting = !waiting;
-				if (waiting)
+				if (--ticksToStep > 0)
 					return false;
+				ticksToStep = PwTime.TicksPerOriginal;
 
 				if (inRange != null && self.CurrentActivity is Activities.MeleeAttack { WorkerContactPhase: not null })
 					self.TraitOrDefault<PwContactPush>()?.Push(self);
@@ -287,7 +290,35 @@ namespace OpenRA.Mods.Pw.Traits
 				var next = pos + stride.Step(heading, frame);
 				var previousFrame = frame;
 				frame = (frame + 1) % stride.info.East.Length;
-				if (PwWorkerSpacing.Distance(pos, waypoint) < PwWorkerSpacing.Distance(next, waypoint))
+				var overshoots = PwWorkerSpacing.Distance(pos, waypoint) < PwWorkerSpacing.Distance(next, waypoint);
+				if (movingWorker != null && waypoint == destination && (afterStrike || movingWorker.CenterPosition != initialWorkerCenter)
+					&& movingWorker.CenterPosition != destination)
+				{
+					// Follow the click (6-cross0) or last pursuit goal (51/54)
+					// until overshoot. Keep the gait and remaining step budget.
+					if (overshoots)
+					{
+						destination = movingWorker.CenterPosition;
+						if (!Route(self, false))
+							return Finish(self, true);
+					}
+					else
+					{
+						// The initial worker click turns at cell centres. Pursuit
+						// turns at cell edges. Advance always checks real occupancy.
+						var halfCell = afterStrike ? 0 : WDist.FromCells(1).Length / 2;
+						var offset = new WVec(halfCell, halfCell, 0);
+						if (self.World.Map.CellContaining(pos - offset) != self.World.Map.CellContaining(next - offset))
+							heading = Heading(pos, waypoint);
+					}
+
+					if (heading < 0)
+						return Finish(self, false);
+
+					return !Advance(self, heading, previousFrame) && Finish(self, false);
+				}
+
+				if (overshoots)
 				{
 					// End on the last useful pixel step, even across a cell boundary.
 					if (PwWorkerSpacing.Distance(pos, destination) < 32)

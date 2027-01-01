@@ -52,7 +52,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly SlotButtonWidget[] slots;
 		readonly Func<bool> firstAbilitySlotIsVisible;
 		readonly HotkeyReference baseBuildingsKey, warBuildingsKey, techBuildingsKey;
-		readonly HotkeyReference trainWorkerKey, gatheringKey, rallyKey, escapeKey;
+		readonly HotkeyReference rallyKey, escapeKey;
 		Actor paletteBuilder;
 		int? openBuildingGroup;
 		int? trainingSelection;
@@ -76,6 +76,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly HotkeyReference holdKey;
 		readonly HotkeyReference guardKey;
 		readonly HotkeyReference guardAlternateKey;
+		readonly Hotkey defaultGuardAlternate;
 		static readonly HotkeyReference NoKey = new();
 
 		[ObjectCreator.UseCtor]
@@ -92,8 +93,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			holdKey = modData.Hotkeys["Hold"];
 			guardKey = modData.Hotkeys["Guard"];
 			guardAlternateKey = modData.Hotkeys["GuardAlternate"];
-			trainWorkerKey = modData.Hotkeys["B"];
-			gatheringKey = modData.Hotkeys["G"];
+			defaultGuardAlternate = modData.Hotkeys.Definitions.Single(d => d.Name == "GuardAlternate").Default;
 			rallyKey = modData.Hotkeys["R"];
 			escapeKey = modData.Hotkeys["escape"];
 			var template = widget.Get<SlotButtonWidget>("SLOT_0");
@@ -372,11 +372,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.GetTooltipDesc = () => FluentProvider.GetMessage("tooltip-hold");
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
-			slot.OnClick = () =>
-			{
-				foreach (var h in holders.Where(CanCommand))
-					world.IssueOrder(new Order(PwHold.OrderID, h, false));
-			};
+			slot.OnClick = () => IssuePositionOrder(holders, PwHold.OrderID);
 			slot.Key = holdKey;
 		}
 
@@ -392,18 +388,22 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.GetTooltipDesc = () => FluentProvider.GetMessage("tooltip-guard");
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => "";
-			slot.OnClick = () =>
-			{
-				var live = guards.Where(CanCommand).ToArray();
-				if (live.Length == 0)
-					return;
-
-				world.CancelInputMode();
-				foreach (var guard in live)
-					world.IssueOrder(new Order(PwHold.GuardOrderID, guard, false));
-			};
+			slot.OnClick = () => IssuePositionOrder(guards, PwHold.GuardOrderID);
 			slot.Key = guardKey;
 			slot.AlternateKey = guardAlternateKey;
+		}
+
+		void IssuePositionOrder(Actor[] actors, string order)
+		{
+			var live = actors.Where(CanCommand).ToArray();
+			if (live.Length == 0)
+				return;
+
+			if (world.OrderGenerator is not PwUnitOrderGenerator)
+				world.CancelInputMode();
+
+			foreach (var actor in live)
+				world.IssueOrder(new Order(order, actor, false));
 		}
 
 		bool CanCommand(Actor actor) => actor.IsInWorld && !actor.IsDead && actor.Owner == world.LocalPlayer;
@@ -726,13 +726,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				if (slot == null)
 					break;
 
-				if (sanctuary)
-					slot.Key = name switch
-					{
-						"primitive-buildman" => trainWorkerKey,
-						"primitive-upgrade-gathering-amount-1" => gatheringKey,
-						_ => NoKey
-					};
+				slot.Key = ContextKey(actorInfo.TraitInfoOrDefault<PwProductionHotkeyInfo>()?.Key);
 
 				Show(slot, actorInfo, cost, () =>
 				{
@@ -894,6 +888,21 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				.Select(p => world.Map.Rules.Actors.TryGetValue(p.TrimStart('!'), out var a) ? ActorName(a) : p));
 		}
 
+		// Keep orders and their alternate bindings available when a recipe or spell shares a key.
+		HotkeyReference ContextKey(string name)
+		{
+			if (string.IsNullOrEmpty(name))
+				return NoKey;
+
+			var key = modData.Hotkeys[name];
+			var value = key.GetValue();
+			foreach (var slot in slots)
+				if (slot.Visible && (slot.Key.GetValue() == value || slot.AlternateKey?.GetValue() == value))
+					return NoKey;
+
+			return key;
+		}
+
 		// A label with its key, "Attack (A)", as the key is bound now.
 		static string KeyLabel(string label, HotkeyReference key)
 		{
@@ -915,6 +924,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			return ticks * 71 / 1000;
 		}
 
+		bool CanUseAbility(Actor caster, int selection) => !HasInputModeCancel() && CanCommand(caster) &&
+			world.Selection.Hash == selection && world.Selection.Contains(caster);
+
 		void ShowAbility(SlotButtonWidget slot, Actor caster, PwFallOut fallOut)
 		{
 			// A frame-end disposal can run between panel tick and render or input callbacks.
@@ -929,16 +941,19 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.IsVisible = () => firstAbilitySlotIsVisible() && CasterIsLive();
 			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
-			slot.GetTooltipText = () => CasterIsLive() ? FluentProvider.GetMessage("label-ability-fall-out", "cost", fallOut.Info.Cost) : "";
+			slot.Key = ContextKey("F");
+			slot.GetTooltipText = () => CasterIsLive()
+				? KeyLabel(FluentProvider.GetMessage("label-ability-fall-out", "cost", fallOut.Info.Cost), slot.Key) : "";
 			slot.GetTooltipDesc = () => CasterIsLive()
 				? FluentProvider.GetMessage(fallOut.IsUnlocked(caster) ? "tooltip-ability-fall-out" : "label-ability-fall-out-locked")
 				: "";
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => CasterIsLive() ? $"{mana.Mana}/{mana.Max}" : "";
-			slot.IsDisabled = () => !CasterIsLive() || !fallOut.IsReady(caster);
+			var selection = world.Selection.Hash;
+			slot.IsDisabled = () => !CanUseAbility(caster, selection) || !fallOut.IsReady(caster);
 			slot.OnClick = () =>
 			{
-				if (CasterIsLive())
+				if (CanUseAbility(caster, selection))
 					world.OrderGenerator = new AbilityOrderGenerator(caster, PwFallOut.OrderID, PwFallOut.CanTarget);
 			};
 		}
@@ -955,7 +970,15 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			if (info.AutoHeal)
 				slot.OnRightClick = () => world.IssueOrder(PwSpell.SetAutoCast(caster, info.Name, !spell.AutoCast));
 
-			var hotkey = string.IsNullOrEmpty(info.Hotkey) ? NoKey : modData.Hotkeys[info.Hotkey];
+			// Drop stone owns D once learned. Keep explicit Guard rebindings and
+			// never swap back to Guard just because the caster ran out of mana.
+			var guard = slots[GuardSlot];
+			if (guard.AlternateKey == guardAlternateKey && guardKey.GetValue().IsValid() &&
+				guardAlternateKey.GetValue() == defaultGuardAlternate && !string.IsNullOrEmpty(info.Hotkey) &&
+				modData.Hotkeys[info.Hotkey].GetValue() == defaultGuardAlternate && spell.IsUnlocked(caster))
+				guard.AlternateKey = null;
+
+			var hotkey = ContextKey(info.Hotkey);
 			var cost = info.Cost > 0 ? info.Cost : Math.Max(info.ManaCost, info.ManaPerStep);
 			slot.Key = hotkey;
 			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage($"spell-{info.Name}", "cost", cost), hotkey);
@@ -966,9 +989,13 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				: FluentProvider.GetMessage("label-spell-locked", "level", PwLevels.Shown(info.MinLevel));
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => icon;
 			slot.Get<LabelWidget>("PROGRESS").GetText = () => cost > 0 ? $"{cost}" : "";
-			slot.IsDisabled = () => !spell.IsReady(caster);
+			var selection = world.Selection.Hash;
+			slot.IsDisabled = () => !CanUseAbility(caster, selection) || !spell.IsReady(caster);
 			slot.OnClick = () =>
 			{
+				if (!CanUseAbility(caster, selection))
+					return;
+
 				if (info.Target == PwSpellTarget.Self)
 					world.IssueOrder(PwSpell.Cast(caster, info.Name, Target.FromActor(caster)));
 				else if (info.Target == PwSpellTarget.Ground)
@@ -989,7 +1016,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.Visible = true;
 			slot.GetText = () => "";
 			slot.IsHighlighted = () => false;
-			slot.GetTooltipText = () => FluentProvider.GetMessage("tooltip-slot", "name", name, "cost", cost);
+			slot.GetTooltipText = () => KeyLabel(FluentProvider.GetMessage("tooltip-slot", "name", name, "cost", cost), slot.Key);
 			slot.Get<SpriteWidget>("ICON").GetSprite = () => portrait;
 			slot.Get<LabelWidget>("PROGRESS").GetText = progress;
 		}

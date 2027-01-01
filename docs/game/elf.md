@@ -94,8 +94,8 @@ The bots cast the Elf spells with `PwSpellBotModule` (rules/ai.yaml). They choos
 | Resurrect | on the most costly body in reach (cost 300 or more) |
 | Teleport | the Ranger flees home below 35% health, with enemies near |
 
-Cure needs no orders: every 16 ticks the Unicorn casts it on the unit Cure was last cast on, otherwise the most hurt
-ally in reach, healing 2 HP for 1 mana a tick for 15 ticks, as the original ([rules.md](rules.md), `PwSpell.AutoHeal`);
-the AI leaves it to that. The player can turn that off with a right click on its button (it glows while on). The research a spell needs (Study Fake,
+Every 16 ticks the Unicorn checks its last explicit Cure target. If that target no longer qualifies, it chooses
+a wounded living ally in reach by [type priority](rules.md#spells-jw2_11), then actor ID. Cure spends 1 mana for 2 HP
+per tick for 15 ticks. The AI relies on automatic casting. Right-click the glowing button to turn it off. The research a spell needs (Study Fake,
 Study Meteor) is started once the bot has the caster. The unarmed casters (Unicorn, ManaSpread) are trained by weight,
 stay out of the attack squads, and follow the bot's main group.

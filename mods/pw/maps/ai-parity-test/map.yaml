@@ -38,13 +38,13 @@ Players:
 		Name: DemonEasyTarget
 		Faction: primitive
 		LockFaction: True
-		Enemies: BotDemonEasy
+		Enemies: BotDemonEasy, BotDemonMedium
 	PlayerReference@BotDemonMedium:
 		Name: BotDemonMedium
 		Bot: medium
 		Faction: demon
 		LockFaction: True
-		Enemies: DemonMediumTarget
+		Enemies: DemonMediumTarget, DemonEasyTarget
 	PlayerReference@DemonMediumTarget:
 		Name: DemonMediumTarget
 		Faction: primitive
@@ -61,8 +61,28 @@ Players:
 		Faction: primitive
 		LockFaction: True
 		Enemies: BotTyranoMedium
+	PlayerReference@LateHunter:
+		Name: LateHunter
+		Bot: easy
+		Faction: primitive
+		LockFaction: True
+		Enemies: Creeps
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: primitive
+		Enemies: LateHunter
 
 Actors:
+	LateSanctuary: primitive-sanctuary
+		Owner: LateHunter
+		Location: 12,112
+	LateBow: primitive-bowmachine
+		Owner: LateHunter
+		Location: 18,116
+	LateKnight: primitive-knight
+		Owner: LateHunter
+		Location: 19,114
 	Spawn0: mpspawn
 		Owner: Neutral
 		Location: 2,2
@@ -128,9 +148,10 @@ Actors:
 	DemonMediumBush1: berry-bush-0
 		Owner: Neutral
 		Location: 15,63
-	DemonMediumTargetHouse: primitive-house
+	# The nearer DemonEasyTarget has only a house. The farther opponent has a main base.
+	DemonMediumTargetBase: primitive-sanctuary
 		Owner: DemonMediumTarget
-		Location: 40,92
+		Location: 40,88
 	# Medium Tyrano: Rhamphos merge into TwinRhamphos and no tower.
 	TyranoNest: tyrano-tyranonest
 		Owner: BotTyranoMedium
@@ -150,6 +171,12 @@ Actors:
 	TyranoRhamphos1: tyrano-rhamphos
 		Owner: BotTyranoMedium
 		Location: 62,12
+	TyranoRhamphos2: tyrano-rhamphos
+		Owner: BotTyranoMedium
+		Location: 64,12
+	TyranoRhamphos3: tyrano-rhamphos
+		Owner: BotTyranoMedium
+		Location: 66,12
 	TyranoDinos0: tyrano-dinos
 		Owner: BotTyranoMedium
 		Location: 56,14
@@ -177,6 +204,9 @@ Actors:
 
 Rules:
 	player:
+		PwMergeBotModule@medium:
+			Into:
+				tyrano-twinrhamphos: 1
 		# Fog off and the map explored: the tests check rules, not visibility.
 		Shroud:
 			FogCheckboxEnabled: False

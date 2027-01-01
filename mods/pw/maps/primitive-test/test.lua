@@ -48,6 +48,21 @@ do
     }
 
     WorldLoaded = function()
+        -- Select the expected strings using a translation unrelated to the items under test.
+        local bush = UserInterface.GetFluentMessage("actor-berry-bush.name")
+        Check(bush == "Berry bush" or bush == "Ягодный куст", "recognised the tooltip language")
+        if bush == "Ягодный куст" then
+            local names = {
+                [5] = { "Огненная Стрела Воина", "Солдат (Огненые стрелы)" },
+                [6] = { "Отравленная Стрела Воина", "Солдат (Ядовитые стрелы)" },
+                [7] = { "Рыцарское копье правосудия", "Рыцарь (Копье Правосудия)" },
+                [9] = { "Щит Мира Силачей", "Силач (Щит Мира)" },
+            }
+            for _, spec in ipairs(Specs) do
+                spec.itemName, spec.equippedName = names[spec.row][1], names[spec.row][2]
+            end
+        end
+
         me = Player.GetPlayer("Items")
         enemy = Player.GetPlayer("Creeps")
         me.Cash = 20000
@@ -308,7 +323,7 @@ do
         -- Allies of other races receive the attack bonus before the Chief's own 40 armour.
         -- PW observations: 30 + 15 - 40 = 5. With odd attack, 35 + 17 - 40 = 12.
         Later(5, function()
-            for _, sample in ipairs({ { "elf-ranger", 4, 5 }, { "tyrano-velocis", 16, 12 } }) do
+            for _, sample in ipairs({ { "elf-ranger", 4, 5 }, { "tyrano-velocis", 16, 12 }, { "primitive-chief", 10, 40 } }) do
                 local fighter = Actor.Create(sample[1], true, { Owner = me, Location = At(35, sample[2]) })
                 local chief = Actor.Create("primitive-chief", true, { Owner = me, Location = At(38, sample[2]) })
                 fighter.Stance = "HoldFire"
@@ -317,7 +332,7 @@ do
                 WaitFor(sample[1] .. " strikes allied Chief", 100, function() return chief.Health < chief.MaxHealth end,
                     function(ok)
                         if ok then
-                            Check(chief.MaxHealth - chief.Health == sample[3], sample[1] .. " receives morale before armour")
+                            Check(chief.MaxHealth - chief.Health == sample[3], sample[1] .. " vs Chief, expected " .. sample[3] .. " damage, got " .. (chief.MaxHealth - chief.Health))
                             fighter.Stop()
                         end
                     end)
@@ -350,6 +365,28 @@ do
             * PwTest.Rule("primitive-powerman", "FirepowerMultiplier@MORALE", "Modifier") / 100)
         FirstHit("a Powerman beside his Chief hits harder", attacker, target,
             math.max(1, attack - PwTest.Rule("primitive-buildman", "PwArmor", "Value")))
+        -- BowMachine arrows have radial falloff. Compare identical shots with and without a nearby Chief.
+        local hits = {}
+        for i, x in ipairs({ 4, 35 }) do
+            local machine = Actor.Create("primitive-bowmachine", true, { Owner = me, Location = At(x, 28) })
+            local defender = Actor.Create("primitive-knight", true, { Owner = enemy, Location = At(x + 3, 28) })
+            machine.Stance = "HoldFire"
+            defender.Stance = "HoldFire"
+            if i == 2 then
+                local chief = Actor.Create("primitive-chief", true, { Owner = me, Location = At(x, 26) })
+                chief.Stance = "HoldFire"
+            end
+            Later(2, function() machine.Attack(defender) end)
+            WaitFor("BowMachine shot " .. i, 100, function() return defender.Health < defender.MaxHealth end, function(ok)
+                if ok then
+                    hits[i] = defender.MaxHealth - defender.Health
+                    machine.Stop()
+                    if hits[1] and hits[2] then
+                        Check(hits[1] > 0 and hits[1] == hits[2], "BowMachine ignores morale (" .. hits[1] .. " vs " .. hits[2] .. ")")
+                    end
+                end
+            end)
+        end
     end
 
     MoraleArmour = function()

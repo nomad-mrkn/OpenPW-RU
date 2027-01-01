@@ -17,7 +17,11 @@ namespace OpenRA.Mods.Pw.Traits
 {
 	[Desc("A living creature (.chr 0x1f4 bit 0x10: people, beasts, demons; not machines or buildings). Killing it ",
 		"feeds the killer's kill points (PwKillPoints), whoever owned it.")]
-	public class PwLivingInfo : TraitInfo<PwLiving>, Requires<IHealthInfo> { }
+	public class PwLivingInfo : TraitInfo<PwLiving>, Requires<IHealthInfo>
+	{
+		[Desc("Automatic Cure selects the lowest .chr 0x1c0 value first.")]
+		public readonly int CurePriority = 50;
+	}
 
 	public class PwLiving : INotifyKilled
 	{

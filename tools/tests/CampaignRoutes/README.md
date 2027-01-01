@@ -69,4 +69,6 @@ The game advances the active stage on victory and retries it on defeat. Elf IX u
 
 The hook waits for the result widget, checks GameOver and the outcome, reads the movie key and sends Return through the UI at one-second intervals. After 500 ms in the next world it checks the mission and a fresh player's undecided outcome. A separate briefing widget receives repeated Enter, Space and Escape followed by a fresh Escape. On terminal routes the hook checks Single Player and Back to Main. The Elf IX terminal case also checks mission X in the selector. The hook sets a 30-second timeout in the source world.
 
+On a fresh profile the terminal route test clicks Continue on the introduction and system information prompts before checking Single Player. Keep `Debug.SendSystemInformation=false`. To test a returning player, add `Game.IntroductionPromptVersion=2` and `Debug.SystemInformationVersionPrompt=6` to the launch arguments in a separate disposable profile.
+
 Null skips movie playback. Run [the interactive checks](../../../docs/re/skirmish-and-intro.md#campaign-results-and-controls) for natural triggers, automatic progress writes, actual briefing focus, audio, movie skipping and rendered scores. A forced win alone cannot verify those behaviors.

@@ -52,6 +52,26 @@ namespace OpenRA.Mods.Pw.Widgets
 			_ => null
 		};
 
+		public struct RecapClock
+		{
+			long baseline;
+			long completedMs;
+
+			public long Sample(long pageElapsedMs)
+			{
+				var due = (pageElapsedMs - baseline) / PixelIntervalMs;
+				if (due > 0)
+				{
+					// Keep sub-frame precision during normal rendering. After missed
+					// steps, draw one step and restart the wait from this frame.
+					baseline = due == 1 ? baseline + PixelIntervalMs : pageElapsedMs;
+					completedMs += PixelIntervalMs;
+				}
+
+				return completedMs;
+			}
+		}
+
 		public static int? Travel(long elapsedMs, int lineCount, int? trailingLines = null)
 		{
 			if (trailingLines is int blanks)

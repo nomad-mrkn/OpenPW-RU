@@ -52,9 +52,19 @@ local function CameraCell()
     return math.floor(Camera.Position.X / 1024), math.floor(Camera.Position.Y / 1024)
 end
 
+-- Headless viewports can offset the camera from the requested center (e.g. a UI
+-- bar in PwCampaignGlobal.CenterView), so absolute camera cells vary per runner.
+-- Capture the tick-0 position and anchor every check on action 0's first target:
+-- later checks assert the delta from that anchor, which the offset cancels out.
+local CamBaseX, CamBaseY
+local CamAnchor
+
 local function CameraAt(x, y)
+    if not CamAnchor then
+        return false
+    end
     local cx, cy = CameraCell()
-    return math.abs(cx - x) <= 1 and math.abs(cy - y) <= 2
+    return math.abs(cx - CamAnchor.x - (x - 40)) <= 1 and math.abs(cy - CamAnchor.y - (y - 40)) <= 2
 end
 
 local function StoryItem()
@@ -131,35 +141,44 @@ local function CheckInterruptedReturn()
     end)
 end
 
-local function CheckInterruptedTriple()
+local function CheckInterruptedTriple(start, row, delayThird)
     local interrupted, resumed = 0, 0
     -- Stagger the idle phases to exercise different separation headings.
-    for i = 1, 4 do
-        local cell = CPos.New(4 + 10 * i, 54)
+    for i = 1, (delayThird and 7 or 4) do
+        local cell = CPos.New(4 + 10 * i, row)
         local group = { }
         local function Devil()
             return Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
         end
 
-        At(600, function() group[1] = Devil() end)
-        At(602, function() PwCampaign.SetHidden(group[1], true) end)
-        At(602 + 2 * i, function() group[2] = Devil() end)
-        At(616, function() PwCampaign.SetHidden(group[2], true) end)
-        At(618 + i, function() group[3] = Devil() end)
-        At(630, function()
+        At(start, function() group[1] = Devil() end)
+        At(start + 2, function() PwCampaign.SetHidden(group[1], true) end)
+        At(start + 2 + 2 * ((i - 1) % 4 + 1), function() group[2] = Devil() end)
+        At(start + 16, function() PwCampaign.SetHidden(group[2], true) end)
+        At(start + 18 + i, function() group[3] = Devil() end)
+        At(start + 30, function()
             PwCampaign.SetHidden(group[1], false)
             PwCampaign.SetHidden(group[2], false)
         end)
 
         -- Interrupt on the first world tick with just one overlapping pair.
         local function Interrupt()
-            if DateTime.GameTime > PwTime.Ticks(720) then return end
+            if DateTime.GameTime > PwTime.Ticks(start + 120) then return end
             for j, a in ipairs(group) do
                 local b, c = group[j % 3 + 1], group[(j + 1) % 3 + 1]
                 if a.Location ~= b.Location and not DevilsClear(a, b) and DevilsClear(a, c) and DevilsClear(b, c) then
                     interrupted = interrupted + 1
                     PwCampaign.SetHidden(a, true)
                     Trigger.AfterDelay(4, function() PwCampaign.SetHidden(a, false) end)
+                    if delayThird then
+                        PwCampaign.SetHidden(c, true)
+                        Trigger.AfterDelay(5, function()
+                            Check(a.IsInWorld and b.IsInWorld and not c.IsInWorld
+                                and DevilsClear(a, c) and DevilsClear(b, c),
+                                "the clear third Devil returns one world tick after the pair at " .. tostring(cell))
+                            PwCampaign.SetHidden(c, false)
+                        end)
+                    end
                     Trigger.AfterDelay(300, function()
                         if a.IsInWorld and b.IsInWorld and c.IsInWorld and a.IsIdle and b.IsIdle and c.IsIdle
                             and DevilsClear(a, b) and DevilsClear(a, c) and DevilsClear(b, c) then
@@ -171,12 +190,165 @@ local function CheckInterruptedTriple()
             end
             Trigger.AfterDelay(1, Interrupt)
         end
-        At(632, Interrupt)
+        At(start + 32, Interrupt)
     end
 
-    At(900, function()
+    At(start + 300, function()
         Check(interrupted > 0, "one pair in a returning trio still touches across a cell edge")
-        Check(resumed == interrupted, "all three Devils finish separating after interrupting the last touching pair")
+        Check(resumed == interrupted, delayThird and "all three Devils separate after the clear third Devil returns late"
+            or "all three Devils finish separating after interrupting the last touching pair")
+    end)
+end
+
+local function CheckStaggeredReturn(x, leftLast, scenario)
+    local cell = CPos.New(x, 74)
+    local leftCell, rightCell = CPos.New(x - 1, 74), CPos.New(x + 1, 74)
+    local lastCell = leftLast and leftCell or rightCell
+    local function Devil(location)
+        return Actor.Create("demon-devil", true, { Owner = Human, Location = location or cell })
+    end
+
+    local left, middle, right, replacement
+    if scenario == "replace last" then
+        At(916, function() replacement = Devil(lastCell) end)
+        At(918, function() PwCampaign.SetHidden(replacement, true) end)
+    end
+    At(920, function() left = Devil() end)
+    At(922, function() PwCampaign.SetHidden(left, true) end)
+    At(924, function() middle = Devil() end)
+    At(926, function() PwCampaign.SetHidden(middle, true) end)
+    At(928, function() right = Devil() end)
+    At(930, function()
+        PwCampaign.SetHidden(left, false)
+        PwCampaign.SetHidden(middle, false)
+        -- Place the idle group in three adjacent cells before the second hide.
+        Trigger.AfterDelay(1, function()
+            left.Teleport(leftCell)
+            right.Teleport(rightCell)
+        end)
+    end)
+    At(932, function()
+        Check(left.IsIdle and middle.IsIdle and right.IsIdle and left.Location ~= middle.Location
+            and right.Location ~= middle.Location and DevilsClear(left, right)
+            and not DevilsClear(left, middle) and not DevilsClear(middle, right),
+            "the middle Devil touches both neighbours at " .. tostring(cell))
+        PwCampaign.SetHidden(middle, true)
+        PwCampaign.SetHidden(left, true)
+        PwCampaign.SetHidden(right, true)
+    end)
+    At(934, function()
+        if scenario == "move right" then
+            PwCampaign.SetHidden(left, false)
+            PwCampaign.SetHidden(right, false)
+            Trigger.AfterDelay(1, function()
+                right.Move(CPos.New(x + 6, 74))
+                Check(not right.IsIdle and not middle.IsInWorld, "the right Devil starts moving before the middle returns")
+                PwCampaign.SetHidden(middle, false)
+            end)
+            return
+        end
+        local early, late = leftLast and right or left, leftLast and left or right
+        PwCampaign.SetHidden(middle, false)
+        PwCampaign.SetHidden(early, false)
+        Trigger.AfterDelay(1, function()
+            Check(middle.IsInWorld and early.IsInWorld and not late.IsInWorld,
+                "the third Devil waits one world tick at " .. tostring(cell))
+            PwCampaign.SetHidden(replacement or late, false)
+        end)
+    end)
+    At(1100, function()
+        if replacement then
+            local early, late = leftLast and right or left, leftLast and left or right
+            Check(not late.IsInWorld and PwCampaign.TeamMemberPresent(late, true) and replacement.IsInWorld and replacement.IsIdle
+                and replacement.CenterPosition == Map.CenterOfCell(lastCell)
+                and middle.IsInWorld and early.IsInWorld and DevilsClear(middle, early),
+                "the replacement stays in place while the two returning Devils separate at " .. tostring(cell))
+            return
+        end
+        if scenario == "move right" then
+            Check(right.Location == CPos.New(x + 6, 74), "the right Devil reaches its destination")
+            Check(left.IsInWorld and middle.IsInWorld and left.IsIdle and middle.IsIdle and DevilsClear(left, middle),
+                "the two idle Devils separate after their neighbour receives a move order")
+            return
+        end
+        Check(left.IsInWorld and middle.IsInWorld and right.IsInWorld and left.IsIdle and middle.IsIdle and right.IsIdle
+            and DevilsClear(left, middle) and DevilsClear(middle, right) and DevilsClear(left, right),
+            "all three Devils separate after staggered returns at " .. tostring(cell))
+    end)
+end
+
+local function ScheduleReturnGroup(cell, count, position)
+    local group = { }
+    for i = count, 1, -1 do
+        local start = 1600 + 4 * (count - i)
+        At(start, function()
+            group[i] = Actor.Create("demon-devil", true, { Owner = Human, Location = cell })
+        end)
+        if i > 1 then At(start + 2, function() PwCampaign.SetHidden(group[i], true) end) end
+    end
+    At(1614, function()
+        for i = count, 2, -1 do PwCampaign.SetHidden(group[i], false) end
+        Trigger.AfterDelay(1, function()
+            for i, unit in ipairs(group) do unit.Teleport(position(i)) end
+        end)
+    end)
+    return group
+end
+
+-- Hiding the first member leaves three neighbours that still touch each other.
+local function CheckPartialSquare()
+    local group = ScheduleReturnGroup(CPos.New(34, 38), 4, function(i)
+        return CPos.New(34 + (4 - i) % 2, 38 + math.floor((4 - i) / 2))
+    end)
+    At(1616, function()
+        for i = 4, 1, -1 do PwCampaign.SetHidden(group[i], true) end
+    end)
+    At(1618, function()
+        PwCampaign.SetHidden(group[4], false)
+        PwCampaign.SetHidden(group[3], false)
+        Trigger.AfterDelay(1, function()
+            Check(group[4].IsInWorld and group[3].IsInWorld and group[4].Location ~= group[3].Location
+                and not DevilsClear(group[4], group[3]),
+                "the first two Devils return touching in adjacent cells")
+        end)
+    end)
+    At(1900, function()
+        Check(not group[1].IsInWorld and not group[2].IsInWorld and group[3].IsInWorld and group[4].IsInWorld
+            and group[3].IsIdle and group[4].IsIdle
+            and DevilsClear(group[3], group[4]), "the pair separates while the other two Devils remain hidden")
+    end)
+end
+
+-- A second interruption can happen before the last member of the original chain returns.
+local function CheckRepeatedHide(x, count)
+    local cell = CPos.New(x, 38)
+    local group = ScheduleReturnGroup(cell, count, function(i) return CPos.New(x + 2 - i, 38) end)
+    At(1616, function()
+        for i = 2, count do
+            Check(not DevilsClear(group[i - 1], group[i]), "neighbours touch in the chain at " .. tostring(cell))
+        end
+        PwCampaign.SetHidden(group[2], true)
+        PwCampaign.SetHidden(group[1], true)
+        for i = 3, count do PwCampaign.SetHidden(group[i], true) end
+    end)
+    At(1618, function()
+        PwCampaign.SetHidden(group[2], false)
+        PwCampaign.SetHidden(group[1], false)
+        if count == 4 then Trigger.AfterDelay(1, function() PwCampaign.SetHidden(group[3], false) end) end
+        Trigger.AfterDelay(2, function()
+            Check(group[count - 1].IsInWorld and not group[count].IsInWorld and not DevilsClear(group[1], group[2]),
+                "only the last Devil is hidden before the second interruption at " .. tostring(cell))
+            PwCampaign.SetHidden(group[2], true)
+        end)
+        Trigger.AfterDelay(4, function() PwCampaign.SetHidden(group[2], false) end)
+        Trigger.AfterDelay(5, function() PwCampaign.SetHidden(group[count], false) end)
+    end)
+    At(1900, function()
+        for i, unit in ipairs(group) do
+            local clear = unit.IsInWorld and unit.IsIdle
+            for j = 1, i - 1 do clear = clear and DevilsClear(unit, group[j]) end
+            Check(clear, "Devil " .. i .. " separates after a second hide at " .. tostring(cell))
+        end
     end)
 end
 
@@ -261,6 +433,146 @@ local function CheckSingleExit(cell, exit, delayed, initialExit)
     end)
 end
 
+-- Exercise campaign targeting with the same contact geometry as combat-test.
+local function CheckStationaryContact(x, stance)
+    local function Spawn(kind, owner, dx, dy)
+        local actor = Actor.Create(kind, true, { Owner = owner, Location = CPos.New(x + dx, 35 + dy) })
+        actor.Stance = "HoldFire"
+        return actor
+    end
+
+    local fighter = Spawn("primitive-powerman", Human, 0, 0)
+    local near = Spawn("primitive-buildman", Elf, 0, 1)
+    local far = Spawn("primitive-buildman", Elf, 1, -1)
+    local origin = fighter.CenterPosition
+    At(1, function()
+        if stance == "PwHold" then
+            PwTest.OrderOn(fighter, stance, fighter)
+        else
+            fighter.Stance = stance
+        end
+        if stance == "ReturnFire" then PwTest.Damage(fighter, 5, near) end
+    end)
+    At(23, function()
+        Check(fighter.CenterPosition == origin and near.Health == near.MaxHealth,
+            stance .. " holds position without hitting the closer worker outside contact")
+        if stance == "ReturnFire" then
+            Check(far.Health == far.MaxHealth, "ReturnFire ignores the reachable bystander")
+            PwTest.Damage(fighter, 5, near)
+            PwTest.Damage(fighter, 5, far)
+        else
+            Check(far.Health == far.MaxHealth - 25, stance .. " hits the reachable worker")
+        end
+    end)
+    if stance == "ReturnFire" then
+        At(45, function()
+            Check(fighter.CenterPosition == origin and near.Health == near.MaxHealth and far.Health == far.MaxHealth - 25,
+                "ReturnFire hits only the reachable attacker when both strike together")
+        end)
+    end
+end
+
+local function CheckPursuit(x, attackMove)
+    local label = attackMove and "AttackMove" or "automatic pursuit"
+    local fighter = Actor.Create("primitive-powerman", true, { Owner = Human, Location = CPos.New(x, 20) })
+    local worker = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(x, 21) })
+    fighter.Stance, worker.Stance = "HoldFire", "HoldFire"
+    At(1, function()
+        fighter.Stance = "AttackAnything"
+        if attackMove then PwTest.AttackMove(fighter, CPos.New(x, 24)) end
+    end)
+    WaitFor(label .. " prepares a swing", 35, function()
+        return PwTest.IsReloading(fighter)
+    end, function(ok)
+        if not ok then return end
+        -- The worker starts in weapon range, six pixels beyond the southern contact edge.
+        local gap = worker.CenterPosition - fighter.CenterPosition
+        Check(gap.X == 0 and gap.Y >= 0 and gap.Y <= 26 * 32,
+            label .. " closes the gap before swinging (gap " .. tostring(gap) .. ")")
+    end)
+    WaitFor(label .. " hits the worker", 45, function() return worker.Health < worker.MaxHealth end)
+end
+
+local function Surround(x, y, radius, gate)
+    for dx = -radius, radius do
+        for dy = -radius, radius do
+            if math.max(math.abs(dx), math.abs(dy)) == radius and not (gate and dx == radius and dy == 0) then
+                local blocker = Actor.Create("primitive-powerman", true, {
+                    Owner = Player.GetPlayer("Neutral"), Location = CPos.New(x + dx, y + dy) })
+                blocker.Stance = "HoldFire"
+            end
+        end
+    end
+end
+
+local function CheckBlockedPursuit()
+    local function Ranger(x, y)
+        local unit = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(x, y) })
+        unit.Stance = "HoldFire"
+        return unit
+    end
+    local fighter, scripted, ordered = Ranger(50, 20), Ranger(50, 24), Ranger(48, 22)
+    local worker = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(50, 22) })
+    local destination = CPos.New(55, 14)
+    local retreat = CPos.New(55, 30)
+    local callbacks = 0
+    worker.Stance = "HoldFire"
+    Surround(50, 22, 1)
+    At(1, function()
+        fighter.Stance, scripted.Stance = "AttackAnything", "AttackAnything"
+        PwTest.OrderOn(ordered, "Attack", worker)
+    end)
+    At(15, function()
+        Check(not fighter.IsIdle and not scripted.IsIdle and not ordered.IsIdle,
+            "all three Rangers have acquired the surrounded worker")
+        fighter.Move(destination)
+        scripted.CallFunc(function() callbacks = callbacks + 1 end)
+        scripted.Move(retreat)
+        ordered.Move(CPos.New(42, 22))
+    end)
+    -- The campaign removes the worker on tick 90. The move must start before then.
+    At(85, function()
+        Check(fighter.Location == destination and worker.Health == worker.MaxHealth,
+            "a blocked automatic attack yields to a queued move without hitting the worker")
+        Check(callbacks == 1 and scripted.Location == retreat,
+            "a blocked automatic attack releases the script callback and its following move")
+        Check(ordered.Location == CPos.New(48, 22) and not ordered.IsIdle,
+            "a direct attack still waits for an opening ahead of a queued move")
+    end)
+end
+
+local function CheckFallbackPath(x, gate)
+    local fighter = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(x, 10) })
+    local first = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(x, 12) })
+    local other = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(x - 4, 10) })
+    fighter.Stance, first.Stance, other.Stance = "HoldFire", "HoldFire", "HoldFire"
+    Surround(x, 12, 1)
+    -- The spare attack cells are inside this second ring.
+    Surround(x - 4, 10, 2, gate)
+    local destination = CPos.New(x + 5, 4)
+    At(1, function() fighter.Stance = "AttackAnything" end)
+    At(15, function()
+        Check(not fighter.IsIdle and other.Health == other.MaxHealth,
+            "the Ranger starts pursuit before the queued move with the gate " .. (gate and "open" or "closed"))
+        fighter.Move(destination)
+    end)
+    At(85, function()
+        if gate then
+            Check(other.Health < other.MaxHealth and first.Health == first.MaxHealth,
+                "the Ranger takes the open path to a fallback target before moving on")
+        else
+            Check(fighter.Location == destination and other.Health == other.MaxHealth and first.Health == first.MaxHealth,
+                "a free attack cell behind a closed ring does not trap a queued move")
+        end
+    end)
+    if gate then
+        At(165, function()
+            Check(fighter.Location == destination and fighter.IsIdle,
+                "the Ranger completes the queued move after the fallback target disappears")
+        end)
+    end
+end
+
 local function Finish()
     if Finished then
         return
@@ -280,15 +592,34 @@ WorldLoaded = function()
     CampaignWorldLoaded()
     Human = Player.GetPlayer("Primitive")
     Primitive, Elf, Tyrano, Demon = Human, Player.GetPlayer("Elf"), Player.GetPlayer("Tyrano"), Player.GetPlayer("Demon")
+    CheckStationaryContact(64, "Defend")
+    CheckStationaryContact(72, "PwHold")
+    CheckStationaryContact(80, "ReturnFire")
+    CheckPursuit(64, false)
+    CheckPursuit(76, true)
+    CheckBlockedPursuit()
+    CheckFallbackPath(48, false)
+    CheckFallbackPath(72, true)
     CheckIdleReturn()
     CheckInterruptedReturn()
-    CheckInterruptedTriple()
+    CheckInterruptedTriple(600, 54, false)
+    CheckInterruptedTriple(1200, 47, true)
+    CheckStaggeredReturn(14, true)
+    CheckStaggeredReturn(24, false)
+    CheckStaggeredReturn(34, true, "replace last")
+    CheckStaggeredReturn(44, false, "replace last")
+    CheckStaggeredReturn(5, false, "move right")
+    CheckRepeatedHide(14, 3)
+    CheckRepeatedHide(24, 4)
+    CheckPartialSquare()
     CheckSharedReturn(CPos.New(64, 74), "hide then return")
     CheckSharedReturn(CPos.New(74, 74), "return then hide")
     CheckSharedReturn(CPos.New(54, 74), "return both")
     CheckSingleExit(CPos.New(54, 64), CPos.New(55, 64))
     CheckSingleExit(CPos.New(44, 64), CPos.New(45, 63), true)
     CheckSingleExit(CPos.New(34, 64), CPos.New(33, 65), true, CPos.New(33, 63))
+
+    CamBaseX, CamBaseY = CameraCell()
 
     Check(Mission.Players[1] == "Elf" and Elf.Faction == "elf"
         and Mission.Players[2] == "Tyrano" and Tyrano.Faction == "tyrano"
@@ -319,6 +650,10 @@ WorldLoaded = function()
     At(2, function()
         Check(Demon.Cash == 1234, "action 15 sets a player's berries")
         Check(StoryItem() == nil, "a transmission keeps its trigger running for its duration")
+        local ax, ay = CameraCell()
+        CamAnchor = { x = ax, y = ay }
+        Check(CamBaseX ~= CamAnchor.x or CamBaseY ~= CamAnchor.y,
+            "action 0 moves the camera from its start position")
         Check(CameraAt(40, 40), "action 0 centers the camera on a location")
     end)
 

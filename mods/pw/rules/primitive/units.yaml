@@ -11,6 +11,8 @@ primitive-buildman:
 	Inherits@attack: ^Melee
 	Inherits@reach: ^DinosaurReach
 	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 6
 	PwHunter:
 		Radius: 6c0
 	Passenger:
@@ -26,6 +28,8 @@ primitive-buildman:
 		Types: primitive-sanctuary, primitive-house, primitive-powerhouse, primitive-soldierhouse, primitive-blacksmith, primitive-landincreaser, primitive-skyhouse, primitive-skyincreaser, primitive-stonetower, primitive-trap
 		BaseBuildings: primitive-house, primitive-stonetower, primitive-trap, primitive-sanctuary
 		WarBuildings: primitive-powerhouse, primitive-soldierhouse, primitive-blacksmith, primitive-skyhouse
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Description: description-primitive-buildman
 		Queue: primitive-sanctuary
@@ -84,9 +88,14 @@ primitive-buildman:
 
 primitive-powerman:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
+	# Keep the tested group attack-move window until idle and moving scans can differ.
+	AutoTarget:
+		ScanRadius: 6
 	Inherits@reach: ^FootReach
 	Inherits@morale: ^Morale
 	Passenger:
@@ -99,6 +108,8 @@ primitive-powerman:
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: P
 	Buildable:
 		Description: description-primitive-powerman
 		Queue: primitive-powerhouse
@@ -130,6 +141,8 @@ primitive-powerman:
 
 primitive-giant:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^HeavyMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
@@ -144,6 +157,8 @@ primitive-giant:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: G
 	Buildable:
 		Description: description-primitive-giant
 		Queue: primitive-powerhouse
@@ -175,6 +190,8 @@ primitive-giant:
 
 primitive-soldier:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 1
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
@@ -189,6 +206,8 @@ primitive-soldier:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: S
 	Buildable:
 		Description: description-primitive-soldier
 		Queue: primitive-soldierhouse
@@ -219,10 +238,14 @@ primitive-soldier:
 
 primitive-knight:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
 	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	-PwAttackVoice:
@@ -236,6 +259,8 @@ primitive-knight:
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	UsesPopulation:
 		Amount: 5
+	PwProductionHotkey:
+		Key: K
 	Buildable:
 		Description: description-primitive-knight
 		Queue: primitive-soldierhouse
@@ -267,10 +292,13 @@ primitive-knight:
 
 primitive-bowmachine:
 	Inherits: ^Machine
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^WheeledMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Ranged
-	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 12
 	PwHunter:
 		Radius: 12c0
 	# .chr 0x13d0 = 0: no body, a machine (nothing to raise).
@@ -280,6 +308,8 @@ primitive-bowmachine:
 		Weight: 4
 	UsesPopulation:
 		Amount: 4
+	PwProductionHotkey:
+		Key: B
 	Buildable:
 		Description: description-primitive-bowmachine
 		Queue: primitive-blacksmith
@@ -310,12 +340,15 @@ primitive-bowmachine:
 
 primitive-chief:
 	Inherits: ^Infantry
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^FootMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^Melee
 	PwMeleeAttack:
 		StructureReach: 51
-	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 9
 	PwHunter:
 		Radius: 9c0
 	Passenger:
@@ -328,6 +361,8 @@ primitive-chief:
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	UsesPopulation:
 		Amount: 30
+	PwProductionHotkey:
+		Key: C
 	Buildable:
 		Description: description-primitive-chief
 		Queue: primitive-sanctuary
@@ -360,7 +395,7 @@ primitive-chief:
 	PwMana:
 	PwFallOut:
 	# Morale: friendly units of every race within 9 cells (288 px, .chr 0x19c) attack with half as much again
-	# (^Unit carries the bonus). Primitive units under morale also display the ring (^Morale).
+	# for types with ^MoraleBonus. Eligible Primitive units also display the ring (^Morale).
 	ProximityExternalCondition@MORALE:
 		Condition: morale
 		Range: 9c0
@@ -381,6 +416,7 @@ primitive-powerman-shield-of-peace:
 		AttackDelay: 40
 		DelayReduction: 0, 11, 22, 33, 44, 55, 66, 77, 88, 100
 	-Buildable:
+	-PwProductionHotkey:
 	RenderSprites:
 		Image: primitive-powerman-shield-of-peace
 	Tooltip:
@@ -411,6 +447,7 @@ primitive-soldier-fire-arrow:
 		AttackDelay: 44
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	-Buildable:
+	-PwProductionHotkey:
 	RenderSprites:
 		Image: primitive-soldier-fire-arrow
 	Tooltip:
@@ -444,6 +481,7 @@ primitive-soldier-venom-arrow:
 		AttackDelay: 44
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 126, 144, 160
 	-Buildable:
+	-PwProductionHotkey:
 	RenderSprites:
 		Image: primitive-soldier-venom-arrow
 	Tooltip:
@@ -476,6 +514,7 @@ primitive-knight-spear-of-justice:
 		AttackDelay: 72
 		RangeBonus: 0, 18, 36, 54, 72, 90, 108, 0, 0, 0
 	-Buildable:
+	-PwProductionHotkey:
 	RenderSprites:
 		Image: primitive-knight-spear-of-justice
 	Tooltip:
@@ -502,11 +541,14 @@ primitive-knight-spear-of-justice:
 # Flying machines (docs/game/primitive.md). They don't gain levels (.chr 0x1f4 bit 1 clear).
 primitive-revolver:
 	Inherits: ^Unit
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
-	Inherits@morale: ^Morale
 	UsesPopulation:
 		Amount: 2
+	PwProductionHotkey:
+		Key: O
 	Buildable:
 		Description: description-primitive-revolver
 		Queue: primitive-blacksmith
@@ -556,10 +598,11 @@ primitive-revolver:
 		MoveSequence: walk
 		DefaultAttackSequence: stand
 
-# Kalma, the eagle (.chr 14): a summon in the original, never trained, with no weapon. The campaign places one (P10,
-# P11); the Chief's summoning isn't made yet.
+# P10 and P11 place the unarmed eagle Kalma (.chr 14). No building trains this type.
 primitive-kalma:
 	Inherits: ^LivingFlyer
+	WithPwBubble:
+		Size: 1
 	Inherits@race: ^Primitive
 	-PwLiving:
 	-Buildable:
@@ -585,14 +628,19 @@ primitive-kalma:
 
 primitive-squadron:
 	Inherits: ^Unit
+	WithPwBubble:
+		Size: 1
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
-	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 10
 	PwHunter:
 		Radius: 10c0
 	UsesPopulation:
 		Amount: 3
+	PwProductionHotkey:
+		Key: S
 	Buildable:
 		Description: description-primitive-squadron
 		Queue: primitive-skyhouse
@@ -626,14 +674,19 @@ primitive-squadron:
 
 primitive-flattop:
 	Inherits: ^Unit
+	WithPwBubble:
+		Size: 2
 	Inherits@move: ^AirMovement
 	Inherits@race: ^Primitive
 	Inherits@attack: ^AirAttack
-	Inherits@morale: ^Morale
+	AutoTarget:
+		ScanRadius: 11
 	PwHunter:
 		Radius: 11c0
 	UsesPopulation:
 		Amount: 10
+	PwProductionHotkey:
+		Key: F
 	Buildable:
 		Description: description-primitive-flattop
 		Queue: primitive-skyhouse

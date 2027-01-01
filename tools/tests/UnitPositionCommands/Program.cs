@@ -44,6 +44,14 @@ var hold = panel.Get("SLOT_3");
 WaitFor(() => !hold.IsVisible(), "empty selection hides Orders");
 
 Actor Find(string type) => world.Actors.First(a => a.Owner == world.LocalPlayer && a.Info.Name == type);
+if (args.Skip(4).Contains("--spell-hotkeys", StringComparer.Ordinal))
+{
+	CheckSpellHotkeys();
+	Finish();
+	Console.WriteLine("OPW59_SPELL_HOTKEYS PASS");
+	Environment.Exit(0);
+}
+
 if (selectionLifetime)
 {
 	CheckSelectionLifetime();
@@ -67,7 +75,9 @@ WaitFor(() => hold.IsVisible(), "Chief has Guard and Hold");
 Select(fighter);
 // OPW-36 PowerMan has five commands. Share meat requires multiple eligible units.
 WaitFor(() => VisibleSlots() == 5 && Enumerable.Range(0, 5).All(i => panel.Get($"SLOT_{i}").IsVisible())
-	&& !panel.Get("SLOT_5").IsVisible(), "single fighter shows Attack, Hunt, Patrol, Hold and Guard without Share meat");
+	&& !panel.Get("SLOT_5").IsVisible(), "single fighter shows Attack, Hunt, Patrol, Guard and Hold without Share meat");
+Check(panel.Get("SLOT_2").RenderBounds.Right <= guard.RenderBounds.Left && guard.RenderBounds.Right <= hold.RenderBounds.Left
+	&& guard.RenderBounds.Top == hold.RenderBounds.Top, "Guard and Hold follow Patrol in screen order");
 
 Press(panel.Get("SLOT_0"));
 Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack still targets the map");
@@ -86,7 +96,10 @@ var destination = new[] { new CVec(-7, 0), new CVec(0, -7), new CVec(0, 7), new 
 	.Select(d => fighter.Location + d).First(c => world.Map.Contains(c) && mobile.CanEnterCell(c));
 Move();
 WaitFor(() => fighter.CenterPosition != origin, "fighter began moving");
+Press(panel.Get("SLOT_0"));
+Check(world.OrderGenerator.GetType().Name == "PwAttackMoveOrderGenerator", "Attack awaits a target during movement");
 Press(hold);
+Check(world.OrderGenerator.GetType().Name == "PwUnitOrderGenerator", "Hold clears pending Attack targeting");
 WaitFor(() => Holding(fighter), "Hold button order executed");
 Check(autoTarget.Stance.ToString() == "Defend" && !autoTarget.AllowMove && ((dynamic)hold).IsHighlighted(), "Hold uses stationary auto-targeting");
 var hunt = panel.Get("SLOT_1");
@@ -155,6 +168,115 @@ Console.WriteLine("OPW34_DEMON_POSITION_COMMANDS PASS");
 Finish();
 Console.WriteLine("OPW34_POSITION_COMMANDS_FOCUSED PASS");
 Environment.Exit(0);
+
+void CheckSpellHotkeys()
+{
+	var pending = (List<Order>)typeof(OrderManager).GetField("localOrders", BindingFlags.Instance | BindingFlags.NonPublic)
+		.GetValue(orderManager.GetValue(null));
+	var location = Find("primitive-powerman").Location;
+	bool PressKey(Keycode key) => Sync.RunUnsynced(world, () =>
+	{
+		var handled = Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Down, Key = key });
+		Ui.HandleKeyPress(new KeyInput { Event = KeyInputEvent.Up, Key = key });
+		return handled;
+	});
+
+	foreach (var (type, key, spell) in new[]
+	{
+		("elf-blueelf", Keycode.D, "drop-stone"),
+		("elf-whiteelf", Keycode.S, "shield"),
+		("elf-redelf", Keycode.B, "thunder-bolt"),
+		("elf-ranger", Keycode.T, "teleport"),
+		("elf-unicorn", Keycode.C, "cure"),
+		("demon-warlock", Keycode.Q, "quake"),
+		("demon-warlock", Keycode.X, "noxious-gas"),
+		("demon-warlock", Keycode.U, "suicide"),
+		("demon-devil", Keycode.R, "rise-death")
+	})
+	{
+		var caster = world.CreateActor(type, [new OwnerInit(world.LocalPlayer), new LocationInit(location)]);
+		if (spell == "drop-stone")
+		{
+			Select(caster);
+			var before = pending.Count;
+			Check(PressKey(key) && pending.Count == before + 1 && pending[before].Subject == caster &&
+				pending[before].OrderString == "PwGuard", "D guards a Blue Elf before learning Drop stone");
+		}
+
+		if (spell is "shield" or "thunder-bolt" or "quake" or "drop-stone")
+		{
+			dynamic levels = Trait(caster, "PwLevels");
+			levels.GiveExperience(levels.ExperiencePerLevel);
+		}
+
+		if (type.StartsWith("elf-", StringComparison.Ordinal))
+		{
+			dynamic mana = Trait(caster, "PwMana");
+			mana.Give(mana.Max);
+		}
+
+		Select(caster);
+		var start = pending.Count;
+		Check(PressKey(key), $"{type} handles {key} for {spell}");
+		Check(world.Selection.Actors.SequenceEqual([caster]), $"{key} preserves the caster selection");
+		if (spell == "suicide")
+			Check(pending.Count == start + 1 && pending[start].Subject == caster &&
+				pending[start].OrderString == "PwSpell" && pending[start].TargetString == spell, $"{key} orders {spell}");
+		else
+		{
+			var generator = world.OrderGenerator;
+			const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+			Check(pending.Count == start && generator.GetType().Name == "AbilityOrderGenerator" &&
+				(Actor)generator.GetType().GetField("caster", Fields).GetValue(generator) == caster &&
+				(string)generator.GetType().GetField("targetString", Fields).GetValue(generator) == spell,
+				$"{key} targets {spell} on {type} without issuing other orders");
+			Sync.RunUnsynced(world, () => world.CancelInputMode());
+		}
+
+		if (spell == "drop-stone")
+		{
+			Check(PressKey(Keycode.G) && pending.Count == start + 1 && pending[start].Subject == caster &&
+				pending[start].OrderString == "PwGuard", "G still guards a Blue Elf with Drop stone");
+			dynamic mana = Trait(caster, "PwMana");
+			mana.Spend(mana.Mana);
+			Select(caster);
+			PressKey(key);
+			Check(pending.Count == start + 1 && world.OrderGenerator.GetType().Name != "AbilityOrderGenerator",
+				"Insufficient mana does not turn D into Guard");
+		}
+
+		if (spell == "cure")
+		{
+			// Input events can arrive between a selection or mode change and the next Ui.Tick.
+			Action toggleCure = ((dynamic)Ui.Root.Get("HEAL_BUTTON")).OnRightClick;
+			start = pending.Count;
+			world.Selection.Combine(world, [Find("primitive-powerman")], false, false);
+			PressKey(key);
+			var stale = world.OrderGenerator.GetType().Name == "AbilityOrderGenerator";
+			Sync.RunUnsynced(world, toggleCure);
+			var staleToggle = pending.Count != start;
+			Sync.RunUnsynced(world, () => world.CancelInputMode());
+			Select(caster);
+			Press(panel.Get("SLOT_0"));
+			var patrol = world.OrderGenerator;
+			Check(patrol.GetType().Name == "PatrolOrderGenerator", "Unicorn starts Patrol targeting");
+			PressKey(key);
+			Check(!stale && !staleToggle && world.OrderGenerator == patrol,
+				$"Cure before Ui.Tick: stale={stale}, stale toggle={staleToggle}, replaced Patrol={world.OrderGenerator != patrol}");
+			Sync.RunUnsynced(world, () => world.CancelInputMode());
+			Sync.RunUnsynced(world, toggleCure);
+			Check(pending.Count == start + 1 && pending[start].Subject == caster &&
+				pending[start].OrderString == "PwSpellAutoCast" && pending[start].ExtraData == 0, "Right-click disables automatic Cure");
+		}
+
+		Select();
+		start = pending.Count;
+		PressKey(key);
+		Check(world.OrderGenerator.GetType().Name != "AbilityOrderGenerator" &&
+			!pending.Skip(start).Any(o => o.OrderString == "PwSpell"), $"{key} releases {spell} after deselection");
+		Console.WriteLine($"{type} {key} {spell} PASS");
+	}
+}
 
 void CheckSelectionLifetime()
 {

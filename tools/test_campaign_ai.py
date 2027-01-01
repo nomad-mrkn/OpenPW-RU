@@ -1,6 +1,6 @@
 """Check the campaign AI tables and conversion against the original data.
 
-Set OPW_PW_EXE to the pinned Pw.exe (SHA-256 11d67294...) for the table check.
+Set OPW_PW_EXE and OPW_PW_EXE_RU to the pinned EN and RU builds for both table checks.
 Set OPENPW_CAMPAIGN_CONVERTER_ROOT, OPW_CAMPAIGN_SOURCE and OPW_47I_DB for
 the conversion check; the latter is the OPW-47i db/ directory.
 """
@@ -21,6 +21,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PW_HASH = "11d6729432c10e7b3b9a286de383023c8796a3ef64902bf0b0464ca47f6639f5"
+PW_RU_HASH = "15c94cd5d377117983c564b0d1767a29528cd15a75731ee7abcb42b74c52f1d8"
 RACES = ["primitive", "elf", "tyrano", "demon"]
 
 # 47i Jw2_09 slots to the actor names the installer generates. Only unit slots 0..63 are needed here.
@@ -42,12 +43,12 @@ UNIT_NAMES = {
 }
 
 
-def pw_path():
-    path = os.environ.get("OPW_PW_EXE")
+def pw_path(variable="OPW_PW_EXE", expected_hash=PW_HASH):
+    path = os.environ.get(variable)
     if not path or not Path(path).is_file():
-        pytest.skip("set OPW_PW_EXE to the pinned Pw.exe")
+        pytest.skip(f"set {variable} to the pinned Pw.exe")
     import hashlib
-    assert hashlib.sha256(Path(path).read_bytes()).hexdigest() == PW_HASH
+    assert hashlib.sha256(Path(path).read_bytes()).hexdigest() == expected_hash
     return Path(path)
 
 
@@ -96,15 +97,21 @@ class PwExe:
         return out
 
 
-def load_rules():
-    text = (ROOT / "mods/pw/rules/campaign-ai.yaml").read_text(encoding="utf-8").replace("\t", "  ")
-    return yaml.safe_load(text)["player"]["PwCampaignBotModule@campaign"]
+def load_rules(filename, trait):
+    text = (ROOT / "mods/pw/rules" / filename).read_text(encoding="utf-8").replace("\t", "  ")
+    return yaml.safe_load(text)["player"][trait]
 
 
-def test_campaign_ai_tables_match_pw_exe():
-    exe = PwExe(pw_path())
-    module = load_rules()
-    assert module["Counters"] == exe.counters()
+@pytest.mark.parametrize("variable,expected_hash", [("OPW_PW_EXE", PW_HASH), ("OPW_PW_EXE_RU", PW_RU_HASH)], ids=["en", "ru"])
+def test_campaign_ai_tables_match_pw_exe(variable, expected_hash):
+    exe = PwExe(pw_path(variable, expected_hash))
+    module = load_rules("campaign-ai.yaml", "PwCampaignBotModule@campaign")
+    assault = load_rules("ai.yaml", "PwAssaultBotModule")
+    assert "Counters" not in module
+    assert assault["Counters"] == exe.counters()
+    tiers = exe.tiers()
+    for field, opcode in (("BaseUnits", "NO_BASE_UNIT"), ("MiddleUnits", "NO_MIDDLE_UNIT"), ("HighUnits", "NO_HIGH_UNIT")):
+        assert {race: [unit.strip() for unit in units.split(",")] for race, units in assault[field].items()} == dict(zip(RACES, tiers[opcode]))
     assert module["CounterAttackPercents"] == exe.counter_attack_percents()
     assert module["Detectors"] == {RACES[i]: UNIT_NAMES[v] for i, v in enumerate(exe.i32(0x5477E4, 4))}
     def set_value(value):

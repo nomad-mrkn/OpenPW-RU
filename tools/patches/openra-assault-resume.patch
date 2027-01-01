@@ -1,0 +1,115 @@
+--- a/OpenRA.Mods.Common/Traits/BotModules/Squads/StateMachine.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/Squads/StateMachine.cs
+@@ -14,6 +14,7 @@
+ 	sealed class StateMachine
+ 	{
+ 		IState currentState;
++		public IState CurrentState => currentState;
+ 
+ 		public void Update(Squad squad)
+ 		{
+--- a/OpenRA.Mods.Common/Traits/BotModules/Squads/Squad.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/Squads/Squad.cs
+@@ -177,6 +177,9 @@
+ 				nodes.Add(new MiniYamlNode("TargetOffset", FieldSaver.FormatValue(Target.CenterPosition - TargetActor.CenterPosition)));
+ 			}
+ 
++			if (Type is SquadType.Assault or SquadType.Rush && FuzzyStateMachine.CurrentState is GroundStateBase ground)
++				ground.SaveState(nodes);
++
+ 			return new MiniYaml("", nodes);
+ 		}
+ 
+@@ -212,6 +215,9 @@
+ 				squad.Units.UnionWith(FieldLoader.GetValue<uint[]>("Units", unitsNode.Value.Value)
+-					.Select(squadManager.World.GetActorById));
++					.Select(squadManager.World.GetActorById).Where(a => a != null));
+ 
++			if (type is SquadType.Assault or SquadType.Rush)
++				GroundStateBase.RestoreState(squad, yaml);
++
+ 			return squad;
+ 		}
+ 	}
+--- a/OpenRA.Mods.Common/Traits/BotModules/Squads/States/GroundStates.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/Squads/States/GroundStates.cs
+@@ -18,6 +18,57 @@
+ 	abstract class GroundStateBase : StateBase
+ 	{
+ 		Actor leader;
++		protected int lastUpdatedTick;
++		protected CPos? lastLeaderLocation;
++		protected Actor lastTarget;
++
++		public void SaveState(List<MiniYamlNode> nodes)
++		{
++			var phase = this switch
++			{
++				GroundUnitsAttackMoveState => "AttackMove",
++				GroundUnitsAttackState => "Attack",
++				GroundUnitsFleeState => "Flee",
++				_ => "Idle"
++			};
++
++			nodes.Add(new MiniYamlNode("GroundPhase", phase));
++			if (leader != null)
++				nodes.Add(new MiniYamlNode("Leader", FieldSaver.FormatValue(leader.ActorID)));
++			if (lastLeaderLocation.HasValue)
++				nodes.Add(new MiniYamlNode("LastLeaderLocation", FieldSaver.FormatValue(lastLeaderLocation.Value)));
++			if (lastTarget != null)
++				nodes.Add(new MiniYamlNode("LastTarget", FieldSaver.FormatValue(lastTarget.ActorID)));
++			if (lastUpdatedTick != 0)
++				nodes.Add(new MiniYamlNode("LastUpdatedTick", FieldSaver.FormatValue(lastUpdatedTick)));
++		}
++
++		public static void RestoreState(Squad squad, MiniYaml yaml)
++		{
++			var nodes = yaml.ToDictionary();
++			if (!nodes.TryGetValue("GroundPhase", out var phase))
++				return;
++
++			IState state = phase.Value switch
++			{
++				"AttackMove" => new GroundUnitsAttackMoveState(),
++				"Attack" => new GroundUnitsAttackState(),
++				"Flee" => new GroundUnitsFleeState(),
++				_ => new GroundUnitsIdleState()
++			};
++
++			var ground = (GroundStateBase)state;
++			if (nodes.TryGetValue("Leader", out var leaderNode))
++				ground.leader = squad.World.GetActorById(FieldLoader.GetValue<uint>("Leader", leaderNode.Value));
++			if (nodes.TryGetValue("LastLeaderLocation", out var location))
++				ground.lastLeaderLocation = FieldLoader.GetValue<CPos>("LastLeaderLocation", location.Value);
++			if (nodes.TryGetValue("LastTarget", out var target))
++				ground.lastTarget = squad.World.GetActorById(FieldLoader.GetValue<uint>("LastTarget", target.Value));
++			if (nodes.TryGetValue("LastUpdatedTick", out var tick))
++				ground.lastUpdatedTick = FieldLoader.GetValue<int>("LastUpdatedTick", tick.Value);
++
++			squad.FuzzyStateMachine.ChangeState(squad, state);
++		}
+ 
+ 		/// <summary>
+ 		/// Elects a unit to lead the squad, other units in the squad will regroup to the leader if they start to spread out.
+@@ -130,10 +181,6 @@
+ 
+ 	sealed class GroundUnitsAttackMoveState : GroundStateBase, IState
+ 	{
+-		int lastUpdatedTick;
+-		CPos? lastLeaderLocation;
+-		Actor lastTarget;
+-
+ 		public void Activate(Squad owner) { }
+ 
+ 		public void Tick(Squad owner)
+@@ -207,10 +254,6 @@
+ 
+ 	sealed class GroundUnitsAttackState : GroundStateBase, IState
+ 	{
+-		int lastUpdatedTick;
+-		CPos? lastLeaderLocation;
+-		Actor lastTarget;
+-
+ 		public void Activate(Squad owner) { }
+ 
+ 		public void Tick(Squad owner)

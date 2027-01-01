@@ -144,9 +144,11 @@ coordinates point right and down. The HP column gives loss per hit.
 We compared entry into state 29 with the start of attack preparation in
 the port. The 14 moving attackers start preparation 2 W after the last
 step. Rows 0 and 24 start on the first update after the order. The
-recording for row 54 leaves state 29 before the third hit. All 16
-displacements and 47 comparable hits agree. The port also produced a
-third hit in row 54.
+target in row 54 moves after the second hit. All 16 displacements and
+47 comparable hits agree during the stationary phase. With the target
+held still the port landed another hit. In the original the attacker
+pursued the moving target before landing that hit. See the
+[moving target checks](OPW-58-return-and-contact.md#recovery-and-pursuit).
 
 | Base unit | CHR step at +0x247c | First loss in original ticks | FireDelay in W, old to new | Raw W from preparation | Repeat in W |
 |---|---:|---:|---:|---:|---:|

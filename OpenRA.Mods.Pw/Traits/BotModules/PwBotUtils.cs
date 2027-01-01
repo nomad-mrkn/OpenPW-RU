@@ -44,6 +44,9 @@ namespace OpenRA.Mods.Pw.Traits
 		public static bool IsArmy(ActorInfo info) =>
 			info.HasTraitInfo<AttackBaseInfo>() && !IsWorker(info) && !IsBuilding(info) && info.HasTraitInfo<IPositionableInfo>();
 
+		// 0x422223 gates AI hunt recruitment on CHR +0x1f4 mask 2, the flag for gaining levels.
+		public static bool CanRecruitHunter(ActorInfo info) => info.HasTraitInfo<PwLevelsInfo>();
+
 		public static bool IsResearch(ActorInfo info) => info.HasTraitInfo<PwUpgradeInfo>();
 
 		public static bool IsItem(ActorInfo info) => info.HasTraitInfo<PwItemInfo>();
@@ -69,6 +72,30 @@ namespace OpenRA.Mods.Pw.Traits
 
 			var footprint = main.Info.TraitInfo<BuildingInfo>().Dimensions;
 			return main.Location + new CVec(footprint.X / 2, footprint.Y / 2);
+		}
+
+		// 0x41e5c0 counts each base separately, including bushes in overlapping squares.
+		public static int CountWorkerBushes(World world, IEnumerable<Actor> owned, int radius)
+		{
+			var count = 0;
+			foreach (var actor in owned)
+			{
+				if (!actor.IsInWorld || actor.Info.TraitInfoOrDefault<AcceptsBerriesInfo>() is not { } dropOff)
+					continue;
+
+				var center = actor.Location + new CVec(dropOff.SurveyOffset, dropOff.SurveyOffset);
+				foreach (var bush in world.ActorsWithTrait<BerryBush>())
+				{
+					if (!bush.Actor.IsInWorld || bush.Trait.IsEmpty)
+						continue;
+
+					var delta = bush.Actor.Location - center;
+					if (delta.X >= -radius && delta.X < radius && delta.Y >= -radius && delta.Y < radius)
+						count++;
+				}
+			}
+
+			return count;
 		}
 
 		// The berry bush with berries nearest a place, if one is within maxCells.

@@ -55,6 +55,58 @@ do
         killedBy = nil
         Trigger.OnKilled(raptor, function(self, killer) killedBy = killer and killer.Owner end)
 
+        local target = Player.GetPlayer("BotDefenceTarget")
+        local guard = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(25, 36) })
+        local fighter = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(28, 36) })
+        local worker = Actor.Create("primitive-buildman", true, { Owner = raider, Location = At(28, 37) })
+        local attacker = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(21, 36) })
+        -- Within 14 cells of the attacker, outside the same radius around the worker.
+        local reserve = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(8, 36) })
+        local intruder = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(31, 3) })
+        local reinforcement
+        local wave = { intruder }
+        Later(1, function()
+            intruder.Stance = "HoldFire"
+            PwTest.Damage(worker, 10, intruder)
+            guard.Stance = "HoldFire"
+            reserve.Stance = "HoldFire"
+            fighter.Stance = "HoldFire"
+            attacker.Stance = "HoldFire"
+            PwTest.Damage(fighter, 10, attacker)
+        end)
+        Later(21, function()
+            Check(guard.Location == At(25, 36), "damage to a fighter leaves the guard in place")
+            Check(PwTest.AlarmGuards(raider, At(21, 36)) == 0, "fighter damage creates no alarm")
+            Check(PwTest.AlarmGuards(raider, At(31, 3)) == 2, "one distant Powerman draws two equal guards beyond 14 cells")
+            fighter.Destroy()
+        end)
+        Later(22, function()
+            PwTest.Damage(worker, 10, attacker)
+        end)
+        Later(41, function()
+            -- Two fresh enemies make the persistent alarm stronger than its first pair.
+            for x = 32, 33 do
+                local extra = Actor.Create("primitive-powerman", true, { Owner = target, Location = At(x, 3) })
+                extra.Stance = "HoldFire"
+                wave[#wave + 1] = extra
+            end
+            reinforcement = Actor.Create("primitive-powerman", true, { Owner = raider, Location = At(31, 14) })
+            reinforcement.Stance = "HoldFire"
+            local count = PwTest.AlarmGuards(raider, At(21, 36))
+            Check(count == 2, "the second alarm gets its own pair of guards, got " .. count)
+            Check(guard.Location.X < At(25, 36).X, "damage to a worker sends the guard toward the attacker")
+            Check(reserve.Location.X > At(8, 36).X, "the response radius centers on the attacker")
+        end)
+        Later(180, function()
+            Check(reinforcement.Location.Y < 14, "a late guard answers a persistent alarm without another hit")
+            for _, enemy in ipairs(wave) do
+                if not enemy.IsDead then enemy.Destroy() end
+            end
+        end)
+        Later(300, function()
+            Check(PwTest.AlarmGuards(raider, At(31, 3)) == 0, "clearing the wave releases the alarm squad")
+        end)
+
         WaitFor("the bot's units kill the Velociraptor by its base", 2000, function() return raptor.IsDead end, function(ok)
             if not ok then return end
             Check(killedBy == raider, "the bot killed it")
@@ -74,25 +126,58 @@ do
     local WorldLoaded, farGrazer, grazer, knights, raider
     -- The AI hunts (PwHuntingBotModule). Raider, an Easy AI, has two idle Knights near its Sanctuary; a Galimimus (a
     -- plant-eater: only hunting goes after it) grazes nearby, another far out.
-    -- 1. The bot turns hunting on for the Knights by its base.
-    -- 2. They kill the Galimimus near the base and take its meat.
+    -- 1. The first Knight hunts. The second stays home under SET_HUNT 70.
+    -- 2. The hunter kills the Galimimus near the base and takes its meat.
     -- 3. The one far out is left alone.
     WorldLoaded = function()
+        Check(PwTest.BelowHuntQuota(69, 99, 70) and not PwTest.BelowHuntQuota(70, 99, 70),
+            "the hunt ratio uses home plus one and a strict threshold")
+        Check(PwTest.BelowHuntQuota(0, 0, 70), "an empty roster admits the first hunter")
         raider = Player.GetPlayer("BotHuntingRaider")
         raider.Cash = 0
         knights = { Map.NamedActor("BotHuntingKnight0"), Map.NamedActor("BotHuntingKnight1") }
         grazer = Map.NamedActor("BotHuntingGrazer")
         farGrazer = Map.NamedActor("BotHuntingFarGrazer")
 
-        WaitFor("the bot turns hunting on for its Knights", 200, function()
-            return PwTest.Hunting(knights[1]) and PwTest.Hunting(knights[2])
+        local third = Actor.Create("primitive-knight", true, { Owner = raider, Location = At(30, 5) })
+        local fourth = Actor.Create("primitive-knight", true, { Owner = raider, Location = At(31, 5) })
+        Later(150, function()
+            Check(not PwTest.Hunting(third) and PwTest.Hunting(fourth),
+                "the third Knight raises home strength and the fourth hunts outside 14 cells")
+            third.Destroy()
+            fourth.Destroy()
         end)
-        WaitFor("they kill the Galimimus by the base", 1500, function() return grazer.IsDead end, function(ok)
+        Later(200, function()
+            Check(PwTest.Hunting(knights[1]) and not PwTest.Hunting(knights[2]),
+                "only the first Knight hunts after repeated assignment scans")
+        end)
+        WaitFor("the hunter kills the Galimimus by the base", 1500, function() return grazer.IsDead end, function(ok)
             if not ok then return end
             WaitFor("a Knight takes its meat", 800, function()
                 return PwTest.CarriedMeat(knights[1]) + PwTest.CarriedMeat(knights[2]) > 0
             end, function()
                 Check(not farGrazer.IsDead, "the Galimimus far from the base is left alone")
+                -- Assemble an eight-Knight attack against a building inside the hunt radius.
+                Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("BotHuntingTarget"), Location = At(11, 2) })
+                for x = 4, 9 do
+                    knights[#knights + 1] = Actor.Create("primitive-knight", true, { Owner = raider, Location = At(x, 7) })
+                end
+                WaitFor("the Knights form a ground attack", 500, function()
+                    return PwTest.GroundAttacks(raider) == 1
+                end, function(formed)
+                    if not formed then return end
+                    Later(65, function()
+                        local nearby, hunting = 0, 0
+                        for _, knight in ipairs(knights) do
+                            local delta = knight.Location - At(4, 4)
+                            if delta.X * delta.X + delta.Y * delta.Y <= 12 * 12 then
+                                nearby = nearby + 1
+                                if PwTest.Hunting(knight) then hunting = hunting + 1 end
+                            end
+                        end
+                        Check(nearby >= 6 and hunting == 0, "attack squad members leave Hunt even inside the base radius")
+                    end)
+                end)
             end)
         end)
         FinishWhenDone("BOT HUNTING", 3000)
@@ -200,14 +285,47 @@ do
         PwTest.GiveLevels(blue, 6)
         white.Health = white.MaxHealth / 4
         local hurt = white.Health
+        local opponent = Player.GetPlayer("BotSpellTarget")
+        local function Duel(kind, y)
+            local caster = Actor.Create(kind, true, { Owner = raider, Location = At(25, y) })
+            local victim = Actor.Create("demon-devil", true, { Owner = opponent, Location = At(28, y) })
+            Later(1, function()
+                victim.Stance = "HoldFire"
+                caster.Stance = "HoldFire"
+                victim.Health = victim.MaxHealth - 1
+            end)
+            Later(2, function()
+                caster.Attack(victim)
+            end)
+            return caster
+        end
+        local kelpa = Duel("demon-kelpa", 4)
+        local devil = Duel("demon-devil", 17)
+        local wounded = Duel("demon-devil", 29)
+        PwTest.GiveLevels(kelpa, 1)
+        wounded.Health = wounded.MaxHealth - 80
+        -- Sample before even Medium's 150-world-tick engagement delay expires.
+        local beforeDelay = 70
+        WaitFor("the Kelpa spends HP on Stone curse", beforeDelay, function()
+            return kelpa.Health == kelpa.MaxHealth - PwTest.Rule("demon-kelpa", "PwSpell@STONE-CURSE", "Cost")
+        end)
+        WaitFor("the full-health Devil summons zombies against a wounded enemy", beforeDelay, function()
+            return devil.Health == devil.MaxHealth - PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
+                and #raider.GetActorsByType("demon-risezombie1") + #raider.GetActorsByType("demon-risezombie2") > 0
+        end)
+        WaitFor("a wounded Devil also pays for Rise death", beforeDelay, function()
+            return wounded.Health == wounded.MaxHealth - 80 - PwTest.Rule("demon-devil", "PwSpell@RISE-DEATH", "Cost")
+        end)
         Later(1, function()
             for _, e in ipairs(enemies) do e.Stance = "HoldFire" end
             white.Stance = "HoldFire"
         end)
 
+        -- The BlueElf's Drop stone is an attack-dispatcher spell in the original: it falls on its current opponent
+        -- without the encounter delay, so only the RedElf's aimed Thunder bolt must not be cast yet.
         Later(120, function()
-            Check(PwTest.Mana(red) == PwTest.MaxMana(red) and PwTest.Mana(blue) == PwTest.MaxMana(blue),
-                "the elves don't cast the moment they meet the enemy")
+            Check(PwTest.Mana(red) == PwTest.MaxMana(red),
+                "the RedElf doesn't cast the moment it meets the enemy")
         end)
         WaitFor("the RedElf casts Thunder bolt", 1500, function() return PwTest.Mana(red) < PwTest.MaxMana(red) end)
         WaitFor("the BlueElf casts Drop stone on the Powermen", 1500, function() return PwTest.Mana(blue) < PwTest.MaxMana(blue) end)
@@ -217,6 +335,26 @@ do
         FinishWhenDone("BOT SPELL", 2000)
     end
     Sections[#Sections + 1] = WorldLoaded
+end
+
+Sections[#Sections + 1] = function()
+    local bot = Player.GetPlayer("BotBerryRaider")
+    local west, east = Map.NamedActor("BerryWest"), Map.NamedActor("BerryEast")
+    local function training()
+        return PwTest.Training(west, "primitive-buildman") or PwTest.Training(east, "primitive-buildman")
+    end
+    local function bush(y)
+        Actor.Create("berry-bush-0", true, { Owner = Player.GetPlayer("Neutral"), Location = CPos.New(36, y) })
+    end
+    -- Sanctuary scan origins are (22,89) and (51,89). The south edge at +15 is outside both.
+    bot.Cash = 200
+    bush(104)
+    Later(100, function()
+        BaseCheck(not training(), "Bot berries: neither base counts the bush at y + 15")
+        -- At (+14,-15) and (-15,-15) the same bush counts twice. At 250%, two workers cover one count.
+        bush(74)
+        BaseWaitFor("Bot berries: overlapping corner bush raises the worker target above two", 150, training)
+    end)
 end
 
 WorldLoaded = function()

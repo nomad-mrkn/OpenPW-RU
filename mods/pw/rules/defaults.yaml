@@ -31,12 +31,6 @@
 # A unit, without a movement trait: the movement mixins below add one.
 ^Unit:
 	Inherits: ^SpriteActor
-	# The Chief boosts allied units across races. Pw.exe 0x457d29 adds half of the attack before armour.
-	ExternalCondition@MORALE:
-		Condition: morale
-	FirepowerMultiplier@MORALE:
-		Modifier: 150
-		RequiresCondition: morale
 	Buildable:
 		BuildDurationModifier: 100
 	Huntable:
@@ -122,7 +116,7 @@
 	Targetable@BUBBLED:
 		TargetTypes: Bubbled
 		RequiresCondition: bubbled
-	WithIdleOverlay@BUBBLED:
+	WithPwBubble:
 		Image: weapon-bubble
 		Sequence: impact
 		RequiresCondition: bubbled
@@ -162,6 +156,8 @@
 # gather berries.
 ^Worker:
 	Inherits: ^Infantry
+	PwLiving:
+		CurePriority: 75
 	Builder:
 	BerryGatherer:
 	GatherAtRallyPoint:
@@ -500,8 +496,8 @@
 	AutoTarget:
 		MinimumScanTimeInterval: 6
 		MaximumScanTimeInterval: 16
-		# Units scan 6 cells and go for enemies they see (OpenSYW's infantry scan 5).
-		ScanRadius: 6
+		# CHR +0x19c in 32-pixel cells. Faction overrides match PwHunter.Radius.
+		ScanRadius: 8
 		InitialStance: AttackAnything
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: Ground
@@ -2114,11 +2110,17 @@
 	MapEditorData:
 		Categories: Items
 
-# The Chief's morale (docs/game/rules.md): friendly units of every race within 9 cells of an allied Chief attack
-# with half as much again, as in the original (Pw.exe FUN_00457480, 0x457d29). The ^Unit template carries that
-# condition and bonus for all races, so ^Morale adds only the ring shown on Primitive units under morale. It
-# gives no armour: the armour bonus next to it in the code is the shield effect (unit flags 0xc00).
+# Types with .chr 0x1f4 bit 0x400 receive half their attack again before armour (Pw.exe 0x457d29).
+^MoraleBonus:
+	ExternalCondition@MORALE:
+		Condition: morale
+	FirepowerMultiplier@MORALE:
+		Modifier: 150
+		RequiresCondition: morale
+
+# Eligible Primitive units also show the ring.
 ^Morale:
+	Inherits: ^MoraleBonus
 	ExternalCondition@MORALE_GLOW:
 		Condition: morale-glow
 	WithIdleOverlay@MORALE:
