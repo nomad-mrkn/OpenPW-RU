@@ -415,6 +415,27 @@ local function CheckStationaryContact(x, stance)
     end
 end
 
+local function CheckPursuit(x, attackMove)
+    local label = attackMove and "AttackMove" or "automatic pursuit"
+    local fighter = Actor.Create("primitive-powerman", true, { Owner = Human, Location = CPos.New(x, 20) })
+    local worker = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(x, 21) })
+    fighter.Stance, worker.Stance = "HoldFire", "HoldFire"
+    At(1, function()
+        fighter.Stance = "AttackAnything"
+        if attackMove then PwTest.AttackMove(fighter, CPos.New(x, 24)) end
+    end)
+    WaitFor(label .. " prepares a swing", 35, function()
+        return PwTest.IsReloading(fighter)
+    end, function(ok)
+        if not ok then return end
+        -- The worker starts in weapon range, six pixels beyond the southern contact edge.
+        local gap = worker.CenterPosition - fighter.CenterPosition
+        Check(gap.X == 0 and gap.Y >= 0 and gap.Y <= 26 * 32,
+            label .. " closes the gap before swinging (gap " .. tostring(gap) .. ")")
+    end)
+    WaitFor(label .. " hits the worker", 45, function() return worker.Health < worker.MaxHealth end)
+end
+
 local function Finish()
     if Finished then
         return
@@ -437,6 +458,8 @@ WorldLoaded = function()
     CheckStationaryContact(64, "Defend")
     CheckStationaryContact(72, "PwHold")
     CheckStationaryContact(80, "ReturnFire")
+    CheckPursuit(64, false)
+    CheckPursuit(76, true)
     CheckIdleReturn()
     CheckInterruptedReturn()
     CheckInterruptedTriple(600, 54, false)

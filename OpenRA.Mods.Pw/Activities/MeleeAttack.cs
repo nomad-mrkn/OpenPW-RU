@@ -314,7 +314,7 @@ namespace OpenRA.Mods.Pw.Activities
 			// Check the current victim, including group replacements and temporary
 			// interceptors. Keep the original order while fighting a substitute.
 			var foot = target == ordered ? contact as PwRectangleArmament : null;
-			if (mobileTarget && !campaignScan && !hunting && (groupWise && !forceAttack || target != ordered) &&
+			if (mobileTarget && !hunting && (groupWise && !forceAttack || target != ordered) &&
 				self.TraitOrDefault<PwRectangleArmament>() is { } reachBounds && reachBounds.HasApproachBounds(target))
 				foot = reachBounds;
 
