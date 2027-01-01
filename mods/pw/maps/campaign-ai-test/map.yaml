@@ -242,7 +242,13 @@ Actors:
 		Location: 47,62
 	FortBase: primitive-sanctuary
 		Owner: Fort
-		Location: 81,62
+		Location: 81,50
+	ScoutBase: primitive-sanctuary
+		Owner: Scout
+		Location: 80,70
+	SiegerSecondHeaven: elf-heaven
+		Owner: Sieger
+		Location: 32,72
 	ScoutTower: primitive-stonetower
 		Owner: Scout
 		Location: 58,61

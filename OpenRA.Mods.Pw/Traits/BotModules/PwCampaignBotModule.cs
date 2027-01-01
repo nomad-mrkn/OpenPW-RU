@@ -132,7 +132,6 @@ namespace OpenRA.Mods.Pw.Traits
 
 		readonly World world;
 		readonly Player player;
-		Player opponent;
 		readonly HashSet<Actor> attacking = [];
 		readonly HashSet<Actor> assigned = [];
 		readonly List<Actor> pendingHunters = [];
@@ -868,22 +867,7 @@ namespace OpenRA.Mods.Pw.Traits
 			squad = null;
 		}
 
-		static int TargetBias(Actor actor) =>
-			PwBotUtils.IsDropOff(actor.Info) ? 0 : PwBotUtils.IsBuilding(actor.Info) ? 100000 : 200000;
-
-		// 0x41cdf8: keep the opponent and take its first main building, other building or unit.
-		// 0x41ca80 uses distance to select a new owner only when the previous one has no target.
-		Actor TargetActor(CPos from)
-		{
-			var enemies = world.Actors.Where(a => !a.IsDead && a.IsInWorld && !a.Owner.NonCombatant
-				&& player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy && a.Info.HasTraitInfo<HealthInfo>());
-			if (opponent != null && enemies.Where(a => a.Owner == opponent).MinByOrDefault(TargetBias) is Actor retained)
-				return retained;
-
-			var origin = world.Map.CenterOfCell(from);
-			opponent = enemies.MinByOrDefault(a => TargetBias(a) + PwHunter.OriginalDistance(a.CenterPosition - origin))?.Owner;
-			return opponent == null ? null : enemies.Where(a => a.Owner == opponent).MinByOrDefault(TargetBias);
-		}
+		Actor TargetActor(CPos from) => player.PlayerActor.Trait<PwAssaultBotModule>().TargetActor(player, from);
 
 		CPos? Target(CPos from) => TargetActor(from) is Actor target ? world.Map.CellContaining(target.CenterPosition) : null;
 

@@ -45,7 +45,7 @@ namespace OpenRA.Mods.Pw.Traits
 			if (pendingHunters.Count != 0)
 				data.Add(new MiniYamlNode("PendingHunters", Members(pendingHunters)));
 
-			if (opponent != null)
+			if (self.Trait<PwAssaultBotModule>().CurrentOpponent is Player opponent)
 				data.Add(new MiniYamlNode("Opponent", opponent.InternalName));
 
 			if (added.Count != 0)
@@ -94,7 +94,7 @@ namespace OpenRA.Mods.Pw.Traits
 					gatherer.LoadSquadData(assignments);
 
 			if (nodes.TryGetValue("Opponent", out var enemy))
-				opponent = world.Players.FirstOrDefault(p => p.InternalName == enemy.Value);
+				self.Trait<PwAssaultBotModule>().CurrentOpponent = world.Players.FirstOrDefault(p => p.InternalName == enemy.Value);
 
 			added.Clear();
 			if (nodes.TryGetValue("Added", out var settings))
