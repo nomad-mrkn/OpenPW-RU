@@ -437,10 +437,17 @@ local function CheckPursuit(x, attackMove)
 end
 
 local function CheckBlockedPursuit()
-    local fighter = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(50, 20) })
+    local function Ranger(x, y)
+        local unit = Actor.Create("elf-ranger", true, { Owner = Human, Location = CPos.New(x, y) })
+        unit.Stance = "HoldFire"
+        return unit
+    end
+    local fighter, scripted, ordered = Ranger(50, 20), Ranger(50, 24), Ranger(48, 22)
     local worker = Actor.Create("primitive-buildman", true, { Owner = Elf, Location = CPos.New(50, 22) })
     local destination = CPos.New(55, 14)
-    fighter.Stance, worker.Stance = "HoldFire", "HoldFire"
+    local retreat = CPos.New(55, 30)
+    local callbacks = 0
+    worker.Stance = "HoldFire"
     for x = 49, 51 do
         for y = 21, 23 do
             if x ~= 50 or y ~= 22 then
@@ -450,15 +457,26 @@ local function CheckBlockedPursuit()
             end
         end
     end
-    At(1, function() fighter.Stance = "AttackAnything" end)
+    At(1, function()
+        fighter.Stance, scripted.Stance = "AttackAnything", "AttackAnything"
+        PwTest.OrderOn(ordered, "Attack", worker)
+    end)
     At(15, function()
-        Check(not fighter.IsIdle, "the Ranger has acquired the surrounded worker")
+        Check(not fighter.IsIdle and not scripted.IsIdle and not ordered.IsIdle,
+            "all three Rangers have acquired the surrounded worker")
         fighter.Move(destination)
+        scripted.CallFunc(function() callbacks = callbacks + 1 end)
+        scripted.Move(retreat)
+        ordered.Move(CPos.New(42, 22))
     end)
     -- The campaign removes the worker on tick 90. The move must start before then.
     At(85, function()
         Check(fighter.Location == destination and worker.Health == worker.MaxHealth,
             "a blocked automatic attack yields to a queued move without hitting the worker")
+        Check(callbacks == 1 and scripted.Location == retreat,
+            "a blocked automatic attack releases the script callback and its following move")
+        Check(ordered.Location == CPos.New(48, 22) and not ordered.IsIdle,
+            "a direct attack still waits for an opening ahead of a queued move")
     end)
 end
 

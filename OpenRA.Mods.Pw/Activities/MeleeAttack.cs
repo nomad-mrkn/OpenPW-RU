@@ -223,9 +223,9 @@ namespace OpenRA.Mods.Pw.Activities
 			var other = NearestReachableEnemy(self);
 			if (other.Type == TargetType.Actor)
 				QueueAttack(self, other, false);
-			// A scan with no free attack cell must not hold a queued move forever.
-			// Explicit attacks and attack-move still wait for an opening.
-			else if (autoTarget && self.CurrentActivity == this && NextActivity is Move)
+			// Only an independent scan can yield to the next order. A move may
+			// start with a worker alignment step or a scripted callback.
+			else if (autoTarget && self.CurrentActivity == this && NextActivity != null)
 				return true;
 			else
 				ticksToCheck = checkInterval;
