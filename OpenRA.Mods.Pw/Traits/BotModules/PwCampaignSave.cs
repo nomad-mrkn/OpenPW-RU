@@ -56,7 +56,7 @@ namespace OpenRA.Mods.Pw.Traits
 				data.Add(new MiniYamlNode("Squad", Members(squad)));
 				data.Add(new MiniYamlNode("GatherAt", FieldSaver.FormatValue(gatherAt)));
 				data.Add(new MiniYamlNode("TargetCell", FieldSaver.FormatValue(targetCell)));
-				data.Add(new MiniYamlNode("GatherUntil", FieldSaver.FormatValue(gatherUntil)));
+				data.Add(new MiniYamlNode("AssemblyUpdates", FieldSaver.FormatValue(assemblyUpdates)));
 			}
 
 			for (var i = 0; i < alarms.Length; i++)
@@ -106,7 +106,7 @@ namespace OpenRA.Mods.Pw.Traits
 				squad = Members(party).ToList();
 				gatherAt = Read<CPos>("GatherAt");
 				targetCell = Read<CPos>("TargetCell");
-				gatherUntil = Read<int>("GatherUntil");
+				assemblyUpdates = nodes.ContainsKey("AssemblyUpdates") ? Read<int>("AssemblyUpdates") : 0;
 			}
 
 			for (var i = 0; i < alarms.Length; i++)

@@ -75,6 +75,10 @@ namespace OpenRA.Mods.Pw.Tests
 		[Desc("Whether the ground squad waits after this assembly update.")]
 		public bool AssemblyWaiting(int arrivals, int members, int updates) => PwAssaultBotModule.Waiting(arrivals, members, updates);
 
+		[Desc("Campaign gathering cell for a main building, target and ground leader.")]
+		public CPos CampaignAssembly(Actor main, Actor target, Actor leader) =>
+			PwGatheringPoint.Assembly(main, target, leader, 8, 70);
+
 		[Desc("Waypoint on a straight route with uniform clearance, or the target if no waypoint scores.")]
 		public int AssemblyStep(int steps, bool clear)
 		{

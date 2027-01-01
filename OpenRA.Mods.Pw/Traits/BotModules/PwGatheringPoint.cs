@@ -36,6 +36,18 @@ namespace OpenRA.Mods.Pw.Traits
 			return null;
 		}
 
+		// 0x41ce78 uses the attack coordinates directly unless both main buildings and a route exist.
+		internal static CPos Assembly(Actor main, Actor target, Actor walker, int reachRadius, int percent)
+		{
+			var destination = target.World.Map.CellContaining(target.CenterPosition);
+			if (main == null || !PwBotUtils.IsDropOff(target.Info) || walker?.TraitOrDefault<Mobile>() is not Mobile mobile
+				|| Reachable(walker, mobile, destination, reachRadius) is not CPos goal
+				|| Reachable(walker, mobile, main.World.Map.CellContaining(main.CenterPosition), reachRadius) is not CPos start)
+				return destination;
+
+			return OnRoute(walker, mobile, start, goal, percent) ?? destination;
+		}
+
 		internal static CPos? OnRoute(Actor walker, Mobile mobile, CPos start, CPos goal, int percent)
 		{
 			var world = walker.World;

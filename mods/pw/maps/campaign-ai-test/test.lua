@@ -154,6 +154,14 @@ WorldLoaded = function()
     local popBot = Player.GetPlayer("PopBot")
     local popCounterBot = Player.GetPlayer("PopCounterBot")
     local popWinBot = Player.GetPlayer("PopWinBot")
+    Check(PwTest.BelowHuntQuota(69, 99, 70) and not PwTest.BelowHuntQuota(70, 99, 70),
+        "SET_HUNT 70 accepts 69 percent and rejects equality")
+    Check(PwTest.BelowHuntQuota(0, 0, 70) and not PwTest.BelowHuntQuota(1, 0, 70),
+        "the first hunter contributes to the next assignment even with no home strength")
+    Check(PwTest.AssemblyWaiting(1, 2, 8) and not PwTest.AssemblyWaiting(1, 2, 9)
+        and not PwTest.AssemblyWaiting(2, 2, 1), "a complete wave leaves early and a straggler waits through update eight")
+    Check(PwTest.AssemblyStep(100, true) == 61 and PwTest.AssemblyStep(100, false) == 100,
+        "the default 70 percent route window starts at step 61 and falls back to the target")
     primTrain.Cash = 799
     tyranoTrain.Cash = 5000
     passiveTyrano.Cash = 5000
@@ -161,6 +169,8 @@ WorldLoaded = function()
         Check(PwTest.QueueLength(Map.NamedActor("PrimTrainPowerhouse")) == 0 and
             PwTest.QueueLength(Map.NamedActor("PrimTrainSoldierHouse")) == 0 and primTrain.Cash == 799,
             "a one-berry research shortfall blocks ordinary production")
+        Check(PwTest.QueueLength(Map.NamedActor("PrimTrainSanctuary")) == 0,
+            "a reservation leaves the unaffordable research producer idle")
         primTrain.Cash = 5000
         local newer = Actor.Create("primitive-sanctuary", true, { Owner = primTrain, Location = CPos.New(43, 8) })
         Later(150, function()
@@ -239,6 +249,9 @@ WorldLoaded = function()
         Actor.Create("primitive-sanctuary", true, { Owner = Player.GetPlayer("Neutral"), Location = CPos.New(44, y) })
     end
     local skeleton = Map.NamedActor("IntervalBotSkeleton")
+    local soldier = Map.NamedActor("NewTargetSoldier0")
+    Check(PwTest.CampaignAssembly(Map.NamedActor("IntervalBotDen"), soldier, skeleton) == soldier.Location,
+        "an enemy unit is its own assembly point even when a ground route exists")
     Later(281, function()
         Check(skeleton.IsIdle, "the skeleton reached the gathering point before the next AI turn")
         local gather = skeleton.Location
@@ -252,13 +265,13 @@ WorldLoaded = function()
     end)
 
     Later(400, function()
-        local recruit = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 41) })
+        local recruit = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 43) })
         Later(48, function()
             Check(not recruit.IsIdle and not PwTest.Hunting(recruit),
                 "a recruit launched on its first turn at tick 416 leaves hunting off")
             recruit.Owner = passiveTyrano
             Later(72, function()
-                local replacement = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 41) })
+                local replacement = Actor.Create("demon-skeleton", true, { Owner = intervalBot, Location = CPos.New(45, 43) })
                 Later(48, function()
                     Check(not replacement.IsIdle and not PwTest.Hunting(replacement),
                         "after losing its entire squad, IntervalBot attacks with the replacement at tick 544")
@@ -349,15 +362,15 @@ WorldLoaded = function()
     WaitFor("FlightHunter remembers the opening alien when its dragon finishes takeoff", 500, function()
         return not hunter.IsDead and PwTest.Hunting(hunter)
     end)
-    WaitFor("FlightBot reaches the halfway gathering point", 500, function()
+    WaitFor("FlightBot crosses the midpoint", 500, function()
         return not flyer.IsDead and math.abs(flyer.Location.X - 39) <= 2
     end)
-    WaitFor("FlightBot sends its dragon beyond the halfway gathering point", 1500, function()
+    WaitFor("FlightBot approaches the target without a home building", 1500, function()
         return not flyer.IsDead and flyer.Location.X >= 55
     end, function(ok)
         if not ok then return end
-        Check(not straggler.IsDead and straggler.Location.Y >= 122,
-            "the leading dragon waits for the second dragon to reach the nine-cell assembly radius")
+        Check(not straggler.IsDead and straggler.Location.Y < 122,
+            "the leader flies straight to the target while the second dragon is outside the assembly radius")
     end)
 
     FinishWhenDone("CAMPAIGN AI", 25000)
