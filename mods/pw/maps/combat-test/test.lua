@@ -327,6 +327,73 @@ do
             Crossing(30, false, true)
             Crossing(27, true, true)
 
+            -- OPW-46i pilot, slots 21-24. Both workers receive Move on tick 1710.
+            -- End position checks before other actors in the recording push the runners.
+            local function PowerChase(row, y, start, last, dx, dy)
+                local label = "Powerman pursuit " .. row
+                -- Move the worker first. The recorded pursuit goal already includes
+                -- the worker's step on ticks 1718, 1724 and 1731.
+                local runner = Actor.Create(builder, true, { Owner = melee, Location = At(row == 51 and 56 or 57, y + 1) })
+                local source = Actor.Create(power, true, { Owner = melee, Location = At(56, y) })
+                source.Stance, runner.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local issued, origin, center = DateTime.GameTime, source.CenterPosition, runner.CenterPosition
+                    local mismatch, samples = nil, 0
+                    PwTest.AttackAt(source, runner, center + WVec.New(0, -10 * 32, 0))
+                    Later(1710 - start, function()
+                        PwTest.MoveToPosition(runner, center + WVec.New(dx * 32, dy * 32, 0))
+                    end)
+                    local function Sample()
+                        local elapsed = DateTime.GameTime - issued
+                        if elapsed % PwTime.Ticks(1) ~= 0 then return false end
+                        local t = start + elapsed / PwTime.Ticks(1)
+                        local function steps(first, final)
+                            return math.max(0, math.min(t, final) - first + 1)
+                        end
+                        local east, south, run, north, hp, attacking
+                        if row == 51 then
+                            local diagonal = 4 * steps(1731, 1737)
+                            east = 7 * (steps(1725, 1730) + steps(1738, 1753)) + diagonal
+                            south = 7 * steps(1633, 1633) + diagonal
+                            north = 3 * steps(1758, 1758)
+                            run = 5 * steps(1711, 1757) + north
+                            hp = t < 1639 and 100 or t < 1669 and 75 or t < 1699 and 50 or 25
+                            attacking = (t >= 1634 and t < 1724) or t >= 1754
+                        else
+                            south = 4 * (steps(1656, 1657) + steps(1724, 1730))
+                            east = south + 7 * (steps(1719, 1723) + steps(1731, 1734))
+                            north = 3 * (steps(1726, 1737) + steps(1744, 1747))
+                            run = 5 * (steps(1711, 1725) + steps(1738, 1743)) + north
+                            hp = t < 1663 and 100 or t < 1693 and 75 or t < 1740 and 50 or 25
+                            attacking = (t >= 1658 and t < 1718) or t >= 1735
+                        end
+                        if runner.IsDead then
+                            mismatch = mismatch or (t .. " runner dead")
+                        elseif PwTest.IsReloading(source) ~= attacking or runner.Health ~= hp
+                            or source.CenterPosition ~= origin + WVec.New(east * 32, south * 32, 0)
+                            or runner.CenterPosition ~= center + WVec.New(run * 32, -north * 32, 0) then
+                            mismatch = mismatch or (t .. " source " .. tostring(source.CenterPosition - origin)
+                                .. " target " .. tostring(runner.CenterPosition - center) .. " HP " .. runner.Health
+                                .. " reloading " .. tostring(PwTest.IsReloading(source)))
+                        end
+                        samples = samples + 1
+                        return t == last
+                    end
+                    Sample()
+                    WaitFor(label .. " reaches tick " .. last, last - start + 2, Sample, function()
+                        Check(not mismatch and samples == last - start + 1, label .. " positions, HP and attack cycle (first mismatch "
+                            .. tostring(mismatch) .. ", samples " .. samples .. ")")
+                    end)
+                    if row == 51 then
+                        Later(1759 - start, function()
+                            Check(runner.IsDead, label .. " kills the worker on tick 1759")
+                        end)
+                    end
+                end)
+            end
+            PowerChase(51, 26, 1632, 1758, 351, -65)
+            PowerChase(54, 34, 1655, 1747, 225, -83)
+
             -- Reissuing the order must neither skip nor restart the first walk frame.
             local worker = Actor.Create(builder, true, { Owner = melee, Location = At(79, 82) })
             local victim = Actor.Create(builder, true, { Owner = foe, Location = At(80, 82) })

@@ -136,8 +136,10 @@ Damage per hit (C, `0x457cc4`):
   On direct orders, Buildman, Velocis, Tyranos, Triceratops and Picatyrano use the rectangles against units listed in
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
   32 px east and 64 px south. On direct orders against listed mobile targets, Powerman (including Shield
-  of Peace) and Ranger check both weapon range and rectangle contact before each swing, including against
-  temporary interceptors. In campaigns and skirmishes they also check pursuit of automatic targets, replacements in the same
+  of Peace) and Ranger normally check both weapon range and rectangle contact, including against
+  temporary interceptors. When forced to attack their own worker, they follow successive movement goals
+  after a strike. Rectangle contact alone can start the next swing at the end of that pursuit.
+  In campaigns and skirmishes they also check pursuit of automatic targets, replacements in the same
   group and targets found during attack-move. They can take a final step inside
   weapon range or walk around a blocked side. If an independent automatic attack finds no free
   attack position against its target and cannot reach another enemy, the unit starts its next queued action. A direct attack

@@ -403,3 +403,46 @@ Combat reloads and replays ran 474 checks, skipping 14 interface checks.
 On both interfaces Tyrano 01 won at W8293 with the same 16 orders and
 15 trigger events. Primitive 09 lost at W4814 without orders and matched
 all 12 events from the previous pursuit build.
+
+## Pursuit after a forced strike
+
+We replayed the exact movement orders from OPW-46i pilot 51 and 54.
+Both workers moved at tick 1710, by (351, -65) and (225, -83) pixels.
+The pursuit goals in the recording include the worker's step on ticks
+1718, 1724, 1731, 1738 and 1748. We created the worker first to reproduce
+that update order. On DLL `400ed830` the first differences occurred at
+1733 and 1728 respectively. In 51 the worker survived tick 1759.
+
+The old approach abandoned the walk when the target moved out of reach
+of the initial goal. The cell path then moved the attacker back towards
+a cell centre. For a forced strike against a worker of the same owner,
+the foot attacker now starts a full walk frame after recovery and turns
+at the last useful step towards each goal. The swing in 54 starts at
+offset (38, -34) on tick 1735. The attack rectangles meet there, outside
+the 48-pixel radius. Only the check at the end of this pursuit can use
+that contact to start the next swing. The normal weapon radius is unchanged.
+
+On DLL `8daa03adb9d954fa91d7584e35603f5a347723cc430753073a99999b64852999`
+we compared both positions, HP and the attack cycle against the same
+receipt as 6-cross0. We used reload as a proxy for state 29 while both
+actors were alive.
+
+| Pilot | Samples | Original ticks | Next swing | Hit |
+| --- | ---: | --- | ---: | ---: |
+| 51 | 127/127 | 1632–1758 | 1754 | 1759, lethal |
+| 54 | 93/93 | 1655–1747 | 1735 | 1740, 25 HP left |
+
+The isolated pair in 54 omits the neighbours pushing the worker from
+1748 onward. With the attacker updating first, the paths diverged at
+1737 and 1730 and the hits came four ticks and one tick early. We have
+no original trace with that update order. In a separate six-against-one
+enemy pursuit, the old and new builds both finished with hash -6322882.
+Both actor orders passed 55 checks each covering interruption, hiding,
+death and obstacles.
+
+All 30 test maps passed. Both interface checks and YAML checks on 109
+maps passed. Combat passed 493 checks on EN seeds 1, 45 and 48 and RU
+seed 45. Saves during 54 and 51 at W1752 and W1798 resumed at W1758 and
+W1806. Each matched 1876 observations and 626 replay checksums. Loads and
+replays skipped 14 UI checks. The final hash was 765045932 on seed 45.
+In EN and RU, T01 and P09 reproduced the outcomes and hashes above.

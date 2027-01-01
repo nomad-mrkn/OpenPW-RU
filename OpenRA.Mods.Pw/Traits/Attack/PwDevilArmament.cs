@@ -73,8 +73,10 @@ namespace OpenRA.Mods.Pw.Traits
 		internal class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor, bool finishCycle)
 			: Attack(self, target, true, forceAttack, targetLineColor)
 		{
+			readonly bool forced = forceAttack;
 			bool recovering;
 			bool waiting;
+			bool chasing;
 
 			public override bool Tick(Actor self)
 			{
@@ -106,18 +108,28 @@ namespace OpenRA.Mods.Pw.Traits
 					&& self.TraitOrDefault<IPwApproach>() is { } stride)
 				{
 					var goal = target.CenterPosition;
+					// OPW-46i 51/54 follow a friendly worker past the original
+					// destination. Keep ordinary enemy and group routing intact.
+					var pursuit = forced && rectangle.HasApproachBounds(target) && target.Actor.Owner == self.Owner
+						&& target.Actor.Info.HasTraitInfo<PwWorkerSpacingInfo>();
 					var walk = stride.Approach(goal, a => !target.IsValidFor(a) || !rectangle.HasBounds(target)
 						|| !target.Actor.CanBeViewedByPlayer(a.Owner) || rectangle.IsInOrderedRange(a.CenterPosition, target, range)
-						|| !rectangle.IsInOrderedRange(goal, target, range));
+						|| !pursuit && !rectangle.IsInOrderedRange(goal, target, range), pursuit ? target.Actor : null, afterStrike: pursuit);
 					if (walk != null)
 					{
+						chasing = pursuit;
 						QueueChild(walk);
 						waiting = true;
 						return AttackStatus.NeedsToMove;
 					}
 				}
 
-				if (!armament.UsesOrderedRange(target))
+				// In 54 the next swing starts at (38, -34) pixels. Allow CHR
+				// contact outside the cell range only as this pursuit finishes.
+				var contact = chasing && armament is PwRectangleArmament foot && foot.HasApproachBounds(target)
+					&& foot.IsInOrderedRange(self.CenterPosition, target, range);
+				chasing = false;
+				if (!contact && !armament.UsesOrderedRange(target))
 					return base.TickAttack(self, attack);
 
 				var origin = self.CenterPosition;
