@@ -12,7 +12,6 @@ TyranosaurusBite:
 	Report: weapon-tyranos-hit-0.wav
 	Warhead@2Eff: CreateEffect
 		ValidTargets: Ground, Air
-		ImpactSounds: weapon-tyranos-hit-1.wav
 
 TriceratopsBite:
 	Inherits: ^Melee
@@ -66,7 +65,6 @@ PicatyranoBite:
 	Report: weapon-tyranos-hit-0.wav
 	Warhead@2Eff: CreateEffect
 		ValidTargets: Ground, Air
-		ImpactSounds: weapon-tyranos-hit-1.wav
 
 # JW2_12 Alien.wpn, mode 0. Alien1 and Alien2 retain the previous arrow-speed approximation.
 ^AlienShot:

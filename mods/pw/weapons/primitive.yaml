@@ -43,7 +43,6 @@ ThrowBomb:
 		Explosion: impact
 		Darken: true
 		RenderOffset: -1, 1
-		ImpactSounds: weapon-throw-bomb-1.wav
 
 SoldierArrow:
 	Inherits: ^Arrow

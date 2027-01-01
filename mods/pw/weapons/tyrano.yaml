@@ -153,7 +153,6 @@ TyranosHit:
 	Report: weapon-tyranos-hit-0.wav
 	Warhead@2Eff: CreateEffect
 		ValidTargets: Ground, Air
-		ImpactSounds: weapon-tyranos-hit-1.wav
 
 # Ascomoid: the Tyrano tower's spore shot at ground or air (20 two-pixel steps per tick).
 AscomoidShot:
