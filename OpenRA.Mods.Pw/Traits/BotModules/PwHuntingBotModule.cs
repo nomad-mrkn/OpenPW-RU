@@ -83,15 +83,21 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			// 0x421d60 sums teams 5 and 3/4 separately. 0x4221f2 tests before adding each recruit.
+			// 0x422205 requires the hunt flag (0x41d1c0 sets it only while prey exists): with no prey
+			// a unit joins the home roster (0x422239-0x422286) and is re-evaluated on a later pass,
+			// so prey-less scans must not consume the recruit list.
 			if (recruits.Count == 0)
 				return;
 
 			var prey = world.Actors.Any(a => PwHunter.IsPrey(player.PlayerActor, a));
+			if (!prey)
+				return;
+
 			foreach (var unit in recruits)
 			{
 				assigned.Add(unit);
 				var strength = PwCampaignBotModule.Strength(unit);
-				if (prey && PwBotUtils.CanRecruitHunter(unit.Info) && BelowQuota(huntingStrength, homeStrength, Info.HuntPercent))
+				if (PwBotUtils.CanRecruitHunter(unit.Info) && BelowQuota(huntingStrength, homeStrength, Info.HuntPercent))
 				{
 					bot.QueueOrder(PwHunter.Toggle(unit, true));
 					huntingStrength += strength;
