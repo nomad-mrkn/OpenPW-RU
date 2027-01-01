@@ -116,8 +116,9 @@ Damage per hit (C, `0x457cc4`):
 
 - The attacker's side is ×1.5, rounded down, under the Chief's morale (unit flags 0x1f000; [The Chief](#the-chief)).
 - The target's armour is raised by a percentage under a shield effect (flags 0xc00).
-- **Mod change:** a melee unit stands still from the start of its blow until it lands (`PwStandToStrike`), so that its
-  attack shows; after a target on the run it then has to catch up. Ranged units shoot on the move.
+- A melee unit stands still through impact (`PwStandToStrike`). For a direct attack on a moving unit
+  with known bounds, Buildman, Powerman (including Shield of Peace) and Ranger finish the attack cycle
+  before pursuing the same visible target. A new move order can interrupt recovery. Ranged units shoot on the move.
 - Weapons with a splash radius (weapon record 0x1f8) hit everything inside it
   ([effect.md](../formats/effect.md)).
 - Whether a weapon can hit a unit is the bit of its target mask (weapon 0x154) for the unit's movement class (`.chr`

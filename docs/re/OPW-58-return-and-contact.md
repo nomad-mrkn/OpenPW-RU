@@ -296,3 +296,42 @@ and 48 and RU seed 45. Both languages finished seed 45 at W6866 with
 hash `-425584239`. We saved at W1865 between the hide and the returns.
 The run resumed at W1872 and matched all 6,866 observations. Solo replay
 verified all 2,289 orders and 2,289 checksums.
+
+## Recovery and pursuit
+
+We checked the OPW-46i receipt listed in [OPW-56](OPW-56-hidden-and-melee.md)
+and its tick and event logs. The driver used A on friendly actors.
+The following times are original ticks. W denotes OpenRA world ticks.
+
+| Recording | First attack state 29 | Hits before pursuit | State 30 | First step | Next hit |
+| --- | ---: | --- | ---: | --- | ---: |
+| pilot 51 | 1634 | 1639, 1669, 1699 | 1724 | 1725, east 7 px | 1759 |
+| pilot 54 | 1658 | 1663, 1693 | 1718 | 1719, east 7 px | 1740 |
+| motion 3-cross0 | 552 | 560 | 581 | 582, west 5 px | 598 |
+
+Both pilot targets started moving at 1711. In row 54 the Powerman kept
+the same target through a second pursuit at 1765 and a lethal hit at
+1797. The first follow-up hits in 51 and 54 landed at offsets (58,-9)
+and (59,-40). These are impact positions. They do not establish a
+larger range for starting a swing.
+
+We reproduced the early departure using hostile direct orders. In
+`combat-test` we moved each pilot target toward a nearby cell. The
+Powermen took their first steps at W174 and W120 after the orders.
+After the fix they stepped seven pixels east at W185 and W127. The
+later paths differ from the recording. The hostile 3-cross0 control
+matches both positions and target HP at all 51 samples from 548 to 598.
+The initial approach took three steps north. Before the fix preparation
+began at W33 instead of W8 and the first impact at W48 instead of W23.
+
+The direct attack waits for the end of a cycle that it started. The
+actor can still accept a new move order. The engine handles loss of
+visibility before the recovery check and may move toward the last
+known position. We have no matching fog recording.
+
+On DLL `6d08faacc7c534eaeeac948b5200c6b4156f68a9d6dc2ab6021393d31e8082a4`
+all 30 maps passed. Both interface checks and YAML checks on 109 maps
+passed. EN seeds 1, 45 and 48 and RU seed 45 passed 484 combat checks
+each. Saves at W1718, W1735 and W1766 resumed at W1725, W1743 and
+W1773. Each run matched 1,876 observations and verified 626 orders and
+626 checksums. Reloads and replays skipped 14 interface checks.

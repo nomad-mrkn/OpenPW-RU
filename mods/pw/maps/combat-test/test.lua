@@ -144,8 +144,35 @@ do
                     local issued = DateTime.GameTime
                     local windup = kind == "primitive-buildman" and 8 or 5
                     local interval = kind == "primitive-buildman" and 29 or 30
-                    -- The recording for row 54 ends its attack after the second hit.
+                    -- In OPW-46i the two workers start moving at t1711. Row 54
+                    -- has two stationary hits and row 51 has three.
                     local recorded = row == 54 and 2 or 3
+                    if row == 51 or row == 54 then
+                        local leave = row == 51 and 78 or 55
+                        local cycleEnd = PwTime.Ticks(preparation[row] + recorded * interval)
+                        local origin, firstStep, followUp
+                        Later(leave, function()
+                            origin = source.CenterPosition
+                            PwTest.MoveOrder(target, At(x + 7, y - 3))
+                        end)
+                        Trigger.OnDamaged(target, function(_, attacker)
+                            if origin and followUp == nil then
+                                followUp = attacker == source and target.Health == hp - (recorded + 1) * loss
+                                Check(target.CenterPosition.X - source.CenterPosition.X > 39 * 32,
+                                    label .. " lands the prepared blow beyond east contact")
+                            end
+                        end)
+                        WaitFor(label .. " pursues the same worker and lands the next blow", 160, function()
+                            if origin and not firstStep and source.CenterPosition ~= origin then
+                                firstStep = DateTime.GameTime - issued
+                                Check(firstStep > cycleEnd and firstStep <= cycleEnd + PwTime.Ticks(1),
+                                    label .. " takes its first step after the attack cycle at W" .. cycleEnd .. " (got W" .. firstStep .. ")")
+                                Check(source.CenterPosition == origin + WVec.New(7 * 32, 0, 0),
+                                    label .. " starts pursuit seven pixels east of the last strike")
+                            end
+                            return firstStep and followUp
+                        end)
+                    end
                     local function SamplePreparation()
                         if not prepared and PwTest.IsReloading(source) then
                             prepared = DateTime.GameTime
@@ -210,6 +237,75 @@ do
             Contact(40, builder, "demon-insect", 80, 68, 1, 1, -18, -18, 10)
             Contact(51, power, builder, 38, 60, 0, -1, 0, 7, 25)
             Contact(54, power, builder, 46, 60, -1, -1, 8, 8, 25)
+
+            -- Isolate the Buildman's 29-tick cycle from the approach in OPW-46i 3-cross0.
+            local function WorkerChase(y, interrupt)
+                local source = Actor.Create(builder, true, { Owner = melee, Location = At(40, y) })
+                local target = Actor.Create(builder, true, { Owner = foe, Location = At(41, y) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local issued, origin = DateTime.GameTime, source.CenterPosition
+                    local hits, firstStep = 0, nil
+                    Trigger.OnDamaged(target, function(_, attacker)
+                        if attacker ~= source then return end
+                        hits = hits + 1
+                        if hits == 1 then PwTest.MoveOrder(target, At(43, y)) end
+                    end)
+                    PwTest.OrderOn(source, "Attack", target)
+                    if interrupt then Later(15, function() PwTest.MoveOrder(source, At(36, y)) end) end
+                    WaitFor(interrupt and "Move interrupts the worker's recovery" or "worker pursues and hits again", 110, function()
+                        if not firstStep and source.CenterPosition ~= origin then
+                            firstStep = DateTime.GameTime - issued
+                            local cycleEnd = PwTime.Ticks(1 + 29)
+                            if interrupt then
+                                Check(firstStep > PwTime.Ticks(15) and firstStep < cycleEnd and source.CenterPosition.X < origin.X,
+                                    "worker turns west before recovery ends (W" .. firstStep .. ")")
+                            else
+                                Check(firstStep > cycleEnd and firstStep <= cycleEnd + PwTime.Ticks(1),
+                                    "worker waits for the full cycle before pursuit (W" .. firstStep .. ")")
+                            end
+                        end
+                        if interrupt then return source.Location == At(36, y) and source.IsIdle and hits == 1 end
+                        return firstStep and hits >= 2
+                    end)
+                end)
+            end
+            WorkerChase(20, false)
+            WorkerChase(40, true)
+
+            -- OPW-46i motion/3-cross0. The target is already walking west when
+            -- the attack starts at t548. Compare both positions and HP through t598.
+            local crossing = Actor.Create(builder, true, { Owner = melee, Location = At(40, 13) })
+            local runner = Actor.Create(builder, true, { Owner = foe, Location = At(45, 12) })
+            crossing.Stance, runner.Stance = "HoldFire", "HoldFire"
+            Later(1, function()
+                local origin, center = crossing.CenterPosition, Map.CenterOfCell(At(40, 12))
+                PwTest.MoveToPosition(runner, center + WVec.New(100 * 32, 0, 0))
+                Later(20, function() PwTest.MoveToPosition(runner, center + WVec.New(-65 * 32, 0, 0)) end)
+                Later(40, function()
+                    local issued, mismatch, samples = DateTime.GameTime, nil, 0
+                    PwTest.OrderOn(crossing, "Attack", runner)
+                    local function SampleCrossing()
+                        local elapsed = DateTime.GameTime - issued
+                        if elapsed % PwTime.Ticks(1) ~= 0 then return false end
+                        local t = elapsed / PwTime.Ticks(1)
+                        local west = math.min(8, math.max(0, t - 33))
+                        local expected = origin + WVec.New(-west * 5 * 32, -math.min(3, t) * 5 * 32, 0)
+                        local hp = t < 12 and 100 or t < 50 and 90 or 80
+                        if crossing.CenterPosition ~= expected or runner.Health ~= hp
+                            or runner.CenterPosition ~= center + WVec.New(-math.min(65, 5 * t) * 32, 0, 0) then
+                            mismatch = mismatch or t
+                        end
+                        samples = samples + 1
+                        return t == 50
+                    end
+                    SampleCrossing()
+                    WaitFor("crossing workers complete the recorded chase", 52, SampleCrossing, function()
+                        Check(not mismatch and samples == 51, "3-cross0 positions and HP at 51 ticks (first mismatch "
+                            .. tostring(mismatch) .. ", samples " .. samples .. ")")
+                    end)
+                end)
+            end)
 
             -- Reissuing the order must neither skip nor restart the first walk frame.
             local worker = Actor.Create(builder, true, { Owner = melee, Location = At(79, 82) })

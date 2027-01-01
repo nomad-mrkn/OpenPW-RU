@@ -243,6 +243,8 @@ namespace OpenRA.Mods.Pw.Activities
 			var contact = orderedArmament is PwRectangleArmament reach && reach.HasBounds(target) ? reach : armament;
 			var inRange = IsInRange(self.CenterPosition, target, range, armament);
 			var mobileTarget = target.Type == TargetType.Actor && target.Actor.Info.HasTraitInfo<MobileInfo>();
+			var workerCycle = !groupWise && target == ordered && mobileTarget && armament is PwRectangleArmament
+				&& self.Info.HasTraitInfo<PwWorkerSpacingInfo>();
 			var structure = contact is PwRectangleArmament && target.Actor.Info.HasTraitInfo<BuildingInfo>();
 			// Only the ordered target gets the direct-order stride.
 			var closeGap = target == ordered && contact is PwRectangleArmament && inRange
@@ -267,8 +269,17 @@ namespace OpenRA.Mods.Pw.Activities
 				if (workerOrder)
 					goal = ApproachPoint.Value;
 
-				var approach = stride.Approach(goal, a => !victim.IsValidFor(a) || victim.CenterPosition != center
-					|| IsInRange(a.CenterPosition, victim, range, contact));
+				bool StopApproach(Actor a)
+				{
+					if (!victim.IsValidFor(a) || IsInRange(a.CenterPosition, victim, range, contact))
+						return true;
+
+					// A crossing worker can still be reached from the original destination.
+					return victim.CenterPosition != center && (!workerCycle || workerOrder
+						|| !victim.Actor.CanBeViewedByPlayer(a.Owner) || !contact.IsInOrderedRange(center, victim, range));
+				}
+
+				var approach = stride.Approach(goal, StopApproach);
 				if (approach != null)
 				{
 					if (workerOrder)
@@ -332,7 +343,7 @@ namespace OpenRA.Mods.Pw.Activities
 			}
 
 			QueueChild(armament != null
-				? new PwOrderedArmament.OrderedAttack(self, target, armament, force, targetLineColor)
+				? new PwOrderedArmament.OrderedAttack(self, target, armament, force, targetLineColor, workerCycle)
 				: new Attack(self, target, true, force, targetLineColor));
 		}
 
@@ -340,7 +351,7 @@ namespace OpenRA.Mods.Pw.Activities
 		// range. Check contact even when the player repeats the order.
 		sealed class FootAttack(Actor actor, in Target victim, PwRectangleArmament reach, IPwApproach stride,
 			bool force, Color? color, MeleeAttack order)
-			: Attack(actor, victim, true, force, color)
+			: PwOrderedArmament.OrderedAttack(actor, victim, reach, force, color, !order.groupWise && victim == order.ordered)
 		{
 			enum ApproachStep { Direct, Side, Finish, Path, Exhausted }
 			ApproachStep step;

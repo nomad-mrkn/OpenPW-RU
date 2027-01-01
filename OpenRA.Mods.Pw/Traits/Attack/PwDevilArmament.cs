@@ -70,12 +70,53 @@ namespace OpenRA.Mods.Pw.Traits
 		internal abstract bool UsesOrderedRange(in Target target);
 		internal abstract bool IsInOrderedRange(WPos origin, in Target target, WDist range);
 
-		internal sealed class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor)
+		internal class OrderedAttack(Actor self, in Target target, PwOrderedArmament armament, bool forceAttack, Color? targetLineColor, bool finishCycle)
 			: Attack(self, target, true, forceAttack, targetLineColor)
 		{
+			bool recovering;
+			bool waiting;
+
+			public override bool Tick(Actor self)
+			{
+				// Only wait for a swing started by this order. Keep the engine's
+				// cancellation, visibility and weapon checks active during recovery.
+				var ready = finishCycle && armament.FireDelay == 0;
+				waiting = false;
+				var done = base.Tick(self);
+				if (ready)
+					recovering = armament.FireDelay > 0;
+
+				return done && !waiting;
+			}
+
 			protected override AttackStatus TickAttack(Actor self, AttackFrontal attack)
 			{
+				// OPW-46i 51, 54 and 3-cross0 leave state 29 only at a cycle boundary.
+				if (recovering && armament.FireDelay > 0 && !armament.IsTraitDisabled && target.IsValidFor(self))
+				{
+					waiting = true;
+					return AttackStatus.Attacking;
+				}
+
 				var range = armament.MaxRange();
+				// Resume from the strike position rather than snapping back to
+				// the cell path. A blocked stride falls through to normal routing.
+				if (recovering && armament.FireDelay == 0 && armament is PwRectangleArmament rectangle
+					&& rectangle.HasBounds(target) && !rectangle.IsInOrderedRange(self.CenterPosition, target, range)
+					&& self.TraitOrDefault<IPwApproach>() is { } stride)
+				{
+					var goal = target.CenterPosition;
+					var walk = stride.Approach(goal, a => !target.IsValidFor(a) || !rectangle.HasBounds(target)
+						|| !target.Actor.CanBeViewedByPlayer(a.Owner) || rectangle.IsInOrderedRange(a.CenterPosition, target, range)
+						|| !rectangle.IsInOrderedRange(goal, target, range));
+					if (walk != null)
+					{
+						QueueChild(walk);
+						waiting = true;
+						return AttackStatus.NeedsToMove;
+					}
+				}
+
 				if (!armament.UsesOrderedRange(target))
 					return base.TickAttack(self, attack);
 
