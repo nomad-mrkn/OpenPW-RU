@@ -80,7 +80,10 @@ I used a private engine copy with the repository's missing campaign
 patches applied locally, and a private copy of v0.7.5-RU Standard content.
 The Debug build passed (incremental recheck, zero warnings or errors).
 The utility ran pw --check-yaml with the make.ps1 mod paths and exited 0
-after 100 maps. Null at 800×600, seed 45, with OPENPW_UI_LOCALE set to
+after 100 maps. The private content mounted 100 maps; the nine absent
+entries are the engine-stock Battle and Test maps that the full gate
+covers (109 maps, see OPW-64-parity.md). Null at 800×600, seed 45, with
+OPENPW_UI_LOCALE set to
 en and ru separately passed 64/64 in each run at world tick 11493, sync
 hash 1388362845. Both runs used the same converted content. The failing
 baseline also ended at that tick and hash, so the two queue observations

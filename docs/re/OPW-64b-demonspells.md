@@ -60,6 +60,8 @@ An indirect caller or a separate order producer remains possible.
 
 ## Port boundary
 
+This polling is the existing row 26 partial coverage: Stone curse and
+Rise death are enabled on Easy and Medium since OPW-60/OPW-61.
 PwSpellBotModule samples an aimed engagement every ScanInterval
 (default 20 original ticks). It can miss contact or observe an attack
 already in progress. Polling faster cannot substitute for suppressing
@@ -76,7 +78,9 @@ Base 35f603c. The private engine copy initially lacked squad and
 contact interfaces. Applying the repository patches in make.ps1 order
 to that copy resolved the build errors. Debug win-x64 passed with 293
 warnings and zero errors. The utility checked 100 maps with no error or
-exception. Private content needed the campaign manifest and a mounted
+exception; the private content mounted 100 maps, leaving out the nine
+engine-stock Battle and Test maps that the full gate covers (109 maps,
+see OPW-64-parity.md). Private content needed the campaign manifest and a mounted
 music directory for headless startup. Both profiles used an empty music
 directory. The RU converter warned about chrome/campaign-select.yaml.
 No generated files were committed.
