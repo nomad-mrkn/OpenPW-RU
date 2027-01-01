@@ -321,9 +321,11 @@ do
             white.Stance = "HoldFire"
         end)
 
+        -- The BlueElf's Drop stone is an attack-dispatcher spell in the original: it falls on its current opponent
+        -- without the encounter delay, so only the RedElf's aimed Thunder bolt must not be cast yet.
         Later(120, function()
-            Check(PwTest.Mana(red) == PwTest.MaxMana(red) and PwTest.Mana(blue) == PwTest.MaxMana(blue),
-                "the elves don't cast the moment they meet the enemy")
+            Check(PwTest.Mana(red) == PwTest.MaxMana(red),
+                "the RedElf doesn't cast the moment it meets the enemy")
         end)
         WaitFor("the RedElf casts Thunder bolt", 1500, function() return PwTest.Mana(red) < PwTest.MaxMana(red) end)
         WaitFor("the BlueElf casts Drop stone on the Powermen", 1500, function() return PwTest.Mana(blue) < PwTest.MaxMana(blue) end)

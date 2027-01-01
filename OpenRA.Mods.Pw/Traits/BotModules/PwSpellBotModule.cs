@@ -35,12 +35,12 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly int ScanInterval = PwTime.Ticks(20);
 
 		[Desc("Ticks a caster waits after casting before it casts again, whatever its mana (the bot casts less than mana",
-			"allows). Excludes a teleport home, Stone curse and Rise death.")]
+			"allows). Excludes a teleport home, Stone curse, Rise death and Drop stone.")]
 		public readonly int CastDelay = 0;
 
 		[Desc("Ticks a caster waits, once an enemy unit comes within reach of its spells, before it casts (it doesn't",
 			"cast the moment it meets the enemy). Starts again when no enemy is within reach. Excludes heals, a teleport",
-			"home, Stone curse and Rise death.")]
+			"home, Stone curse, Rise death and Drop stone.")]
 		public readonly int EngageDelay = 0;
 
 		[Desc("How far beyond a spell's range a caster looks for a target, in cells (it walks up to cast).")]
@@ -150,8 +150,9 @@ namespace OpenRA.Mods.Pw.Traits
 
 		static bool IsHeal(PwSpellInfo spell) => spell.Heal > 0 && !spell.Teleport;
 
-		// The attack dispatcher checks readiness directly, without the bot's encounter or recast timers.
-		static bool AttackSpell(PwSpellInfo spell) => spell.Name is "stone-curse" or "rise-death";
+		// The attack dispatcher checks readiness directly, without the bot's encounter or recast timers (the original
+		// casts at its current opponent; see the branches in Choose).
+		static bool AttackSpell(PwSpellInfo spell) => spell.Name is "stone-curse" or "rise-death" or "drop-stone";
 
 		// Whether the caster has had an enemy unit within reach of its spells for EngageDelay ticks. An enemy leaving
 		// reach starts it over.
@@ -192,6 +193,10 @@ namespace OpenRA.Mods.Pw.Traits
 				if (spell.Name == "stone-curse")
 					return self.TraitsImplementing<PwSpell>().First(s => s.Info == spell).CanTarget(self, enemy)
 						? Target.FromActor(enemy) : Target.Invalid;
+
+				// 0x479c2a: a stone falls on the current opponent's place.
+				if (spell.Name == "drop-stone")
+					return Target.FromPos(enemy.CenterPosition);
 
 				// 0x479ea7 skips Rise death only above max HP. IsReady checks the KP cost.
 				var health = self.Trait<IHealth>();
