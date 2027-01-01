@@ -168,6 +168,8 @@ does it is not traced in `Pw.exe`; the record's 0x150, once taken for a damage k
 **Scripted hiding.** An attacker can finish a prepared hit after leaving the map. A direct hit keeps its
 living target through a scripted hide. A replacement on the same spot receives neither that hit nor the
 direct poison stun. Bubble Shot also keeps its victim. Venom Arrow still affects an area.
+In Primitive 08, the defeat check waits for a strike the chief prepared before disappearing.
+If it kills the last alien, the mission triggers can return the chief.
 Idle ground units and landed Phantoms can resume separating across a cell boundary after a second
 scripted hide. An idle ally returning late can rejoin its original group at the saved position,
 including after another interruption. If the previous neighbour remains hidden or starts moving,

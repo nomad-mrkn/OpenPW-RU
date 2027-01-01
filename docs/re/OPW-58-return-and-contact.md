@@ -446,3 +446,33 @@ seed 45. Saves during 54 and 51 at W1752 and W1798 resumed at W1758 and
 W1806. Each matched 1876 observations and 626 replay checksums. Loads and
 replays skipped 14 UI checks. The final hash was 765045932 on seed 45.
 In EN and RU, T01 and P09 reproduced the outcomes and hashes above.
+
+## Primitive 08 and the chief's last strike
+
+We isolated Unit190 and Unit128 on a copy of Primitive 08. With an
+attack order at W1800, trigger 8 hid the chief at W1808. The old script
+declared defeat on mission tick 905 before the hit killed the last
+alien later in W1810. No projectile existed when the script checked.
+
+The defeat check now uses the existing strike deadline on a living
+hidden attacker owned by the player. This leaves the damage timing
+unchanged. The mission checks the three alien teams before deciding
+whether to end the game. We have no original recording for this setup.
+
+On DLL `17de314a`, six lethal cases returned the chief, including a
+two-hit case. The latest successful order at W1807 hit at W1817.
+Triggers 11 through 13 ran on mission tick 909 and the chief was visible
+at W1820. A W1808 order and no order both produced defeat on tick 905.
+A surviving alien with 125 HP produced defeat on tick 909.
+
+Both new cases in `tools/tests/p08_last_shot.py` lost on tick 905
+with the old script. With the fix, the lethal case won on tick 1502
+and the nonlethal case lost on tick 909 after the hit. The four
+existing checks for stranded units, arrows and cargo also passed.
+
+Saving at W1809 and resuming at W1815 matched all 1820 observations.
+The replay matched 607/607 checksums and ended at hash 1759770229.
+All 30 English test maps and four Russian runs passed. The event
+announcements test waits ten seconds of wall time. Its 38 checks passed
+with a different final world tick. The other 29 English runs matched
+the preceding build's final ticks and hashes.

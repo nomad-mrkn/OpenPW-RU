@@ -82,5 +82,8 @@ namespace OpenRA.Mods.Pw.Traits
 			hidden.RemoveWhere(a => a.IsDead || a.WillDispose);
 			return hidden.Any(a => a.Owner == player && a.Info.HasTraitInfo<MustBeDestroyedInfo>());
 		}
+
+		internal bool HasPendingStrike(Player player) => hidden.Any(a => a.Owner == player &&
+			!a.IsDead && !a.WillDispose && a.TraitOrDefault<PwStandToStrike>()?.StrikePending == true);
 	}
 }

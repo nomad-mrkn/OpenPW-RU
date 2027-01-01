@@ -547,11 +547,12 @@ function Tick()
 
 	RunTriggers()
 
-	-- P08 returns the chief only after all three alien teams die. Resolve the last
-	-- volley and let triggers 9-13 process its casualties before declaring defeat.
+	-- P08 returns the chief only after all three alien teams die. A swing
+	-- prepared before trigger 8 can still land after the chief disappears.
+	-- Let triggers 9-13 count it and any shots in flight before declaring defeat.
 	if PwCampaign.MissionId == "primitive-08" and Done[8] and not Done[13] and not Ended
 		and Human.HasNoRequiredUnits() and PwCampaign.HasHiddenRequiredUnits(Human)
-		and not PwCampaign.HasProjectiles() and Counter < 3 then
+		and not PwCampaign.HasHiddenStrike(Human) and not PwCampaign.HasProjectiles() and Counter < 3 then
 		Lose()
 	end
 end
