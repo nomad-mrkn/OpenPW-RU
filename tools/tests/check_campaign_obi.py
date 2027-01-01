@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import re
 import struct
 import zlib
 from collections import Counter
@@ -69,8 +70,28 @@ def negative_control(pool, head):
     raise ValueError("failed to reject the injected P03 cycle")
 
 
-def check(path):
+def check_maps(folder, placements):
+    races = dict(zip("PETD", ("primitive", "elf", "tyrano", "demon")))
+    for mission, expected in placements.items():
+        name = f"{races[mission[0]]}-{mission[1:]}"
+        yaml = (folder / name / "map.yaml").read_text(encoding="utf-8")
+        lines = yaml.splitlines()
+        actual = []
+        for index, line in enumerate(lines):
+            if re.fullmatch(r"\t[^:]+: (meat-|story-item-).*", line):
+                end = index + 1
+                while end < len(lines) and lines[end].startswith("\t\t"):
+                    end += 1
+                actual.append("\n".join(lines[index:end]))
+        if actual != expected:
+            raise ValueError(f"{name}: expected {len(expected)} ground items, got {len(actual)} "
+                             f"or mismatched actor data: {actual[:1]}")
+    print(f"PASS {folder}: {len(placements)} maps, exact ground item types, quantities, positions and order")
+
+
+def check(path, maps=None):
     digest = hashlib.sha256()
+    placements = {}
     stale = total = 0
     with path.open("rb") as stream:
         header = stream.read(32)
@@ -98,13 +119,20 @@ def check(path):
                 raise ValueError(f"{mission}: live and free lists must partition slots 1–511")
             stale += sum(any(pool[p:p + 0x34]) for p in free)
             items = Counter()
-            for p in live:
+            placements[mission] = []
+            for p in walk(pool, active):
                 item, x, y, field, amount = struct.unpack_from("<I32xIIII", pool, p)
                 if x % 32 or y % 32 or x >= width * 32 or y >= height * 32:
                     raise ValueError(f"{mission}: invalid position ({x},{y}) at offset {p}")
                 if amount != 1 or field != (1 if item in (1, 3) else 40):
                     raise ValueError(f"{mission}: unexpected item fields at offset {p}")
                 items[item] += 1
+                actor = {1: "meat-small", 3: "meat-large"}.get(item, f"story-item-{item:02}")
+                block = (f"\tGround{p // SLOT_SIZE}: {actor}\n\t\tOwner: Neutral\n"
+                         f"\t\tLocation: {x // 32 + 1},{y // 32 + 1}")
+                if item <= 4:
+                    block += f"\n\t\tPwMeatAmount: {amount}"
+                placements[mission].append(block)
             if items != EXPECTED.get(mission, {}):
                 raise ValueError(f"{mission}: unexpected live items {dict(items)}")
             total += len(live)
@@ -113,14 +141,17 @@ def check(path):
     if stale != 36 or digest.hexdigest() != REFERENCE:
         raise ValueError(f"unexpected OBI snapshot {digest.hexdigest()}, {stale} stale records")
     print(f"PASS {path}: {len(MISSIONS)} sections, {total} live, {stale} stale, P03 cycle rejected")
+    if maps:
+        check_maps(maps, placements)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--maps", type=Path, help="also verify a converted campaign maps directory")
     parser.add_argument("archives", type=Path, nargs="+", help="local Jw2_06.trc file(s)")
     args = parser.parse_args()
     for archive in args.archives:
         try:
-            check(archive)
+            check(archive, args.maps)
         except (OSError, ValueError, struct.error, zlib.error) as error:
             parser.exit(1, f"FAIL {archive}: {error}\n")

@@ -457,6 +457,10 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 				AppendStats(s, u, new ChrFile(types.Read(u.Type)).Record);
 			}
 
+			var head = headerData.Length >= 0x144c ? BitConverter.ToInt32(headerData, 0x1448) : 0;
+			if (head != 0)
+				AppendGroundItems(s, map, section("OBI"), head);
+
 			// Unit availability, P_UB: a byte per player and type. A type nobody of its race may build is taken off the build
 			// menus.
 			var disabled = units.Select(u => u.Type).Concat(Enumerable.Range(0, 160)).Distinct()
@@ -565,6 +569,43 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 			c.WriteText($"maps/{folder}/mission.lua", MissionLua(active, script, names, human, owners, playe, objective, ending,
 				camera, placed, image, textEncoding, messages));
 			c.WriteText($"maps/{folder}/map.ftl", messages.ToString());
+		}
+
+		// OBI offsets are byte links. Free records can still contain complete item data.
+		static void AppendGroundItems(StringBuilder s, Maps.Source map, byte[] pool, int head)
+		{
+			const int Size = 60;
+			if (pool.Length != 512 * Size)
+				throw new InvalidDataException($"Invalid campaign OBI size {pool.Length}");
+
+			var previous = 0;
+			var visited = new HashSet<int>();
+			for (var p = head; p != 0; p = BitConverter.ToInt32(pool, p + 0x38))
+			{
+				if (p < Size || p > pool.Length - Size || p % Size != 0 || !visited.Add(p)
+					|| BitConverter.ToInt32(pool, p + 0x34) != previous)
+					throw new InvalidDataException($"Invalid campaign OBI link at {p}");
+
+				previous = p;
+				var id = BitConverter.ToInt32(pool, p);
+				var x = BitConverter.ToInt32(pool, p + 0x24);
+				var y = BitConverter.ToInt32(pool, p + 0x28);
+				var amount = BitConverter.ToInt32(pool, p + 0x30);
+				if (x < 0 || y < 0 || x % 32 != 0 || y % 32 != 0 || x / 32 >= map.Width || y / 32 >= map.Height || amount <= 0)
+					throw new InvalidDataException($"Invalid campaign OBI placement at {p}");
+
+				var actor = id switch
+				{
+					1 => "meat-small",
+					3 => "meat-large",
+					14 or 16 or 19 => $"story-item-{id}",
+					_ => throw new InvalidDataException($"Unsupported campaign OBI item {id} at {p}")
+				};
+
+				s.Append(CultureInfo.InvariantCulture, $"\tGround{p / Size}: {actor}\n\t\tOwner: Neutral\n\t\tLocation: {x / 32 + Maps.Border},{y / 32 + Maps.Border}\n");
+				if (id <= 4)
+					s.Append(CultureInfo.InvariantCulture, $"\t\tPwMeatAmount: {amount}\n");
+			}
 		}
 
 		// Attack and armour are bonuses over the .chr stats. Keep HP in absolute units so a hit costs

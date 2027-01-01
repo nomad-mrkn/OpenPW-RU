@@ -339,8 +339,14 @@ actor-demon-highportal =
 ## Map objects
 actor-meat =
     .name = Meat
+actor-story-item-14 =
+    .name = The Time of the oblivion
+actor-story-item-16 =
+    .name = The Platinum Casket
 actor-story-item-18 =
     .name = The Sword of Jurrasic
+actor-story-item-19 =
+    .name = The Netuuka's Sword
 actor-story-item-22 =
     .name = The Sorcerous of the Neuully
 actor-berry-bush =
