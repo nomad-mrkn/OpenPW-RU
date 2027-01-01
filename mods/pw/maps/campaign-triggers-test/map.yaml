@@ -102,6 +102,7 @@ Rules: pw|rules/campaign.yaml
 		-ConquestVictoryConditions:
 		PwCampaignOutro:
 	world:
+		PwBriefing:
 		-SpawnStartingUnits:
 		LuaScript:
 			Scripts: pw|scripts/campaign.lua, mission.lua, test.lua

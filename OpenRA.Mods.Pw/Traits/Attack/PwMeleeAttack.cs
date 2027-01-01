@@ -72,8 +72,7 @@ namespace OpenRA.Mods.Pw.Traits
 		internal static PwRectangleArmament StationaryReach(Actor self, in Target target)
 		{
 			if (target.Type != TargetType.Actor || !target.Actor.Info.HasTraitInfo<MobileInfo>() ||
-				!self.Info.HasTraitInfo<MobileInfo>() || self.World.WorldActor.Info.HasTraitInfo<PwBriefingInfo>() ||
-				self.TraitOrDefault<IPwApproach>() == null)
+				!self.Info.HasTraitInfo<MobileInfo>() || self.TraitOrDefault<IPwApproach>() == null)
 				return null;
 
 			var reach = self.TraitOrDefault<PwRectangleArmament>();

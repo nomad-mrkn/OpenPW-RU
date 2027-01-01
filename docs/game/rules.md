@@ -136,10 +136,11 @@ Damage per hit (C, `0x457cc4`):
   `rules/reach.yaml`. A Triceratops can hit a Galimimus 32 px east and 64 px north, but must approach one
   32 px east and 64 px south. On direct orders against listed mobile targets, Powerman (including Shield
   of Peace) and Ranger check both weapon range and rectangle contact before each swing, including against
-  temporary interceptors. Outside campaigns they also check automatic targets, replacements in the same
+  temporary interceptors. Outside campaigns they also check moving pursuit of automatic targets, replacements in the same
   group and targets found during attack-move. They can take a final step inside
-  weapon range or walk around a blocked side. While holding position they can select a reachable enemy
-  over a closer one outside contact. Moving out of contact after preparation does not cancel the hit.
+  weapon range or walk around a blocked side. In both campaigns and skirmishes, Defend and Hold Position
+  prefer a reachable enemy over a closer one outside contact. Return Fire requires an attacker in contact.
+  Moving out of contact after preparation does not cancel the hit.
   A Buildman with a ready weapon waits one original tick before starting preparation for a direct attack
   from contact with a stationary target. An immediate repeat on the same target preserves that first tick.
   See [the pursuit and timing checks](../re/OPW-57-hidden-and-melee.md).

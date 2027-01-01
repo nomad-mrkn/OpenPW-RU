@@ -330,6 +330,45 @@ local function CheckSingleExit(cell, exit, delayed, initialExit)
     end)
 end
 
+-- Exercise campaign targeting with the same contact geometry as combat-test.
+local function CheckStationaryContact(x, stance)
+    local function Spawn(kind, owner, dx, dy)
+        local actor = Actor.Create(kind, true, { Owner = owner, Location = CPos.New(x + dx, 35 + dy) })
+        actor.Stance = "HoldFire"
+        return actor
+    end
+
+    local fighter = Spawn("primitive-powerman", Human, 0, 0)
+    local near = Spawn("primitive-buildman", Elf, 0, 1)
+    local far = Spawn("primitive-buildman", Elf, 1, -1)
+    local origin = fighter.CenterPosition
+    At(1, function()
+        if stance == "PwHold" then
+            PwTest.OrderOn(fighter, stance, fighter)
+        else
+            fighter.Stance = stance
+        end
+        if stance == "ReturnFire" then PwTest.Damage(fighter, 5, near) end
+    end)
+    At(23, function()
+        Check(fighter.CenterPosition == origin and near.Health == near.MaxHealth,
+            stance .. " holds position without hitting the closer worker outside contact")
+        if stance == "ReturnFire" then
+            Check(far.Health == far.MaxHealth, "ReturnFire ignores the reachable bystander")
+            PwTest.Damage(fighter, 5, near)
+            PwTest.Damage(fighter, 5, far)
+        else
+            Check(far.Health == far.MaxHealth - 25, stance .. " hits the reachable worker")
+        end
+    end)
+    if stance == "ReturnFire" then
+        At(45, function()
+            Check(fighter.CenterPosition == origin and near.Health == near.MaxHealth and far.Health == far.MaxHealth - 25,
+                "ReturnFire hits only the reachable attacker when both strike together")
+        end)
+    end
+end
+
 local function Finish()
     if Finished then
         return
@@ -349,6 +388,9 @@ WorldLoaded = function()
     CampaignWorldLoaded()
     Human = Player.GetPlayer("Primitive")
     Primitive, Elf, Tyrano, Demon = Human, Player.GetPlayer("Elf"), Player.GetPlayer("Tyrano"), Player.GetPlayer("Demon")
+    CheckStationaryContact(64, "Defend")
+    CheckStationaryContact(72, "PwHold")
+    CheckStationaryContact(80, "ReturnFire")
     CheckIdleReturn()
     CheckInterruptedReturn()
     CheckInterruptedTriple(600, 54, false)
