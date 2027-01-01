@@ -272,7 +272,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IPostWorldLoaded.PostWorldLoaded(World w, WorldRenderer wr)
 		{
-			if (IsTraitDisabled || !player.PlayerActor.TraitsImplementing<ModularBot>().Any(b => b.IsEnabled))
+			// PwHuntStart order resolution runs on replays too, where ModularBot is disabled.
+			if (IsTraitDisabled || (!world.IsReplay && !player.PlayerActor.TraitsImplementing<ModularBot>().Any(b => b.IsEnabled)))
 				return;
 
 			// 0x41e230 and 0x41d1c0 run on the opening turn. Recreate the flag from the starting
@@ -286,7 +287,7 @@ namespace OpenRA.Mods.Pw.Traits
 					.MinByOrDefault(a => PwHunter.OriginalDistance(a.CenterPosition - anchor))?.CenterPosition;
 			}
 
-			if (world.IsLoadingGameSave || Setting("PASSIVE") != 0)
+			if (world.IsReplay || world.IsLoadingGameSave || Setting("PASSIVE") != 0)
 				return;
 
 			// Only the host selects the placed party. Resolve the recorded order on all clients.
