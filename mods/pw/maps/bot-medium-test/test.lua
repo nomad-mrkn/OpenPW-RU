@@ -25,6 +25,12 @@ local function Any(list, cond)
 end
 
 WorldLoaded = function()
+    Check(PwTest.AssemblyWaiting(7, 8, 8) and not PwTest.AssemblyWaiting(7, 8, 9),
+        "A missing member holds the squad through update eight only")
+    Check(not PwTest.AssemblyWaiting(8, 8, 1), "Full arrival releases the squad immediately")
+    Check(PwTest.AssemblyStep(100, true) == 61 and PwTest.AssemblyStep(10, true) == 1,
+        "Equal positive scores keep the first step of the clamped 70 percent window")
+    Check(PwTest.AssemblyStep(100, false) == 100, "Zero clearance falls back to the target")
     local prim = Player.GetPlayer("MedPrim")
     local elf = Player.GetPlayer("MedElf")
     prim.Cash = 30000
