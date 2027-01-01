@@ -36,11 +36,12 @@ namespace OpenRA.Mods.Pw.Traits
 			return null;
 		}
 
-		// 0x41ce78 uses the attack coordinates directly unless both main buildings and a route exist.
+		// 0x41cc10 returns the enemy's main building, else any building (mask 0x6773c4 == 1), as the
+		// route target; only a unit target (0x41cd30) takes the straight line at 0x41ce78.
 		internal static CPos Assembly(Actor main, Actor target, Actor walker, int reachRadius, int percent)
 		{
 			var destination = target.World.Map.CellContaining(target.CenterPosition);
-			if (main == null || !PwBotUtils.IsDropOff(target.Info) || walker?.TraitOrDefault<Mobile>() is not Mobile mobile
+			if (main == null || !PwBotUtils.IsBuilding(target.Info) || walker?.TraitOrDefault<Mobile>() is not Mobile mobile
 				|| Reachable(walker, mobile, destination, reachRadius) is not CPos goal
 				|| Reachable(walker, mobile, main.World.Map.CellContaining(main.CenterPosition), reachRadius) is not CPos start)
 				return destination;
