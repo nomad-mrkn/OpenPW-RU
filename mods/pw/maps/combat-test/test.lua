@@ -129,6 +129,22 @@ do
             -- Kelpa against Powerman reaches 68 px east, 60 west and 58 south.
             Reach("demon-kelpa", "primitive-powerman", 24, 56, 2, 1, true, melee, foe)
             Reach("demon-kelpa", "primitive-powerman", 32, 56, -2, 0, false, melee, foe)
+            -- The two-cell weapon circle includes both targets, but only the eastern one touches.
+            local function HoldKelpa(x, dx)
+                local source = Actor.Create("demon-kelpa", true, { Owner = melee, Location = At(x, 64) })
+                local target = Actor.Create("primitive-powerman", true, { Owner = foe, Location = At(x + dx, 64) })
+                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                Later(1, function()
+                    local origin = source.CenterPosition
+                    PwTest.OrderOn(source, "PwHold", source)
+                    Later(65, function()
+                        Check(source.CenterPosition == origin and (target.Health < target.MaxHealth) == (dx > 0),
+                            "Kelpa on Hold respects contact at horizontal offset " .. dx)
+                    end)
+                end)
+            end
+            HoldKelpa(24, 2)
+            HoldKelpa(32, -2)
             -- OPW-46i original ticks from mouse down to the first state 29.
             local preparation = {
                 [0] = 1, [2] = 2, [3] = 4, [4] = 2, [6] = 6, [11] = 3, [14] = 4, [24] = 1,

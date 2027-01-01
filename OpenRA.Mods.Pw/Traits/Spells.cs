@@ -295,14 +295,15 @@ namespace OpenRA.Mods.Pw.Traits
 			if (self.IsDead || !self.IsInWorld || !IsReady(self) || (self.TraitOrDefault<PwMana>()?.Mana ?? 0) <= Info.ManaPerStep)
 				return;
 
-			bool Hurt(Actor a) => a != self && CanTarget(self, a) && a.TraitOrDefault<IHealth>() is IHealth health
+			bool Hurt(Actor a) => a != self && CanTarget(self, a) && a.Info.HasTraitInfo<PwLivingInfo>()
+				&& a.TraitOrDefault<IHealth>() is IHealth health
 				&& health.HP < health.MaxHP;
 			if (preferred != null && (!Hurt(preferred)
 				|| (preferred.CenterPosition - self.CenterPosition).HorizontalLengthSquared > Info.Range.LengthSquared))
 				preferred = null;
 
 			var target = preferred ?? self.World.FindActorsInCircle(self.CenterPosition, Info.Range)
-				.Where(a => Hurt(a) && a.Info.HasTraitInfo<PwLivingInfo>())
+				.Where(Hurt)
 				.OrderBy(a => a.Info.TraitInfo<PwLivingInfo>().CurePriority)
 				.ThenBy(a => a.ActorID)
 				.FirstOrDefault();

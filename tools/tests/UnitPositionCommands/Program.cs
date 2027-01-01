@@ -195,6 +195,14 @@ void CheckSpellHotkeys()
 	})
 	{
 		var caster = world.CreateActor(type, [new OwnerInit(world.LocalPlayer), new LocationInit(location)]);
+		if (spell == "drop-stone")
+		{
+			Select(caster);
+			var before = pending.Count;
+			Check(PressKey(key) && pending.Count == before + 1 && pending[before].Subject == caster &&
+				pending[before].OrderString == "PwGuard", "D guards a Blue Elf before learning Drop stone");
+		}
+
 		if (spell is "shield" or "thunder-bolt" or "quake" or "drop-stone")
 		{
 			dynamic levels = Trait(caster, "PwLevels");
@@ -211,10 +219,7 @@ void CheckSpellHotkeys()
 		var start = pending.Count;
 		Check(PressKey(key), $"{type} handles {key} for {spell}");
 		Check(world.Selection.Actors.SequenceEqual([caster]), $"{key} preserves the caster selection");
-		if (spell == "drop-stone")
-			Check(pending.Count == start + 1 && pending[start].Subject == caster &&
-				pending[start].OrderString == "PwGuard", "Guard alternate takes priority over Drop stone");
-		else if (spell == "suicide")
+		if (spell == "suicide")
 			Check(pending.Count == start + 1 && pending[start].Subject == caster &&
 				pending[start].OrderString == "PwSpell" && pending[start].TargetString == spell, $"{key} orders {spell}");
 		else
@@ -226,6 +231,18 @@ void CheckSpellHotkeys()
 				(string)generator.GetType().GetField("targetString", Fields).GetValue(generator) == spell,
 				$"{key} targets {spell} on {type} without issuing other orders");
 			Sync.RunUnsynced(world, () => world.CancelInputMode());
+		}
+
+		if (spell == "drop-stone")
+		{
+			Check(PressKey(Keycode.G) && pending.Count == start + 1 && pending[start].Subject == caster &&
+				pending[start].OrderString == "PwGuard", "G still guards a Blue Elf with Drop stone");
+			dynamic mana = Trait(caster, "PwMana");
+			mana.Spend(mana.Mana);
+			Select(caster);
+			PressKey(key);
+			Check(pending.Count == start + 1 && world.OrderGenerator.GetType().Name != "AbilityOrderGenerator",
+				"Insufficient mana does not turn D into Guard");
 		}
 
 		if (spell == "cure")
@@ -257,7 +274,7 @@ void CheckSpellHotkeys()
 		PressKey(key);
 		Check(world.OrderGenerator.GetType().Name != "AbilityOrderGenerator" &&
 			!pending.Skip(start).Any(o => o.OrderString == "PwSpell"), $"{key} releases {spell} after deselection");
-		Console.WriteLine($"{type} {key} {(spell == "drop-stone" ? "Guard" : spell)} PASS");
+		Console.WriteLine($"{type} {key} {spell} PASS");
 	}
 }
 

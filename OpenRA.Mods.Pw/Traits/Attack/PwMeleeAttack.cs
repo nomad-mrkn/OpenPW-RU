@@ -72,11 +72,12 @@ namespace OpenRA.Mods.Pw.Traits
 		internal static PwRectangleArmament StationaryReach(Actor self, in Target target)
 		{
 			if (target.Type != TargetType.Actor || !target.Actor.Info.HasTraitInfo<MobileInfo>() ||
-				!self.Info.HasTraitInfo<MobileInfo>() || self.TraitOrDefault<IPwApproach>() == null)
+				!self.Info.HasTraitInfo<MobileInfo>())
 				return null;
 
 			var reach = self.TraitOrDefault<PwRectangleArmament>();
-			return reach != null && reach.HasApproachBounds(target) ? reach : null;
+			// A stationary swing needs contact for both foot and rectangle-only weapons.
+			return reach != null && reach.HasBounds(target) ? reach : null;
 		}
 
 		// A target may move after the scan. Retaliation can also bypass the scan entirely.

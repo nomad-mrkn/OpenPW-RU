@@ -75,7 +75,21 @@ CurePriority = function()
                 Check(first.Health > first.MaxHealth - 15 and second.Health == 35 and worker.Health == 10 and machine.Health == 1,
                     "Cure ignores machines, ranks fighters before workers and breaks ties by unit order")
                 WaitFor("second fighter is next", 65, function() return second.Health > 35 end, function(healed)
-                    if healed then Check(worker.Health == 10 and machine.Health == 1, "worker waits for both fighters") end
+                    if not healed then return end
+                    Check(worker.Health == 10 and machine.Health == 1, "worker waits for both fighters")
+                    PwTest.SetAutoCast(unicorn, "cure", false)
+                    PwTest.CastOn(unicorn, "cure", machine)
+                    WaitFor("manual Cure reaches the machine", 60, function() return machine.Health > 1 end, function(cast)
+                        if not cast then return end
+                        Later(40, function()
+                            local before = machine.Health
+                            PwTest.SetAutoCast(unicorn, "cure", true)
+                            Later(65, function()
+                                Check(machine.Health == before and worker.Health > 10,
+                                    "automatic Cure skips a machine even after a manual cast on it")
+                            end)
+                        end)
+                    end)
                 end)
             end
         end)

@@ -76,6 +76,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly HotkeyReference holdKey;
 		readonly HotkeyReference guardKey;
 		readonly HotkeyReference guardAlternateKey;
+		readonly Hotkey defaultGuardAlternate;
 		static readonly HotkeyReference NoKey = new();
 
 		[ObjectCreator.UseCtor]
@@ -92,6 +93,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			holdKey = modData.Hotkeys["Hold"];
 			guardKey = modData.Hotkeys["Guard"];
 			guardAlternateKey = modData.Hotkeys["GuardAlternate"];
+			defaultGuardAlternate = modData.Hotkeys.Definitions.Single(d => d.Name == "GuardAlternate").Default;
 			rallyKey = modData.Hotkeys["R"];
 			escapeKey = modData.Hotkeys["escape"];
 			var template = widget.Get<SlotButtonWidget>("SLOT_0");
@@ -967,6 +969,14 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			slot.IsHighlighted = () => info.AutoHeal && spell.AutoCast;
 			if (info.AutoHeal)
 				slot.OnRightClick = () => world.IssueOrder(PwSpell.SetAutoCast(caster, info.Name, !spell.AutoCast));
+
+			// Drop stone owns D once learned. Keep explicit Guard rebindings and
+			// never swap back to Guard just because the caster ran out of mana.
+			var guard = slots[GuardSlot];
+			if (guard.AlternateKey == guardAlternateKey && guardKey.GetValue().IsValid() &&
+				guardAlternateKey.GetValue() == defaultGuardAlternate && !string.IsNullOrEmpty(info.Hotkey) &&
+				modData.Hotkeys[info.Hotkey].GetValue() == defaultGuardAlternate && spell.IsUnlocked(caster))
+				guard.AlternateKey = null;
 
 			var hotkey = ContextKey(info.Hotkey);
 			var cost = info.Cost > 0 ? info.Cost : Math.Max(info.ManaCost, info.ManaPerStep);
