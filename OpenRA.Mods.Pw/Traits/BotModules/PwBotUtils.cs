@@ -74,6 +74,30 @@ namespace OpenRA.Mods.Pw.Traits
 			return main.Location + new CVec(footprint.X / 2, footprint.Y / 2);
 		}
 
+		// 0x41e5c0 counts each base separately, including bushes in overlapping squares.
+		public static int CountWorkerBushes(World world, IEnumerable<Actor> owned, int radius)
+		{
+			var count = 0;
+			foreach (var actor in owned)
+			{
+				if (!actor.IsInWorld || actor.Info.TraitInfoOrDefault<AcceptsBerriesInfo>() is not { } dropOff)
+					continue;
+
+				var center = actor.Location + new CVec(dropOff.SurveyOffset, dropOff.SurveyOffset);
+				foreach (var bush in world.ActorsWithTrait<BerryBush>())
+				{
+					if (!bush.Actor.IsInWorld || bush.Trait.IsEmpty)
+						continue;
+
+					var delta = bush.Actor.Location - center;
+					if (delta.X >= -radius && delta.X < radius && delta.Y >= -radius && delta.Y < radius)
+						count++;
+				}
+			}
+
+			return count;
+		}
+
 		// The berry bush with berries nearest a place, if one is within maxCells.
 		public static CPos? NearestBush(World world, CPos center, int maxCells)
 		{

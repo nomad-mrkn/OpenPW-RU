@@ -178,6 +178,11 @@ Players:
 		Bot: campaign
 		Faction: demon
 		LockFaction: True
+	PlayerReference@NoMain:
+		Name: NoMain
+		Bot: campaign
+		Faction: primitive
+		LockFaction: True
 
 Actors:
 	Spawn0: mpspawn
@@ -482,8 +487,23 @@ Actors:
 	FullWorker: demon-insect
 		Owner: FullBudget
 		Location: 24,113
+	HunterHeaven: elf-heaven
+		Owner: FlightHunter
+		Location: 16,135
+	HouseOnly: primitive-house
+		Owner: NoMain
+		Location: 39,135
+	HouseGuard: primitive-powerman
+		Owner: NoMain
+		Location: 44,135
+	OpeningAlien: wild-alien1
+		Owner: Creeps
+		Location: 83,138
 
 Rules: pw|rules/campaign-ai.yaml
+	# Keep the invisible detector targets alive when another fixture's Devils cross their cells.
+	demon-mudman:
+		-Crushable:
 	player:
 		# Fog off and the map explored: the tests check rules, not visibility.
 		Shroud:

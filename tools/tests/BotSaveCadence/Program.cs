@@ -60,6 +60,44 @@ void Observe()
     var units = string.Join("\n", actors.Select(Details));
     var resources = string.Join("\n", w.Players.Select(Economy));
     Console.WriteLine($"OBS {tick} {last} {net} {w.IsLoadingGameSave} {w.Paused} {w.SyncHash()} {w.SharedRandom.Last} {actors.Length} {Digest(units)} {Digest(resources)} {w.Timestep}");
+    var hunt = mode is "hunt128" or "hunt132" or "hunt135";
+    if (hunt && tick is 128 or 136 or 384 or 400 or 448)
+    {
+        // Hunting can differ even when the world hash and actor digest match.
+        var dragon = actors.Single(a => a.Owner?.InternalName == "FlightHunter" && a.Info.Name == "elf-dragon");
+        var hunter = dragon.TraitsImplementing<IResolveOrder>().Single(t => t.GetType().Name == "PwHunter");
+        var hunting = (bool)hunter.GetType().GetProperty("Hunting").GetValue(hunter);
+        Console.WriteLine($"HUNT {tick} {hunting}");
+    }
+    if (hunt || mode is "train" or "assault" or "campaign")
+    {
+        var (checkpoint, limit) = mode switch
+        {
+            "campaign" => (12, 340),
+            "hunt128" => (128, 450),
+            "hunt132" => (132, 450),
+            "hunt135" => (135, 450),
+            "train" => (285, 1300),
+            _ => (1311, 1600)
+        };
+        if (file == "-" && !saved && tick == checkpoint)
+        {
+            saved = true;
+            Console.WriteLine($"SAVE {tick} {net}");
+            w.RequestGameSave("medium.orasav", false);
+        }
+        if (file == "-" && tick == checkpoint + 1)
+            w.SetPauseState(true);
+        if (!w.IsLoadingGameSave && w.Paused && !resumed)
+        {
+            resumed = true;
+            Console.WriteLine($"RESUME {tick} {net}");
+            w.SetPauseState(false);
+        }
+        if (tick >= limit || last > 3100)
+            Game.Exit();
+        return;
+    }
     if ((tick == 825 && last % 3 == 1) || tick == 826 || tick == 1050 || tick == 6000)
         File.WriteAllText(Path.Combine(output, $"W{tick}-L{last}.txt"), units + "\n---\n" + resources);
     if (file == "-" || w.IsLoadingGameSave || w.IsGameOver)

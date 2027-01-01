@@ -284,7 +284,11 @@ WorldLoaded = function()
     end)
 
     local popStarts = Snapshot(popBot, { "demon-devil" })
+    -- An owner-8 alien counts at startup despite dropping no meat. Remove it before takeoff finishes.
+    Later(1, function() Map.NamedActor("OpeningAlien").Destroy() end)
     Later(12, function()
+        local guard = Map.NamedActor("HouseGuard")
+        Check(guard.IsInWorld and not PwTest.Hunting(guard), "a house cannot anchor the initial hunt")
         -- The first hunter is wounded. Its strength relative to the second Devil is below 34 percent.
         for i = 0, 4 do
             Check(PwTest.Hunting(Map.NamedActor("PopBotDevil" .. i)) == (i == 0 or i == 2),
@@ -332,7 +336,7 @@ WorldLoaded = function()
         local bow = Map.NamedActor("HunterBow")
         Check(bow.IsInWorld and not bow.IsDead and not PwTest.Hunting(bow), "FlightHunter leaves a BowMachine without the hunting flag at home")
     end)
-    WaitFor("FlightHunter recruits its dragon after takeoff", 500, function()
+    WaitFor("FlightHunter remembers the opening alien when its dragon finishes takeoff", 500, function()
         return not hunter.IsDead and PwTest.Hunting(hunter)
     end)
     WaitFor("FlightBot reaches the halfway gathering point", 500, function()

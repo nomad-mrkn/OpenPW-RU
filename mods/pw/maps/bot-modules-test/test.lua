@@ -306,6 +306,26 @@ do
     Sections[#Sections + 1] = WorldLoaded
 end
 
+Sections[#Sections + 1] = function()
+    local bot = Player.GetPlayer("BotBerryRaider")
+    local west, east = Map.NamedActor("BerryWest"), Map.NamedActor("BerryEast")
+    local function training()
+        return PwTest.Training(west, "primitive-buildman") or PwTest.Training(east, "primitive-buildman")
+    end
+    local function bush(y)
+        Actor.Create("berry-bush-0", true, { Owner = Player.GetPlayer("Neutral"), Location = CPos.New(36, y) })
+    end
+    -- Sanctuary scan origins are (22,89) and (51,89). The south edge at +15 is outside both.
+    bot.Cash = 200
+    bush(104)
+    Later(100, function()
+        BaseCheck(not training(), "Bot berries: neither base counts the bush at y + 15")
+        -- At (+14,-15) and (-15,-15) the same bush counts twice. At 250%, two workers cover one count.
+        bush(74)
+        BaseWaitFor("Bot berries: overlapping corner bush raises the worker target above two", 150, training)
+    end)
+end
+
 WorldLoaded = function()
     for _, start in ipairs(Sections) do start() end
     BaseFinish("BOT MODULES", Deadline)

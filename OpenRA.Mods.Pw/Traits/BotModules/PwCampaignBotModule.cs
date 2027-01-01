@@ -18,6 +18,7 @@ using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Warheads;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -93,8 +94,8 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Most workers (the original's cap, before NO_BUILDER_BERY's share).")]
 		public readonly int MaxWorkers = 15;
 
-		[Desc("Berry bushes this many cells from the base count for the workers wanted.")]
-		public readonly int BushRadius = 12;
+		[Desc("Half the side of each base's berry survey square in cells.")]
+		public readonly int BushRadius = 15;
 
 		[Desc("Ticks an attack waits at most at its gathering point for its stragglers (the original's 8 AI turns of 128",
 			"original ticks).")]
@@ -134,11 +135,13 @@ namespace OpenRA.Mods.Pw.Traits
 		Player opponent;
 		readonly HashSet<Actor> attacking = [];
 		readonly HashSet<Actor> assigned = [];
+		readonly List<Actor> pendingHunters = [];
+		bool resumeHunters;
 		readonly Dictionary<string, int> added = [];
 		HashSet<Actor> kept;
 		TechTree techTree;
 		int attacks, lastInterval, turnOffset;
-		bool wantsGathering, wantsMorphosis;
+		bool wantsGathering, wantsMorphosis, hasHuntingGround;
 
 		// The attack gathering on its way (the original forms one at a time).
 		List<Actor> squad;
@@ -273,8 +276,15 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IPostWorldLoaded.PostWorldLoaded(World w, WorldRenderer wr)
 		{
-			if (IsTraitDisabled || world.IsLoadingGameSave || !player.PlayerActor.TraitsImplementing<ModularBot>().Any(b => b.IsEnabled)
-				|| Setting("PASSIVE") != 0)
+			if (IsTraitDisabled || !player.PlayerActor.TraitsImplementing<ModularBot>().Any(b => b.IsEnabled))
+				return;
+
+			// 0x41e230 and 0x41d1c0 run on the opening turn. Recreate the flag from the starting
+			// actors before save playback. Owner 8 includes units without meat, even outside sight.
+			hasHuntingGround = PwBotUtils.Owned(world, player).Any(a => a.IsInWorld && PwBotUtils.IsDropOff(a.Info))
+				&& world.Actors.Any(a => a.IsInWorld && !a.IsDead && a.Owner.InternalName == "Creeps"
+					&& a.Info.HasTraitInfo<IPositionableInfo>() && !PwBotUtils.IsBuilding(a.Info));
+			if (world.IsLoadingGameSave || Setting("PASSIVE") != 0)
 				return;
 
 			// Only the host selects the placed party. Shroud isn't ready yet, so choose
@@ -283,7 +293,10 @@ namespace OpenRA.Mods.Pw.Traits
 			var home = PwBotUtils.Owned(world, player).Where(a => a.IsInWorld && IsCampaignArmy(a.Info) && !kept.Contains(a));
 			var party = SelectHunters(home);
 			if (party.Count != 0)
+			{
+				pendingHunters.AddRange(party);
 				world.IssueOrder(new Order("PwHuntStart", player.PlayerActor, false, party.ToArray()));
+			}
 		}
 
 		// Aircraft keep FlyIdle at cruise altitude. Leave queued orders intact.
@@ -303,6 +316,19 @@ namespace OpenRA.Mods.Pw.Traits
 		void IBotTick.BotTick(IBot bot)
 		{
 			EnsureRoster();
+
+			// An immediate save can overtake hunt orders still in the host's queue.
+			// Wait for playback to apply recorded orders before retrying the remaining party.
+			if (pendingHunters.Count != 0)
+				pendingHunters.RemoveAll(a => LostMember(a) || !IsIdleForOrders(a)
+					|| a.TraitOrDefault<PwHunter>() is not { IsTraitDisabled: false, Hunting: false });
+
+			if (resumeHunters)
+			{
+				resumeHunters = false;
+				if (pendingHunters.Count != 0)
+					bot.QueueOrder(new Order("PwHuntStart", player.PlayerActor, false, pendingHunters.ToArray()));
+			}
 
 			// UNUSE_SCRIPT: the original runs no AI for the player; it keeps what the mission placed.
 			// FUN_004192a0 runs all players at original tick 1, then slot (tick / 16) % 8 every 16 ticks.
@@ -336,8 +362,8 @@ namespace OpenRA.Mods.Pw.Traits
 			// PostWorldLoaded already dispatched the initial hunting party.
 			var party = first ? null : SelectHunters(home);
 
-			// Idle attackers resume the campaign against the selected opponent.
-			var idle = attacking.Where(IsIdleForOrders).ToList();
+			// Reloading compacts the set after casualties. Choose the same pathfinding leader either way.
+			var idle = attacking.Where(IsIdleForOrders).OrderBy(a => a.ActorID).ToList();
 			if (idle.Count > 0)
 				AttackMove(bot, idle, Target(idle[0].Location));
 
@@ -352,7 +378,10 @@ namespace OpenRA.Mods.Pw.Traits
 				if (squad != null)
 					party.RemoveAll(squad.Contains);
 				if (party.Count != 0)
+				{
+					pendingHunters.AddRange(party);
 					SendHunters(bot.QueueOrder, party, owned);
+				}
 			}
 
 			RespondToAlarms(bot, home, party);
@@ -362,16 +391,14 @@ namespace OpenRA.Mods.Pw.Traits
 		void AddWorkers(List<Actor> owned, Dictionary<string, int> wanted)
 		{
 			var share = Setting("NO_BUILDER_BERY");
-			var center = PwBotUtils.BaseCenter(owned);
-			if (share <= 0 || center == null)
+			if (share <= 0)
 				return;
 
 			var worker = owned.FirstOrDefault(a => PwBotUtils.IsWorker(a.Info))?.Info.Name ?? Trainable(owned).FirstOrDefault(PwBotUtils.IsWorker)?.Name;
 			if (worker == null)
 				return;
 
-			var bushes = world.ActorsHavingTrait<BerryBush>().Count(b => b.IsInWorld && !b.Trait<BerryBush>().IsEmpty
-				&& (b.Location - center.Value).LengthSquared <= Info.BushRadius * Info.BushRadius);
+			var bushes = PwBotUtils.CountWorkerBushes(world, owned, Info.BushRadius);
 			wanted[worker] = System.Math.Max(wanted.GetValueOrDefault(worker), System.Math.Min(Info.MaxWorkers, bushes) * share / 100);
 		}
 
@@ -599,7 +626,12 @@ namespace OpenRA.Mods.Pw.Traits
 			var buildingInfo = info.TraitInfo<BuildingInfo>();
 			var valid = world.Map.FindTilesInAnnulus(center, Info.MinBaseRadius, Info.MaxBaseRadius)
 				.Where(c => Builder.CanPlace(world, worker, info, buildingInfo, c) && Clear(buildingInfo, c)).Take(8).ToList();
-			return valid.Count == 0 ? null : valid.Random(world.LocalRandom);
+			if (valid.Count == 0)
+				return null;
+
+			// Restore skips earlier bot decisions, so the local random stream may be at a different draw.
+			var seed = world.LobbyInfo.GlobalSettings.RandomSeed ^ (int)worker.ActorID ^ world.WorldTick;
+			return valid.Random(new MersenneTwister(seed));
 		}
 
 		// No other building or berry bush within Spacing cells of the footprint.
@@ -625,7 +657,7 @@ namespace OpenRA.Mods.Pw.Traits
 		// when assigning each new member. Keep existing assignments across AI turns.
 		List<Actor> SelectHunters(IEnumerable<Actor> home)
 		{
-			var threshold = Setting("HUNT");
+			var threshold = hasHuntingGround ? Setting("HUNT") : 0;
 			assigned.RemoveWhere(LostMember);
 			var party = new List<Actor>();
 			var recruits = new List<Actor>();

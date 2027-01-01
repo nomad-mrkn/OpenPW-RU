@@ -10,6 +10,7 @@ tyrano-tyranonest:
 		Amount: 9
 		RequiresCondition: !constructing
 	AcceptsBerries:
+		SurveyOffset: 3
 	UnderConstruction:
 		Duration: 2880
 	Buildable:

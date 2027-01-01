@@ -12,6 +12,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.BotModules.Squads;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -37,7 +38,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public override object Create(ActorInitializer init) { return new PwGathererBotModule(init.Self, this); }
 	}
 
-	public class PwGathererBotModule : PwTimedBotModule<PwGathererBotModuleInfo>
+	public class PwGathererBotModule : PwTimedBotModule<PwGathererBotModuleInfo>, ISquadBotSaveData
 	{
 		readonly World world;
 		readonly Player player;
@@ -52,9 +53,48 @@ namespace OpenRA.Mods.Pw.Traits
 			player = self.Owner;
 		}
 
+		string ISquadBotSaveData.SaveKey => "PwGatherer";
+
+		bool IsOurWorker(Actor worker) => worker != null && !worker.Disposed && !worker.IsDead &&
+			worker.Owner == player && PwBotUtils.IsWorker(worker.Info);
+
+		List<MiniYamlNode> ISquadBotSaveData.SaveSquadData()
+		{
+			if (IsTraitDisabled || sentTo.Count == 0)
+				return null;
+
+			// Builders can return to gathering later. Their last assignments still affect crowding.
+			var data = new List<MiniYamlNode>();
+			foreach (var (worker, bush) in sentTo)
+				if (IsOurWorker(worker) && !bush.Disposed && !bush.IsDead)
+					data.Add(new MiniYamlNode(FieldSaver.FormatValue(worker.ActorID), FieldSaver.FormatValue(bush.ActorID)));
+
+			return data.Count == 0 ? null : data;
+		}
+
+		void ISquadBotSaveData.LoadSquadData(MiniYaml data)
+		{
+			if (IsTraitDisabled)
+				return;
+
+			sentTo.Clear();
+			foreach (var node in data.Nodes)
+			{
+				if (!uint.TryParse(node.Key, out var workerId) || !uint.TryParse(node.Value.Value, out var bushId))
+					continue;
+
+				// A worker inside a construction site is absent from the world actor index.
+				var worker = world.GetActorById(workerId) ?? world.ActorsWithTrait<UnderConstruction>()
+					.Select(p => p.Trait.Builder).FirstOrDefault(a => a?.ActorID == workerId);
+				var bush = world.GetActorById(bushId);
+				if (IsOurWorker(worker) && bush != null && !bush.Disposed && !bush.IsDead && bush.Info.HasTraitInfo<BerryBushInfo>())
+					sentTo[worker] = bush;
+			}
+		}
+
 		protected override void Scan(IBot bot)
 		{
-			foreach (var gone in sentTo.Keys.Where(w => w.IsDead || w.Disposed).ToList())
+			foreach (var gone in sentTo.Keys.Where(w => !IsOurWorker(w)).ToList())
 				sentTo.Remove(gone);
 
 			var idle = PwBotUtils.Owned(world, player)

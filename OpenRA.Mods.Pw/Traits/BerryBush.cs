@@ -141,6 +141,9 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Cells to keep free between its footprint and any berry bush when it is placed (Builder.CanPlace): it",
 			"can't be built right against the berries. 0 for none.")]
 		public readonly int BushClearance = 2;
+
+		[Desc("Offset in cells from the building origin to the bot's berry survey center on both axes.")]
+		public readonly int SurveyOffset = 2;
 	}
 
 	public class AcceptsBerries { }
