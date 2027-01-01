@@ -460,23 +460,23 @@ void CheckPlacement()
 	var raised = hud.RaisedBounds;
 	Check(shelf.Left == viewport.Left && shelf.Right == viewport.Right && shelf.Bottom == viewport.Bottom,
 		"The painted shelf reaches both viewport edges and the bottom");
-	const double heightTolerance = 0.02;
-	Check(Math.Abs((double)shelf.Height / viewport.Height - 0.17) <= heightTolerance &&
-		Math.Abs((double)raised.Height / viewport.Height - 0.25) <= heightTolerance,
-		$"Painted heights match stock within two percentage points at {size}: shelf {shelf.Height}, center {raised.Height}");
-	Check(viewport.Contains(raised) && raised.Bottom == shelf.Bottom &&
-		Math.Abs(Center(raised).X - Center(viewport).X) <= 1 &&
-		raised.Contains(hud.RadarArea) && Math.Abs(Center(hud.RadarArea).X - Center(viewport).X) <= 1 &&
-		hud.RadarArea.Top < shelf.Top,
-		"The raised minimap is centered and extends above the side shelf");
+	// OPW-43 and OPW-46a: the 800 x 161 Primitive art has its radar centered at x=387.
+	var scale = Math.Min(Math.Max(1f, viewport.Height * 0.21f / 161), viewport.Width / 800f);
+	int Pixel(float value) => (int)MathF.Floor(value + 0.5f);
+	float ArtX(int native) => viewport.Left + viewport.Width / 2f + (native - 400) * scale;
+	int X(int native) => Pixel(ArtX(native));
+	int Y(int fromBottom) => Pixel(viewport.Bottom - fromBottom * scale);
+	Check(shelf.Top == Y(105) && raised == Rectangle.FromLTRB(X(213), Y(161), X(565), viewport.Bottom),
+		$"Primitive shelf and raised art at {size}: shelf {shelf}, center {raised}");
+	Check(hud.RadarArea == Rectangle.FromLTRB(X(331), Y(123), X(443), Y(11)),
+		$"Primitive radar aperture at {size}: {hud.RadarArea}");
 	Select(chief);
 	var portrait = selection.Get("PORTRAIT");
 	Check(portrait.IsVisible() && hud.SelectionArea.Contains(portrait.RenderBounds) &&
-		shelf.Contains(hud.SelectionArea) && shelf.Contains(hud.CommandArea) && shelf.Contains(hud.ControlsArea) &&
-		hud.SelectionArea.Left - viewport.Left <= 16 && viewport.Right - hud.CommandArea.Right <= 16 &&
-		hud.SelectionArea.Right < raised.Left && raised.Right < hud.CommandArea.Left &&
-		hud.ControlsArea.Bottom < hud.CommandArea.Top,
-		"The portrait is anchored at the left and commands and utility controls at the right");
+		hud.SelectionArea == Rectangle.FromLTRB(Pixel(viewport.Left + (ArtX(213) - viewport.Left) * 16f / 213), Y(91), X(310), Y(11)) &&
+		hud.CommandArea == new Rectangle(X(462), Y(91), Pixel(322 * scale), Y(11) - Y(91)) &&
+		hud.ControlsArea == Rectangle.FromLTRB(X(230), Y(136), X(542), Y(104)),
+		$"Primitive portrait, commands and controls at {size}: {hud.SelectionArea}, {hud.CommandArea}, {hud.ControlsArea}");
 	Check(slots.All(slot => hud.CommandArea.Contains(slot.RenderBounds)), "All command cells fit their well");
 	Console.WriteLine($"{size}: shelf {shelf}, raised center {raised}, portrait {portrait.RenderBounds}, commands {hud.CommandArea}, radar {hud.RadarArea}");
 
@@ -515,8 +515,13 @@ void CheckPlacement()
 		chatDisplay.Bounds.Width == 600 && chatDisplay.RenderBounds.Bottom <= noticeBounds.Top,
 		"Mission transmissions have two lines below center and clear the notice stack");
 	const string ChatLine = "HUD placement chat probe";
+	const string MissionLine = "HUD placement mission probe";
+	var messages = Ui.Root.Get<TextNotificationsDisplayWidget>("PW_MESSAGE_DISPLAY");
+	var echo = FluentProvider.GetMessage("pw-message-prompt") + " " + ChatLine;
+	TextNotificationsManager.AddMissionLine("Probe", MissionLine);
 	TextNotificationsManager.AddChatLine(-1, "Probe", ChatLine);
-	Check(HasLine(chatDisplay, ChatLine), "A chat line still routes to chat");
+	Check(HasLine(messages, echo) && !HasLine(chatDisplay, ChatLine) && HasLine(chatDisplay, MissionLine),
+		"Private chat echoes beside the prompt and leaves the mission overlay intact");
 	var attacker = world.Players.First(player => world.LocalPlayer.RelationshipWith(player) == PlayerRelationship.Enemy).PlayerActor;
 	chief.InflictDamage(attacker, new Damage(1));
 	CheckNotice(FluentProvider.GetMessage("notification-under-attack"));
@@ -526,7 +531,9 @@ void CheckPlacement()
 	for (var ticks = 0; ticks < ticksToComplete && !HasLine(notices, completion); ticks++)
 		world.Tick();
 	CheckNotice(completion);
-	Check(HasLine(chatDisplay, ChatLine) && !HasLine(notices, ChatLine), "Chat remains separate while both notice kinds are exercised");
+	Check(HasLine(messages, echo) && HasLine(chatDisplay, MissionLine) &&
+		!HasLine(notices, ChatLine) && !HasLine(notices, echo) && !HasLine(notices, MissionLine),
+		"Private chat and mission transmissions stay separate from both notices");
 	Console.WriteLine($"{size}: attack and training feedback at {noticeBounds}, independently of chat at {chatPanel.RenderBounds}");
 
 	void CheckShell(List<Order> orders)
@@ -557,11 +564,14 @@ void CheckPlacement()
 			!hud.EventBoundsContains(new int2(bounds.Right, shelfTop)) &&
 			!hud.EventBoundsContains(new int2(bounds.Left, bounds.Bottom)),
 			"HUD hit bounds stop at the shell perimeter");
-		Check(hud.EventBoundsContains(new int2(raised.Left, raised.Top)) &&
-			!hud.EventBoundsContains(new int2(raised.Left - 1, raised.Top)) &&
-			!hud.EventBoundsContains(new int2(raised.Right, raised.Top)) &&
-			!hud.EventBoundsContains(new int2(raised.Left, raised.Top - 1)),
-			"HUD hit bounds follow the raised center above the shelf");
+		// bar-primitive's solid-middle starts 12 native pixels below the art.
+		var hitTop = Y(149);
+		Check(hud.EventBoundsContains(new int2(raised.Left, hitTop)) &&
+			hud.EventBoundsContains(new int2(raised.Right - 1, hitTop)) &&
+			!hud.EventBoundsContains(new int2(raised.Left - 1, hitTop)) &&
+			!hud.EventBoundsContains(new int2(raised.Right, hitTop)) &&
+			!hud.EventBoundsContains(new int2(raised.Left, hitTop - 1)),
+			"HUD hit bounds follow the solid part of the raised center");
 		Check(orders.Count == ordersBefore && world.Selection.Actors.SequenceEqual([chief]),
 			"Shell edges preserve selection and send no world orders");
 		Console.WriteLine($"{size}: full-width shell ({bounds.Left},{shelfTop},{bounds.Width},{height}) captures both edges");
@@ -577,7 +587,8 @@ void CheckPlacement()
 	{
 		var label = notices.Children.Select(line => line.Get<LabelWidget>("TEXT")).SingleOrDefault(label => label.GetText() == text);
 		Check(label != null && label.IsVisible() && noticeBounds.Contains(label.RenderBounds) &&
-			!HasLine(chatDisplay, text) && notices.RenderBounds == noticeBounds, $"Feedback displays only at the notice anchor: {text}");
+			!HasLine(chatDisplay, text) && !HasLine(messages, text) && notices.RenderBounds == noticeBounds,
+			$"Feedback displays only at the notice anchor: {text}");
 	}
 }
 
