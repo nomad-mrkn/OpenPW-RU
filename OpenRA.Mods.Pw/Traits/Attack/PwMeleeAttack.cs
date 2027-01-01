@@ -102,7 +102,7 @@ namespace OpenRA.Mods.Pw.Traits
 		{
 			if (current.Type != TargetType.Actor || candidate.Type != TargetType.Actor ||
 				current.Actor.Info != candidate.Actor.Info || current.Actor.Owner != candidate.Actor.Owner ||
-				current.Actor.Info.HasTraitInfo<CloakInfo>() ||
+				!current.Actor.Info.HasTraitInfo<MobileInfo>() || current.Actor.Info.HasTraitInfo<CloakInfo>() ||
 				StationaryReach(self, current)?.UsesHoldContact(self, current) != true)
 				return Target.Invalid;
 
@@ -123,12 +123,14 @@ namespace OpenRA.Mods.Pw.Traits
 
 		internal static PwRectangleArmament StationaryReach(Actor self, in Target target)
 		{
-			if (target.Type != TargetType.Actor || !target.Actor.Info.HasTraitInfo<MobileInfo>() ||
-				!self.Info.HasTraitInfo<MobileInfo>())
+			if (target.Type != TargetType.Actor || !self.Info.HasTraitInfo<MobileInfo>())
 				return null;
 
 			var reach = self.TraitOrDefault<PwRectangleArmament>();
 			// A stationary swing needs contact for both foot and rectangle-only weapons.
+			if (!target.Actor.Info.HasTraitInfo<MobileInfo>())
+				return reach?.UsesHoldContact(self, target) == true ? reach : null;
+
 			return reach != null && reach.HasBounds(target) ? reach : null;
 		}
 

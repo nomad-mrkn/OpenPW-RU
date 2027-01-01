@@ -160,7 +160,8 @@ do
             local function HoldContact(kind, victim, x, dx, dy, hits)
                 local source = Actor.Create(kind, true, { Owner = melee, Location = At(x, 64) })
                 local target = Actor.Create(victim, true, { Owner = foe, Location = At(x + dx, 64 + dy) })
-                source.Stance, target.Stance = "HoldFire", "HoldFire"
+                source.Stance = "HoldFire"
+                if victim ~= "primitive-house" then target.Stance = "HoldFire" end
                 local hit = false
                 Trigger.OnDamaged(target, function(_, attacker)
                     if attacker == source then hit = true end
@@ -177,6 +178,9 @@ do
             HoldContact("demon-kelpa", "primitive-powerman", 24, 2, 0, true)
             HoldContact("demon-kelpa", "primitive-powerman", 32, -2, 0, false)
             HoldContact("demon-kelpa", "primitive-powerman", 48, 2, 1, true)
+            -- House top-left relative to Kelpa is (48,48) or (-16,-80) pixels.
+            HoldContact("demon-kelpa", "primitive-house", 40, 2, 2, true)
+            HoldContact("demon-kelpa", "primitive-house", 70, 0, -2, false)
             -- Both pairs lie beyond the six-cell scan. Tyranos reaches 150 px north.
             HoldContact("tyrano-tyranos", "tyrano-tyranos", 76, 4, -5, false)
             local tyranos = Actor.Create("tyrano-tyranos", true, { Owner = melee, Location = At(60, 64) })
@@ -322,7 +326,8 @@ do
             Contact(14, builder, "primitive-giant", 66, 68, 1, 1, -9, -9, 5)
             Contact(24, builder, house, 34, 72, -1, 0, 0, 0, 10)
             Contact(27, builder, house, 40, 72, 0, 1, 0, -5, 10)
-            Contact(30, builder, house, 46, 72, 2, 1, -6, -6, 10)
+            -- Keep this House out of the Hold ranking pair at (45,74).
+            Contact(30, builder, house, 80, 82, 2, 1, -6, -6, 10)
             Contact(31, builder, house, 52, 72, -1, 1, 6, -6, 10)
             Contact(32, builder, house, 52, 64, 1, 1, 0, -5, 10)
             Contact(36, builder, "demon-insect", 72, 68, 1, 0, -10, 0, 10)

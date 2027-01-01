@@ -75,6 +75,7 @@ namespace OpenRA.Mods.Pw.Traits
 			: Attack(self, target, allowMovement, forceAttack, targetLineColor)
 		{
 			readonly bool forced = forceAttack;
+			readonly bool stationary = !allowMovement;
 			bool recovering;
 			bool waiting;
 			bool chasing;
@@ -130,7 +131,8 @@ namespace OpenRA.Mods.Pw.Traits
 				var contact = chasing && armament is PwRectangleArmament foot && foot.HasApproachBounds(target)
 					&& foot.IsInOrderedRange(self.CenterPosition, target, range);
 				chasing = false;
-				if (!contact && !armament.UsesOrderedRange(target))
+				if (!contact && !armament.UsesOrderedRange(target) &&
+					(!stationary || armament is not PwRectangleArmament held || !held.UsesHoldContact(self, target)))
 					return base.TickAttack(self, attack);
 
 				var origin = self.CenterPosition;
