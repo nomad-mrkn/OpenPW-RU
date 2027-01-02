@@ -31,7 +31,7 @@ namespace OpenRA.Mods.Pw.AssetInstaller
 	public static class Units
 	{
 		const int SheetWidth = 2048;
-		const int ElfWizardGatherTicks = 48;
+		const int ElfWizardGatherTicks = 42;
 
 		// Draw order lift for flying units: more than the tallest building's reach (in world units).
 		const int AirZOffset = 8192;

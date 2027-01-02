@@ -72,6 +72,8 @@ elf-wizard:
 	BerryGatherer:
 		WorkSoundStep: 5
 		FliesBerries: true
+		# 42 original ticks (Pw.exe 0x45f6a5).
+		GatherTicks: 84
 		FlightCondition: berry-flight
 	# The Wizard casts at the bush, then keeps casting toward the berry as it flies home.
 	WithIdleOverlay@MAGIC:

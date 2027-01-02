@@ -42,5 +42,29 @@ WorldLoaded = function()
     Stock(NorthBush, 20000, "the bush of 5,000 set to 20,001")
     Stock(AuthoredBush, 20000, "a bush without a stock of its own set to 20,001")
 
-    FinishWhenDone("BERRY STOCK", 10)
+    -- RU 0x45f69f counts the first casting step as one. Only five berries remain.
+    local owner = Worker.Owner
+    local cash = owner.Cash
+    local wizard = Actor.Create("elf-wizard", true, { Owner = owner, Location = CPos.New(15, 4) })
+    PwTest.SetBerries(EastBush, 5)
+    Later(1, function() PwTest.Gather(wizard, EastBush) end)
+    WaitFor("the Wizard starts casting", 100, function()
+        return PwTest.LightningActive(wizard)
+    end, function(ok)
+        if not ok then return end
+        local start = DateTime.GameTime
+        WaitFor("the Wizard depletes the bush", 60, function()
+            return PwTest.Berries(EastBush) == 0
+        end, function(taken)
+            if not taken then return end
+            local elapsed = DateTime.GameTime - start
+            Check(elapsed == PwTime.Ticks(42) - 1, "42 casting steps including the first (" .. elapsed .. " elapsed world ticks)")
+            Check(PwTest.BerryFlying(wizard) and owner.Cash == cash, "no credit at launch")
+            WaitFor("the five remaining berries arrive", 400, function()
+                return not PwTest.BerryFlying(wizard) and owner.Cash == cash + 5
+            end)
+        end)
+    end)
+
+    FinishWhenDone("BERRY STOCK", 600)
 end
