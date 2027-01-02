@@ -7,9 +7,11 @@ rtk python tools/tests/SaveReplay/run.py
 rtk python tools/tests/SaveReplay/exact_tick.py
 ```
 
+Run `python tools/tests/SaveReplay/reload.py` for the combat-test Hold regression. It saves before and after the hotkey and compares all framed inputs and the first 75 simulation ticks. This focused probe ends before the full map verdict.
+
 The first command runs the reconstruction suite. The second checks the stronger requirement that the first post-load tick equal the save-request tick. It returns nonzero on the current three-tick offset. Run both checks in CI and retain both exit codes.
 
-The runner copies combat-test terrain and generates a mission in the private content tree. The Lua script starts four fights. The probe issues a player Attack order at tick 2. A fresh process loads each save through the local server. The load menu pauses the game, so the probe issues UnPause through World.SetPauseState. The comparison checks every simulation tick and the complete framed game input including those extra controls. Immediate lobby messages are session-specific and are retained separately within the orders trace.
+The runner copies combat-test terrain and generates a mission in the private content tree. The Lua script starts four fights. The probe issues a player Attack order at tick 2. A fresh process loads each save through the local server. The probe clicks RESUME in the load menu to restore gameplay input and unpause. The comparison checks every simulation tick and the complete framed game input including those extra controls. Immediate lobby messages are session-specific and are retained separately within the orders trace.
 
 The F# host uses the SDK compiler to load OpenRA.Game from source in memory. The runner instruments copies of Game, ObjectCreator and OrderManager under .runtime. The default assembly context keeps the platform and mod assemblies on the same engine types. Source substitutions must each match once. No production file is edited.
 

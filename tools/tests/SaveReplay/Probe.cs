@@ -19,6 +19,7 @@ static class Probe
     static string folder = Environment.GetEnvironmentVariable("PW_OUT");
     static int pauseLoops;
     static bool restarted, resumed;
+    static readonly bool CombatMap = Environment.GetEnvironmentVariable("PW_MAP") == "combat-test";
     public static bool Load => Mode.StartsWith("load");
     public static string Save => $"combat-{At}.orasav";
 
@@ -101,13 +102,15 @@ static class Probe
         {
             if (Load && !resumed)
             {
-                w.SetPauseState(false);
+                // Unpausing alone leaves the options menu intercepting gameplay hotkeys.
+                var resume = Ui.Root.Get("INGAME_MENU").Get("RESUME");
+                ((Action)resume.GetType().GetField("OnClick").GetValue(resume))();
                 resumed = true;
             }
             return;
         }
 
-        if (tick == 2 && !Load && !w.IsReplay)
+        if (!CombatMap && tick == 2 && !Load && !w.IsReplay)
         {
             var pair = w.Actors.Where(a => a.Info.Name == "primitive-powerman").Take(2).ToArray();
             w.IssueOrder(new Order("Attack", pair[0], Target.FromActor(pair[1]), false));
@@ -143,7 +146,7 @@ static class Probe
         }
         if (Mode == "restart" && tick == 1 && !restarted)
             Speed(w, 1, "MAXIMUM");
-        if (tick != 300)
+        if (tick != (CombatMap ? 75 : 300))
             return;
         if (w.OrderManager.Connection is ReplayConnection replay)
         {

@@ -72,7 +72,7 @@ Rules:
     (work / "sources").write_text("\n".join(map(str, files)))
 
 
-def run(mode, tick=0, replay=None):
+def run(mode, tick=0, replay=None, map_name="save-replay-test"):
     folder = out / mode
     folder.mkdir(parents=True, exist_ok=True)
     for directory in (folder, folder / "back"):
@@ -86,12 +86,12 @@ def run(mode, tick=0, replay=None):
            "Game.Mod=pw", f"Engine.EngineDir={engine}", f"Engine.ModSearchPaths={root}/mods,{engine}/mods",
            f"Engine.SupportDir={work}", f"Engine.LogDir={folder}/logs", f"Engine.ReplayDir={folder}",
            "Game.Platform=Null", "Launch.Seed=45", "Launch.MaxTicks=400",
-           f"Launch.Replay={replay}" if replay else "Launch.Map=save-replay-test"]
+           f"Launch.Replay={replay}" if replay else f"Launch.Map={map_name}"]
     if replay:
         cmd.extend(["Launch.VerifySoloReplay=true", "Launch.ReplaySHA256=" + hashlib.sha256(replay.read_bytes()).hexdigest()])
     if not replay:
         cmd.append("Launch.Uncapped=true")
-    env = dict(os.environ, PW_MODE=mode, PW_TICK=str(tick), PW_OUT=str(folder),
+    env = dict(os.environ, PW_MAP=map_name, PW_MODE=mode, PW_TICK=str(tick), PW_OUT=str(folder),
                PATH=str(engine / "bin") + os.pathsep + os.environ["PATH"])
     with (folder / "run.log").open("w") as log:
         p = subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=150)
@@ -105,9 +105,9 @@ def require(ok, message):
         raise AssertionError(message)
 
 
-def timeline(mode):
+def timeline(mode, ticks=300):
     rows = [json.loads(line) for line in (out / mode / "world.jsonl").read_text().splitlines()]
-    require([row["tick"] for row in rows] == list(range(1, 301)), f"{mode}: incomplete timeline")
+    require([row["tick"] for row in rows] == list(range(1, ticks + 1)), f"{mode}: incomplete timeline")
     return rows
 
 
@@ -115,7 +115,7 @@ def packets(mode):
     return (out / mode / "orders").read_bytes().splitlines()
 
 
-def frames(mode):
+def framed_inputs(mode):
     result = []
     for line in packets(mode):
         client, frame, payload = line.split()
@@ -124,6 +124,11 @@ def frames(mode):
             require(int(client) == 0 and int(frame) == len(result) + 1 == int.from_bytes(data[:4], "little"),
                     f"{mode}: invalid frame {frame}")
             result.append(data[4:])
+    return result
+
+
+def frames(mode):
+    result = framed_inputs(mode)
     require(len(result) >= 3 and b"Attack" in result[2], f"{mode}: no player attack")
     return result
 
