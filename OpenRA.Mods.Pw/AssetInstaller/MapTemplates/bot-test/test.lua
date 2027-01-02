@@ -1,7 +1,7 @@
 -- AIs, all against all on a converted original map at 5x speed, each from its main building and four workers; each is
 -- named after its race. The installer writes one map per battle (AssetInstaller/TestMaps.cs) and sets Bots, Checks,
 -- Level (the AIs', as the map's players have it: Easy for bot-test, Medium for the battles) and BattleName below. With Checks (bot-test), every bot must grow its workforce, build a base and an
--- army, and guard it early with towers (by the main building and by the berries); they must fight early, and some bot
+-- army without building guard towers. The bots must fight early, and some bot
 -- must destroy a building of another. A bot that has lost its main building has lost, whatever else it still has. The
 -- battle goes on until one bot is left or MaxTicks (a hard cap: 40000 for bot-test, 150000 for the battles, about 3
 -- hours at normal speed). Times are original ticks (testlib, Now()). Every 5000 ticks each bot's state is printed; at
@@ -58,8 +58,6 @@ Races = {
     },
 }
 
--- Each bot's main building as placed (by RandomStarts), for the tower checks.
-Main = { }
 Start = { }
 
 -- Shuffles the bots' starts: each one's main building and four workers (what the map placed, at the spawn points) go,
@@ -86,7 +84,7 @@ RandomStarts = function(andThen)
             local race = Races[p.Faction]
             local at = spots[i]
             Start[name] = at
-            Main[name] = Actor.Create(race.Main, true, { Owner = p, Location = at })
+            Actor.Create(race.Main, true, { Owner = p, Location = at })
             for w = 0, 3 do
                 Actor.Create(race.Workers[1], true, { Owner = p, Location = CPos.New(at.X + w, at.Y + 5) })
             end
@@ -102,13 +100,12 @@ WorldLoaded = function()
 end
 
 Begin = function()
-    players, isBot, peak, guard, nextReport = { }, { }, { }, { }, { }
+    players, isBot, peak, nextReport = { }, { }, { }, { }
     for _, name in ipairs(Bots) do
         local p = Player.GetPlayer(name)
         players[#players + 1] = p
         isBot[name] = true
         peak[name] = { workers = 0, base = 0, army = 0, towers = 0, armyValue = 0 }
-        guard[name] = { }
         nextReport[name] = 0
     end
     kills = 0
@@ -122,13 +119,14 @@ Begin = function()
         return
     end
 
+    WatchTowers()
     for _, p in ipairs(Bots) do
         WaitFor(p .. " trains workers (6+)", 6000, function() return peak[p].workers >= 6 end)
         WaitFor(p .. " builds a base (3+ buildings besides the main one)", 15000, function() return peak[p].base >= 3 end)
         WaitFor(p .. " trains an army (4+ units)", 20000, function() return peak[p].army >= 4 end)
-        -- Early, while every bot still stands (in a four-way battle the weakest may be wiped out later).
-        WaitFor(p .. " guards its base with towers: 2+, one by the main building, one by berry bushes", 15000, function()
-            return peak[p].towers >= 2 and guard[p].hq and guard[p].berries
+        -- Easy and Medium use SET_DEFENSE_TOWER 0 (opw47k, Ai_00.txt line 48).
+        WaitFor(p .. " builds no guard towers (peak == 0)", MaxTicks, function()
+            return battleOver and peak[p].towers == 0
         end)
     end
     WaitFor("the bots fight (a kill within 15000 ticks)", 15000, function() return kills > 0 end)
@@ -199,6 +197,16 @@ Census = function(actors)
     return table.concat(parts, ", ")
 end
 
+-- Sample every world tick so a tower destroyed between Watch calls still counts.
+WatchTowers = function()
+    for _, p in ipairs(players) do
+        local stats = peak[p.InternalName]
+        local towers = #p.GetActorsByTypes(Races[p.Faction].Towers)
+        if towers > stats.towers then stats.towers = towers end
+    end
+    if not finished and not battleOver then Trigger.AfterDelay(1, WatchTowers) end
+end
+
 watched = { }
 Watch = function()
     for _, p in ipairs(players) do
@@ -217,15 +225,6 @@ Watch = function()
         if leaders > 0 and not score[name].leaderAt then
             score[name].leaderAt = Now()
             print("bot: tick " .. Now() .. " " .. name .. " has its leader (" .. race.Leader .. ")")
-        end
-        local towers = p.GetActorsByTypes(race.Towers)
-        if #towers > peak[name].towers then peak[name].towers = #towers end
-        local hq = Main[name]
-        for _, t in ipairs(towers) do
-            if hq and not hq.IsDead and (t.Location - hq.Location).Length <= 8 then guard[name].hq = true end
-            for _, a in ipairs(Map.ActorsInCircle(t.CenterPosition, WDist.FromCells(6))) do
-                if string.find(a.Type, "berry%-bush") then guard[name].berries = true end
-            end
         end
         for _, a in ipairs(p.GetActors()) do
             local key = tostring(a)
