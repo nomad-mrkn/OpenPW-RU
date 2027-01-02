@@ -49,6 +49,44 @@ namespace OpenRA.Mods.Pw.Tests
 				&& offsets.SetEquals(Enumerable.Range(-80, 160).Select(x => x * 32));
 		}
 
+		[Desc("Compare Meteor attempts with the RU draw order at the center and opposite map corners.")]
+		public bool MeteorStream(int delay, int scatter)
+		{
+			var seed = Context.World.LobbyInfo.GlobalSettings.RandomSeed;
+			var expected = new MersenneTwister(seed);
+			var actual = new MersenneTwister(seed);
+			var bounds = Context.World.Map.Bounds;
+			var cells = new[]
+			{
+				new CPos(bounds.Left, bounds.Top),
+				new CPos(bounds.Right - 1, bounds.Bottom - 1),
+				new CPos(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2)
+			};
+
+			foreach (var cell in cells)
+			{
+				var target = Context.World.Map.CenterOfCell(cell);
+				for (var i = 0; i < 60; i++)
+				{
+					var ticks = expected.Next(48);
+					var x = target.X / 32 + expected.Next(160) - 80;
+					WPos? point = null;
+					if (x >= bounds.Left * 32 && x < bounds.Right * 32)
+					{
+						var y = target.Y / 32 + expected.Next(160) - 80;
+						if (y >= bounds.Top * 32 && y < bounds.Bottom * 32)
+							point = new WPos(x * 32, y * 32, target.Z);
+					}
+
+					var impact = PwSpell.RollStep(actual, bounds, target, delay, scatter, out var jitter);
+					if (impact != point || jitter != ticks * 2 || actual.TotalCount != expected.TotalCount)
+						return false;
+				}
+			}
+
+			return true;
+		}
+
 		[Desc("Record sound playback for a test map until EndSoundCapture is called.")]
 		public void BeginSoundCapture() => soundCapture = new PwTestSoundCapture(Context.World.Map);
 

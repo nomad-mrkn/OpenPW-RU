@@ -202,6 +202,24 @@ namespace OpenRA.Mods.Pw.Traits
 			return random.Next(-pixels, pixels) * UnitsPerPixel;
 		}
 
+		// RU 0x478eea..0x478f67: a rejected axis consumes the attempt and skips any remaining draws.
+		internal static WPos? RollStep(MersenneTwister random, Rectangle bounds, WPos target, int randomDelay, int scatter, out int delay)
+		{
+			delay = randomDelay > 0 ? RollDelay(random, randomDelay) : 0;
+			if (scatter == 0)
+				return target;
+
+			var x = target.X + RollOffset(random, scatter);
+			if (x < bounds.Left * 1024 || x >= bounds.Right * 1024)
+				return null;
+
+			var y = target.Y + RollOffset(random, scatter);
+			if (y < bounds.Top * 1024 || y >= bounds.Bottom * 1024)
+				return null;
+
+			return new WPos(x, y, target.Z);
+		}
+
 		public const string OrderID = "PwSpell";
 		public const string AutoCastOrderID = "PwSpellAutoCast";
 
@@ -416,25 +434,29 @@ namespace OpenRA.Mods.Pw.Traits
 				var damage = Power(self, Info.Damage);
 				var heal = Power(self, Info.Heal);
 				var exhausted = false;
-				void ApplyStep()
+				void ApplyStep(WPos impact)
 				{
 					// A depleted Cure ends. Later regeneration funds the next cast,
 					// never a previously queued step of this cast.
 					if (!exhausted)
-						exhausted = !Step(self, victim, pos, damage, heal);
+						exhausted = !Step(self, victim, impact, damage, heal);
 				}
 
 				for (var step = 0; step < Info.Steps; step++)
 				{
 					// A blow without delay lands at once.
-					var delay = Info.Delay + step * Info.StepInterval + (Info.RandomDelay > 0 ? RollDelay(world.SharedRandom, Info.RandomDelay) : 0);
+					var impact = RollStep(world.SharedRandom, world.Map.Bounds, pos, Info.RandomDelay, Info.Scatter.Length, out var jitter);
+					if (!impact.HasValue)
+						continue;
+
+					var delay = Info.Delay + step * Info.StepInterval + jitter;
 					if (Info.AutoHeal)
 						delay += PwTime.TicksPerOriginal;
 
 					if (delay == 0)
-						ApplyStep();
+						ApplyStep(impact.Value);
 					else
-						world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(delay, ApplyStep)));
+						world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(delay, () => ApplyStep(impact.Value))));
 				}
 			}
 
@@ -514,14 +536,8 @@ namespace OpenRA.Mods.Pw.Traits
 					return false;
 			}
 
-			if (Info.Scatter > WDist.Zero)
-			{
-				var r = self.World.SharedRandom;
-				var s = Info.Scatter.Length;
-				pos += new WVec(RollOffset(r, s), RollOffset(r, s), 0);
-				if (Info.Image != null)
-					ShowEffect(self.World, null, pos);
-			}
+			if (Info.Scatter > WDist.Zero && Info.Image != null)
+				ShowEffect(self.World, null, pos);
 
 			foreach (var a in Reached(self, victim, pos))
 			{
