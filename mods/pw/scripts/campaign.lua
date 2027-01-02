@@ -136,14 +136,14 @@ local function UnitsAt(location)
 	end)
 end
 
-local function Command(actors, location)
+local function Command(actors, location, attack)
 	local x, y = Centre(location)
 	if not x then
 		return
 	end
 
 	for _, actor in ipairs(actors) do
-		if actor.HasProperty("AttackMove") then
+		if attack and actor.HasProperty("AttackMove") then
 			actor.Stop()
 			actor.AttackMove(ToCell(x, y), 2)
 		elseif actor.HasProperty("Move") then
@@ -354,7 +354,7 @@ local Actions = {
 			Warp(UnitsAt(a[4]), tx - fx, ty - fy)
 		end
 	end,
-	[10] = function(a) Command(Team(a[2], "scene"), a[3]) end,
+	[10] = function(a) Command(Team(a[2], "scene"), a[3], a[1] == 1) end,
 	[13] = function(a, trigger)
 		Media.DisplayMessage(Message(trigger.Text), UserInterface.GetFluentMessage("pw-mission-objective-speaker"))
 	end,
