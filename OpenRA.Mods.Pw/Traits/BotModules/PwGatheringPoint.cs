@@ -38,7 +38,7 @@ namespace OpenRA.Mods.Pw.Traits
 
 		// 0x41cc10 returns the enemy's main building, else any building (mask 0x6773c4 == 1), as the
 		// route target; only a unit target (0x41cd30) takes the straight line at 0x41ce78.
-		internal static CPos Assembly(Actor main, Actor target, Actor walker, int reachRadius, int percent)
+		internal static CPos Assembly(Actor main, Actor target, Actor walker, int reachRadius, int percent, Action<CPos> recordDefense = null)
 		{
 			var destination = target.World.Map.CellContaining(target.CenterPosition);
 			if (main == null || !PwBotUtils.IsBuilding(target.Info) || walker?.TraitOrDefault<Mobile>() is not Mobile mobile
@@ -46,16 +46,21 @@ namespace OpenRA.Mods.Pw.Traits
 				|| Reachable(walker, mobile, main.World.Map.CellContaining(main.CenterPosition), reachRadius) is not CPos start)
 				return destination;
 
-			return OnRoute(walker, mobile, start, goal, percent) ?? destination;
+			return OnRoute(walker, mobile, start, goal, percent, recordDefense) ?? destination;
 		}
 
-		internal static CPos? OnRoute(Actor walker, Mobile mobile, CPos start, CPos goal, int percent)
+		static CPos? OnRoute(Actor walker, Mobile mobile, CPos start, CPos goal, int percent, Action<CPos> recordDefense)
 		{
 			var world = walker.World;
 			var path = world.WorldActor.Trait<PathFinder>().FindPathToTargetCell(walker, [start], goal, BlockedByActor.Immovable);
 			// Only terrain walkability (MAP1 bit 29) counts toward clearance. Buildings still block the route.
-			return Find(path, percent, cell => world.Map.Contains(cell)
-				&& mobile.CanEnterCell(cell, null, BlockedByActor.None));
+			bool Clear(CPos cell) => world.Map.Contains(cell) && mobile.CanEnterCell(cell, null, BlockedByActor.None);
+
+			// 0x41dfcd retains the old point on failure. Alarm orders use a separate position.
+			if (recordDefense != null && Find(path, 15, Clear) is CPos defense)
+				recordDefense(defense);
+
+			return Find(path, percent, Clear);
 		}
 
 		// 0x41d09b: take the first highest positive score in a ten-step window. The original

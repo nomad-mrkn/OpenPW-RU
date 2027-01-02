@@ -61,6 +61,17 @@ Players:
 		Faction: primitive
 		LockFaction: True
 		Enemies: BotTyranoMedium
+	PlayerReference@WaveBot:
+		Name: WaveBot
+		Bot: easy
+		Faction: primitive
+		LockFaction: True
+		Enemies: WaveTarget
+	PlayerReference@WaveTarget:
+		Name: WaveTarget
+		Faction: primitive
+		LockFaction: True
+		Enemies: WaveBot
 	PlayerReference@LateHunter:
 		Name: LateHunter
 		Bot: easy
@@ -74,6 +85,12 @@ Players:
 		Enemies: LateHunter
 
 Actors:
+	WaveHome: primitive-sanctuary
+		Owner: WaveBot
+		Location: 5,132
+	WaveGoal: primitive-sanctuary
+		Owner: WaveTarget
+		Location: 78,132
 	LateSanctuary: primitive-sanctuary
 		Owner: LateHunter
 		Location: 12,112
