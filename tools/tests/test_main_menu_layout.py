@@ -5,6 +5,23 @@ import subprocess
 import tempfile
 
 
+def test_main_menu_version():
+    root = Path(__file__).resolve().parents[2]
+    mod = root / "mods/pw"
+    layout = (mod / "chrome/layouts/mainmenu.yaml").read_text()
+    label = re.search(r"Label@VERSION_LABEL:\n((?:\t{3}.+\n)+)", layout)[1]
+    logic = (root / "OpenRA.Mods.Pw/Widgets/Logic/PwMainMenuLogic.cs").read_text()
+    assert "version.IsVisible" not in logic
+    assert "VersionLabelLogic" not in label
+    assert "Align: Right" in label
+    key = re.search(r"Text: (\S+)", label)[1]
+    base = (mod / "fluent/chrome.ftl").read_text(encoding="utf-8")
+    for locale in ("ru", "en"):
+        overlay = (mod / f"fluent/{locale}/ui.ftl").read_text(encoding="utf-8")
+        values = re.findall(rf"^{re.escape(key)} = (.+)$", base + "\n" + overlay, re.M)
+        assert values and values[-1] == "V2.0 2001-9-12", (locale, values)
+
+
 def test_main_menu_layout():
     root = Path(__file__).resolve().parents[2]
     chrome = root / "mods/pw/chrome"
@@ -49,4 +66,5 @@ if (footer.Y + {y} < 570 || footer.Y + {y} + {h} > 600 ||
 
 
 if __name__ == "__main__":
+    test_main_menu_version()
     test_main_menu_layout()

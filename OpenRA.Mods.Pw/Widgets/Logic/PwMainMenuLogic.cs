@@ -78,10 +78,6 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			};
 			missionButtons = Enumerable.Range(1, MissionsPerRace).Select(n => tribeMissions.Get<ButtonWidget>($"MISSION_{n:00}")).ToArray();
 
-			// Development builds have no version, only the SDK's placeholder.
-			var modVersion = Game.ModData.Manifest.Metadata.Version;
-			version.IsVisible = () => !modVersion.Contains("DEV_VERSION", StringComparison.Ordinal);
-
 			pictures = new[]
 			{
 				(mainMenu.Get<ButtonWidget>("SINGLEPLAYER_BUTTON"), "single"),
@@ -316,7 +312,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			LayoutTribeSelect(window, scale, left, top);
 
 			var versionArea = Area("version");
-			version.Bounds = new WidgetBounds(versionArea.X - 200, versionArea.Y, versionArea.Width + 200, versionArea.Height);
+			version.Bounds = new WidgetBounds(versionArea.X, versionArea.Y, versionArea.Width, versionArea.Height);
 		}
 
 		// The tribe selection on the window as the main menu (the original's 800x600 screen scaled); the missions of the

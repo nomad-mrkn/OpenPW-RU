@@ -25,7 +25,7 @@ Container@MAINMENU:
 		StretchedImage@MENU_SCENE:
 		ColorBlock@MENU_SHADE:
 		Label@VERSION_LABEL:
-			Logic: VersionLabelLogic
+			Text: label-main-menu-version
 			Align: Right
 			Font: Small
 			Contrast: true
