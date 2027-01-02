@@ -26,11 +26,21 @@ using var local = NewWorld(new EchoConnection());
 local.LobbyInfo.Clients.Add(new Session.Client { Index = 2, Slot = "B", Bot = "bot" });
 var previous = new PwLocalSpeedLogic(local.World, local);
 int[] intervals = [71, 63, 56, 50, 45, 42, 38, 36, 33, 31, 29, 28, 26, 25, 24, 23];
+// docs/game/rules.md, Pw.exe 0x563ac4 in slider order.
+int[] stock = [142, 125, 111, 100, 90, 83, 76, 71, 66, 62, 58, 55, 52, 50, 47, 45];
 Check(PwLocalSpeedLogic.StepCount == intervals.Length, "Incorrect speed step count");
 for (var step = 0; step < intervals.Length; step++)
 {
 	previous.Select(step);
 	Check(previous.SelectedStep == step && local.SuggestedTimestep == intervals[step], $"Incorrect interval at step {step}");
+	var first = local.SuggestedTimestep;
+	Set(local.World, "<WorldTick>k__BackingField", 2 * step + 1);
+	previous.Tick();
+	previous.Tick();
+	Check(first + local.SuggestedTimestep == stock[step], $"Incorrect tick pair at step {step}");
+	Set(local.World, "<WorldTick>k__BackingField", 2 * step + 2);
+	previous.Tick();
+	Check(local.SuggestedTimestep == first, $"Incorrect next pair at step {step}");
 	CheckTiming(local);
 }
 
