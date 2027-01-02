@@ -429,10 +429,10 @@ the unit's update counts it down and clears the flag at 0 (C, `0x461b37`), every
 Elf spells in the mod (`PwSpell`): Thunder bolt 80 damage to a unit; Shield a 480-point damage shield on a friendly
 unit (the shield pool of `0x478db8`, drained by damage in `FUN_00457d4b`), Mass temper 160 for 300 ticks to the
 friendly units within 56 px; Teleport the Ranger to any explored place; Jump portal open 54 ticks (0x1e8, counted every
-tick, `0x478b6e`), throwing enemies that walk in every 4 ticks (`0x478a40`) 12 cells away (the landing is the mod's); Drop stone 200 within 64 px; Cure (below); Fake a copy of a unit, the caster's own, harmless, gone after 960 ticks (Fake's 0x1ec 30 ×
+tick, `0x478b6e`), throwing enemies that walk in every 4 ticks (`0x478a40`) 12 cells away (the landing is the mod's); Drop stone 200 within 64 px; Cure (below); Fake a copy of a unit, the caster's own, harmless, gone on the 30th global 32-tick boundary (Fake's 0x1ec 30 ×
 32: the original's timer for summoned units); Meteor 60 meteors of 30 within 64 px, falling within 80 px of the
-place 7 to 54 ticks after the cast, the ManaSpread lost; Resurrect (below). The ManaSpread's passive (.chr 0x1f8 bit 0x4, and its name) gives nearby casters mana (the amounts
-are the mod's). Magic.trt holds 16 icons (records 0-15): Cure, record 18, takes Vanishing's.
+place 7 to 54 ticks after the cast, the ManaSpread lost; Resurrect (below). The ManaSpread's passive (.chr 0x1f8 bit 0x4, and its name) transfers one mana per recipient (Mana fill, 0x478619 and 0x47861f).
+The range and interval are the mod's. Magic.trt holds 16 icons (records 0-15): Cure, record 18, takes Vanishing's.
 
 **Rise death** (record 15, the Devil; target type 1, a place; hotkey R; 100 kill points) opens its place-targeting
 mode when R is pressed (world mode 53, the pink 56-63 loop at 100 ms) and casts on the clicked place; the mod raises

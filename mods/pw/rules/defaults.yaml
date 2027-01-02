@@ -126,15 +126,12 @@
 		Image: spell-shield
 		Sequence: effect
 		RequiresCondition: shielded
-	# Fake (the Unicorn's spell) makes a copy of it, which can't hurt and vanishes after 960 ticks (Fake's 30 x 32,
+	# Fake (the Unicorn's spell) makes a copy of it, which can't hurt and vanishes on the 30th global 32-tick boundary (Fake's 30 x 32,
 	# the original's timer for summoned units: Pw.exe 0x4792c2, FUN_0046089a).
 	ExternalCondition@ILLUSION:
 		Condition: illusion
 	FirepowerMultiplier@ILLUSION:
 		Modifier: 0
-		RequiresCondition: illusion
-	KillsSelf@ILLUSION:
-		Delay: 1919
 		RequiresCondition: illusion
 	MapEditorData:
 		Categories: Units

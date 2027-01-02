@@ -617,6 +617,14 @@ namespace OpenRA.Mods.Pw.Traits
 			copy.TraitsImplementing<ExternalCondition>()
 				.FirstOrDefault(c => c.Info.Condition == Info.IllusionCondition && c.CanGrantCondition(self))
 				?.GrantCondition(copy, self);
+
+			// Fake.maz +0x1ec counts 30 global 32-tick boundaries (Pw.exe 0x460986-0x4609a3).
+			var period = PwTime.Ticks(32);
+			w.Add(new OpenRA.Effects.DelayedAction(30 * period - w.WorldTick % period, () =>
+			{
+				if (copy.IsInWorld && !copy.IsDead)
+					copy.Kill(copy);
+			}));
 		}
 
 		// The same dead unit record returns to the active list (0x4793c5): same type, position and facing, the

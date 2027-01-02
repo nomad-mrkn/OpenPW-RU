@@ -692,6 +692,41 @@ local function KillPointsTest()
     end)
 end
 
+local function ManaRegenTest()
+    local caster = Actor.Create("elf-redelf", true, { Owner = me, Location = At(18, 18) })
+    Hold(caster)
+    PwTest.SetMana(caster, 0)
+    local spread = Actor.Create("elf-manaspread", true, { Owner = me, Location = At(29, 18) })
+    local recipient = Actor.Create("elf-redelf", true, { Owner = me, Location = At(28, 18) })
+    Hold(recipient)
+    PwTest.SetMana(spread, 1)
+    PwTest.SetMana(recipient, 0)
+    Later(9, function()
+        Check(PwTest.Mana(spread) == 0 and PwTest.Mana(recipient) == 1, "Mana fill transfers one point")
+    end)
+    Later(13, function()
+        -- Drain the global regeneration pulse before the second aura pulse.
+        PwTest.SetMana(spread, 0)
+        Later(4, function()
+            Check(PwTest.Mana(spread) == 0 and PwTest.Mana(recipient) == 2, "empty ManaSpread gives nothing")
+        end)
+    end)
+    local period = PwTime.Ticks(16)
+    local first = DateTime.GameTime + period - DateTime.GameTime % period
+    local function Observe(amount)
+        WaitFor("passive mana reaches " .. amount, 20, function()
+            return PwTest.Mana(caster) >= amount
+        end, function(ok)
+            if not ok then return end
+            local expected = first + (amount - 1) * period + 1
+            Check(PwTest.Mana(caster) == amount and DateTime.GameTime == expected,
+                "mana +1 on global boundary (" .. DateTime.GameTime .. " == " .. expected .. ")")
+            if amount == 1 then Observe(2) end
+        end)
+    end
+    Observe(1)
+end
+
 local function FakeTest()
     PwTest.CompleteUpgrade(me, "elf-upgrade-fake-unicorn-1")
     local unicorn = Actor.Create("elf-unicorn", true, { Owner = me, Location = At(40, 16) })
@@ -719,7 +754,10 @@ local function FakeTest()
             WaitFor("the illusion vanishes", 1300, function() return copy.IsDead end, function(dead)
                 if dead then
                     local elapsed = DateTime.GameTime - seen
-                    Check(elapsed == 1920, "Fake's illusion lasts 960 original ticks = 1920 world ticks (" .. elapsed .. ")")
+                    -- Lua sees frame-end creation and expiry on the following tick.
+                    local period = PwTime.Ticks(32)
+                    local expected = 30 * period - (seen - 1) % period
+                    Check(elapsed == expected, "Fake expires on boundary 30 (" .. elapsed .. " == " .. expected .. ")")
                 end
             end)
         end)
@@ -1019,6 +1057,7 @@ WorldLoaded = function()
     Later(5, RiseDeathTest)
     Later(5, KillPointsTest)
     Later(5, FakeTest)
+    Later(5, ManaRegenTest)
     Later(5, ResurrectTest)
     Later(5, ResurrectCollisionTest)
     Later(5, MeteorTest)
