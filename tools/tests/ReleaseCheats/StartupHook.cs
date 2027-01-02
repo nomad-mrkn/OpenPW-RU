@@ -117,9 +117,9 @@ public static partial class StartupHook
 		var cost = (int)info.GetType().GetField("Cost").GetValue(info);
 		Check(slot.IsVisible() && !slot.IsDisabled() && !dim.IsVisible() && icon.GetSprite() != null
 			&& progress.GetText() == $"{max}/{max}", "unlocked slot shows its icon, full mana and readiness");
-		Check(slot.GetTooltipText() == FluentProvider.GetMessage("label-ability-fall-out", "cost", cost)
+		Check(slot.GetTooltipText() == FluentProvider.GetMessage("label-ability-fall-out", "cost", cost) + " (F)"
 			&& slot.GetTooltipDesc() == FluentProvider.GetMessage("tooltip-ability-fall-out"),
-			"unlocked slot displays the cost and casting tooltip");
+			"unlocked slot displays the cost, F hotkey and casting tooltip");
 
 		var buttonPoint = slot.RenderBounds.Location + new int2(1, 1);
 		bool Mouse(MouseInputEvent kind) =>
@@ -303,9 +303,17 @@ public static partial class StartupHook
 			DragBetween(corner, opposite);
 			Empty("drag on empty terrain");
 			Click(worker);
-			Selection("before clearing the last actor", worker);
+			Selection("before empty click", worker);
 			ClickAt(corner, Modifiers.None);
-			Empty("empty click clears the last actor");
+			Selection("empty click retains the worker", worker);
+			Primary("empty click retains the worker", worker);
+
+			// Opw41TargetFeedback: an empty click clears a lone building.
+			var sanctuary = mapActors["Unit58"];
+			Click(sanctuary);
+			Selection("before clearing the lone Sanctuary", sanctuary);
+			ClickAt(corner, Modifiers.None);
+			Empty("empty click clears the lone Sanctuary");
 			Click(worker);
 			Selection("before toggling the last actor", worker);
 			Click(worker, Modifiers.Shift);
