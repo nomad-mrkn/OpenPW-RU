@@ -18,6 +18,7 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Traits;
 using OpenRA.Scripting;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Tests
@@ -31,6 +32,22 @@ namespace OpenRA.Mods.Pw.Tests
 
 		public PwTestGlobal(ScriptContext context)
 			: base(context) { }
+
+		[Desc("Check Meteor sampling against the original tick and pixel grids without consuming world RNG.")]
+		public bool MeteorGrid(int delay, int scatter)
+		{
+			var random = new MersenneTwister(Context.World.LobbyInfo.GlobalSettings.RandomSeed);
+			var delays = new HashSet<int>();
+			var offsets = new HashSet<int>();
+			for (var i = 0; i < 4096; i++)
+			{
+				delays.Add(PwSpell.RollDelay(random, delay));
+				offsets.Add(PwSpell.RollOffset(random, scatter));
+			}
+
+			return delays.SetEquals(Enumerable.Range(0, 48).Select(t => t * 2))
+				&& offsets.SetEquals(Enumerable.Range(-80, 160).Select(x => x * 32));
+		}
 
 		[Desc("Record sound playback for a test map until EndSoundCapture is called.")]
 		public void BeginSoundCapture() => soundCapture = new PwTestSoundCapture(Context.World.Map);

@@ -748,6 +748,7 @@ demon-warlock:
 		TargetMask: 7
 		Cost: 1
 		Name: suicide
+		Delay: 2
 		Hotkey: U
 		Target: Self
 		Damage: 150
