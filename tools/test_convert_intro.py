@@ -79,6 +79,37 @@ class CampaignResultsTest(unittest.TestCase):
         self.names = ["wizard", "arxel", "opening"]
         self.counts = (60, 143, 1913)
 
+    def test_ru_disc_support_profile(self):
+        self.prepare_intros()
+        data = bytearray(self.archive.read_bytes())
+        clips = (("wizard", 60, 640, 320), ("arxel-ru", 438, 640, 480),
+                 ("opening", 1913, 640, 320), ("credits", 1050, 800, 600),
+                 ("primitive-01", 600, 640, 320), ("elf-01", 184, 640, 320),
+                 ("tyrano-01", 244, 640, 320), ("demon-01", 264, 640, 320))
+        for i, (_, count, width, height) in enumerate(clips):
+            title = f"{'PETD'[i - 4]}_01.bik".encode() if i >= 4 else b""
+            struct.pack_into("<12sIII", data, 32 + 32 * i, title, len(data) - 544, 44, 44)
+            data.extend(struct.pack("<4s10I", b"BIKi", 36, count, 0, count, width, height,
+                                    25 if i == 1 else 15, 1, 0, int(i != 0)))
+        self.archive.write_bytes(data)
+        profile = self.content / "Support" / "Content" / "pw"
+        profile.mkdir(parents=True)
+        expected = {}
+        for i, (name, count, width, height) in enumerate(clips):
+            expected[name + ".bgra"] = count * width * height * 4
+            if i:
+                expected[name + ".pcm"] = count * 88200 // (25 if i == 1 else 15)
+        original = Path.stat
+
+        def stat(path, **kwargs):
+            if path.name in expected:
+                return SimpleNamespace(st_size=expected[path.name])
+            return original(path, **kwargs)
+
+        with patch.object(Path, "stat", stat), patch.object(subprocess, "run", side_effect=self.decode):
+            convert_intro.convert(self.archive, profile, "ffmpeg", full=True)
+        self.assertEqual({p.name for p in (profile / "movies").iterdir()}, set(expected))
+
     def test_unaligned_intro_pcm_stops_before_opening(self):
         self.prepare_intros()
         with self.sizes(audio_delta=-2), patch.object(subprocess, "run", side_effect=self.decode) as run:

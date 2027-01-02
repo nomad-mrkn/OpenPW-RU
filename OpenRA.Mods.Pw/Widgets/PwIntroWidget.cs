@@ -43,10 +43,10 @@ namespace OpenRA.Mods.Pw.Widgets
 		{
 			readonly Stream frames;
 			public ushort FrameCount { get; }
-			public byte Framerate => 15;
-			public ushort Width => 640;
+			public byte Framerate { get; }
+			public ushort Width { get; }
 			public ushort Height { get; }
-			public byte[] CurrentFrameData { get; } = new byte[1024 * 512 * 4];
+			public byte[] CurrentFrameData { get; }
 			public int CurrentFrameIndex { get; private set; }
 			public bool HasAudio => AudioData != null;
 			public byte[] AudioData { get; }
@@ -58,6 +58,9 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				FrameCount = count;
 				Height = height;
+				Width = height == 600 ? (ushort)800 : (ushort)640;
+				Framerate = path.EndsWith("/arxel-ru", StringComparison.Ordinal) ? (byte)25 : (byte)15;
+				CurrentFrameData = new byte[1024 * (Height > 512 ? 1024 : 512) * 4];
 				var fs = Game.ModData.DefaultFileSystem;
 				if (hasAudio)
 				{
@@ -107,12 +110,16 @@ namespace OpenRA.Mods.Pw.Widgets
 			public void Dispose() => frames.Dispose();
 		}
 
+		static (string Name, ushort Frames, ushort Height) Opening(int index) =>
+			index == 1 && Game.ModData.DefaultFileSystem.Exists("content|movies/arxel-ru.bgra")
+				? ("arxel-ru", (ushort)438, (ushort)480) : Clips[index];
+
 		public static bool Installed()
 		{
 			var fs = Game.ModData.DefaultFileSystem;
 			for (var i = 0; i < Clips.Length; i++)
 			{
-				var path = "content|movies/" + Clips[i].Name;
+				var path = "content|movies/" + Opening(i).Name;
 				if (!fs.Exists(path + ".bgra") || (i != 0 && !fs.Exists(path + ".pcm")))
 					return false;
 			}
@@ -151,6 +158,36 @@ namespace OpenRA.Mods.Pw.Widgets
 			return true;
 		}
 
+		internal static bool TryPlayOpening(string folder, Action after)
+		{
+			ushort count = folder switch
+			{
+				"primitive-01" => 600, "elf-01" => 184, "tyrano-01" => 244, "demon-01" => 264,
+				_ => 0,
+			};
+
+			return count != 0 && TryPlay("content|movies/" + folder, count, 320, true, after);
+		}
+
+		internal static void Credits(Action fallback)
+		{
+			var resume = Game.Sound.MusicPlaying;
+			if (resume)
+				Game.Sound.PauseMusic();
+
+			void Done()
+			{
+				if (resume)
+					Game.Sound.PlayMusic();
+			}
+
+			if (!TryPlay("content|movies/credits", 1050, 600, true, Done))
+			{
+				Done();
+				fallback();
+			}
+		}
+
 		public static void Start()
 		{
 			var resume = Game.Sound.MusicPlaying;
@@ -161,7 +198,7 @@ namespace OpenRA.Mods.Pw.Widgets
 			{
 				if (index < Clips.Length)
 				{
-					var (name, count, height) = Clips[index];
+					var (name, count, height) = Opening(index);
 					if (TryPlay("content|movies/" + name, count, height, index != 0, () => Next(index + 1)))
 						return;
 				}

@@ -152,7 +152,18 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				briefing.Close();
 				world.WorldActor.TraitOrDefault<PwRaceMusic>()?.EndBriefing();
 			});
-			Game.RunAfterTick(() => Ui.Root.AddChild(widget));
+			void Show()
+			{
+				world.WorldActor.TraitOrDefault<PwRaceMusic>()?.BeginBriefing(world);
+				Ui.Root.AddChild(widget);
+			}
+
+			Game.RunAfterTick(() =>
+			{
+				var folder = Path.GetFileName(world.Map.Package?.Name.TrimEnd('/', '\\'));
+				if (!alone || !PwIntroWidget.TryPlayOpening(folder, Show))
+					Show();
+			});
 		}
 	}
 }
