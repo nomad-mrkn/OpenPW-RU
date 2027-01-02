@@ -111,6 +111,28 @@ namespace OpenRA.Mods.Pw.Traits
 			return wants;
 		}
 
+		internal CPos? DefensePoint { get; private set; }
+
+		// ATT3 clears the opening count. The strength comparison uses the prior attack bonus.
+		internal static bool Wins(int attacks, int own, int enemy) =>
+			100L * own / (enemy + 1L) >= Math.Min(300, 120 + 10 * attacks);
+
+		public bool CanLaunch(IBot bot, int attacks, IReadOnlyList<Actor> available, int openingSize)
+		{
+			if (available.Count == 0)
+				return false;
+
+			if (attacks == 0)
+				return available.Count >= openingSize;
+
+			var opponent = Opponent(bot.Player, available[0].Location);
+			if (opponent == null)
+				return false;
+
+			var enemy = PwBotUtils.Owned(world, opponent).Where(a => a.IsInWorld && PwBotUtils.IsArmy(a.Info));
+			return Wins(attacks, available.Sum(PwCampaignBotModule.Strength), enemy.Sum(PwCampaignBotModule.Strength));
+		}
+
 		// 0x420f87 uses an inclusive eight-turn wait.
 		internal static bool Waiting(int arrivals, int members, int updates) => arrivals < members && updates <= 8;
 
@@ -119,7 +141,8 @@ namespace OpenRA.Mods.Pw.Traits
 			if (squad.AssemblyPoint == null)
 			{
 				var main = PwBotUtils.Owned(world, bot.Player).FirstOrDefault(a => a.IsInWorld && PwBotUtils.IsDropOff(a.Info));
-				squad.AssemblyPoint = PwGatheringPoint.Assembly(main, target, leader, info.ReachRadius, info.AttackMovePercent);
+				squad.AssemblyPoint = PwGatheringPoint.Assembly(main, target, leader, info.ReachRadius, info.AttackMovePercent,
+					point => DefensePoint = point);
 			}
 
 			var point = squad.AssemblyPoint.Value;

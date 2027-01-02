@@ -58,6 +58,12 @@ namespace OpenRA.Mods.Pw.Tests
 		public int GroundAttacks(Player player) => player.PlayerActor.TraitsImplementing<SquadManagerBotModule>()
 			.Where(m => !m.IsTraitDisabled).Sum(m => m.GroundAttacks);
 
+		[Desc("Last successful skirmish defense route search.")]
+		public CPos DefensePoint(Player player) => player.PlayerActor.Trait<PwAssaultBotModule>().DefensePoint ?? default;
+
+		[Desc("Whether the strength ratio qualifies for a follow-up assault.")]
+		public bool WinsAssault(int attacks, int own, int enemy) => PwAssaultBotModule.Wins(attacks, own, enemy);
+
 		[Desc("Requested army size for a unit type, before subtracting owned and queued units.")]
 		public int ArmyRequest(Player player, string unit)
 		{

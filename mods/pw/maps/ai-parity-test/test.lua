@@ -129,6 +129,32 @@ Sections[#Sections + 1] = function()
     end)
 end
 
+Sections[#Sections + 1] = function()
+    local bot = Player.GetPlayer("WaveBot")
+    bot.Cash = 0
+    BaseCheck(not PwTest.WinsAssault(1, 129, 99) and PwTest.WinsAssault(1, 130, 99)
+        and PwTest.WinsAssault(20, 300, 99) and not PwTest.WinsAssault(20, 299, 99),
+        "AiParity: ATT3 adds ten to 120 and caps the strength threshold at 300")
+    local function recruit(x)
+        Actor.Create("primitive-soldier", true, { Owner = bot, Location = CPos.New(x, 130) })
+    end
+    for x = 10, 16 do recruit(x) end
+    Later(300, function()
+        BaseCheck(PwTest.GroundAttacks(bot) == 0, "AiParity: seven soldiers wait for the eighth")
+        recruit(17)
+        BaseWaitFor("AiParity: opening assault records a defense point near home", 1200, function()
+            local point = PwTest.DefensePoint(bot)
+            return PwTest.GroundAttacks(bot) == 1 and point.X > 0 and point.X < 25
+        end, function(ok)
+            if not ok then return end
+            recruit(18)
+            BaseWaitFor("AiParity: ATT3 sends one recruit against an undefended base", 900, function()
+                return PwTest.GroundAttacks(bot) == 2
+            end)
+        end)
+    end)
+end
+
 WorldLoaded = function()
     for _, start in ipairs(Sections) do start() end
     FinishWhenDone("AI PARITY", 3400)

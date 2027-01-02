@@ -17,6 +17,27 @@
  			return ret;
  		}
  
+@@ -422,7 +425,9 @@
+ 			// (don't bother leaving any behind for defense)
+ 			var randomizedSquadSize = Info.SquadSize + World.LocalRandom.Next(Info.SquadSizeRandomBonus);
+ 
+-			if (unitsHangingAroundTheBase.Count >= randomizedSquadSize)
++			var assembly = Player.PlayerActor.TraitOrDefault<IBotAssaultAssembly>();
++			if (unitsHangingAroundTheBase.Count > 0 && (assembly?.CanLaunch(bot, GroundAttacks, unitsHangingAroundTheBase, randomizedSquadSize)
++				?? unitsHangingAroundTheBase.Count >= randomizedSquadSize))
+ 			{
+ 				var attackForce = RegisterNewSquad(bot, SquadType.Assault);
+ 
+@@ -444,7 +449,8 @@
+ 					groundTroopNum += s.Units.Count;
+ 			}
+ 
+-			if (groundTroopNum < Info.SquadSize)
++			if (groundTroopNum < Info.SquadSize || Player.PlayerActor.TraitOrDefault<IBotAssaultAssembly>()?.
++				CanLaunch(bot, GroundAttacks, unitsHangingAroundTheBase, Info.SquadSize) == false)
+ 				return;
+ 
+ 			var randomAttackableUnit = unitsHangingAroundTheBase.Where(a => a.Info.HasTraitInfo<AttackBaseInfo>()).RandomOrDefault(World.LocalRandom);
 @@ -563,8 +566,9 @@
  			if (IsTraitDisabled)
  				return null;
@@ -65,7 +86,7 @@
  				Squads.Clear();
 --- a/OpenRA.Mods.Common/Traits/BotModules/Squads/Squad.cs
 +++ b/OpenRA.Mods.Common/Traits/BotModules/Squads/Squad.cs
-@@ -18,10 +18,25 @@
+@@ -18,10 +18,26 @@
  {
  	public enum SquadType { Assault, Air, Rush, Protection, Naval }
  
@@ -78,6 +99,7 @@
 +
 +	public interface IBotAssaultAssembly
 +	{
++		bool CanLaunch(IBot bot, int attacks, IReadOnlyList<Actor> available, int openingSize);
 +		bool WaitForAssembly(IBot bot, Squad squad, Actor leader, Actor target);
 +	}
 +
