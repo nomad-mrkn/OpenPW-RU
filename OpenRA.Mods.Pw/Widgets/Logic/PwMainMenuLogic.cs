@@ -48,6 +48,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		readonly PwCampaignAtlas tribeAtlas;
 		readonly (ButtonWidget Button, string Image, string Race)[] tribeButtons;
 		readonly ButtonWidget[] missionButtons;
+		static bool started;
 		bool tribeOpen;
 		string race;
 
@@ -110,11 +111,18 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 			var installed = PwIntroWidget.Installed();
 			intro.IsDisabled = () => !installed;
 			intro.OnClick = PwIntroWidget.Start;
+			if (!started && !Game.IsHeadless)
+			{
+				started = true;
+				if (installed)
+					Game.RunAfterTick(PwIntroWidget.Start);
+			}
+
 			intro.GetTooltipText = () => FluentProvider.GetMessage(installed ? "button-main-menu-intro" : "tooltip-main-menu-intro-unavailable");
 
 			// As the Extras menu's Credits button: the stock MainMenuLogic set that one up already.
 			var credits = widget.Get("EXTRAS_MENU").Get<ButtonWidget>("CREDITS_BUTTON");
-			pictures[3].Button.OnClick = () => credits.OnClick();
+			pictures[3].Button.OnClick = () => PwIntroWidget.Credits(credits.OnClick);
 
 			// Mod change: the Single Player menu's Missions (the engine's mission browser) gives way to Campaign, which
 			// opens the tribe selection as the original's (Select.mnt): a tribe's picture while its button is hovered, and

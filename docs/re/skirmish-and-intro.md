@@ -22,6 +22,12 @@ Refresh both parts together. Check for a fresh `install-manifest.txt`, `chrome/c
 
 Reimporting Elf IX changes that map's identity because it now loads the active scenario. Keep the old profile with its matching build for saves and replays. See [OPW-55](OPW-55-campaign-results.md) for the checks and limits.
 
+For the full RU play disc, run this once on a profile without either movie directory. Allow 12 GB of free space. It imports all 16 clips, including the 25 fps Arxel logo, credits and four campaign openings. The first main menu plays the intro once per process. The eye replays it. Credits plays the disc movie. Solo mission I plays the race opening before narration. Escape skips the current clip.
+
+```powershell
+rtk python -B tools/convert_intro.py (Join-Path $env:PW_DISC Jw2_08.trc) "$env:PW_CONTENT" --ffmpeg "$env:FFMPEG" --all
+```
+
 Run either optional conversion independently. The first imports the three opening clips into `movies`. The second imports the eight campaign victories into `campaign-movies`.
 
 ```powershell

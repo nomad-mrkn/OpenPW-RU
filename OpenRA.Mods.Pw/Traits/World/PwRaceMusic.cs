@@ -59,8 +59,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void IPostWorldLoaded.PostWorldLoaded(World world, WorldRenderer wr)
 		{
-			if (!world.IsLoadingGameSave)
-				Begin(world, PwBriefingLogic.WillShow(world));
+			if (!world.IsLoadingGameSave && !PwBriefingLogic.WillShow(world))
+				Begin(world, false);
 		}
 
 		void INotifyGameLoaded.GameLoaded(World world)
@@ -93,6 +93,8 @@ namespace OpenRA.Mods.Pw.Traits
 			battlePending = false;
 			EndBriefing();
 		}
+
+		internal void BeginBriefing(World world) => Begin(world, true);
 
 		public void EndBriefing()
 		{
