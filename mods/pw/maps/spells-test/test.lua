@@ -116,6 +116,8 @@ local function SpellTables()
     CheckRule("elf-manaspread", "PwSpell@METEOR", "Scatter", 80 * 32, "Meteo")
     Check(PwTest.MeteorGrid(RuleSpell("elf-manaspread", "METEOR", "RandomDelay"),
         RuleSpell("elf-manaspread", "METEOR", "Scatter")), "Meteor uses 48 whole ticks and offsets -80 through 79 px")
+    Check(PwTest.MeteorStream(RuleSpell("elf-manaspread", "METEOR", "RandomDelay"),
+        RuleSpell("elf-manaspread", "METEOR", "Scatter")), "Meteor draws delay then X then Y, stopping at the first invalid axis")
     CheckRule("elf-manaspread", "PwSpell@METEOR", "TargetMask", 31, "Meteo")
     CheckStr("elf-manaspread", "PwSpell@METEOR", "CastSequence", "cast", "Meteo")
     CheckStr("elf-manaspread", "PwSpell@METEOR", "KillsCaster", "True", "Meteo")
