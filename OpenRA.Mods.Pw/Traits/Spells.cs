@@ -18,6 +18,7 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Pw.Activities;
 using OpenRA.Mods.Pw.Effects;
 using OpenRA.Primitives;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Pw.Traits
@@ -97,8 +98,7 @@ namespace OpenRA.Mods.Pw.Traits
 		[Desc("Ticks before the first step: the effect frame that hits (record 0x8bc), one frame per tick.")]
 		public readonly int Delay = 0;
 
-		[Desc("Each step also waits a random 0 to RandomDelay - 1 ticks (Meteor: each meteor falls after a random ",
-			"1 to 0x1f0 ticks).")]
+		[Desc("Exclusive random delay bound in world ticks, sampled in whole original ticks.")]
 		public readonly int RandomDelay = 0;
 
 		[Desc("The effect art is played again each time it ends until this many ticks have passed (Noxious gas: its ",
@@ -152,7 +152,7 @@ namespace OpenRA.Mods.Pw.Traits
 		public readonly int ResurrectMana = 50;
 
 		[ActorReference]
-		[Desc("Units raised around the caster, Summon[i] for the i-th (repeating).")]
+		[Desc("Unit types drawn independently at the target point.")]
 		public readonly string[] Summon = Array.Empty<string>();
 
 		public readonly int SummonCount = 0;
@@ -191,6 +191,17 @@ namespace OpenRA.Mods.Pw.Traits
 
 	public class PwSpell : PausableConditionalTrait<PwSpellInfo>, IResolveOrder, IOrderVoice, ITick, ISync
 	{
+		// RU 0x478eea..0x478f3c draws whole ticks and pixels with exclusive upper bounds.
+		internal static int RollDelay(MersenneTwister random, int bound) =>
+			PwTime.Ticks(random.Next(bound / PwTime.TicksPerOriginal));
+
+		internal static int RollOffset(MersenneTwister random, int extent)
+		{
+			const int UnitsPerPixel = PwSplashGeometry.Pixel;
+			var pixels = extent / UnitsPerPixel;
+			return random.Next(-pixels, pixels) * UnitsPerPixel;
+		}
+
 		public const string OrderID = "PwSpell";
 		public const string AutoCastOrderID = "PwSpellAutoCast";
 
@@ -415,8 +426,8 @@ namespace OpenRA.Mods.Pw.Traits
 
 				for (var step = 0; step < Info.Steps; step++)
 				{
-					// A blow without delay lands at once (Suicide: before the caster dies).
-					var delay = Info.Delay + step * Info.StepInterval + (Info.RandomDelay > 0 ? world.SharedRandom.Next(Info.RandomDelay) : 0);
+					// A blow without delay lands at once.
+					var delay = Info.Delay + step * Info.StepInterval + (Info.RandomDelay > 0 ? RollDelay(world.SharedRandom, Info.RandomDelay) : 0);
 					if (Info.AutoHeal)
 						delay += PwTime.TicksPerOriginal;
 
@@ -443,10 +454,22 @@ namespace OpenRA.Mods.Pw.Traits
 			}
 
 			if (Info.SummonCount > 0 && Info.Summon.Length > 0)
-				world.AddFrameEndTask(w => Raise(self, w));
+				world.AddFrameEndTask(w => Raise(self, w, w.Map.CellContaining(pos)));
 
 			if (Info.KillsCaster)
-				world.AddFrameEndTask(w => { if (!self.IsDead) self.Kill(self); });
+			{
+				// Suicide kills on its hit frame (0x478741..0x478757). Meteor consumes the caster immediately.
+				void KillCaster()
+				{
+					if (!self.IsDead)
+						self.Kill(self);
+				}
+
+				if (Info.Target == PwSpellTarget.Self && Info.Delay > 0)
+					world.AddFrameEndTask(w => w.Add(new OpenRA.Effects.DelayedAction(Info.Delay, KillCaster)));
+				else
+					world.AddFrameEndTask(w => KillCaster());
+			}
 		}
 
 		void ShowEffect(World world, Actor victim, WPos pos)
@@ -495,7 +518,7 @@ namespace OpenRA.Mods.Pw.Traits
 			{
 				var r = self.World.SharedRandom;
 				var s = Info.Scatter.Length;
-				pos += new WVec(r.Next(-s, s + 1), r.Next(-s, s + 1), 0);
+				pos += new WVec(RollOffset(r, s), RollOffset(r, s), 0);
 				if (Info.Image != null)
 					ShowEffect(self.World, null, pos);
 			}
@@ -621,7 +644,7 @@ namespace OpenRA.Mods.Pw.Traits
 		}
 
 		// The raised units appear on free cells around the caster, as its owner's.
-		void Raise(Actor self, World w)
+		void Raise(Actor self, World w, CPos center)
 		{
 			if (self.IsDead || !self.IsInWorld)
 				return;
@@ -629,9 +652,9 @@ namespace OpenRA.Mods.Pw.Traits
 			var taken = new HashSet<CPos>();
 			for (var i = 0; i < Info.SummonCount; i++)
 			{
-				var type = Info.Summon[i % Info.Summon.Length];
+				var type = Info.Summon[w.SharedRandom.Next(Info.Summon.Length)];
 				var mobile = w.Map.Rules.Actors[type].TraitInfoOrDefault<MobileInfo>();
-				var cell = w.Map.FindTilesInAnnulus(self.Location, 1, 4)
+				var cell = w.Map.FindTilesInAnnulus(center, 0, 4)
 					.Where(c => !taken.Contains(c) && (mobile == null || mobile.CanEnterCell(w, null, c)))
 					.Select(c => (CPos?)c)
 					.FirstOrDefault();
