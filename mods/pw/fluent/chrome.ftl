@@ -195,6 +195,7 @@ label-stat-construction = Building { $percent }%
 tooltip-stat-construction = Under construction: a Buildman inside is building it.
 
 ## The main menu
+label-main-menu-version = V2.0 2001-9-12
 button-main-menu-intro = Intro
 tooltip-main-menu-intro-unavailable = Import the opening movies from the play disc to watch the intro.
 pw-game-type = Game Type
