@@ -75,22 +75,21 @@ Container@MAINMENU:
 					Children:
 						StretchedImage@ART:
 							ImageCollection: main-menu
-				# Not in the original: the settings and the extras (replays, music, map editor, ...), at the bottom
-				# right of the panel.
+				# Not in the original: the settings and the extras (replays, music, map editor, ...), below the copyright.
 				Container@PANEL_BUTTONS:
 					Width: 270
-					Height: 46
+					Height: 28
 					Children:
 						Button@SETTINGS_BUTTON:
 							X: PARENT_WIDTH - 260
-							Y: PARENT_HEIGHT - 36
+							Y: 0
 							Width: 120
 							Height: 26
 							Text: button-settings-title
 							Font: Bold
 						Button@EXTRAS_BUTTON:
 							X: PARENT_WIDTH - 130
-							Y: PARENT_HEIGHT - 36
+							Y: 0
 							Width: 120
 							Height: 26
 							Text: button-extras-title
