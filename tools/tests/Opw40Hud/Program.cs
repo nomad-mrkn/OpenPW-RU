@@ -55,7 +55,9 @@ foreach (var id in new[] { "SINGLEPLAYER_BUTTON", "CAMPAIGN_BUTTON", "TRIBE_PRI"
 	Ui.Root.Get<ButtonWidget>(id).OnClick();
 
 var mission = Game.ModData.MapCache.Single(m => m.Path != null && Path.GetFileName(m.Path.TrimEnd('/', '\\')) == "primitive-01");
-WaitFor(() => CurrentWorld()?.Map.Uid == mission.Uid && CurrentWorld().WorldTick > 0, "Primitive Stage I loads headlessly");
+// Cold map loading can occupy a single logic tick for more than ten seconds.
+WaitFor(() => CurrentWorld()?.Map.Uid == mission.Uid && CurrentWorld().WorldTick > 0,
+	"Primitive Stage I loads headlessly", timeoutSeconds: 30);
 var world = CurrentWorld();
 var renderer = (WorldRenderer)typeof(Game).GetField("worldRenderer", PrivateStatic).GetValue(null);
 var hud = Ui.Root.Get<InterfaceBarWidget>("INTERFACE_BAR");
@@ -843,9 +845,11 @@ void CheckCursorTiming(int2 ground)
 	Advance(PwTime.Ticks(2));
 	Expect("pw-attack-2", "Changing speed keeps the current phase");
 	Game.PerformDelayedActions();
+	// The 125 ms step spans two world ticks, including after a server correction.
+	Check(manager.SuggestedTimestep == 63, "P01 starts the 125 ms pair with 63 ms");
 	manager.ReceiveTickScale(1f);
 	world.Tick();
-	Check(manager.SuggestedTimestep == 63, "P01 repairs a late 36 ms correction without rendering");
+	Check(manager.SuggestedTimestep == 62, "P01 restores the second 62 ms interval after a late correction without rendering");
 	speed.Select(initialStep);
 	Console.WriteLine("PASS private speed change without cursor sampling or rendering");
 }
@@ -864,10 +868,10 @@ void Press(ButtonWidget button, int2? position = null)
 
 static int2 Center(Rectangle bounds) => new(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
 
-void WaitFor(Func<bool> ready, string condition)
+void WaitFor(Func<bool> ready, string condition, int timeoutSeconds = 10)
 {
 	var timer = Stopwatch.StartNew();
-	while (!ready() && timer.Elapsed < TimeSpan.FromSeconds(10))
+	while (!ready() && timer.Elapsed < TimeSpan.FromSeconds(timeoutSeconds))
 	{
 		tick.Invoke(null, null);
 		Thread.Sleep(10);
@@ -878,6 +882,10 @@ void WaitFor(Func<bool> ready, string condition)
 
 static void Check(bool condition, string message)
 {
-	if (!condition)
-		throw new InvalidOperationException(message);
+	if (condition)
+		return;
+
+	Console.Error.WriteLine($"OPW40_HUD_FOCUSED FAIL: {message}");
+	Console.Error.WriteLine(Environment.StackTrace);
+	Environment.Exit(1);
 }
