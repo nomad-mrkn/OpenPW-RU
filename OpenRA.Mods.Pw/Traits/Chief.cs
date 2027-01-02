@@ -219,7 +219,6 @@ namespace OpenRA.Mods.Pw.Traits
 	{
 		readonly Actor self;
 		readonly PwManaInfo info;
-		int ticks;
 		int powerBonus;
 
 		public PwMana(Actor self, PwManaInfo info)
@@ -257,17 +256,16 @@ namespace OpenRA.Mods.Pw.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			if (Mana >= Max || ++ticks < info.RegenInterval)
+			if (Mana >= Max || self.World.WorldTick % info.RegenInterval != 0)
 				return;
 
-			ticks = 0;
 			Give(info.RegenAmount);
 		}
 	}
 
-	[Desc("Spreads mana (the ManaSpread: .chr 0x1f8 bit 0x4, and its name; the amounts are the mod's): every Interval ",
-		"ticks, allied units with mana (PwMana) within Range gain Amount.")]
-	public class PwManaAuraInfo : TraitInfo
+	[Desc("Spreads mana (the ManaSpread: .chr 0x1f8 bit 0x4, and its name; the range and interval are the mod's): every Interval ",
+		"ticks, transfer Amount from the source to each allied caster in Range.")]
+	public class PwManaAuraInfo : TraitInfo, Requires<PwManaInfo>
 	{
 		public readonly WDist Range = WDist.FromCells(4);
 
@@ -294,9 +292,17 @@ namespace OpenRA.Mods.Pw.Traits
 				return;
 
 			ticks = 0;
+			// Mana fill (slot 20, Pw.exe 0x4785d3-0x47861f) transfers only into missing mana.
+			var source = self.Trait<PwMana>();
 			foreach (var a in self.World.FindActorsInCircle(self.CenterPosition, info.Range))
-				if (a != self && !a.IsDead && a.Owner.IsAlliedWith(self.Owner))
-					a.TraitOrDefault<PwMana>()?.Give(info.Amount);
+			{
+				if (a == self || a.IsDead || !a.Owner.IsAlliedWith(self.Owner) || a.TraitOrDefault<PwMana>() is not { } target)
+					continue;
+
+				var amount = Math.Min(info.Amount, target.Max - target.Mana);
+				if (amount > 0 && source.Spend(amount))
+					target.Give(amount);
+			}
 		}
 	}
 

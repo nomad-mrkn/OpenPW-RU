@@ -156,7 +156,8 @@ end
 ManaRegen = function()
     local red = Actor.Create("elf-redelf", true, { Owner = me, Location = CPos.New(14, 9) })
     red.Stance = "HoldFire"
-    Later(2, function()
+    -- Start just after a global pulse so this still measures ten full intervals (Pw.exe 0x46090a).
+    Later(16 - PwTime.Now % 16, function()
         PwTest.SetMana(red, 0)
         Until("redelf regains 10 mana", 400, function() return PwTest.Mana(red) >= 10 end)
     end)
