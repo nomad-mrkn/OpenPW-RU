@@ -26,6 +26,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		static readonly int[] Intervals = [142, 125, 111, 100, 90, 83, 76, 71, 66, 62, 58, 55, 52, 50, 47, 45];
 		readonly OrderManager orders;
 		readonly World world;
+		int selectedAt;
 		bool recheckPending;
 		bool disposed;
 
@@ -53,6 +54,9 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 
 			if (Ui.Root.GetOrNull("INTERACTION_CONTROLLER") is PwWorldInteractionControllerWidget controller)
 				controller.SetCursorInterval(world, Intervals[step]);
+
+			if (SelectedStep != step)
+				selectedAt = world.WorldTick;
 
 			SelectedStep = step;
 			Tick();
@@ -87,6 +91,11 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 		void ApplyInterval(int step)
 		{
 			var interval = PwTime.PerTick(Intervals[step]);
+			// Split odd stock intervals (Pw.exe 0x563ac4) across two world ticks.
+			// UI refreshes and timing corrections must not advance the phase.
+			if ((world.WorldTick - selectedAt) % PwTime.TicksPerOriginal != 0)
+				interval = Intervals[step] - interval;
+
 			// SuggestedTimestep truncates the scaled interval to whole milliseconds.
 			if (orders.SuggestedTimestep != interval)
 				orders.ReceiveTickScale((interval + 0.5f) / world.Timestep);
