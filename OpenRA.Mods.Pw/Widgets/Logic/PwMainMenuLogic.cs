@@ -21,7 +21,7 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 {
 	// Lays the main menu out on the original screen (Main.mnt, chrome/main-menu.yaml) every tick, so it follows any
 	// window size: the 800x600 background scaled to fit the window and centred; the picture buttons, the version and
-	// the panel in the middle (the submenus and the Settings and Extras buttons) on their original spots, scaled with
+	// the panel in the middle on their original spots, scaled with
 	// it. Each picture button draws its original art for its state. Runs beside MainMenuLogic, which does what they do;
 	// the Credits picture opens the credits and the eye plays locally installed opening movies.
 	public class PwMainMenuLogic : ChromeLogic
@@ -301,16 +301,16 @@ namespace OpenRA.Mods.Pw.Widgets.Logic
 				button.Get("ART").Bounds = new WidgetBounds(0, 0, button.Bounds.Width, button.Bounds.Height);
 			}
 
-			// The panel: the submenus centred in it, the Settings and Extras buttons at its bottom right.
+			// Main.mnt embeds a 668x277 Bink inside the 671x283 panel.
 			var panel = Area("bink");
-			scene.Bounds = shade.Bounds = new WidgetBounds(panel.X, panel.Y, panel.Width - (int)(4 * scale), panel.Height - (int)(7 * scale));
+			scene.Bounds = shade.Bounds = new WidgetBounds(panel.X, panel.Y, (int)(668 * scale), (int)(277 * scale));
 			menus.Bounds = new WidgetBounds(panel.X + (panel.Width - menus.Bounds.Width) / 2,
 				panel.Y + (panel.Height - menus.Bounds.Height) / 2, menus.Bounds.Width, menus.Bounds.Height);
 			var quit = pictures[4].Button.Bounds;
 			var strip = singleplayer.Bounds;
 			singleplayer.Bounds = new WidgetBounds(Math.Min((menus.Bounds.Width - strip.Width) / 2, quit.X - menus.Bounds.X - strip.Width),
 				quit.Y - menus.Bounds.Y + (quit.Height - strip.Height) / 2, strip.Width, strip.Height);
-			panelButtons.Bounds = new WidgetBounds(panel.Right - panelButtons.Bounds.Width, panel.Bottom - panelButtons.Bounds.Height,
+			panelButtons.Bounds = new WidgetBounds(left + (int)(30 * scale), top + (int)(ScreenHeight * scale) - panelButtons.Bounds.Height,
 				panelButtons.Bounds.Width, panelButtons.Bounds.Height);
 
 			LayoutTribeSelect(window, scale, left, top);
